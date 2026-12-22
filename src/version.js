@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.4.1',
+    date: '2026-12-22',
+    changes: [
+      'Jedes Gebäude hat ein eigenes Pixelbild, auf der Karte und im Baumenü',
+      'Ressource oben antippen: was reinkommt, was verbraucht wird und wodurch',
+      'Der Auswahlrahmen umfasst jetzt immer das ganze Gebäude',
+    ],
+  },
   {
     version: '0.4.0',
     date: '2026-12-22',

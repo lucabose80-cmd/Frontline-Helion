@@ -382,3 +382,13 @@ test('Kern 7 hat drei Bautrupps mit eigenem Sheet', async ({ page }, testInfo) =
   await sheet.getByRole('button', { name: /Trupp 1: Wohnturm/ }).click();
   await expect(page.getByRole('dialog', { name: 'Wohnturm' })).toBeVisible();
 });
+
+test('Ressource antippen zeigt Herkunft und Verbrauch', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('list', { name: 'Ressourcen' }).getByRole('button', { name: /Energie/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Energie' });
+  await expect(sheet).toContainText('Kommandokern');
+  await expect(sheet.getByTestId('flow-net')).toContainText('+20');
+  await expectGoodLayout(page);
+  expect(await noScroll(sheet)).toBe(true);
+});

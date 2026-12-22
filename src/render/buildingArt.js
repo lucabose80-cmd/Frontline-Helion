@@ -1,0 +1,216 @@
+import { BUILDINGS } from '../game/buildings.js';
+
+// Gebäude als im Code gezeichnete Pixelbilder, 16 Grafik-Pixel je Kachel. Platzhalter bis zum
+// Grafik-Pilot (Etappe 3). Draufsicht mit leichter Front, Licht von oben links.
+// Links und rechts bleiben 2 Pixel frei: Gasse für die Figuren.
+// Jedes Gebäude braucht eine eigene Umrissform und Farbe, damit man es ohne Text erkennt.
+
+export const ART_TILE = 16;
+
+const LINE = '#0a0e17';
+const WHITE = '#f2f8ff';
+const LIGHT = '#c3cfdf';
+const STEEL = '#8595ad';
+const DARK = '#55637d';
+const DEEP = '#2f3b54';
+const WINDOW = '#ffe9a0';
+
+/** Sammelt Rechtecke [Farbe, x, y, Breite, Höhe]. */
+function brush(ops) {
+  const p = (color, x, y, w = 1, h = 1) => ops.push([color, x, y, w, h]);
+  /** Körper mit Kontur, heller Dachkante, Dach und dunkler Front (front Pixel hoch). */
+  const box = (x, y, w, h, front, roof = STEEL, edge = LIGHT, wall = DARK) => {
+    p(LINE, x, y, w, h);
+    p(roof, x + 1, y + 1, w - 2, h - front - 2);
+    p(edge, x + 1, y + 1, w - 2, 1);
+    p(edge, x + 1, y + 1, 1, h - front - 2);
+    p(wall, x + 1, y + h - front - 1, w - 2, front);
+  };
+  /** Gefüllter Kreis um die Pixelecke (cx, cy). */
+  const disc = (color, cx, cy, r) => {
+    for (let y = -Math.ceil(r); y < r; y++) {
+      const half = Math.round(Math.sqrt(Math.max(0, r * r - (y + 0.5) * (y + 0.5))));
+      if (half) p(color, cx - half, cy + y, half * 2, 1);
+    }
+  };
+  return { p, box, disc };
+}
+
+const ART = {
+  // Breite Plattform mit leuchtender Kuppel in der Fraktionsfarbe.
+  core({ p, box, disc }, accent) {
+    box(2, 3, 28, 28, 6);
+    for (const x of [4, 25]) for (const y of [6, 19]) p(DEEP, x, y, 3, 3);
+    disc(LINE, 16, 14, 10);
+    disc(DARK, 16, 14, 9);
+    disc(accent, 16, 14, 7);
+    disc(WHITE, 14, 11, 2.5);
+    p(LINE, 15, 1, 2, 4);
+    p(accent, 15, 0, 2, 2);
+    p(LINE, 12, 25, 8, 6);
+    p(WINDOW, 13, 26, 6, 4);
+    for (const x of [5, 8, 22, 25]) p(accent, x, 27, 2, 1);
+  },
+
+  // Schmaler, hoher Turm mit vielen hellen Fenstern.
+  habitat({ p, box }, accent) {
+    box(3, 1, 10, 15, 10, STEEL, LIGHT, '#3f4d68');
+    p(accent, 5, 3, 6, 1);
+    for (const y of [6, 9, 12]) for (const x of [5, 7, 10]) p(WINDOW, x, y, 1, 2);
+    p(LINE, 7, 12, 2, 3);
+    p(accent, 7, 13, 2, 2);
+  },
+
+  // Gewächshaus: zwei Glasdächer mit grünen Beeten.
+  hydro({ p, box }) {
+    box(2, 2, 28, 28, 4, '#1f5a40', LIGHT, DARK);
+    for (const x of [4, 17]) {
+      p(LINE, x, 4, 11, 20);
+      p('#2f8a5b', x + 1, 5, 9, 18);
+      for (let y = 6; y < 23; y += 4) {
+        p('#7ddc6f', x + 1, y, 9, 2);
+        for (let i = 0; i < 9; i += 3) p('#c4f59a', x + 1 + i, y);
+      }
+      p('#d6fff0', x + 2, 5, 1, 18);
+      p(LIGHT, x + 5, 5, 1, 18);
+    }
+    for (const x of [5, 12, 19, 26]) p('#7ddc6f', x, 27, 2, 1);
+  },
+
+  // Runder Wassertank mit Rohr.
+  recycler({ p, disc }) {
+    p(LINE, 2, 11, 12, 4);
+    p(DARK, 3, 12, 10, 2);
+    disc(LINE, 8, 7, 6);
+    disc(LIGHT, 8, 7, 5);
+    disc('#1d6fae', 8, 7, 4);
+    p('#8fd0ff', 5, 5, 3, 1);
+    p('#8fd0ff', 8, 8, 3, 1);
+    p(LIGHT, 10, 12, 3, 1);
+    p('#55a8ff', 4, 12, 2, 2);
+  },
+
+  // Bohrturm auf drei Beinen, violette Kristalle am Fuß.
+  drill({ p }, accent) {
+    p(LINE, 2, 12, 12, 4);
+    p('#6b748a', 3, 13, 10, 2);
+    // Erst die dunkle Fläche, dann die beiden Streben, sonst zerfällt der Turm in Punkte.
+    for (let i = 0; i < 10; i++) {
+      const out = Math.floor(i / 2);
+      p(LINE, 6 - out, 3 + i, 4 + 2 * out, 1);
+      p(LIGHT, 7 - out, 3 + i);
+      p(STEEL, 8 + out, 3 + i);
+    }
+    p(LINE, 5, 0, 6, 4);
+    p('#ffb454', 6, 1, 4, 2);
+    p(accent, 6, 1);
+    p(WHITE, 7, 4, 1, 9);
+    p(DARK, 8, 4, 1, 9);
+    p(LIGHT, 5, 8, 6, 1);
+    for (const [x, y] of [[3, 12], [11, 12], [10, 14]]) {
+      p('#c58bff', x, y, 2, 2);
+      p('#ecd6ff', x, y);
+    }
+  },
+
+  // Hütte mit zwei Schloten und glühendem Ofenmaul.
+  smelter({ p, box }) {
+    box(2, 8, 28, 23, 12, '#6e5a58', '#a58d86', '#453a42');
+    for (const x of [5, 13]) {
+      p(LINE, x, 1, 6, 13);
+      p('#8d7a78', x + 1, 2, 4, 11);
+      p('#c2aaa2', x + 1, 2, 1, 11);
+      p('#ff9a2e', x + 1, 2, 4, 2);
+      p('#ffe45c', x + 2, 2, 2, 1);
+    }
+    p(LINE, 6, 20, 12, 10);
+    p('#b8321f', 7, 21, 10, 9);
+    p('#ff7a1a', 8, 23, 8, 7);
+    p('#ffe45c', 10, 26, 4, 4);
+    // Fertige Barren
+    for (const [x, y] of [[20, 22], [24, 22], [22, 19]]) {
+      p(LINE, x - 1, y - 1, 5, 4);
+      p(LIGHT, x, y, 3, 2);
+      p(WHITE, x, y, 3, 1);
+    }
+    p('#ff9a2e', 23, 12, 4, 2);
+  },
+
+  // Ring mit gleißendem Plasma und vier Spulen.
+  reactor({ p, disc }, accent) {
+    p(LINE, 2, 3, 28, 28);
+    p(DEEP, 3, 4, 26, 26);
+    p(DARK, 3, 4, 26, 1);
+    disc(LINE, 16, 17, 13);
+    disc(LIGHT, 16, 16, 12);
+    disc(STEEL, 16, 17, 11);
+    disc(LINE, 16, 17, 8);
+    disc('#c98a12', 16, 17, 7);
+    disc('#ffe45c', 16, 17, 5);
+    disc(WHITE, 16, 17, 2.5);
+    for (const [x, y, w, h] of [[13, 3, 6, 6], [13, 25, 6, 6], [3, 14, 6, 6], [23, 14, 6, 6]]) {
+      p(LINE, x, y, w, h);
+      p(accent, x + 1, y + 1, w - 2, h - 2);
+      p(WHITE, x + 1, y + 1, w - 2, 1);
+    }
+  },
+
+  // Lange Halle mit Rippendach, Rolltor und Kisten.
+  depot({ p, box }, accent) {
+    box(2, 2, 28, 45, 14, '#7a6a4c', '#c9b27e', '#4d4433');
+    for (let y = 7; y < 30; y += 5) {
+      p('#5b4f39', 3, y, 26, 1);
+      p('#a08c62', 3, y + 1, 26, 1);
+    }
+    p(LINE, 14, 3, 4, 28);
+    p(accent, 15, 4, 2, 26);
+    p(LINE, 5, 34, 13, 12);
+    for (let y = 35; y < 46; y += 2) {
+      p(LIGHT, 6, y, 11, 1);
+      p(STEEL, 6, y + 1, 11, 1);
+    }
+    for (const [x, y] of [[20, 39], [24, 34]]) {
+      p(LINE, x - 1, y - 1, 8 - (x === 24 ? 2 : 0), 8);
+      p('#d9953f', x, y, x === 24 ? 4 : 6, 6);
+      p('#ffd08a', x, y, x === 24 ? 4 : 6, 1);
+      p('#8a5a20', x, y + 3, x === 24 ? 4 : 6, 1);
+    }
+  },
+};
+
+/** Rechtecke [Farbe, x, y, Breite, Höhe] eines Gebäudes, null ohne eigenes Bild. */
+export function buildingOps(type, accent) {
+  if (!ART[type]) return null;
+  const ops = [];
+  ART[type](brush(ops), accent);
+  return ops;
+}
+
+const cache = new Map();
+
+/** Einmal vorgezeichnetes Bild je Typ und Fraktionsfarbe. */
+export function buildingSprite(type, accent) {
+  const key = `${type}/${accent}`;
+  if (!cache.has(key)) {
+    const { w, h, letter } = BUILDINGS[type];
+    const canvas = document.createElement('canvas');
+    canvas.width = w * ART_TILE;
+    canvas.height = h * ART_TILE;
+    const ctx = canvas.getContext('2d');
+    const ops = buildingOps(type, accent);
+    for (const [color, x, y, width, height] of ops ?? [[DEEP, 2, 1, canvas.width - 4, canvas.height - 2]]) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, width, height);
+    }
+    // Noch kein Bild: Kasten mit Buchstabe.
+    if (!ops) {
+      ctx.fillStyle = WHITE;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.fillText(letter, canvas.width / 2, canvas.height / 2);
+    }
+    cache.set(key, canvas);
+  }
+  return cache.get(key);
+}

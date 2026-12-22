@@ -94,7 +94,14 @@ export const FigureLayer = forwardRef(function FigureLayer(
       const data = live.current;
       const stopped = props.current.frozen || reduced.matches;
       // Kein Zeichnen: außer Sicht, App im Hintergrund, Sheet offen.
-      if (!data.visible || !data.crowd || stopped || document.hidden || document.querySelector('dialog[open]')) return;
+      if (!data.visible || !data.crowd || stopped || document.hidden || document.querySelector('dialog[open]')) {
+        // Ein eingefrorener Lichtblitz sähe aus wie ein falscher Auswahlrahmen.
+        if (data.crowd?.flash) {
+          data.crowd.flash = null;
+          paint();
+        }
+        return;
+      }
       skipped = !skipped;
       if (skipped && performance.now() - data.touched > IDLE) return;
       const start = performance.now();

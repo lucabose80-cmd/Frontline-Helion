@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { FACTIONS } from '../render/figures/sprites.js';
 import { DevPanel } from './DevPanel.jsx';
 import { MapTab } from './MapTab.jsx';
 import { ResourceBar } from './ResourceBar.jsx';
@@ -41,7 +42,7 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <ResourceBar state={state} />
+        <ResourceBar state={state} accent={FACTIONS[figures.faction].accent} />
       </header>
       <main className={full ? 'stage stage--full' : 'stage'}>
         {DEV_MODE && (

@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.4.0 · Z1 (Wirtschaft: Produktion): gebaut, wartet auf die Abnahme durch den Inhaber**
+**Version 0.4.1 · Z1 (Wirtschaft: Produktion): gebaut, wartet auf die Abnahme durch den Inhaber**
 
 ## Fertig
 
@@ -37,6 +37,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Speicherdepot 2 × 3 mit Vorschau beim Platzieren, Versetzen fertiger Gebäude mit Rückgängig | `useLayoutMode.js`, `drawBase.js` |
 | Status je Gebäude, Warnzeichen auf stehenden oder gebremsten Gebäuden, volle Lager markiert | `status.js`, `TileSheet.jsx`, `ResourceBar.jsx` |
 | Test-Modus: 1 und 8 Stunden weg, Lager füllen, Kern +1 Stufe | `DevPanel.jsx` |
+| Pixelbilder für alle Gebäude, im Code gezeichnet (Platzhalter bis Etappe 3); ohne Eintrag erscheint der Buchstabe | `src/render/buildingArt.js`, `BuildingIcon.jsx` |
+| Ressource in der Leiste antippen: Zugänge, Verbrauch und Summe je Stunde nach Gebäudetyp | `economy.js` (`resourceFlow`), `ResourceSheet.jsx` |
 | Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
 
 ## Wirtschaftsregeln
@@ -90,7 +92,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.4.0: Stimmt das Tempo? Ist klar, was fehlt, wenn etwas steht? Sind mehrere Bautrupps (im Test-Modus Kern auf 4 und 7) gut zu bedienen?
+1. Der Inhaber spielt 0.4.1: Stimmt das Tempo? Ist klar, was fehlt, wenn etwas steht? Sind mehrere Bautrupps (im Test-Modus Kern auf 4 und 7) gut zu bedienen?
 2. Nach der Abnahme K2 (0.5.0): Außenposten und Sperren.
 3. Danach Z2 (0.6.0): Personal, Moral, Messe, Landeplattform, Credits.
 
@@ -102,6 +104,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.4.1 (2026-12-22): Pixelbilder für Gebäude, Auswahlrahmen um das ganze Gebäude, Ressourcen-Sheet.
 - 0.4.0 (2026-12-22): Z1, Wirtschaft: Produktion, Kosten, Lager, Bautrupps, Depot, Versetzen.
 - 0.3.3 (2026-12-22): Bautrupp rennt zur Baustelle.
 - 0.3.2 (2026-12-22): L1, Figuren in der Basis, Baugerüst, Kampf-Vorführung im Test-Modus.

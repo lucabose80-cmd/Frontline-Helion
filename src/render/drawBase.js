@@ -1,6 +1,8 @@
 import { BUILD_SECONDS, BUILDINGS } from '../game/buildings.js';
+import { buildingAt } from '../game/build.js';
+import { ART_TILE, buildingSprite } from './buildingArt.js';
 
-// Platzhalter-Grafik bis Etappe 3: farbige Kacheln, Gebäude als Rechteck mit Buchstabe.
+// Platzhalter-Grafik bis Etappe 3: farbige Kacheln, Gebäude aus buildingArt.js.
 
 const GROUND = ['#172133', '#192437'];
 const ACCENT = '#4fe3ff';
@@ -66,6 +68,14 @@ function drawScaffold(ctx, x, y, w, h, s, color) {
   ctx.stroke();
 }
 
+/** Kacheln der Auswahl: das ganze Gebäude unter der Kachel, sonst nur sie selbst. */
+export function selectionRect(base, tile) {
+  const hit = buildingAt(base, tile.x, tile.y);
+  if (!hit) return { x: tile.x, y: tile.y, w: 1, h: 1 };
+  const { w, h } = BUILDINGS[hit.type];
+  return { x: hit.x, y: hit.y, w, h };
+}
+
 /** Warnzeichen für ein Gebäude, dem etwas fehlt. */
 function drawWarning(ctx, x, y, s) {
   const size = Math.max(9, s * 0.42);
@@ -83,7 +93,7 @@ function drawWarning(ctx, x, y, s) {
 }
 
 /** Umriss beim Platzieren: passende Kacheln hell, unpassende mit Kreuz. */
-export function drawGhost(ctx, { type, x, y, cells }, s) {
+export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
   for (const cell of cells) {
     const cx = cell.x * s;
     const cy = cell.y * s;
@@ -100,16 +110,14 @@ export function drawGhost(ctx, { type, x, y, cells }, s) {
     ctx.stroke();
   }
   const def = BUILDINGS[type];
+  ctx.globalAlpha = 0.6;
+  ctx.drawImage(buildingSprite(type, accent), x * s, y * s, def.w * s, def.h * s);
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 4]);
   ctx.strokeRect(x * s + 1, y * s + 1, def.w * s - 2, def.h * s - 2);
   ctx.setLineDash([]);
-  ctx.fillStyle = LIGHT;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(s * 0.8)}px system-ui, sans-serif`;
-  ctx.fillText(def.letter, (x + def.w / 2) * s, (y + def.h / 2) * s);
 }
 
 export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = false) {
@@ -127,30 +135,37 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     const total = building.buildMs ?? BUILD_SECONDS[building.lvl] * 1000;
     progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
   }
-  // Ein Neubau wächst von unten nach oben, beim Ausbau bleibt das Gebäude stehen.
-  const built = unfinished ? Math.round(h * progress) : h;
-
-  ctx.fillStyle = '#0d2a36';
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = '#12485c';
-  ctx.fillRect(x, y + h - built, w, built);
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 2;
-  ctx.setLineDash(unfinished ? [4, 3] : []);
-  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = LIGHT;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(Math.min(w, h) * 0.5)}px system-ui, sans-serif`;
-  ctx.fillText(def.letter, x + w / 2, y + h / 2);
-
-  if (!unfinished) {
+  const image = buildingSprite(building.type, accent);
+  const left = building.x * s;
+  const top = building.y * s;
+  if (unfinished) {
+    // Ein Neubau wächst von unten nach oben, beim Ausbau bleibt das Gebäude stehen.
+    ctx.fillStyle = '#0d1a2acc';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.setLineDash([]);
+    const rows = Math.round(image.height * progress);
+    if (rows) {
+      const from = image.height - rows;
+      const scale = s / ART_TILE;
+      ctx.drawImage(image, 0, from, image.width, rows, left, top + from * scale, def.w * s, rows * scale);
+    }
+  } else {
+    ctx.drawImage(image, left, top, def.w * s, def.h * s);
+    // Stufe auf dunklem Schild unten rechts.
+    const size = Math.max(8, Math.round(s * 0.3));
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    const text = String(building.lvl);
+    const width = Math.ceil(ctx.measureText(text).width) + 3;
+    ctx.fillStyle = '#0a0e17d9';
+    ctx.fillRect(x + w - width, y + h - size - 1, width, size + 1);
+    ctx.fillStyle = LIGHT;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
-    ctx.font = `${Math.max(8, Math.round(s * 0.32))}px system-ui, sans-serif`;
-    ctx.fillText(String(building.lvl), x + w - 2, y + h - 1);
+    ctx.fillText(text, x + w - 2, y + h + 1);
   }
 
   if (warn) drawWarning(ctx, x + 2, y + 2, s);
