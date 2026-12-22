@@ -77,3 +77,60 @@ test('Test-Modus erscheint nur mit ?dev=1 und gibt Ressourcen', async ({ page })
   await page.getByRole('button', { name: 'Schließen' }).click();
   await expectGoodLayout(page);
 });
+
+/** Tippt auf dem Handy, klickt am PC mitten auf eine Kachel des Rasters. */
+async function tapTile(page, { hasTouch }, x, y) {
+  const canvas = page.getByTestId('base-canvas');
+  const box = await canvas.boundingBox();
+  const position = { x: ((x + 0.5) * box.width) / 12, y: ((y + 0.5) * box.height) / 16 };
+  await (hasTouch ? canvas.tap({ position }) : canvas.click({ position }));
+}
+
+test('Raster passt ganz auf den Bildschirm', async ({ page }) => {
+  await page.goto('/');
+  const box = await page.getByTestId('base-canvas').boundingBox();
+  const stage = await page.locator('.stage').boundingBox();
+  expect(box.width / box.height).toBeCloseTo(12 / 16, 2);
+  expect(box.width / 12).toBeGreaterThanOrEqual(20);
+  expect(box.y).toBeGreaterThanOrEqual(stage.y);
+  expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height);
+  await expectGoodLayout(page);
+});
+
+test('Bauen mit 2 Tipps, Spielstand überlebt Neuladen', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  // (3, 6) liegt in der freien Zone neben dem Kommandokern.
+  await tapTile(page, testInfo.project.use, 3, 6);
+  const sheet = page.getByRole('dialog', { name: 'Boden' });
+  await expect(sheet).toBeVisible();
+  await expectGoodLayout(page);
+  expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await sheet.getByRole('button', { name: /Wohnturm/ }).click();
+  await expect(sheet).toBeHidden();
+  const crew = page.getByTestId('crew');
+  await expect(crew).toHaveText(/Wohnturm: noch 0:/);
+
+  await page.reload();
+  await expect(crew).toHaveText(/Wohnturm: noch 0:/);
+
+  await page.getByRole('button', { name: 'Test-Modus' }).click();
+  await page.getByRole('button', { name: 'Bau sofort fertig' }).click();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await expect(crew).toHaveText('Bautrupp frei: Kachel antippen');
+
+  await tapTile(page, testInfo.project.use, 3, 6);
+  const details = page.getByRole('dialog', { name: 'Wohnturm' });
+  await expect(details).toContainText('Stufe 1');
+  await expect(details.getByRole('button', { name: /Auf Stufe 2/ })).toBeDisabled();
+  await expectGoodLayout(page);
+});
+
+test('Kommandokern ausbauen und abbrechen', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await tapTile(page, testInfo.project.use, 5, 7);
+  const sheet = page.getByRole('dialog', { name: 'Kommandokern' });
+  await sheet.getByRole('button', { name: /Auf Stufe 2/ }).click();
+  await page.getByTestId('crew').click();
+  await sheet.getByRole('button', { name: 'Ausbau abbrechen' }).click();
+  await expect(page.getByTestId('crew')).toBeDisabled();
+});
