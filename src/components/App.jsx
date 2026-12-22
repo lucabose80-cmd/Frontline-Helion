@@ -72,6 +72,7 @@ export function App() {
             showFps={showFps}
             devMode={DEV_MODE}
             figures={figures}
+            onView={showOnMap}
           />
         ) : activeTab === 'ring' ? (
           <RingTab world={world} homes={homes} home={home} base={state.base} onJump={showOnMap} />

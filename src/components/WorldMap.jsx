@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { aiBaseAt } from '../game/ai.js';
 import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { clampCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
 import { drawWorld } from '../render/drawWorld.js';
 import { FACTIONS } from '../render/figures/sprites.js';
-import { FigureLayer } from './FigureLayer.jsx';
+import { AI_FIGURES, FigureLayer } from './FigureLayer.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
+import { aiSite } from './SiteSheet.jsx';
 
 const DRAG = 8; // px, ab hier ist es ein Wischen
 const HIT = 20; // halbe Trefferfläche eines Symbols
@@ -24,7 +26,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const inertiaRef = useRef(null);
   const sceneRef = useRef(null);
   const [view, setView] = useState(null);
-  const layerRef = useRef(null);
+  const layers = useRef(new Map()); // Figuren-Ebenen je Heimatplatz
   const accent = FACTIONS[figures.faction].accent;
   sceneRef.current = { world, homes, home, base, selected, now, view, accent };
 
@@ -44,7 +46,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     const ctx = canvas.getContext('2d');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawWorld(ctx, { ...scene, camera: map.camera, ratio });
-    layerRef.current?.place();
+    for (const layer of layers.current.values()) layer.place();
   }, [mapRef]);
 
   const redraw = useCallback(() => {
@@ -84,9 +86,8 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     redraw();
   }, [view, seed, world, home, base.w, base.h, mapRef, redraw]);
 
-  // Der Sekundentakt zählt nur, solange etwas gebaut wird.
-  const building = base.buildings.some((b) => b.buildEnd !== null);
-  useEffect(() => redraw(), [base.buildings, selected, building && now, accent, redraw]);
+  // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
+  useEffect(() => redraw(), [base.buildings, selected, now, accent, redraw]);
 
   useEffect(
     () => () => {
@@ -128,9 +129,15 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       camera: () => ({ ...mapRef.current.camera }),
       screenOf: (x, y) => at(home.origin.x + x + 0.5, home.origin.y + y + 0.5),
       sites: () => world.sites.map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
+      // Springt zur ersten KI-Basis und gibt ihre Bildschirmmitte zurück.
+      showAi: (tile) => {
+        const { x, y } = aiSite(homes[0], base, world);
+        move(clampCamera({ x, y, tile }, view, world));
+        return at(x, y);
+      },
     };
     return () => delete window.__karte;
-  }, [devMode, view, world, home, mapRef]);
+  }, [devMode, view, world, homes, home, base, mapRef, move]);
 
   const goHome = () => {
     stopInertia();
@@ -152,7 +159,14 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       else setTimeout(() => onTile(tile));
       return;
     }
-    // Sonst das nächste Symbol in Reichweite, sonst eine fremde Basis unter dem Finger.
+    // Dann eine fremde Basis unter dem Finger, sonst das nächste Symbol in Reichweite.
+    const other = homes.findIndex(
+      (h) => !h.own && worldToBase(h.origin, base, world, Math.floor(point.x), Math.floor(point.y)),
+    );
+    if (other >= 0) {
+      setTimeout(() => onSite(aiSite(homes[other], base, world)));
+      return;
+    }
     let best = null;
     let bestDistance = HIT;
     for (const site of world.sites) {
@@ -161,14 +175,6 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       if (distance <= bestDistance) {
         best = { kind: site.kind, x: site.x + 1, y: site.y + 1 };
         bestDistance = distance;
-      }
-    }
-    if (!best) {
-      const other = homes.find(
-        (h) => !h.own && worldToBase(h.origin, base, world, Math.floor(point.x), Math.floor(point.y)),
-      );
-      if (other) {
-        best = { kind: 'ai', x: other.origin.x + base.w / 2, y: wrapY(world, other.origin.y + base.h / 2) };
       }
     }
     if (best) setTimeout(() => onSite(best));
@@ -325,18 +331,32 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         aria-label="Weltkarte. Pfeiltasten verschieben, Plus und Minus zoomen."
         onKeyDown={onKeyDown}
       />
-      {figures.shown && view && (
-        <FigureLayer
-          ref={layerRef}
-          state={state}
-          mapRef={mapRef}
-          view={view}
-          world={world}
-          home={home}
-          devMode={devMode}
-          {...figures}
-        />
-      )}
+      {figures.shown &&
+        view &&
+        homes.map((plot) => (
+          <FigureLayer
+            key={plot.node}
+            ref={(layer) => {
+              if (!layer) return undefined;
+              layers.current.set(plot.node, layer);
+              return () => layers.current.delete(plot.node);
+            }}
+            mapRef={mapRef}
+            view={view}
+            world={world}
+            plot={plot}
+            devMode={devMode}
+            frozen={figures.frozen}
+            {...(plot.own
+              ? { state, faction: figures.faction, limit: figures.limit, demo: figures.demo }
+              : {
+                  state: { seed: plot.index, lastTick: now, base: aiBaseAt(plot.ai, now).base },
+                  faction: plot.faction,
+                  limit: AI_FIGURES,
+                  demo: 0,
+                })}
+          />
+        ))}
       {showFps && <output ref={fpsRef} className="fps" />}
       <div className="map-buttons">
         <button type="button" aria-label="Meine Basis" title="Meine Basis" onClick={goHome}>

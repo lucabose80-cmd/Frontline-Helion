@@ -15,7 +15,8 @@ const CHEER = 10; // Schritte Jubel nach dem Fertigwerden
 export function buildSites(state, now = state.lastTick) {
   const building = activeBuild(state.base);
   if (!building) return [];
-  const total = buildSeconds(building.lvl) * 1000;
+  // KI-Basen bringen ihre eigene Auftragsdauer mit.
+  const total = building.buildMs ?? buildSeconds(building.lvl) * 1000;
   const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
   return [{ building, crew: 0, progress }];
 }

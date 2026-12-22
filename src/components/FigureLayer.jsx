@@ -7,21 +7,24 @@ import { drawFigures, LAYER_PAD } from '../render/figures/draw.js';
 const FRAME = 100; // ms je Bild
 const IDLE = 120000; // ohne Berührung danach halbe Rate
 const MIN_TILE = 14; // darunter sind die Figuren zu klein
+/** Figuren je KI-Basis. So weit auseinander, dass nie mehr als zwei zugleich im Bild sind. */
+export const AI_FIGURES = 6;
 
 /**
+ * Eine Ebene je Basis (plot: Heimatplatz; die eigene hat plot.own).
  * Zweites, durchsichtiges Canvas über der Karte. Es hat Grafik-Auflösung und wird per CSS
  * auf das Baufeld gelegt. Die Figuren liegen in refs, React erfährt je Bild nichts davon.
  * Die Karte ruft über ref.place() bei jeder Kamerabewegung auf.
  */
 export const FigureLayer = forwardRef(function FigureLayer(
-  { state, mapRef, view, world, home, faction, frozen, limit, demo, devMode },
+  { state, mapRef, view, world, plot, faction, frozen, limit, demo, devMode },
   ref,
 ) {
   const canvasRef = useRef(null);
   const msRef = useRef(null);
   const live = useRef({ crowd: null, frame: 0, demoStep: null, visible: false, touched: 0 });
   const props = useRef(null);
-  props.current = { state, view, world, home, faction, frozen, demo };
+  props.current = { state, view, world, plot, faction, frozen, demo };
 
   const paint = useCallback(() => {
     const canvas = canvasRef.current;
@@ -35,11 +38,11 @@ export const FigureLayer = forwardRef(function FigureLayer(
   /** Legt die Ebene passend zur Kamera. */
   const place = useCallback(() => {
     const canvas = canvasRef.current;
-    const { view: size, world: ring, home: own, state: game } = props.current;
+    const { view: size, world: ring, plot: at, state: game } = props.current;
     const camera = mapRef.current.camera;
     if (!canvas || !size || !camera) return;
     const { w, h } = game.base;
-    const centre = worldToScreen(camera, size, ring, own.origin.x + w / 2, own.origin.y + h / 2);
+    const centre = worldToScreen(camera, size, ring, at.origin.x + w / 2, at.origin.y + h / 2);
     const scale = camera.tile / STEPS_PER_TILE;
     const left = centre.x - (w / 2) * camera.tile - LAYER_PAD.x * scale;
     const top = centre.y - (h / 2) * camera.tile - LAYER_PAD.top * scale;
@@ -71,7 +74,7 @@ export const FigureLayer = forwardRef(function FigureLayer(
   }, [state.base.buildings, paint]);
 
   useEffect(() => paint(), [faction, paint]);
-  useEffect(() => place(), [view, home, place]);
+  useEffect(() => place(), [view, plot, place]);
 
   useEffect(() => {
     if (!demo) return;
@@ -119,13 +122,13 @@ export const FigureLayer = forwardRef(function FigureLayer(
 
   // Für den Rauchtest.
   useEffect(() => {
-    if (!devMode) return undefined;
+    if (!devMode || !plot.own) return undefined;
     window.__figuren = {
       frames: () => live.current.frame,
       count: () => live.current.crowd?.figures.length ?? 0,
     };
     return () => delete window.__figuren;
-  }, [devMode]);
+  }, [devMode, plot.own]);
 
   const { w, h } = state.base;
   return (
@@ -133,12 +136,12 @@ export const FigureLayer = forwardRef(function FigureLayer(
       <canvas
         ref={canvasRef}
         className="figure-layer"
-        data-testid="figures"
+        data-testid={plot.own ? 'figures' : 'figures-ai'}
         aria-hidden="true"
         width={w * STEPS_PER_TILE + 2 * LAYER_PAD.x}
         height={h * STEPS_PER_TILE + LAYER_PAD.top + LAYER_PAD.bottom}
       />
-      {devMode && <output ref={msRef} className="fps fps--figures" />}
+      {devMode && plot.own && <output ref={msRef} className="fps fps--figures" />}
     </>
   );
 });

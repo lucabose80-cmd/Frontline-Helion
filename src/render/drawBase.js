@@ -77,7 +77,8 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT) {
   const unfinished = building.lvl === 0;
   let progress = 1;
   if (building.buildEnd !== null) {
-    const total = BUILD_SECONDS[building.lvl] * 1000;
+    // KI-Basen bringen ihre eigene Auftragsdauer mit.
+    const total = building.buildMs ?? BUILD_SECONDS[building.lvl] * 1000;
     progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
   }
   // Ein Neubau wächst von unten nach oben, beim Ausbau bleibt das Gebäude stehen.

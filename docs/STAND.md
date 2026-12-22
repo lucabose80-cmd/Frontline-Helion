@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.3.0 · K1 (Der Ring): gebaut, wartet auf die Abnahme durch den Inhaber**
+**Version 0.3.2 · L1 (Figuren): gebaut, wartet auf die Abnahme durch den Inhaber**
 
 ## Fertig
 
@@ -19,12 +19,24 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Ringwelt 64 × 600 aus 5 Segmenten mit Gelände, Straßennetz, Zielen und 20 Heimatplätzen | `src/game/ring.js` |
 | Kürzeste Wege auf den Straßen, Entfernung und Reisezeit (45 s je Kachel) | `src/game/routes.js` |
 | Karte mit Wischen (Nachlauf), Zoom (2 Finger, Mausrad, Tasten), Knöpfe "Meine Basis", +, − | `src/render/camera.js`, `drawWorld.js`, `drawBase.js`, `src/components/WorldMap.jsx` |
-| Basis liegt in der Welt, 19 KI-Basen als Platzhalter | `MapTab.jsx`, `useWorld.js` |
+| Basis liegt in der Welt, 5 KI-Basen, die übrigen Heimatplätze sind frei | `MapTab.jsx`, `useWorld.js` |
+| KI-Basen mit Gelände, Gebäuden und sichtbarem Bauauftrag (simuliert, 15 min je Auftrag), antippbar | `src/game/ai.js`, `SiteSheet.jsx` |
 | Ziele antippen: Name, Entfernung, Reisezeit (nur ansehen) | `SiteSheet.jsx` |
 | Ring-Tab: ganzer Ring mit Kern, antippen springt zur Stelle | `src/render/drawRing.js`, `RingTab.jsx` |
 | Bauen mit 2 Tipps über ein Sheet, Bautrupp-Zeile unter dem Raster | `MapTab.jsx`, `TileSheet.jsx` |
 | Lokaler Spielstand mit Version, unlesbare Stände werden gesichert | `src/game/save.js`, `state.js`, `src/components/useGame.js` |
 | Test-Modus: Bau sofort fertig, 1 Stunde vorspulen, neue Kolonie, zu zufälliger Stelle, Bildrate anzeigen | `DevPanel.jsx` |
+| Figuren laufen durch die eigene Basis (höchstens 24) und durch KI-Basen (je 6), 10 Bilder/s auf eigener Ebene | `src/render/figures/`, `src/components/FigureLayer.jsx` |
+| Bautrupp aus 3 Figuren an der Baustelle, Gerüst, Neubau wächst von unten, Funken, Jubel und Lichtblitz beim Fertigwerden | `figures/crowd.js`, `draw.js`, `drawBase.js` |
+| Schalter "Figuren" unter Mehr (eigener Speicher-Schlüssel, nicht im Spielstand) | `useFigureSettings.js`, `TabContent.jsx` |
+| Test-Modus: vier Fraktions-Looks, einfrieren, 24/100 Figuren, Kampf vorführen, Millisekunden je Bild | `DevPanel.jsx`, `figures/battle.js` |
+
+## Figurenregeln
+
+- Figuren zeigen nur: Sie lesen den Spielstand und ändern ihn nie. Nichts wird gespeichert, `src/game/` importiert nichts aus `figures/`.
+- Sie laufen auf den Kanten zwischen den Kacheln. Gebäude sind links und rechts 2 Grafik-Pixel schmaler.
+- Sie sind nicht antippbar. Nicht gezeichnet wird unter 14 px Kachelgröße, außer Sicht, bei offenem Sheet und im Hintergrund. Nach 2 Minuten ohne Berührung halbe Rate, bei "Bewegung reduzieren" stehen sie still.
+- Bis zur Fraktionswahl (Etappe 4) ist man Aurora.
 
 ## Bauregeln
 
@@ -40,6 +52,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Im Höchst-Baufeld (20 × 28) liegen keine Ziele und nur die eigene Zufahrt.
 - Ein Tipp aufs Baufeld unter 24 px Kachelgröße zoomt nur heran.
 - Die Kameraposition wird nicht gespeichert.
+- KI-Basen folgen allein aus Seed, Heimatplatz und Uhrzeit, nichts davon wird gespeichert. Ihre Stufen fangen nach einigen Stunden wieder bei 1 an.
 
 ## Regeln, die Tests erzwingen
 
@@ -59,7 +72,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.3.0 auf dem Handy: Fühlen sich Wischen und Zoomen gut an? Ist die Welt groß genug? Findet man zurück? Trifft man beim Bauen die richtige Kachel?
+1. Der Inhaber spielt 0.3.2 auf dem Handy: Wirkt die Basis lebendig? Sind die Figuren groß genug? Zu viel oder zu wenig los? Bleibt das Handy kühl und die Karte flüssig (10 Minuten mit und ohne Figuren)? Dazu die Nachbesserungen aus 0.3.1 (Anzahl KI-Basen, Einblicke). Rückmeldung zu 0.3.0: Gebäude haben noch keine Wirkung (kommt mit der Wirtschaft).
 2. K2 (0.4.0): Außenposten und Sperren, erst nach der Abnahme.
 3. Danach Etappe 2: Wirtschaft und Offline-Fortschritt, mit dem ersten Bot-Playtest.
 
@@ -71,6 +84,8 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.3.2 (2026-12-22): L1, Figuren in der Basis, Baugerüst, Kampf-Vorführung im Test-Modus.
+- 0.3.1 (2026-12-22): Weniger KI-Basen, mit Gebäuden und Bauauftrag zum Ansehen.
 - 0.3.0 (2026-12-22): K1, die Ringwelt. Bauen direkt auf der Karte, Ring-Tab.
 - 0.2.0 (2026-12-22): Etappe 1, Raster und Bauen.
 - 0.1.1 (2026-12-22): Branches und Vercel eingerichtet.

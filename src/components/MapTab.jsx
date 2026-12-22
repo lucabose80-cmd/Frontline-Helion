@@ -6,7 +6,7 @@ import { SiteSheet } from './SiteSheet.jsx';
 import { TileSheet } from './TileSheet.jsx';
 import { WorldMap } from './WorldMap.jsx';
 
-export function MapTab({ state, setState, now, mapRef, world, homes, home, showFps, devMode, figures }) {
+export function MapTab({ state, setState, now, mapRef, world, homes, home, showFps, devMode, figures, onView }) {
   const [tile, setTile] = useState(null);
   const [tileOpen, setTileOpen] = useState(false);
   const [site, setSite] = useState(null);
@@ -62,7 +62,14 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         tile={tileOpen ? tile : null}
         onClose={() => setTileOpen(false)}
       />
-      <SiteSheet world={world} home={home} site={siteOpen ? site : null} onClose={() => setSiteOpen(false)} />
+      <SiteSheet
+        world={world}
+        home={home}
+        site={siteOpen ? site : null}
+        now={now}
+        onView={onView}
+        onClose={() => setSiteOpen(false)}
+      />
     </section>
   );
 }

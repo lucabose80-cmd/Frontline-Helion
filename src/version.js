@@ -1,8 +1,26 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.3.2';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.3.2',
+    date: '2026-12-22',
+    changes: [
+      'Kleine Figuren laufen durch deine Basis und durch die KI-Basen',
+      'Dein Bautrupp steht an der Baustelle: Gerüst, Funken und Jubel, wenn es fertig ist',
+      'Unter "Mehr" lassen sich die Figuren ausschalten',
+    ],
+  },
+  {
+    version: '0.3.1',
+    date: '2026-12-22',
+    changes: [
+      'Nur noch fünf KI-Basen auf dem Ring, der Rest ist frei',
+      'KI-Basen haben Gelände und Gebäude und bauen sichtbar',
+      'KI-Basis antippen: was dort steht und gerade gebaut wird',
+    ],
+  },
   {
     version: '0.3.0',
     date: '2026-12-22',
