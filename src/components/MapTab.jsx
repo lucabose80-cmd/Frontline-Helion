@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FACTIONS } from '../render/figures/sprites.js';
 import { mainAction } from '../game/mainAction.js';
 import { secondsLeft } from '../game/build.js';
 import { BUILDINGS } from '../game/buildings.js';
@@ -154,6 +155,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         state={state}
         setState={setState}
         now={now}
+        accent={FACTIONS[figures.faction].accent}
         tile={tileOpen ? tile : null}
         onClose={() => setTileOpen(false)}
         onPlace={(type, at) => layout.place(type, at)}
