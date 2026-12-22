@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.1.0 · Etappe 0 (Gerüst): Code fertig, Vercel und Branches offen**
+**Version 0.1.1 · Etappe 0 (Gerüst): fertig, nur das Repo ist noch öffentlich**
 
 ## Fertig
 
@@ -23,10 +23,13 @@ Der Spielstand lebt noch nur im Arbeitsspeicher. Speichern kommt in Etappe 1.
 - `src/game/` enthält keinen Zufall, keine Uhrzeit, kein `Math.pow`/`**`, kein React und kein Firebase.
 - Jeder Tab passt ohne Scrollen, Tippflächen sind mindestens 40 px groß, keine Fehler in der Konsole.
 
-## Offen in Etappe 0
+## Hosting
 
-- `main` und `develop` anlegen.
-- Vercel-Projekt anlegen, danach prüfen: `main` ist online, ein Push auf `develop` erzeugt keinen Deploy.
+- Vercel-Projekt `frontline-helion` (Team `luca-boese-s-projects`), baut nur `main`.
+- `main` und `develop` liegen auf GitHub. Standard-Branch auf GitHub ist noch der erste Arbeitsbranch; umstellen auf `main` kann nur der Inhaber (Settings, General).
+
+## Offen
+
 - Der Plan sieht ein privates Repo vor.
 
 ## Als Nächstes
@@ -39,4 +42,5 @@ Noch leer.
 
 ## Änderungsverlauf
 
+- 0.1.1 (2026-12-22): Branches und Vercel eingerichtet.
 - 0.1.0 (2026-12-22): Grundgerüst.
