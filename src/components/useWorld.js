@@ -3,6 +3,9 @@ import { AI_COLORS } from '../render/drawWorld.js';
 import { aiLayout, aiSlots } from '../game/ai.js';
 import { createWorld, homeIndex, plotOrigin, SOLO_SEGMENTS } from '../game/ring.js';
 
+// Passend zu AI_COLORS: rot, violett, grün, gelb.
+const AI_FACTIONS = ['kael', 'vanta', 'aurora', 'ferron'];
+
 /** Die Welt wird nicht gespeichert, sondern einmal je Seed erzeugt. */
 export function useWorld(seed, base) {
   const world = useMemo(() => createWorld(seed, SOLO_SEGMENTS), [seed]);
@@ -15,6 +18,8 @@ export function useWorld(seed, base) {
         ...place(i),
         own: false,
         color: AI_COLORS[n % AI_COLORS.length],
+        faction: AI_FACTIONS[n % AI_FACTIONS.length],
+        index: i,
         ai: aiLayout(seed, i),
       })),
       // Die eigene zuletzt, damit ihr Name oben liegt.

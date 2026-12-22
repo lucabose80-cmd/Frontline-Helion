@@ -179,6 +179,13 @@ small {
   outline-offset: -2px;
 }
 
+.figure-layer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 .map-buttons {
   position: absolute;
   inset: auto var(--gap) var(--gap) auto;
@@ -203,6 +210,14 @@ small {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+
+.fps--figures {
+  inset-block-start: 2.5rem;
+}
+
+.fps--figures:empty {
+  display: none;
 }
 
 .map__row {
@@ -357,6 +372,14 @@ button:disabled {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--gap);
+}
+
+button[aria-pressed='true']:not(.tab) {
+  border-color: var(--accent);
+}
+
+.dev-head {
+  margin-block: 0.75rem 0.5rem;
 }
 
 /* PC: dieselbe Oberfläche in zwei Spalten */

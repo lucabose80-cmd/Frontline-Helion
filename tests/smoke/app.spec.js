@@ -249,3 +249,57 @@ test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({
   await expect(sheet).toBeHidden();
   await expect.poll(async () => (await camera(page))?.tile).toBeGreaterThan(20);
 });
+
+const figureFrames = (page) => page.evaluate(() => window.__figuren.frames());
+
+/** Läuft die Schleife gerade? Zählt Bilder über eine halbe Sekunde. */
+async function framesPassing(page) {
+  const before = await figureFrames(page);
+  await page.waitForTimeout(500);
+  return (await figureFrames(page)) - before;
+}
+
+test('Figuren laufen, stehen bei offenem Sheet und lassen Tipps durch', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte && window.__figuren);
+  expect(await framesPassing(page)).toBeGreaterThan(2);
+  // Der Tipp geht durch die Figuren-Ebene auf den Kommandokern.
+  await expect(page.getByTestId('figures')).toHaveCSS('pointer-events', 'none');
+  await tapTile(page, testInfo.project.use, 5, 7);
+  await expect(page.getByRole('dialog', { name: 'Kommandokern' })).toBeVisible();
+  expect(await framesPassing(page)).toBe(0);
+});
+
+test('Figuren lassen sich unter Mehr ausschalten und bleiben aus', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await expect(page.getByTestId('figures')).toBeVisible();
+  await page.getByRole('navigation').getByRole('button', { name: 'Mehr' }).click();
+  await page.getByRole('button', { name: 'Figuren: an' }).click();
+  await expectGoodLayout(page);
+  await page.reload();
+  await page.waitForFunction(() => window.__karte);
+  await expect(page.getByTestId('figures')).toHaveCount(0);
+});
+
+test('Test-Modus: Fraktion, 100 Figuren, einfrieren und Kampf vorführen', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__figuren);
+  const open = async (name) => {
+    await page.getByRole('button', { name: 'Test-Modus' }).click();
+    await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+  };
+  const close = () => page.getByRole('button', { name: 'Schließen' }).click();
+  await open('Kael');
+  await expectGoodLayout(page);
+  await page.getByRole('dialog').getByRole('button', { name: '100 Figuren' }).click();
+  await close();
+  expect(await page.evaluate(() => window.__figuren.count())).toBe(100);
+  await open('Figuren einfrieren');
+  await close();
+  expect(await framesPassing(page)).toBe(0);
+  await open('Figuren weiterlaufen');
+  await close();
+  await open('Kampf vorführen');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await framesPassing(page)).toBeGreaterThan(2);
+});

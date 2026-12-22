@@ -1,0 +1,203 @@
+import { activeBuild, buildSeconds, coreLevel } from '../../game/build.js';
+import { BUILDINGS } from '../../game/buildings.js';
+import { createRng } from '../../game/rng.js';
+import { buildGraph, findPath, nodeXY, workSpots } from './walk.js';
+
+// Figuren zeigen nur: Sie lesen den Spielstand und ändern ihn nie. Nichts wird gespeichert.
+// Ein Schritt = 1/10 s. Eine Figur geht je Schritt 1 Grafik-Pixel (16 je Kachel).
+
+export const STEPS_PER_TILE = 16;
+export const MAX_FIGURES = 24;
+export const CREW_SIZE = 3;
+const CHEER = 10; // Schritte Jubel nach dem Fertigwerden
+
+/** Laufende Bauaufträge. Ab Z1 liefert crewJobs(state) mehrere, nur diese Funktion ändert sich dann. */
+export function buildSites(state, now = state.lastTick) {
+  const building = activeBuild(state.base);
+  if (!building) return [];
+  // KI-Basen bringen ihre eigene Auftragsdauer mit.
+  const total = building.buildMs ?? buildSeconds(building.lvl) * 1000;
+  const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
+  return [{ building, crew: 0, progress }];
+}
+
+/** Ändert sich genau dann, wenn Wege und Rollen neu bestimmt werden müssen. */
+export function sceneKey(state) {
+  return state.base.buildings.map((b) => `${b.id}:${b.x},${b.y},${b.lvl},${b.buildEnd !== null ? 1 : 0}`).join(';');
+}
+
+const pick = (crowd, list) => list[crowd.rng.int(list.length)];
+
+/** Ein zufälliges Ziel: eine Ecke an einem zufälligen Gebäude. */
+function wanderTarget(crowd) {
+  const spots = workSpots(pick(crowd, crowd.base.buildings), crowd.graph);
+  return pick(crowd, spots.length ? spots : crowd.graph.reachable);
+}
+
+function walkTo(crowd, figure, target) {
+  figure.target = target;
+  figure.path = findPath(crowd.graph, figure.node, target);
+}
+
+function newFigure(crowd, role, slot) {
+  const node = pick(crowd, crowd.graph.reachable);
+  return {
+    id: crowd.nextId++,
+    role,
+    slot,
+    node,
+    target: node,
+    path: [],
+    off: 0, // Schritte auf der Kante von node zu path[0]
+    wait: 0,
+    cheer: 0,
+    left: false,
+    working: false,
+    site: null,
+  };
+}
+
+/** Wie viele Bewohner neben dem Bautrupp unterwegs sind. */
+function residentCount(base, limit) {
+  const wanted = limit > MAX_FIGURES ? limit : 4 + 2 * coreLevel(base);
+  return Math.max(0, Math.min(wanted, limit) - CREW_SIZE);
+}
+
+function crewSpot(crowd, figure, site) {
+  const spots = workSpots(site.building, crowd.graph);
+  return spots.length ? spots[figure.slot % spots.length] : figure.node;
+}
+
+/** Netz, Zahl und Aufträge an den Spielstand anpassen. Vorhandene Figuren bleiben. */
+export function syncCrowd(crowd, state) {
+  const key = sceneKey(state);
+  if (key === crowd.key) return crowd;
+  crowd.key = key;
+  crowd.base = state.base;
+  crowd.graph = buildGraph(state.base);
+  const sites = buildSites(state);
+
+  // Fertig geworden (nicht abgebrochen): Jubel und Lichtblitz.
+  for (const old of crowd.sites) {
+    const now = state.base.buildings.find((b) => b.id === old.building.id);
+    if (now && now.buildEnd === null && now.lvl > old.building.lvl) {
+      crowd.flash = { building: now, age: 0 };
+      for (const f of crowd.figures) if (f.site === now.id) f.cheer = CHEER;
+    }
+  }
+  crowd.sites = sites;
+
+  const residents = crowd.figures.filter((f) => f.role === 'resident');
+  const wanted = residentCount(state.base, crowd.limit);
+  while (residents.length < wanted) {
+    const figure = newFigure(crowd, 'resident', 0);
+    crowd.figures.push(figure);
+    residents.push(figure);
+  }
+  const gone = new Set(residents.slice(wanted));
+  crowd.figures = crowd.figures.filter((f) => !gone.has(f));
+
+  for (const figure of crowd.figures) {
+    // Eingeschlossen: auf den nächsten erreichbaren Knoten springen.
+    if (!crowd.graph.open[figure.node]) {
+      const from = nodeXY(crowd.graph, figure.node);
+      const distance = (n) => {
+        const p = nodeXY(crowd.graph, n);
+        return Math.abs(p.x - from.x) + Math.abs(p.y - from.y);
+      };
+      figure.node = crowd.graph.reachable.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+      figure.off = 0;
+      figure.path = [];
+    }
+    // Die Kante unter den Füßen ist jetzt zugebaut: zurück auf den Knoten.
+    if (figure.path.length && !crowd.graph.next[figure.node].includes(figure.path[0])) {
+      figure.off = 0;
+      figure.path = [];
+    }
+
+    const site = figure.role === 'crew' ? sites.find((s) => s.crew === 0) : null;
+    const busy = site?.building.id ?? null;
+    if (busy !== figure.site) {
+      figure.site = busy;
+      figure.working = false;
+      figure.wait = 0;
+    }
+    const target = site
+      ? crewSpot(crowd, figure, site)
+      : crowd.graph.open[figure.target]
+        ? figure.target
+        : wanderTarget(crowd);
+    // Mitten auf einer Kante erst den nächsten Knoten erreichen.
+    if (figure.off > 0) {
+      figure.target = target;
+      figure.path = [figure.path[0], ...findPath(crowd.graph, figure.path[0], target)];
+    } else walkTo(crowd, figure, target);
+  }
+  return crowd;
+}
+
+/** Figuren schon verteilt, der Bautrupp steht direkt an seiner Baustelle. */
+export function createCrowd(state, seed, limit = MAX_FIGURES) {
+  const crowd = { rng: createRng(seed), limit, nextId: 0, figures: [], sites: [], flash: null, key: null };
+  crowd.graph = buildGraph(state.base);
+  for (let slot = 0; slot < CREW_SIZE; slot++) crowd.figures.push(newFigure(crowd, 'crew', slot));
+  syncCrowd(crowd, state);
+  for (const figure of crowd.figures) {
+    if (figure.site !== null) {
+      figure.node = figure.target;
+      figure.path = [];
+    } else walkTo(crowd, figure, wanderTarget(crowd));
+  }
+  return crowd;
+}
+
+/** Ein Bild weiter. */
+export function stepCrowd(crowd) {
+  if (crowd.flash && ++crowd.flash.age > 8) crowd.flash = null;
+  for (const figure of crowd.figures) {
+    if (figure.cheer > 0) {
+      figure.cheer--;
+      continue;
+    }
+    if (figure.path.length) {
+      figure.working = false;
+      const from = nodeXY(crowd.graph, figure.node);
+      const to = nodeXY(crowd.graph, figure.path[0]);
+      if (to.x !== from.x) figure.left = to.x < from.x;
+      if (++figure.off >= STEPS_PER_TILE) {
+        figure.node = figure.path.shift();
+        figure.off = 0;
+      }
+      continue;
+    }
+    const site = figure.site === null ? null : crowd.sites.find((s) => s.building.id === figure.site);
+    if (site) {
+      if (!figure.working) {
+        figure.working = true;
+        figure.wait = 30 + crowd.rng.int(60);
+        // Zum Gebäude schauen.
+        const centre = site.building.x + BUILDINGS[site.building.type].w / 2;
+        figure.left = nodeXY(crowd.graph, figure.node).x > centre;
+      } else if (--figure.wait <= 0) {
+        // Ab und zu die Stelle wechseln.
+        const spots = workSpots(site.building, crowd.graph);
+        walkTo(crowd, figure, pick(crowd, spots));
+        figure.working = false;
+      }
+    } else if (figure.wait > 0) figure.wait--;
+    else {
+      walkTo(crowd, figure, wanderTarget(crowd));
+      figure.wait = 10 + crowd.rng.int(40);
+    }
+  }
+}
+
+/** Position in ganzen Grafik-Pixeln, bezogen auf die linke obere Ecke des Baufelds. */
+export function figurePosition(crowd, figure) {
+  const from = nodeXY(crowd.graph, figure.node);
+  const to = figure.path.length ? nodeXY(crowd.graph, figure.path[0]) : from;
+  return {
+    x: from.x * STEPS_PER_TILE + (to.x - from.x) * figure.off,
+    y: from.y * STEPS_PER_TILE + (to.y - from.y) * figure.off,
+  };
+}
