@@ -15,3 +15,19 @@ export function formatAmount(value) {
   }
   return String(n);
 }
+
+/** Dauer für Knöpfe: 30 s, 1,5 min, 25 min, 1 h, 8 h. */
+export function formatDuration(seconds) {
+  if (seconds < 60) return `${seconds} s`;
+  const [value, unit] = seconds < 3600 ? [seconds / 60, 'min'] : [seconds / 3600, 'h'];
+  return `${String(Math.round(value * 10) / 10).replace('.', ',')} ${unit}`;
+}
+
+/** Restzeit als 0:25, 12:00 oder 7:59:59. Rundet auf, damit nie 0:00 bei laufendem Bau steht. */
+export function formatCountdown(seconds) {
+  const total = Math.max(0, Math.ceil(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const two = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(total % 60)}` : `${m}:${two(total % 60)}`;
+}
