@@ -303,3 +303,11 @@ test('Test-Modus: Fraktion, 100 Figuren, einfrieren und Kampf vorführen', async
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await framesPassing(page)).toBeGreaterThan(2);
 });
+
+test('Der eigene Bautrupp ist nach wenigen Sekunden an der Baustelle', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte && window.__figuren);
+  await tapTile(page, testInfo.project.use, 3, 6);
+  await page.getByRole('dialog').getByRole('button', { name: /Wohnturm/ }).click();
+  await expect.poll(() => page.evaluate(() => window.__figuren.working()), { timeout: 8000 }).toBeGreaterThan(0);
+});

@@ -138,6 +138,23 @@ describe('Figuren', () => {
     expect(crowd.flash).not.toBeNull();
   });
 
+  it('Trupp rennt: auch quer durch die Basis arbeiten nach 8 s alle drei', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const idle = createState(seed, NOW);
+      // Die Ecke, die am weitesten weg ist und noch bebaut werden kann.
+      const far = idle.base.tiles
+        .map((_, i) => ({ x: i % idle.base.w, y: Math.floor(i / idle.base.w) }))
+        .filter(({ x, y }) => findAnchor(idle.base, 'habitat', x, y))
+        .at(-1);
+      const crowd = createCrowd(idle, seed);
+      run(crowd, 100);
+      syncCrowd(crowd, startBuild(idle, 'habitat', far.x, far.y, NOW));
+      const arrived = new Set();
+      run(crowd, 80, () => crowd.figures.forEach((f) => f.working && arrived.add(f.id)));
+      expect(arrived.size, `Seed ${seed}`).toBe(3);
+    }
+  });
+
   it('jubelt nicht nach einem Abbruch', () => {
     const state = startBuild(createState(5, NOW), 'habitat', 3, 6, NOW);
     const crowd = createCrowd(state, 5);
