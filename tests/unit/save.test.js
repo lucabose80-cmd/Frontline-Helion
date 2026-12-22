@@ -20,9 +20,9 @@ it.each([
   expect(parseSave(text)).toBeNull();
 });
 
-it('hebt einen Stand aus 0.2.0 auf Version 2 und behält den laufenden Bau', () => {
+it('hebt einen Stand aus 0.2.0 auf die aktuelle Version und behält den laufenden Bau', () => {
   const loaded = parseSave(JSON.stringify(old));
-  expect(loaded.v).toBe(2);
+  expect(loaded.v).toBe(SAVE_VERSION);
   expect(loaded.res).toMatchObject({ alloy: 260, crystal: 80, food: 100, credits: 20 });
   expect(loaded.pending).toEqual({ crystal: 0, alloy: 0, credits: 0 });
   expect(loaded.simTime).toBe(old.lastTick);

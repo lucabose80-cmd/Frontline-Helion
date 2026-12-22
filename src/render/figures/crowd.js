@@ -199,7 +199,8 @@ export function stepCrowd(crowd) {
       } else if (--figure.wait <= 0) {
         // Ab und zu die Stelle wechseln.
         const spots = workSpots(site.building, crowd.graph);
-        walkTo(crowd, figure, pick(crowd, spots));
+        // Eine Pumpe mitten im Wasser hat keine erreichbare Ecke.
+        if (spots.length) walkTo(crowd, figure, pick(crowd, spots));
         figure.working = false;
       }
     } else if (figure.wait > 0) figure.wait--;

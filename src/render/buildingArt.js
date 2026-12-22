@@ -15,6 +15,9 @@ const DARK = '#55637d';
 const DEEP = '#2f3b54';
 const WINDOW = '#ffe9a0';
 
+/** Kern der Überladungsspule in Grafik-Pixeln. drawBase füllt ihn von unten mit der Ladung. */
+export const COIL_CORE = { x: 6, y: 6, w: 4, h: 19 };
+
 /** Sammelt Rechtecke [Farbe, x, y, Breite, Höhe]. */
 function brush(ops) {
   const p = (color, x, y, w = 1, h = 1) => ops.push([color, x, y, w, h]);
@@ -153,6 +156,65 @@ const ART = {
       p(accent, x + 1, y + 1, w - 2, h - 2);
       p(WHITE, x + 1, y + 1, w - 2, 1);
     }
+  },
+
+  // Kühlrippen auf einem Sockel, dickes oranges Rohr ins Wasser.
+  pump({ p }) {
+    p(LINE, 2, 2, 12, 8);
+    for (let x = 3; x < 13; x += 3) {
+      p('#d8f6ff', x, 3, 2, 6);
+      p(WHITE, x, 3, 1, 6);
+    }
+    p(LINE, 3, 9, 10, 3);
+    p(STEEL, 4, 10, 8, 1);
+    p(LINE, 5, 11, 6, 4);
+    p('#ff9a2e', 6, 11, 4, 3);
+    p('#ffd08a', 6, 11, 1, 3);
+    p('#8fd0ff', 2, 14, 3, 1);
+    p('#8fd0ff', 11, 14, 3, 1);
+    p('#8fd0ff', 4, 15, 8, 1);
+  },
+
+  // Lange Halle mit offenem Druckfeld, Greifarm und halb gedrucktem Bauteil.
+  fabricator({ p, box }, accent) {
+    box(2, 2, 28, 45, 8, '#2f6f73', '#7fc9c4', '#1f4447');
+    // Druckfeld
+    p(LINE, 5, 9, 22, 28);
+    p('#0d2230', 6, 10, 20, 26);
+    for (let y = 13; y < 36; y += 4) p('#1d4a5e', 6, y, 20, 1);
+    for (let x = 10; x < 26; x += 5) p('#1d4a5e', x, 10, 1, 26);
+    // Bauteil
+    p(accent, 11, 24, 10, 8);
+    p(WHITE, 11, 24, 10, 1);
+    p('#1d4a5e', 14, 27, 4, 3);
+    // Greifarm auf Schiene
+    p(LINE, 3, 14, 26, 5);
+    p(LIGHT, 4, 15, 24, 2);
+    p(LINE, 13, 13, 7, 8);
+    p('#ffb454', 14, 14, 5, 6);
+    p(LINE, 15, 20, 3, 4);
+    p(WHITE, 16, 21, 1, 3);
+    for (const x of [6, 12, 18, 24]) p(WINDOW, x, 41, 3, 3);
+  },
+
+  // Hoher Turm aus Kupferringen um einen Kern.
+  coil({ p }, accent) {
+    p(LINE, 2, 26, 12, 6);
+    p(DARK, 3, 27, 10, 4);
+    p(LIGHT, 3, 27, 10, 1);
+    p(LINE, 4, 4, 8, 23);
+    p('#1a1230', COIL_CORE.x, COIL_CORE.y, COIL_CORE.w, COIL_CORE.h);
+    for (const y of [7, 13, 19]) {
+      p(LINE, 2, y - 1, 4, 5);
+      p(LINE, 10, y - 1, 4, 5);
+      for (const x of [3, 10]) {
+        p('#d9803a', x, y, 3, 3);
+        p('#ffc27a', x, y, 3, 1);
+      }
+    }
+    p(LINE, 5, 0, 6, 5);
+    p(accent, 6, 1, 4, 3);
+    p(WHITE, 6, 1, 2, 1);
   },
 
   // Lange Halle mit Rippendach, Rolltor und Kisten.

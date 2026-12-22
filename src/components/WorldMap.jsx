@@ -18,7 +18,7 @@ const FRICTION = 0.004; // Nachlauf: Anteil je ms
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode, state, figures, stalled, ghost, focus, onGhost }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -28,7 +28,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const [view, setView] = useState(null);
   const layers = useRef(new Map()); // Figuren-Ebenen je Heimatplatz
   const accent = FACTIONS[figures.faction].accent;
-  sceneRef.current = { world, homes, home, base, selected, stalled, ghost, now, view, accent, onGhost };
+  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost };
 
   const draw = useCallback(() => {
     frameRef.current = 0;

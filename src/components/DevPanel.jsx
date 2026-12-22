@@ -1,6 +1,8 @@
-import { LIMITED } from '../game/balance.js';
+import { CHARGE_CAP, LIMITED } from '../game/balance.js';
+import { dequeue } from '../game/build.js';
 import { MAX_LEVEL } from '../game/buildings.js';
-import { capacity } from '../game/economy.js';
+import { startQueued } from '../game/crews.js';
+import { activeCoil, capacity } from '../game/economy.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending } from '../game/state.js';
 import { finishBuild, shiftTime } from '../game/time.js';
@@ -20,10 +22,26 @@ function fillStore(state) {
 
 /** Kern eine Stufe höher, ohne Kosten und Bauzeit. */
 function raiseCore(state) {
-  const buildings = state.base.buildings.map((b) =>
+  // Ein eingereihter Kern käme sonst mit falschem Preis zurück.
+  const core = state.base.buildings.find((b) => b.type === 'core');
+  const free = dequeue(state, core.id);
+  const buildings = free.base.buildings.map((b) =>
     b.type === 'core' ? { ...b, lvl: Math.min(MAX_LEVEL, b.lvl + 1), buildEnd: null, crew: null } : b,
   );
-  return { ...state, base: { ...state.base, buildings } };
+  const next = { ...free, base: { ...free.base, buildings } };
+  // Neue oder frei gewordene Trupps greifen sofort in die Warteschlange.
+  startQueued(next, next.lastTick);
+  return next;
+}
+
+function fillCoil(state) {
+  const coil = activeCoil(state.base);
+  return coil ? { ...state, charge: CHARGE_CAP[coil.lvl] } : state;
+}
+
+/** Alle Einträge herausnehmen, mit Rückgabe. */
+function clearQueue(state) {
+  return state.queue.reduce(dequeue, state);
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
@@ -57,6 +75,15 @@ export function DevPanel({ setState, showFps, onFps, onRandomSpot, figureSetting
         </button>
         <button type="button" onClick={() => setState(raiseCore)}>
           Kern +1 Stufe
+        </button>
+        <button type="button" onClick={() => setState(fillCoil)}>
+          Spule voll laden
+        </button>
+        <button type="button" onClick={() => setState((s) => ({ ...s, boostUntil: 0 }))}>
+          Zündung beenden
+        </button>
+        <button type="button" onClick={() => setState(clearQueue)}>
+          Reihe leeren
         </button>
         <button type="button" onClick={() => setState(newColony())}>
           Neue Kolonie

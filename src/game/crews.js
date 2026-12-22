@@ -1,4 +1,5 @@
 import { CREW_CORE } from './balance.js';
+import { buildSeconds } from './buildings.js';
 
 // Bautrupps: Jeder laufende Auftrag speichert seine Trupp-Nummer (crew 0 bis 2).
 
@@ -24,4 +25,23 @@ export function freeCrew(state) {
   const used = new Set(crewJobs(state).map((job) => job.crew));
   for (let crew = 0; crew < crewSlots(state); crew++) if (!used.has(crew)) return crew;
   return null;
+}
+
+/**
+ * Füllt freie Trupps aus der Warteschlange, die Aufträge beginnen bei time.
+ * Verändert draft.base und draft.queue, aber keine der alten Listen. Bezahlt ist schon.
+ */
+export function startQueued(draft, time) {
+  while (draft.queue.length) {
+    const crew = freeCrew(draft);
+    if (crew === null) return;
+    const [first, ...rest] = draft.queue;
+    draft.queue = rest;
+    draft.base = {
+      ...draft.base,
+      buildings: draft.base.buildings.map((b) =>
+        b.id === first ? { ...b, buildEnd: time + buildSeconds(b.lvl) * 1000, crew } : b,
+      ),
+    };
+  }
 }

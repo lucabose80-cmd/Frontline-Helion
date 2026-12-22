@@ -1,6 +1,6 @@
-import { COST } from './balance.js';
-import { BUILD_SECONDS, BUILDABLE, BUILDINGS, MAX_LEVEL } from './buildings.js';
-import { crewBusy, freeCrew } from './crews.js';
+import { COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
+import { BUILDABLE, BUILDINGS, buildSeconds, MAX_LEVEL } from './buildings.js';
+import { crewBusy, freeCrew, startQueued } from './crews.js';
 
 // Bauregeln. Die Uhrzeit (now, in ms) kommt immer von außen.
 
@@ -70,7 +70,8 @@ export function coreLevel(base) {
 /** Wie viele Gebäude dieses Typs erlaubt sind. */
 export function countLimit(type, base) {
   if (BUILDINGS[type].unique) return 1;
-  if (type === 'depot') return coreLevel(base) < 6 ? 1 : 2;
+  if (type === 'depot' || type === 'pump') return coreLevel(base) < 6 ? 1 : 2;
+  if (type === 'fabricator' || type === 'coil') return 1;
   return BUILDINGS[type].max * (1 + Math.floor(coreLevel(base) / 3));
 }
 
@@ -78,14 +79,20 @@ export function countOf(base, type) {
   return base.buildings.filter((b) => b.type === type).length;
 }
 
+/** Kernstufe, ab der ein Typ gebaut werden kann. */
+export function unlockLevel(type) {
+  return MIN_CORE[type] ?? 1;
+}
+
 /** Legierung für den Schritt von Stufe lvl auf lvl + 1. */
 export function buildCost(type, lvl) {
   return BUILDINGS[type].cost * COST[lvl];
 }
 
-/** Warum (x, y) nicht bebaut werden kann: 'type', 'limit', 'space', 'busy', 'cost' oder null. */
+/** Warum (x, y) nicht bebaut werden kann: 'type', 'locked', 'limit', 'space', 'busy', 'cost' oder null. */
 export function buildBlocker(state, type, x, y) {
   if (!BUILDABLE.includes(type)) return 'type';
+  if (coreLevel(state.base) < unlockLevel(type)) return 'locked';
   if (countOf(state.base, type) >= countLimit(type, state.base)) return 'limit';
   // Große Gebäude dürfen irgendwo stehen, der Platz wird in der Vorschau gewählt.
   const room = isLarge(type) ? nearestAnchor(state.base, type, x, y) : findAnchor(state.base, type, x, y);
@@ -95,9 +102,10 @@ export function buildBlocker(state, type, x, y) {
   return null;
 }
 
-/** Warum nicht ausgebaut werden kann: 'building', 'max', 'core', 'busy', 'cost' oder null. */
+/** Warum nicht ausgebaut werden kann: 'building', 'queued', 'max', 'core', 'busy', 'cost' oder null. */
 export function upgradeBlocker(state, building) {
   if (building.buildEnd !== null) return 'building';
+  if (state.queue.includes(building.id)) return 'queued';
   if (building.lvl >= MAX_LEVEL) return 'max';
   // Kein Gebäude überholt den Kommandokern.
   if (building.type !== 'core' && building.lvl >= coreLevel(state.base)) return 'core';
@@ -106,10 +114,41 @@ export function upgradeBlocker(state, building) {
   return null;
 }
 
-/** Bauzeit in Sekunden für den Schritt von Stufe lvl auf lvl + 1. */
-export function buildSeconds(lvl) {
-  return BUILD_SECONDS[lvl];
+/** Plätze in der Warteschlange. 0 ohne fertigen Fabrikator; im Ausbau zählt seine alte Stufe. */
+export function queueSlots(base) {
+  return Math.max(0, ...base.buildings.filter((b) => b.type === 'fabricator').map((b) => QUEUE_SLOTS[b.lvl]));
 }
+
+/**
+ * Warum nicht eingereiht werden kann: 'building', 'queued', 'max', 'core' (wie beim Ausbau),
+ * 'none' (kein Fabrikator), 'free' (ein Trupp ist frei), 'full', 'cost' oder null.
+ */
+export function queueBlocker(state, building) {
+  const upgrade = upgradeBlocker(state, building);
+  if (['building', 'queued', 'max', 'core'].includes(upgrade)) return upgrade;
+  const slots = queueSlots(state.base);
+  if (!slots) return 'none';
+  if (!crewBusy(state)) return 'free';
+  if (state.queue.length >= slots) return 'full';
+  if (state.res.alloy < buildCost(building.type, building.lvl)) return 'cost';
+  return null;
+}
+
+/** Ausbau in die Warteschlange: wird sofort bezahlt. */
+export function enqueue(state, id) {
+  const target = state.base.buildings.find((b) => b.id === id);
+  if (!target || queueBlocker(state, target)) return state;
+  return { ...pay(state, buildCost(target.type, target.lvl)), queue: [...state.queue, id] };
+}
+
+/** Aus der Warteschlange nehmen, die Kosten kommen zurück. */
+export function dequeue(state, id) {
+  if (!state.queue.includes(id)) return state;
+  const target = state.base.buildings.find((b) => b.id === id);
+  return { ...pay(state, -buildCost(target.type, target.lvl)), queue: state.queue.filter((other) => other !== id) };
+}
+
+export { buildSeconds };
 
 function withBuildings(state, buildings) {
   return { ...state, base: { ...state.base, buildings } };
@@ -159,18 +198,20 @@ export function startUpgrade(state, id, now) {
 
 /**
  * Bricht den Auftrag ab und gibt die Kosten voll zurück. Ein Neubau verschwindet,
- * ein Ausbau behält seine Stufe.
+ * ein Ausbau behält seine Stufe. Der nächste Eintrag der Warteschlange rückt bei now nach.
  */
-export function cancelBuild(state, id) {
+export function cancelBuild(state, id, now = state.lastTick) {
   const target = state.base.buildings.find((b) => b.id === id);
   if (!target || target.buildEnd === null) return state;
   const refunded = pay(state, -buildCost(target.type, target.lvl));
-  return withBuildings(
+  const next = withBuildings(
     refunded,
     target.lvl === 0
       ? state.base.buildings.filter((b) => b !== target)
       : state.base.buildings.map((b) => (b === target ? { ...b, buildEnd: null, crew: null } : b)),
   );
+  startQueued(next, now);
+  return next;
 }
 
 /** Restzeit in Sekunden, nie mehr als die volle Bauzeit (die Anzeige läuft bis zu 1 s nach). */

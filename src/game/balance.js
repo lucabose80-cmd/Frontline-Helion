@@ -33,3 +33,17 @@ export const START_RESOURCES = {
   credits: 20,
   data: 0,
 };
+
+// Kühlpumpe, Fabrikator und Überladungsspule. Index = Stufe, 0 = im Bau.
+
+/** Kernstufe, ab der ein Typ gebaut werden kann. Fehlt ein Typ: ab Kern 1. */
+export const MIN_CORE = { pump: 2, fabricator: 3, coil: 4 };
+/** So viel mehr Legierung gewinnt eine gekühlte Schmelze. */
+export const COOLING = [0, 0.15, 0.17, 0.19, 0.21, 0.23, 0.25, 0.28, 0.31, 0.35, 0.4];
+/** Plätze in der Warteschlange des Fabrikators. */
+export const QUEUE_SLOTS = [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3];
+/** Energie, die die Spule fasst. */
+export const CHARGE_CAP = [0, 400, 600, 840, 1120, 1440, 1800, 2200, 2640, 3120, 3600];
+/** Dauer einer Zündung in Minuten. */
+export const BOOST_MIN = [0, 20, 22, 24, 26, 28, 30, 32, 34, 37, 40];
+export const BOOST_FACTOR = 3;
