@@ -1,8 +1,17 @@
+import { PENDING, START_RESOURCES } from './balance.js';
 import { BUILDINGS } from './buildings.js';
-import { SAVE_VERSION } from './state.js';
+import { createPending, SAVE_VERSION } from './state.js';
 
-// Schritte von einer Spielstand-Version zur nächsten, z. B. 1: (save) => ({ ...save, v: 2 }).
-const MIGRATIONS = {};
+// Schritte von einer Spielstand-Version zur nächsten.
+const MIGRATIONS = {
+  // Wirtschaft: Startvorräte auffüllen, Ausgang und Rechenzeit anlegen, Trupp-Nummern vergeben.
+  1: (save) => {
+    const res = { ...save.res };
+    for (const [id, amount] of Object.entries(START_RESOURCES)) res[id] = Math.max(res[id] ?? 0, amount);
+    const buildings = save.base.buildings.map((b) => ({ ...b, crew: b.buildEnd === null ? null : 0 }));
+    return { ...save, v: 2, res, pending: createPending(), simTime: save.lastTick, base: { ...save.base, buildings } };
+  },
+};
 
 export function serialize(state) {
   return JSON.stringify(state);
@@ -13,6 +22,8 @@ function isValid(save) {
   return (
     Number.isFinite(save.seed) &&
     Number.isFinite(save.lastTick) &&
+    Number.isFinite(save.simTime) &&
+    PENDING.every((id) => Number.isFinite(save.pending?.[id])) &&
     typeof res === 'object' &&
     res !== null &&
     Array.isArray(base?.tiles) &&

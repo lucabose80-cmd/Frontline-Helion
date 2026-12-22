@@ -1,5 +1,6 @@
-import { activeBuild, buildSeconds, coreLevel } from '../../game/build.js';
+import { buildSeconds, coreLevel } from '../../game/build.js';
 import { BUILDINGS } from '../../game/buildings.js';
+import { crewJobs, crewSlots } from '../../game/crews.js';
 import { createRng } from '../../game/rng.js';
 import { buildGraph, findPath, nodeXY, workSpots } from './walk.js';
 
@@ -14,14 +15,15 @@ export const CREW_SIZE = 3;
 const RUN = 4;
 const CHEER = 10; // Schritte Jubel nach dem Fertigwerden
 
-/** Laufende Bauaufträge. Ab Z1 liefert crewJobs(state) mehrere, nur diese Funktion ändert sich dann. */
+/** Laufende Bauaufträge mit ihrer Trupp-Nummer. */
 export function buildSites(state, now = state.lastTick) {
-  const building = activeBuild(state.base);
-  if (!building) return [];
-  // KI-Basen bringen ihre eigene Auftragsdauer mit.
-  const total = building.buildMs ?? buildSeconds(building.lvl) * 1000;
-  const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
-  return [{ building, crew: 0, progress }];
+  return crewJobs(state).map((job) => {
+    const building = state.base.buildings.find((x) => x.id === job.id);
+    // KI-Basen bringen ihre eigene Auftragsdauer mit.
+    const total = building.buildMs ?? buildSeconds(building.lvl) * 1000;
+    const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
+    return { building, crew: job.crew, progress };
+  });
 }
 
 /** Ändert sich genau dann, wenn Wege und Rollen neu bestimmt werden müssen. */
@@ -42,12 +44,13 @@ function walkTo(crowd, figure, target) {
   figure.path = findPath(crowd.graph, figure.node, target);
 }
 
-function newFigure(crowd, role, slot) {
+function newFigure(crowd, role, slot, crew = 0) {
   const node = pick(crowd, crowd.graph.reachable);
   return {
     id: crowd.nextId++,
     role,
     slot,
+    crew,
     node,
     target: node,
     path: [],
@@ -62,9 +65,9 @@ function newFigure(crowd, role, slot) {
 }
 
 /** Wie viele Bewohner neben dem Bautrupp unterwegs sind. */
-function residentCount(base, limit) {
+function residentCount(base, limit, crews) {
   const wanted = limit > MAX_FIGURES ? limit : 4 + 2 * coreLevel(base);
-  return Math.max(0, Math.min(wanted, limit) - CREW_SIZE);
+  return Math.max(0, Math.min(wanted, limit) - crews * CREW_SIZE);
 }
 
 function crewSpot(crowd, figure, site) {
@@ -91,8 +94,17 @@ export function syncCrowd(crowd, state) {
   }
   crowd.sites = sites;
 
+  // Je Trupp eigene Figuren, damit niemand zwischen Baustellen springt.
+  // Kleine Basen (KI) zeigen nur einen Trupp.
+  const crews = Math.min(crewSlots(state), Math.max(1, Math.floor(crowd.limit / (2 * CREW_SIZE))));
+  crowd.figures = crowd.figures.filter((f) => f.role !== 'crew' || f.crew < crews);
+  for (let crew = 0; crew < crews; crew++) {
+    const have = crowd.figures.filter((f) => f.role === 'crew' && f.crew === crew).length;
+    for (let slot = have; slot < CREW_SIZE; slot++) crowd.figures.push(newFigure(crowd, 'crew', slot, crew));
+  }
+
   const residents = crowd.figures.filter((f) => f.role === 'resident');
-  const wanted = residentCount(state.base, crowd.limit);
+  const wanted = residentCount(state.base, crowd.limit, crews);
   while (residents.length < wanted) {
     const figure = newFigure(crowd, 'resident', 0);
     crowd.figures.push(figure);
@@ -119,7 +131,7 @@ export function syncCrowd(crowd, state) {
       figure.path = [];
     }
 
-    const site = figure.role === 'crew' ? sites.find((s) => s.crew === 0) : null;
+    const site = figure.role === 'crew' ? sites.find((s) => s.crew === figure.crew) : null;
     const busy = site?.building.id ?? null;
     if (busy !== figure.site) {
       figure.site = busy;
@@ -145,7 +157,6 @@ export function syncCrowd(crowd, state) {
 export function createCrowd(state, seed, limit = MAX_FIGURES) {
   const crowd = { rng: createRng(seed), limit, nextId: 0, figures: [], sites: [], flash: null, key: null };
   crowd.graph = buildGraph(state.base);
-  for (let slot = 0; slot < CREW_SIZE; slot++) crowd.figures.push(newFigure(crowd, 'crew', slot));
   syncCrowd(crowd, state);
   for (const figure of crowd.figures) {
     if (figure.site !== null) {

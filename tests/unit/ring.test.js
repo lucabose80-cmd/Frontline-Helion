@@ -143,6 +143,8 @@ describe('Wege', () => {
   });
 });
 
-it('lädt einen Spielstand aus 0.2.0 unverändert', () => {
-  expect(parseSave(JSON.stringify(saved))).toEqual(saved);
+it('lädt einen Spielstand aus 0.2.0 und behält Gelände und Gebäude', () => {
+  const loaded = parseSave(JSON.stringify(saved));
+  expect(loaded.base.tiles).toEqual(saved.base.tiles);
+  expect(loaded.base.buildings).toMatchObject(saved.base.buildings);
 });

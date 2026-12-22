@@ -1,11 +1,30 @@
-import { skipTime } from '../game/build.js';
+import { LIMITED } from '../game/balance.js';
+import { MAX_LEVEL } from '../game/buildings.js';
+import { capacity } from '../game/economy.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
+import { createPending } from '../game/state.js';
+import { finishBuild, shiftTime } from '../game/time.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { ChipSheet } from './Sheet.jsx';
 import { newColony } from './useGame.js';
 
 const HOUR = 3600 * 1000;
 const GIFT = Object.fromEntries(RESOURCES.map(({ id }) => [id, 1000]));
+
+function fillStore(state) {
+  const cap = capacity(state.base);
+  const res = { ...state.res };
+  for (const id of LIMITED) res[id] = Math.max(res[id], cap);
+  return { ...state, res, pending: createPending() };
+}
+
+/** Kern eine Stufe höher, ohne Kosten und Bauzeit. */
+function raiseCore(state) {
+  const buildings = state.base.buildings.map((b) =>
+    b.type === 'core' ? { ...b, lvl: Math.min(MAX_LEVEL, b.lvl + 1), buildEnd: null, crew: null } : b,
+  );
+  return { ...state, base: { ...state.base, buildings } };
+}
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
 export function DevPanel({ setState, showFps, onFps, onRandomSpot, figureSettings, onDemo }) {
@@ -21,14 +40,23 @@ export function DevPanel({ setState, showFps, onFps, onRandomSpot, figureSetting
         <button type="button" onClick={() => setState((s) => ({ ...s, res: addResources(s.res, GIFT) }))}>
           +1000 je Ressource
         </button>
-        <button type="button" onClick={() => setState((s) => ({ ...s, res: createResources() }))}>
+        <button type="button" onClick={() => setState((s) => ({ ...s, res: createResources(), pending: createPending() }))}>
           Ressourcen leeren
         </button>
-        <button type="button" onClick={() => setState((s) => skipTime(s, 24 * HOUR, Date.now()))}>
+        <button type="button" onClick={() => setState((s) => finishBuild(s, Date.now()))}>
           Bau sofort fertig
         </button>
-        <button type="button" onClick={() => setState((s) => skipTime(s, HOUR, Date.now()))}>
-          1 Stunde vorspulen
+        <button type="button" onClick={() => setState((s) => shiftTime(s, HOUR, Date.now()))}>
+          1 Stunde weg
+        </button>
+        <button type="button" onClick={() => setState((s) => shiftTime(s, 8 * HOUR, Date.now()))}>
+          8 Stunden weg
+        </button>
+        <button type="button" onClick={() => setState(fillStore)}>
+          Lager füllen
+        </button>
+        <button type="button" onClick={() => setState(raiseCore)}>
+          Kern +1 Stufe
         </button>
         <button type="button" onClick={() => setState(newColony())}>
           Neue Kolonie

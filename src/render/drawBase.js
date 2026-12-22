@@ -66,7 +66,53 @@ function drawScaffold(ctx, x, y, w, h, s, color) {
   ctx.stroke();
 }
 
-export function drawBuilding(ctx, building, s, now, accent = ACCENT) {
+/** Warnzeichen für ein Gebäude, dem etwas fehlt. */
+function drawWarning(ctx, x, y, s) {
+  const size = Math.max(9, s * 0.42);
+  ctx.fillStyle = '#ffe45c';
+  ctx.beginPath();
+  ctx.moveTo(x + size / 2, y);
+  ctx.lineTo(x + size, y + size);
+  ctx.lineTo(x, y + size);
+  ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.font = `bold ${Math.round(size * 0.75)}px system-ui, sans-serif`;
+  ctx.fillText('!', x + size / 2, y + size + 1);
+}
+
+/** Umriss beim Platzieren: passende Kacheln hell, unpassende mit Kreuz. */
+export function drawGhost(ctx, { type, x, y, cells }, s) {
+  for (const cell of cells) {
+    const cx = cell.x * s;
+    const cy = cell.y * s;
+    ctx.fillStyle = cell.ok ? '#e8fbff66' : '#ff404066';
+    ctx.fillRect(cx + 1, cy + 1, s - 2, s - 2);
+    if (cell.ok) continue;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + 4, cy + 4);
+    ctx.lineTo(cx + s - 4, cy + s - 4);
+    ctx.moveTo(cx + s - 4, cy + 4);
+    ctx.lineTo(cx + 4, cy + s - 4);
+    ctx.stroke();
+  }
+  const def = BUILDINGS[type];
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(x * s + 1, y * s + 1, def.w * s - 2, def.h * s - 2);
+  ctx.setLineDash([]);
+  ctx.fillStyle = LIGHT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(s * 0.8)}px system-ui, sans-serif`;
+  ctx.fillText(def.letter, (x + def.w / 2) * s, (y + def.h / 2) * s);
+}
+
+export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = false) {
   const def = BUILDINGS[building.type];
   // Links und rechts je 2 Grafik-Pixel frei: Gasse für die Figuren.
   const inset = s / 8;
@@ -106,6 +152,8 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT) {
     ctx.font = `${Math.max(8, Math.round(s * 0.32))}px system-ui, sans-serif`;
     ctx.fillText(String(building.lvl), x + w - 2, y + h - 1);
   }
+
+  if (warn) drawWarning(ctx, x + 2, y + 2, s);
 
   if (building.buildEnd !== null) {
     drawScaffold(ctx, x, y, w, h, s, `${accent}99`);
