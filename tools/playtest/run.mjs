@@ -24,6 +24,9 @@ for (const name of bots) {
         `Legierung voll ${Math.round((100 * r.full) / r.visits)} % · Trupp 2 ab Tag ${r.crewDay[2] ?? '-'}, Trupp 3 ab Tag ${r.crewDay[3] ?? '-'} · ` +
         `Auslastung ${Math.round((100 * r.busy) / r.slots)} % · nie gebaut: ${r.never.join(', ') || '-'}`,
     );
+    console.log(
+      `  Zündungen je Tag ${(r.boosts / days).toFixed(1)} · Starts aus der Warteschlange ${r.queued} · gekühlte Schmelzen ${r.cooled}`,
+    );
     for (const error of r.errors) console.log(`  FEHLER: ${error}`);
     failed ||= r.errors.length > 0;
   }

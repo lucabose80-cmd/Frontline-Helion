@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.4.1 · Z1 (Wirtschaft: Produktion): gebaut, wartet auf die Abnahme durch den Inhaber**
+**Version 0.5.0 · B1 (Kühlpumpe, Fabrikator, Überladungsspule): gebaut, wartet auf die Abnahme durch den Inhaber**
 
 ## Fertig
 
@@ -39,6 +39,11 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Test-Modus: 1 und 8 Stunden weg, Lager füllen, Kern +1 Stufe | `DevPanel.jsx` |
 | Pixelbilder für alle Gebäude, im Code gezeichnet (Platzhalter bis Etappe 3); ohne Eintrag erscheint der Buchstabe | `src/render/buildingArt.js`, `BuildingIcon.jsx` |
 | Ressource in der Leiste antippen: Zugänge, Verbrauch und Summe je Stunde nach Gebäudetyp | `economy.js` (`resourceFlow`), `ResourceSheet.jsx` |
+| Kühlpumpe auf Wasser: berührende Schmelzen (auch schräg) gewinnen mehr Legierung, Partner leuchten auf der Karte | `economy.js` (`cooling`), `TileSheet.jsx`, `drawBase.js` |
+| Fabrikator: Warteschlange für Ausbauten, läuft auch bei Abwesenheit, Nummer am Gebäude, Liste im Trupp-Sheet | `build.js` (`enqueue`), `crews.js` (`startQueued`), `time.js`, `CrewSheet.jsx` |
+| Überladungsspule: lädt mit Energie, die nicht ins Lager passt, von Hand zünden (Sheet oder Haupt-Knopf) | `economy.js` (`ignite`), `mainAction.js`, `MapTab.jsx` |
+| Gesperrte Gebäude sind im Bau-Sheet sichtbar ("ab Kern 3") | `build.js` (`unlockLevel`) |
+| Test-Modus: Spule voll laden, Zündung beenden, Reihe leeren | `DevPanel.jsx` |
 | Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
 
 ## Wirtschaftsregeln
@@ -48,7 +53,11 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Bezahlt wird nur aus dem Lager. Die Lagergrenze gilt für Lager plus Ausgang. Ein Gebäude mit vollem Lager steht und verbraucht nichts.
 - Der Kommandokern liefert immer etwas Nahrung, Wasser, Energie und Legierung, damit es keine Sackgasse gibt.
 - Nahrung und Wasser werden erst mit dem Personal gebraucht.
-- Spielstand Version 2. Stände aus Version 1 bekommen die Startvorräte, ein laufender Bau läuft weiter.
+- Kühlung: nur die stärkste berührende Pumpe zählt, der Verbrauch bleibt gleich.
+- Warteschlange: nur Ausbauten, nur wenn alle Trupps belegt sind, bezahlt beim Einreihen, Herausnehmen gibt alles zurück. Sie läuft auch nach dem 8-Stunden-Deckel weiter.
+- Zündung: Bohrer, Schmelze, Recycler und Hydrokultur arbeiten dreifach und verbrauchen dreifach Rohstoffe, die Energie bleibt einfach. Nie automatisch.
+- Höchstzahl, Freischaltung und Bauzeit werden über `countLimit`, `unlockLevel`/`buildBlocker` und `buildSeconds` abgefragt (später je Fraktion verschieden).
+- Spielstand Version 3 (Warteschlange, Ladung, Zündung). Ältere Stände werden übernommen, ein laufender Bau läuft weiter.
 
 ## Figurenregeln
 
@@ -92,18 +101,20 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.4.1: Stimmt das Tempo? Ist klar, was fehlt, wenn etwas steht? Sind mehrere Bautrupps (im Test-Modus Kern auf 4 und 7) gut zu bedienen?
-2. Nach der Abnahme K2 (0.5.0): Außenposten und Sperren.
-3. Danach Z2 (0.6.0): Personal, Moral, Messe, Landeplattform, Credits.
+1. Der Inhaber spielt 0.5.0: Lohnt es sich, Schmelzen ans Wasser zu rücken? Läuft die Basis über Nacht sinnvoll weiter? Macht das Zünden Spaß? Erkennt man die neuen Gebäude?
+2. Nach der Abnahme K2 (0.6.0): Außenposten und Sperren.
+3. Danach Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits. Z3 ist 0.8.0, Z4 0.9.0.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
 ## Ideenliste
 
 - Fertige Gebäude abreißen.
+- Gleiche oder passende Nachbargebäude verschmelzen zu größeren (Wunsch des Inhabers, wird getrennt geplant).
 
 ## Änderungsverlauf
 
+- 0.5.0 (2026-12-22): B1, Kühlpumpe, Fabrikator, Überladungsspule.
 - 0.4.1 (2026-12-22): Pixelbilder für Gebäude, Auswahlrahmen um das ganze Gebäude, Ressourcen-Sheet.
 - 0.4.0 (2026-12-22): Z1, Wirtschaft: Produktion, Kosten, Lager, Bautrupps, Depot, Versetzen.
 - 0.3.3 (2026-12-22): Bautrupp rennt zur Baustelle.

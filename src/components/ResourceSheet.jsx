@@ -1,7 +1,7 @@
 import { LIMITED } from '../game/balance.js';
 import { countOf } from '../game/build.js';
 import { BUILDINGS } from '../game/buildings.js';
-import { capacity, isFull, resourceFlow, stored } from '../game/economy.js';
+import { capacity, isBoosting, isFull, resourceFlow, stored } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatTravel } from './format.js';
@@ -60,6 +60,7 @@ export function ResourceSheet({ id, open, onClose, state, accent }) {
             {waiting >= 1 && `, dazu ${formatAmount(waiting)} zum Einsammeln`}
           </p>
           {LATER[id] && <p className="muted">{LATER[id]}</p>}
+          {limited && isBoosting(state) && <p>Zündung läuft: Die Produktion zählt gerade dreifach.</p>}
           {limited && (
             <>
               <h2>Kommt rein je Stunde</h2>

@@ -148,7 +148,7 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, stalled, ghost, now }) {
+function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, stalled, ghost, now, extras }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
   const { tile } = camera;
@@ -160,7 +160,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
     }
   }
   for (const building of base.buildings) {
-    if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id));
+    if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id), extras);
     else {
       const { w, h } = BUILDINGS[building.type];
       // Weit weg zeigt Gelb, wo gerade gebaut wird.
@@ -203,7 +203,7 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, accent = ACCENT }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
@@ -217,7 +217,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
       home.own ? base : aiBaseAt(home.ai, now).base,
       home.origin,
       home.own
-        ? { color: accent, name: 'Deine Basis', selected, stalled, ghost, now }
+        ? { color: accent, name: 'Deine Basis', selected, stalled, ghost, now, extras }
         : { color: home.color, name: 'KI-Basis', now },
     );
   }

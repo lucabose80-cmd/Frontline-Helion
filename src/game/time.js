@@ -1,20 +1,25 @@
-import { OFFLINE_CAP_MS, STEP_MS } from './balance.js';
-import { crewJobs } from './crews.js';
+import { BOOST_MIN, OFFLINE_CAP_MS, STEP_MS } from './balance.js';
+import { crewJobs, startQueued } from './crews.js';
 import { produce } from './economy.js';
-import { BUILD_SECONDS } from './buildings.js';
+import { buildSeconds } from './buildings.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
 
-/** Schließt alles ab, was bis time fertig ist. Ersetzt nur dann draft.base. */
+/**
+ * Schließt alles ab, was bis time fertig ist, immer das Früheste zuerst. Aus der Warteschlange
+ * rückt genau zum Ende des Vorgängers nach, auch mehrmals nach langer Abwesenheit.
+ * Ersetzt nur dann draft.base.
+ */
 function finishJobs(draft, time) {
-  const done = crewJobs(draft).filter((job) => job.end <= time);
-  for (const job of done) {
+  for (let job = crewJobs(draft)[0]; job && job.end <= time; job = crewJobs(draft)[0]) {
+    const { id, end } = job;
     draft.base = {
       ...draft.base,
       buildings: draft.base.buildings.map((b) =>
-        b.id === job.id ? { ...b, lvl: b.lvl + 1, buildEnd: null, crew: null } : b,
+        b.id === id ? { ...b, lvl: b.lvl + 1, buildEnd: null, crew: null } : b,
       ),
     };
+    startQueued(draft, end);
   }
 }
 
@@ -29,12 +34,15 @@ export function step(draft) {
 export function tick(state, now) {
   const draft = { ...state, res: { ...state.res }, pending: { ...state.pending } };
   if (now < draft.lastTick) {
-    // Uhr zurückgestellt: kein Ertrag, Bauten dauern höchstens ihre volle Zeit.
+    // Uhr zurückgestellt: kein Ertrag, Bauten und Zündung dauern höchstens ihre volle Zeit.
+    const coil = draft.base.buildings.find((b) => b.type === 'coil');
+    draft.boostUntil =
+      draft.boostUntil > draft.simTime ? Math.min(draft.boostUntil, now + BOOST_MIN[coil?.lvl ?? 0] * 60000) : 0;
     draft.simTime = draft.lastTick = now;
     draft.base = {
       ...draft.base,
       buildings: draft.base.buildings.map((b) =>
-        b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + BUILD_SECONDS[b.lvl] * 1000) },
+        b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + buildSeconds(b.lvl) * 1000) },
       ),
     };
   }
@@ -71,6 +79,7 @@ export function shiftTime(state, ms, now) {
       ...state,
       simTime: state.simTime - ms,
       lastTick: state.lastTick - ms,
+      boostUntil: state.boostUntil && state.boostUntil - ms,
       base: { ...state.base, buildings },
     },
     now,

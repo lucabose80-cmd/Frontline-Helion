@@ -11,6 +11,8 @@ const MIGRATIONS = {
     const buildings = save.base.buildings.map((b) => ({ ...b, crew: b.buildEnd === null ? null : 0 }));
     return { ...save, v: 2, res, pending: createPending(), simTime: save.lastTick, base: { ...save.base, buildings } };
   },
+  // Fabrikator und Spule.
+  2: (save) => ({ ...save, v: 3, queue: [], charge: 0, boostUntil: 0 }),
 };
 
 export function serialize(state) {
@@ -24,13 +26,17 @@ function isValid(save) {
     Number.isFinite(save.lastTick) &&
     Number.isFinite(save.simTime) &&
     PENDING.every((id) => Number.isFinite(save.pending?.[id])) &&
+    Array.isArray(save.queue) &&
+    Number.isFinite(save.charge) &&
+    Number.isFinite(save.boostUntil) &&
     typeof res === 'object' &&
     res !== null &&
     Array.isArray(base?.tiles) &&
     base.tiles.length === base.w * base.h &&
     Array.isArray(base.buildings) &&
     base.buildings.every((b) => b.type in BUILDINGS) &&
-    base.buildings.some((b) => b.type === 'core')
+    base.buildings.some((b) => b.type === 'core') &&
+    save.queue.every((id) => base.buildings.some((b) => b.id === id))
   );
 }
 

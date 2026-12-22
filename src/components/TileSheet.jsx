@@ -1,18 +1,41 @@
-import { CORE_CAP, DEPOT_CAP } from '../game/balance.js';
+import {
+  BOOST_FACTOR,
+  BOOST_MIN,
+  CHARGE_CAP,
+  COOLING,
+  CORE_CAP,
+  DEPOT_CAP,
+  QUEUE_SLOTS,
+} from '../game/balance.js';
 import {
   buildBlocker,
   buildCost,
   buildingAt,
   buildSeconds,
   cancelBuild,
+  dequeue,
+  enqueue,
   isLarge,
+  queueBlocker,
+  queueSlots,
   secondsLeft,
   startBuild,
   startUpgrade,
+  unlockLevel,
   upgradeBlocker,
 } from '../game/build.js';
 import { BUILDABLE, BUILDINGS, MAX_LEVEL } from '../game/buildings.js';
-import { buildingStatus, nominalOutput, nominalUse } from '../game/economy.js';
+import {
+  boostSeconds,
+  buildingStatus,
+  canIgnite,
+  cooling,
+  coolingPartners,
+  ignite,
+  isBoosting,
+  nominalOutput,
+  nominalUse,
+} from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatCountdown, formatDuration } from './format.js';
@@ -23,7 +46,7 @@ const TERRAIN = {
   ground: { name: 'Boden', hint: '' },
   rock: { name: 'Fels', hint: 'Hier hält nur ein Kristallbohrer.' },
   crystal: { name: 'Kristallader', hint: 'Hier hält nur ein Kristallbohrer. Er fördert hier die Hälfte mehr.' },
-  water: { name: 'Kühlwasser', hint: 'Wasser lässt sich nicht bebauen.' },
+  water: { name: 'Kühlwasser', hint: 'Hier steht nur die Kühlpumpe. Sie kühlt Nanoschmelzen direkt daneben.' },
   ruin: { name: 'Ruine', hint: 'Das Räumen kommt in einer späteren Version.' },
 };
 
@@ -32,6 +55,8 @@ const NAMES = Object.fromEntries(RESOURCES.map(({ id, name }) => [id, name]));
 /** Fehlende Beträge aufrunden, sonst steht dort 0. */
 const missing = (state, cost) => formatAmount(Math.ceil(cost - state.res.alloy));
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
+const percent = (share) => `${Math.round(share * 100)} %`;
+const smelters = (count) => (count === 1 ? '1 Schmelze' : `${count} Schmelzen`);
 
 function BuildMenu({ state, tile, accent, onBuild, onMove }) {
   const { base } = state;
@@ -42,6 +67,13 @@ function BuildMenu({ state, tile, accent, onBuild, onMove }) {
   return (
     <>
       {TERRAIN[type].hint && <p className="muted">{TERRAIN[type].hint}</p>}
+      {type === 'water' && (
+        <p>
+          {coolingPartners(base, 'pump', tile.x, tile.y).length
+            ? `An dieser Stelle kühlt sie ${smelters(coolingPartners(base, 'pump', tile.x, tile.y).length)}.`
+            : 'An dieser Stelle steht noch keine Schmelze daneben.'}
+        </p>
+      )}
       {blockers.includes('busy') && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
       <div className="build-grid">
         {choices.map((id, i) => {
@@ -50,6 +82,7 @@ function BuildMenu({ state, tile, accent, onBuild, onMove }) {
           const cost = buildCost(id, 0);
           const rearrange = blocker === 'space' && isLarge(id);
           const note = {
+            locked: `ab Kern ${unlockLevel(id)}`,
             limit: 'Höchstzahl: Kern ausbauen',
             space: rearrange ? 'Kein Platz, erst umbauen' : 'passt hier nicht',
             cost: `fehlen ${missing(state, cost)} Legierung`,
@@ -91,12 +124,73 @@ function figuresOf(base, building) {
   nominalUse(building).forEach(({ id, perHour }, i) => {
     lines.push(line(`Braucht ${NAMES[id]}`, perHour, next && nominalUse(next)[i].perHour, ' je Stunde'));
   });
-  const table = { core: CORE_CAP, depot: DEPOT_CAP }[building.type];
-  if (table) lines.push(line('Lagerplatz', table[building.lvl], next && table[next.lvl], ''));
+  const table = {
+    core: ['Lagerplatz', CORE_CAP, ''],
+    depot: ['Lagerplatz', DEPOT_CAP, ''],
+    fabricator: ['Plätze in der Warteschlange', QUEUE_SLOTS, ''],
+    coil: ['Fasst Energie', CHARGE_CAP, ''],
+    pump: ['Kühlt um', COOLING.map((share) => share * 100), ' %'],
+  }[building.type];
+  if (table) {
+    const [label, values, unit] = table;
+    lines.push(line(label, values[building.lvl], next && values[next.lvl], unit));
+  }
+  if (building.type === 'coil') lines.push(line('Zündung', BOOST_MIN[building.lvl], next && BOOST_MIN[next.lvl], ' min'));
   return lines;
 }
 
-function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, onMove }) {
+/** Was nur Kühlung, Spule und Warteschlange zu sagen haben. */
+function Special({ state, building, now, onIgnite }) {
+  const { base } = state;
+  if (building.type === 'pump' && building.lvl > 0) {
+    const count = coolingPartners(base, 'pump', building.x, building.y).length;
+    return (
+      <p>
+        {count
+          ? `Kühlt ${smelters(count)}: +${percent(COOLING[building.lvl])} Legierung.`
+          : 'Kühlt nichts. Setze eine Schmelze direkt daneben.'}
+      </p>
+    );
+  }
+  if (building.type === 'smelter' && cooling(base, building) > 0) {
+    return <p>Gekühlt: +{percent(cooling(base, building))} Legierung.</p>;
+  }
+  if (building.type === 'fabricator') {
+    return (
+      <p className="muted">
+        Sind alle Trupps belegt, reihst du beim Gebäude den nächsten Ausbau ein. Er startet von selbst, auch wenn du weg
+        bist.
+      </p>
+    );
+  }
+  if (building.type === 'coil' && building.lvl > 0) {
+    const cap = CHARGE_CAP[building.lvl];
+    const charge = Math.min(cap, state.charge);
+    return (
+      <>
+        <p className="fact">
+          <span>Ladung (nur Überschuss)</span>{' '}
+          <span data-testid="charge">
+            {formatAmount(charge)} / {formatAmount(cap)}
+          </span>
+        </p>
+        <meter className="charge" min="0" max={cap} value={charge} aria-label="Ladung" />
+        {isBoosting(state) ? (
+          <p>
+            Zündung läuft: noch <strong>{formatCountdown(boostSeconds(state, now))}</strong>
+          </p>
+        ) : (
+          <button type="button" className="wide" disabled={!canIgnite(state)} onClick={onIgnite}>
+            Zünden · {BOOST_FACTOR}-fach für {BOOST_MIN[building.lvl]} min
+          </button>
+        )}
+      </>
+    );
+  }
+  return null;
+}
+
+function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue }) {
   const { base } = state;
   const working = building.lvl > 0;
   const status = working ? statusText(buildingStatus(state, building), building.type) : null;
@@ -111,6 +205,7 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
       ))}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
       {building.type === 'habitat' && <p className="muted">Wohnplätze zählen, sobald das Personal kommt.</p>}
+      <Special state={state} building={building} now={now} onIgnite={onIgnite} />
     </>
   );
   if (building.buildEnd !== null) {
@@ -129,8 +224,15 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
   }
   const blocker = upgradeBlocker(state, building);
   const cost = building.lvl < MAX_LEVEL ? buildCost(building.type, building.lvl) : 0;
+  // Sind alle Trupps belegt, übernimmt die Warteschlange.
+  const queueing = blocker === 'busy' && queueSlots(base) > 0;
+  const full = queueing && queueBlocker(state, building);
+  const place = state.queue.indexOf(building.id);
   const notes = {
-    busy: 'Alle Bautrupps sind beschäftigt.',
+    busy: queueing
+      ? { full: 'Die Warteschlange ist voll.', cost: `Es fehlen ${missing(state, cost)} Legierung` }[full]
+      : 'Alle Bautrupps sind beschäftigt.',
+    queued: `Wartet auf Platz ${place + 1} auf einen Bautrupp.`,
     core: 'Erst den Kommandokern ausbauen',
     max: 'Höchststufe erreicht',
     cost: `Es fehlen ${missing(state, cost)} Legierung`,
@@ -142,8 +244,18 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
         <p>Stufe {building.lvl}</p>
       </div>
       {info}
-      {blocker && <p className="muted">{notes[blocker]}</p>}
-      {blocker !== 'max' && (
+      {notes[blocker] && <p className="muted">{notes[blocker]}</p>}
+      {queueing && (
+        <button type="button" className="wide" disabled={full !== null} onClick={onQueue}>
+          Einreihen · {formatAmount(cost)} Legierung
+        </button>
+      )}
+      {blocker === 'queued' && (
+        <button type="button" className="wide" onClick={onUnqueue}>
+          Aus der Warteschlange nehmen (+{formatAmount(cost)} Legierung)
+        </button>
+      )}
+      {!queueing && blocker !== 'max' && blocker !== 'queued' && (
         <button type="button" className="wide" disabled={blocker !== null} onClick={onUpgrade}>
           Auf Stufe {building.lvl + 1} ausbauen · {formatAmount(cost)} Legierung ·{' '}
           <span className="nowrap">{formatDuration(buildSeconds(building.lvl))}</span>
@@ -198,7 +310,10 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           now={now}
           accent={accent}
           onUpgrade={() => act((s) => startUpgrade(s, building.id, Date.now()))}
-          onCancel={() => act((s) => cancelBuild(s, building.id))}
+          onCancel={() => act((s) => cancelBuild(s, building.id, Date.now()))}
+          onIgnite={() => act(ignite)}
+          onQueue={() => act((s) => enqueue(s, building.id))}
+          onUnqueue={() => act((s) => dequeue(s, building.id))}
           onMove={() => {
             onMove(building);
             onClose();

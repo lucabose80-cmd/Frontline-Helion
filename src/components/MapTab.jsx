@@ -1,10 +1,19 @@
 import { useState } from 'react';
 import { FACTIONS } from '../render/figures/sprites.js';
+import { CHARGE_CAP } from '../game/balance.js';
 import { mainAction } from '../game/mainAction.js';
-import { secondsLeft } from '../game/build.js';
+import { buildingAt, queueSlots, secondsLeft } from '../game/build.js';
 import { BUILDINGS } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
-import { buildingStatuses, collect } from '../game/economy.js';
+import {
+  activeCoil,
+  boostSeconds,
+  buildingStatuses,
+  collect,
+  coolingPartners,
+  ignite,
+  isBoosting,
+} from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
 import { CrewSheet } from './CrewSheet.jsx';
 import { formatAmount, formatCountdown } from './format.js';
@@ -18,34 +27,59 @@ import { WorldMap } from './WorldMap.jsx';
 
 const NAMES = Object.fromEntries(RESOURCES.map(({ id, name }) => [id, name]));
 
+/** Was die Karte zusätzlich zu den Gebäuden der eigenen Basis zeigt. */
+function mapExtras(state, tile, ghost) {
+  const { base } = state;
+  const coil = activeCoil(base);
+  // Beim Platzieren und Antippen leuchten die Partner der Kühlung.
+  let cooled = [];
+  if (ghost) cooled = coolingPartners(base, ghost.type, ghost.x, ghost.y);
+  else if (tile) {
+    const hit = buildingAt(base, tile.x, tile.y);
+    if (hit) cooled = coolingPartners(base, hit.type, hit.x, hit.y);
+    else if (base.tiles[tile.y * base.w + tile.x].t === 'water') cooled = coolingPartners(base, 'pump', tile.x, tile.y);
+  }
+  return { queue: state.queue, charge: coil ? state.charge / CHARGE_CAP[coil.lvl] : 0, boost: isBoosting(state), cooled };
+}
+
 /** Der zweizeilige Haupt-Knopf: oben die Aktion, unten klein die Trupps. */
-function MainButton({ state, now, onCollect, onCrew }) {
+function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
   const action = mainAction(state);
   const jobs = crewJobs(state);
   const slots = crewSlots(state);
+  const places = queueSlots(state.base);
+  // Mit mehreren Trupps oder einer Warteschlange gibt es mehr zu sehen als eine Baustelle.
+  const sheet = slots > 1 || places > 0;
   const next = jobs[0];
   const building = next && state.base.buildings.find((b) => b.id === next.id);
   const left = building && formatCountdown(secondsLeft(building, now));
 
   let title;
   let detail = building ? `Trupps ${jobs.length}/${slots} · nächster in ${left}` : slots > 1 ? `Trupps 0/${slots}` : 'Trupp frei';
-  if (action.type === 'collect') {
+  if (action.type === 'ignite') {
+    title = 'Spule zünden';
+  } else if (action.type === 'collect') {
     title = `Einsammeln: ${action.amounts.map(({ id, amount }) => `${formatAmount(amount)} ${NAMES[id]}`).join(', ')}`;
   } else if (jobs.length < slots) {
     title = slots > 1 ? 'Bautrupp frei' : 'Bautrupp frei: Kachel antippen';
     if (slots === 1) detail = '';
   } else if (slots === 1) {
     title = `${BUILDINGS[building.type].name}: noch ${left}`;
-    detail = '';
+    detail = places ? `Warteschlange ${state.queue.length}/${places}` : '';
   } else title = 'Bautrupps ansehen';
+  if (isBoosting(state)) detail = `Zündung: noch ${formatCountdown(boostSeconds(state, now))}`;
 
   return (
     <button
       type="button"
       className="main-action"
       data-testid="main-action"
-      disabled={action.type === 'crew' && slots === 1 && !building}
-      onClick={() => (action.type === 'collect' ? onCollect() : onCrew(slots, building))}
+      disabled={action.type === 'crew' && !sheet && !building}
+      onClick={() => {
+        if (action.type === 'ignite') onIgnite();
+        else if (action.type === 'collect') onCollect();
+        else onCrew(sheet, building);
+      }}
     >
       <span>{title}</span>
       {detail && <small>{detail}</small>}
@@ -101,6 +135,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         now={now}
         selected={tileOpen ? tile : null}
         stalled={stalled}
+        extras={mapExtras(state, tileOpen ? tile : null, layout.ghost)}
         ghost={layout.ghost}
         onGhost={layout.aim}
         focus={focus}
@@ -144,7 +179,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             state={state}
             now={now}
             onCollect={() => setState(collect)}
-            onCrew={(slots, building) => (slots > 1 ? setPanel('crew') : jumpTo(building))}
+            onIgnite={() => setState(ignite)}
+            onCrew={(sheet, building) => (sheet ? setPanel('crew') : jumpTo(building))}
           />
           <button type="button" className="map__icon" aria-label="Lager" title="Lager" onClick={() => setPanel('store')}>
             <PixelIcon id="store" size={24} />
@@ -162,7 +198,14 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onMove={(building) => layout.rearrange(building)}
       />
       <StoreSheet open={panel === 'store'} onClose={() => setPanel(null)} state={state} setState={setState} />
-      <CrewSheet open={panel === 'crew'} onClose={() => setPanel(null)} state={state} now={now} onJump={jumpTo} />
+      <CrewSheet
+        open={panel === 'crew'}
+        onClose={() => setPanel(null)}
+        state={state}
+        setState={setState}
+        now={now}
+        onJump={jumpTo}
+      />
       <SiteSheet
         world={world}
         home={home}

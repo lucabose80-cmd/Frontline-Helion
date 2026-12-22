@@ -1,4 +1,8 @@
 import {
+  BOOST_FACTOR,
+  BOOST_MIN,
+  CHARGE_CAP,
+  COOLING,
   CORE_CAP,
   CORE_SUPPLY,
   CRYSTAL_BONUS,
@@ -61,17 +65,79 @@ function siteBonus(base, building) {
     : 1;
 }
 
+/** Berührt die 1 × 1 große Pumpe bei (px, py) das Rechteck, auch schräg? */
+const touches = (px, py, r) => px >= r.x - 1 && px <= r.x + r.w && py >= r.y - 1 && py <= r.y + r.h;
+
+/** ids der Gebäude, die mit diesem Typ an (x, y) kühlen würden: Schmelzen zur Pumpe und umgekehrt. */
+export function coolingPartners(base, type, x, y) {
+  if (type !== 'pump' && type !== 'smelter') return [];
+  const own = { x, y, ...BUILDINGS[type] };
+  return base.buildings
+    .filter((b) =>
+      type === 'pump'
+        ? b.type === 'smelter' && touches(x, y, { ...b, ...BUILDINGS.smelter })
+        : b.type === 'pump' && touches(b.x, b.y, own),
+    )
+    .map((b) => b.id);
+}
+
+/** Zusätzlicher Legierungsanteil einer Schmelze durch die stärkste berührende Pumpe. */
+export function cooling(base, building) {
+  if (building.type !== 'smelter') return 0;
+  const rect = { ...building, ...BUILDINGS.smelter };
+  let best = 0;
+  for (const b of base.buildings) {
+    if (b.type === 'pump' && touches(b.x, b.y, rect)) best = Math.max(best, COOLING[b.lvl]);
+  }
+  return best;
+}
+
+/** Fertige Spule der Kolonie (im Ausbau zählt ihre alte Stufe), sonst undefined. */
+export function activeCoil(base) {
+  return base.buildings.find((b) => b.type === 'coil' && b.lvl > 0);
+}
+
+export function isBoosting(state) {
+  return state.boostUntil > state.simTime;
+}
+
+/** Restzeit der Zündung in Sekunden für die Anzeige, nie mehr als die volle Dauer. */
+export function boostSeconds(state, now) {
+  const coil = state.base.buildings.find((b) => b.type === 'coil');
+  return Math.max(0, Math.min(BOOST_MIN[coil?.lvl ?? 0] * 60, (state.boostUntil - now) / 1000));
+}
+
+export function canIgnite(state) {
+  const coil = activeCoil(state.base);
+  return Boolean(coil) && !isBoosting(state) && state.charge >= CHARGE_CAP[coil.lvl] - EPSILON;
+}
+
+/** Zündet die volle Spule. Gezählt wird in Rechenzeit, nie gegen die Uhr. */
+export function ignite(state) {
+  if (!canIgnite(state)) return state;
+  const coil = activeCoil(state.base);
+  return { ...state, charge: 0, boostUntil: state.simTime + BOOST_MIN[coil.lvl] * 60000 };
+}
+
 /**
- * Verbrauch und Erzeugung eines Schritts. Verändert draft.res und draft.pending.
+ * Verbrauch und Erzeugung eines Schritts, der bei draft.simTime endet. Verändert draft.res,
+ * draft.pending und draft.charge.
  * report (Map id -> Status) nimmt auf, warum ein Gebäude steht, ledger die einzelnen Zu- und Abgänge.
  */
 export function produce(draft, report, ledger) {
   const book = (id, type, amount) => ledger?.push({ id, type, amount });
   const { base } = draft;
   const cap = capacity(base);
-  for (const [id, perHour] of Object.entries(CORE_SUPPLY)) {
-    book(id, 'core', put(draft, id, perHour * HOURS, cap));
-  }
+  const coil = activeCoil(base);
+  const boost = draft.simTime <= draft.boostUntil ? BOOST_FACTOR : 1;
+  /** Kern und Reaktoren: Energie, die nicht mehr ins Lager passt, lädt die Spule. */
+  const supply = (id, type, amount) => {
+    const added = put(draft, id, amount, cap);
+    book(id, type, added);
+    if (id !== 'energy' || !coil || draft.charge >= CHARGE_CAP[coil.lvl]) return;
+    draft.charge = Math.min(CHARGE_CAP[coil.lvl], draft.charge + amount - added);
+  };
+  for (const [id, perHour] of Object.entries(CORE_SUPPLY)) supply(id, 'core', perHour * HOURS);
 
   const working = [];
   let demand = 0;
@@ -81,7 +147,7 @@ export function produce(draft, report, ledger) {
     const full = isFull(draft, def.out);
     report?.set(building.id, full ? 'full' : 'running');
     const share = def.factor[building.lvl] * HOURS;
-    if (building.type === 'reactor') book('energy', 'reactor', put(draft, 'energy', def.rate * share, cap));
+    if (building.type === 'reactor') supply('energy', 'reactor', def.rate * share);
     else if (full) book(def.out, building.type, 0);
     else {
       working.push({ building, def, share });
@@ -100,7 +166,8 @@ export function produce(draft, report, ledger) {
   const run = (type) => {
     for (const { building, def, share } of working) {
       if (building.type !== type) continue;
-      let amount = share * power;
+      // Die Zündung vervielfacht Ertrag und Rohstoffe, die Energie bleibt einfach.
+      let amount = share * power * boost;
       for (const [input, perHour] of Object.entries(def.use)) {
         if (input === 'energy') continue;
         const need = perHour * amount;
@@ -111,7 +178,8 @@ export function produce(draft, report, ledger) {
         amount *= part;
         if (part < 1 - EPSILON) report?.set(building.id, input);
       }
-      book(def.out, type, put(draft, def.out, def.rate * amount * siteBonus(base, building), cap));
+      const out = def.rate * amount * siteBonus(base, building) * (1 + cooling(base, building));
+      book(def.out, type, put(draft, def.out, out, cap));
     }
   };
   // Verbindliche Reihenfolge: Recycler und Bohrer erzeugen, dann trinkt und schmilzt der Rest.
@@ -137,7 +205,8 @@ export function collect(state) {
 export function nominalOutput(building, base) {
   const def = BUILDINGS[building.type];
   if (!def.out) return null;
-  return { id: def.out, perHour: def.rate * def.factor[building.lvl] * siteBonus(base, building) };
+  const perHour = def.rate * def.factor[building.lvl] * siteBonus(base, building) * (1 + cooling(base, building));
+  return { id: def.out, perHour };
 }
 
 /** Verbrauch je Stunde, z. B. [{ id: 'energy', perHour: 8 }]. */
@@ -150,10 +219,15 @@ export function nominalUse(building) {
  * Status aller Gebäude: 'building', 'running', 'full', 'energy', 'water', 'crystal'
  * oder null (Kern, Wohnturm, Depot). Rechnet den nächsten Schritt auf einer Kopie vor.
  */
+/** Kopie für eine Vorschau auf den nächsten Schritt. */
+function preview({ base, res, pending, simTime, charge, boostUntil }) {
+  return { base, res: { ...res }, pending: { ...pending }, simTime: simTime + STEP_MS, charge, boostUntil };
+}
+
 export function buildingStatuses(state) {
   const report = new Map();
   for (const b of state.base.buildings) report.set(b.id, b.lvl === 0 ? 'building' : null);
-  produce({ base: state.base, res: { ...state.res }, pending: { ...state.pending } }, report);
+  produce(preview(state), report);
   return report;
 }
 
@@ -163,7 +237,7 @@ export function buildingStatuses(state) {
  */
 export function resourceFlow(state, id) {
   const ledger = [];
-  produce({ base: state.base, res: { ...state.res }, pending: { ...state.pending } }, null, ledger);
+  produce(preview(state), null, ledger);
   const income = new Map();
   const spending = new Map();
   for (const entry of ledger) {
