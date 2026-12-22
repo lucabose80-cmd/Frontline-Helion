@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cancelBuild, findAnchor, skipTime, startBuild, startUpgrade } from '../../src/game/build.js';
+import { cancelBuild, findAnchor, startBuild, startUpgrade } from '../../src/game/build.js';
+import { finishBuild } from '../../src/game/time.js';
 import { BUILDABLE, BUILDINGS } from '../../src/game/buildings.js';
 import { createRng } from '../../src/game/rng.js';
 import { createState } from '../../src/game/state.js';
@@ -28,7 +29,7 @@ function crowded(seed) {
     const x = rng.int(state.base.w);
     const y = rng.int(state.base.h);
     if (!findAnchor(state.base, type, x, y)) continue;
-    state = skipTime(startBuild(state, type, x, y, NOW), 24 * HOUR, NOW);
+    state = finishBuild(startBuild(state, type, x, y, NOW), NOW);
   }
   return state;
 }
@@ -133,7 +134,7 @@ describe('Figuren', () => {
     const spots = workSpots(state.base.buildings.at(-1), crowd.graph);
     expect(crew.some((f) => f.working && spots.includes(f.node))).toBe(true);
 
-    syncCrowd(crowd, skipTime(state, HOUR, NOW));
+    syncCrowd(crowd, finishBuild(state, NOW));
     expect(crew.every((f) => f.cheer > 0 && f.site === null)).toBe(true);
     expect(crowd.flash).not.toBeNull();
   });

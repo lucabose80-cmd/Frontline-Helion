@@ -1,8 +1,19 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.3.3';
+export const APP_VERSION = '0.4.0';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.4.0',
+    date: '2026-12-22',
+    changes: [
+      'Gebäude produzieren jetzt, auch wenn die App zu ist (bis 8 Stunden)',
+      'Bauen kostet Legierung. Kristall und Legierung sammelst du mit einem Tipp ein',
+      'Lagergrenzen und neues Speicherdepot',
+      'Ab Kern 4 ein zweiter, ab Kern 7 ein dritter Bautrupp',
+      'Fertige Gebäude lassen sich kostenlos versetzen',
+    ],
+  },
   {
     version: '0.3.3',
     date: '2026-12-22',

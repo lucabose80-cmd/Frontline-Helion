@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.3.3 · L1 (Figuren): gebaut, wartet auf die Abnahme durch den Inhaber**
+**Version 0.4.0 · Z1 (Wirtschaft: Produktion): gebaut, wartet auf die Abnahme durch den Inhaber**
 
 ## Fertig
 
@@ -30,6 +30,23 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Bautrupp aus 3 Figuren an der Baustelle, Gerüst, Neubau wächst von unten, Funken, Jubel und Lichtblitz beim Fertigwerden | `figures/crowd.js`, `draw.js`, `drawBase.js` |
 | Schalter "Figuren" unter Mehr (eigener Speicher-Schlüssel, nicht im Spielstand) | `useFigureSettings.js`, `TabContent.jsx` |
 | Test-Modus: vier Fraktions-Looks, einfrieren, 24/100 Figuren, Kampf vorführen, Millisekunden je Bild | `DevPanel.jsx`, `figures/battle.js` |
+| Produktion in 10-Sekunden-Schritten, online wie offline gleich, höchstens 8 h Abwesenheit | `src/game/economy.js`, `time.js`, `balance.js` |
+| Baukosten in Legierung, Höchstzahlen je Kernstufe, volle Rückgabe beim Abbrechen | `build.js`, `buildings.js` |
+| Kristall, Legierung, Credits im Ausgang, Einsammeln über den Haupt-Knopf oder das Lager | `mainAction.js`, `MapTab.jsx`, `StoreSheet.jsx` |
+| Bis zu drei Bautrupps (Kern 1, 4, 7) mit eigenem Sheet und eigenen Figuren | `crews.js`, `CrewSheet.jsx` |
+| Speicherdepot 2 × 3 mit Vorschau beim Platzieren, Versetzen fertiger Gebäude mit Rückgängig | `useLayoutMode.js`, `drawBase.js` |
+| Status je Gebäude, Warnzeichen auf stehenden oder gebremsten Gebäuden, volle Lager markiert | `status.js`, `TileSheet.jsx`, `ResourceBar.jsx` |
+| Test-Modus: 1 und 8 Stunden weg, Lager füllen, Kern +1 Stufe | `DevPanel.jsx` |
+| Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
+
+## Wirtschaftsregeln
+
+- Alle Zahlen stehen in `balance.js` und `buildings.js`.
+- Gerechnet wird in Schritten von 10 s: Kern und Reaktoren, dann Recycler und Bohrer, Hydrokultur, Schmelze. Fehlt Energie, laufen alle Verbraucher anteilig.
+- Bezahlt wird nur aus dem Lager. Die Lagergrenze gilt für Lager plus Ausgang. Ein Gebäude mit vollem Lager steht und verbraucht nichts.
+- Der Kommandokern liefert immer etwas Nahrung, Wasser, Energie und Legierung, damit es keine Sackgasse gibt.
+- Nahrung und Wasser werden erst mit dem Personal gebraucht.
+- Spielstand Version 2. Stände aus Version 1 bekommen die Startvorräte, ein laufender Bau läuft weiter.
 
 ## Figurenregeln
 
@@ -44,11 +61,11 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Alle Gebäude einer Kachelfläche müssen auf erlaubtem Gelände stehen: der Kristallbohrer nur auf Fels oder Kristallader, alle anderen nur auf Boden. Wasser und Ruinen sind unbebaubar.
 - Kein Gebäude kommt über die Stufe des Kommandokerns.
 - Um den Kern bleibt eine Zone von 6 × 6 Kacheln immer freier Boden.
-- Bauen kostet noch nichts. Kosten kommen mit der Wirtschaft (Etappe 2).
+- Bauen und Ausbauen kostet Legierung. Versetzen ist kostenlos und braucht keinen Trupp; der Kommandokern und Baustellen bleiben stehen.
 
 ## Kartenregeln
 
-- Das Baufeld (12 × 16) liegt mittig im Heimatsektor; dort gilt das Gelände des Spielstands, außerhalb das des Rings. Der Spielstand bleibt Version 1.
+- Das Baufeld (12 × 16) liegt mittig im Heimatsektor; dort gilt das Gelände des Spielstands, außerhalb das des Rings. 
 - Ein Segment hängt nur von Seed und eigener Nummer ab, damit der Ring wachsen kann.
 - Im Höchst-Baufeld (20 × 28) liegen keine Ziele und nur die eigene Zufahrt.
 - Ein Tipp aufs Baufeld unter 24 px Kachelgröße zoomt nur heran.
@@ -69,22 +86,23 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 ## Offen
 
 - Der Plan sieht ein privates Repo vor.
-- Ruinen räumen (einmalige Beute) kommt mit der Wirtschaft.
+- Ruinen räumen (einmalige Beute) kommt mit dem Rückkehrbericht (Z3).
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.3.2 auf dem Handy: Wirkt die Basis lebendig? Sind die Figuren groß genug? Zu viel oder zu wenig los? Bleibt das Handy kühl und die Karte flüssig (10 Minuten mit und ohne Figuren)? Dazu die Nachbesserungen aus 0.3.1 (Anzahl KI-Basen, Einblicke). Rückmeldung zu 0.3.0: Gebäude haben noch keine Wirkung (kommt mit der Wirtschaft).
-2. K2 (0.4.0): Außenposten und Sperren, erst nach der Abnahme.
-3. Danach Etappe 2: Wirtschaft und Offline-Fortschritt, mit dem ersten Bot-Playtest.
+1. Der Inhaber spielt 0.4.0: Stimmt das Tempo? Ist klar, was fehlt, wenn etwas steht? Sind mehrere Bautrupps (im Test-Modus Kern auf 4 und 7) gut zu bedienen?
+2. Nach der Abnahme K2 (0.5.0): Außenposten und Sperren.
+3. Danach Z2 (0.6.0): Personal, Moral, Messe, Landeplattform, Credits.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
 ## Ideenliste
 
-- Fertige Gebäude abreißen oder versetzen (bisher lässt sich nur ein laufender Bau abbrechen).
+- Fertige Gebäude abreißen.
 
 ## Änderungsverlauf
 
+- 0.4.0 (2026-12-22): Z1, Wirtschaft: Produktion, Kosten, Lager, Bautrupps, Depot, Versetzen.
 - 0.3.3 (2026-12-22): Bautrupp rennt zur Baustelle.
 - 0.3.2 (2026-12-22): L1, Figuren in der Basis, Baugerüst, Kampf-Vorführung im Test-Modus.
 - 0.3.1 (2026-12-22): Weniger KI-Basen, mit Gebäuden und Bauauftrag zum Ansehen.

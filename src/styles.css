@@ -231,10 +231,19 @@ small {
   padding: var(--gap);
 }
 
+/* Der Hinweis liegt über der Karte, damit sie beim Umschalten nicht springt. */
+.map__edit {
+  position: relative;
+}
+
 .map__hint {
-  padding: var(--gap) var(--gap) 0;
+  position: absolute;
+  inset: auto 0 100%;
+  padding: 0.25rem var(--gap);
+  background: rgb(10 14 23 / 0.85);
   font-size: 0.875rem;
   text-align: center;
+  pointer-events: none;
 }
 
 .map__row button {

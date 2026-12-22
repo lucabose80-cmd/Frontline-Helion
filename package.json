@@ -1,6 +1,6 @@
 {
   "name": "frontline-helion",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "playtest": "node tools/playtest/run.mjs",
     "test:smoke": "npm run build && playwright test"
   },
   "dependencies": {
