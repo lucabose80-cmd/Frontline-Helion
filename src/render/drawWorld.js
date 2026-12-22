@@ -148,7 +148,6 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-/** Ein Baufeld mit Gelände und Gebäuden, für die eigene Basis wie für KI-Basen. */
 function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, now }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
@@ -202,7 +201,7 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, now }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, now, accent = ACCENT }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
@@ -216,7 +215,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
       home.own ? base : aiBaseAt(home.ai, now).base,
       home.origin,
       home.own
-        ? { color: ACCENT, name: 'Deine Basis', selected, now }
+        ? { color: accent, name: 'Deine Basis', selected, now }
         : { color: home.color, name: 'KI-Basis', now },
     );
   }

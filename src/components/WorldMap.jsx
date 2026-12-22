@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { aiBaseAt } from '../game/ai.js';
 import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { clampCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
 import { drawWorld } from '../render/drawWorld.js';
+import { FACTIONS } from '../render/figures/sprites.js';
+import { AI_FIGURES, FigureLayer } from './FigureLayer.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
 import { aiSite } from './SiteSheet.jsx';
 
@@ -15,7 +18,7 @@ const FRICTION = 0.004; // Nachlauf: Anteil je ms
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode, state, figures }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -23,7 +26,9 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const inertiaRef = useRef(null);
   const sceneRef = useRef(null);
   const [view, setView] = useState(null);
-  sceneRef.current = { world, homes, home, base, selected, now, view };
+  const layers = useRef(new Map()); // Figuren-Ebenen je Heimatplatz
+  const accent = FACTIONS[figures.faction].accent;
+  sceneRef.current = { world, homes, home, base, selected, now, view, accent };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -41,6 +46,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     const ctx = canvas.getContext('2d');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawWorld(ctx, { ...scene, camera: map.camera, ratio });
+    for (const layer of layers.current.values()) layer.place();
   }, [mapRef]);
 
   const redraw = useCallback(() => {
@@ -81,7 +87,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   }, [view, seed, world, home, base.w, base.h, mapRef, redraw]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, now, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, now, accent, redraw]);
 
   useEffect(
     () => () => {
@@ -325,6 +331,32 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         aria-label="Weltkarte. Pfeiltasten verschieben, Plus und Minus zoomen."
         onKeyDown={onKeyDown}
       />
+      {figures.shown &&
+        view &&
+        homes.map((plot) => (
+          <FigureLayer
+            key={plot.node}
+            ref={(layer) => {
+              if (!layer) return undefined;
+              layers.current.set(plot.node, layer);
+              return () => layers.current.delete(plot.node);
+            }}
+            mapRef={mapRef}
+            view={view}
+            world={world}
+            plot={plot}
+            devMode={devMode}
+            frozen={figures.frozen}
+            {...(plot.own
+              ? { state, faction: figures.faction, limit: figures.limit, demo: figures.demo }
+              : {
+                  state: { seed: plot.index, lastTick: now, base: aiBaseAt(plot.ai, now).base },
+                  faction: plot.faction,
+                  limit: AI_FIGURES,
+                  demo: 0,
+                })}
+          />
+        ))}
       {showFps && <output ref={fpsRef} className="fps" />}
       <div className="map-buttons">
         <button type="button" aria-label="Meine Basis" title="Meine Basis" onClick={goHome}>
