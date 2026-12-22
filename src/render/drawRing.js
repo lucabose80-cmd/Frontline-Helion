@@ -91,8 +91,8 @@ export function drawRing(ctx, { world, homes, base, view, geometry }) {
     const p = ringPoint(geometry, world, site.x + 1, site.y + 1);
     drawSymbol(ctx, p.x, p.y, { letter: '!', color: '#ff4040' }, 6);
   }
-  for (const { origin, own } of homes) {
+  for (const { origin, own, color } of homes) {
     const p = ringPoint(geometry, world, origin.x + base.w / 2, origin.y + base.h / 2);
-    drawSymbol(ctx, p.x, p.y, own ? { letter: 'K', color: '#4fe3ff' } : { letter: '', color: '#b18cff' }, own ? 10 : 5);
+    drawSymbol(ctx, p.x, p.y, own ? { letter: 'K', color: '#4fe3ff' } : { letter: '', color }, own ? 10 : 6);
   }
 }
