@@ -178,7 +178,7 @@ test('Wischen öffnet kein Sheet, einmal um den Ring führt zurück, Meine Basis
 test('Ziel antippen öffnet sein Sheet', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
   await page.waitForFunction(() => window.__karte);
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Verkleinern' }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Verkleinern' }).click();
   const box = await mapCanvas(page).boundingBox();
   const sites = await page.evaluate(() => window.__karte.sites());
   // Ein Ziel mit Abstand zu Rand, Test-Chip und Knöpfen.
@@ -233,4 +233,19 @@ test('zwei Finger zoomen, ohne ein Sheet zu öffnen', async ({ page }, testInfo)
   await touch('touchEnd');
   await expect.poll(async () => (await camera(page)).tile).toBeLessThan(start.tile * 0.7);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  const at = await page.evaluate(() => window.__karte.showAi(8));
+  await press(page, testInfo.project.use, at);
+  const sheet = page.getByRole('dialog', { name: 'KI-Basis' });
+  await expect(sheet).toContainText('Baut gerade');
+  await expect(sheet).toContainText('Kommandokern Stufe');
+  await expectGoodLayout(page);
+  expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await sheet.getByRole('button', { name: 'Auf der Karte ansehen' }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(async () => (await camera(page))?.tile).toBeGreaterThan(20);
 });
