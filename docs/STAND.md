@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.3.2 · L1 (Figuren): gebaut, wartet auf die Abnahme durch den Inhaber**
+**Version 0.3.3 · L1 (Figuren): gebaut, wartet auf die Abnahme durch den Inhaber**
 
 ## Fertig
 
@@ -35,6 +35,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 - Figuren zeigen nur: Sie lesen den Spielstand und ändern ihn nie. Nichts wird gespeichert, `src/game/` importiert nichts aus `figures/`.
 - Sie laufen auf den Kanten zwischen den Kacheln. Gebäude sind links und rechts 2 Grafik-Pixel schmaler.
+- Der Bautrupp rennt (4 Grafik-Pixel je Schritt) zu einer neuen Baustelle, sonst wäre er bei 30 s Bauzeit erst gegen Ende dort.
 - Sie sind nicht antippbar. Nicht gezeichnet wird unter 14 px Kachelgröße, außer Sicht, bei offenem Sheet und im Hintergrund. Nach 2 Minuten ohne Berührung halbe Rate, bei "Bewegung reduzieren" stehen sie still.
 - Bis zur Fraktionswahl (Etappe 4) ist man Aurora.
 
@@ -84,6 +85,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.3.3 (2026-12-22): Bautrupp rennt zur Baustelle.
 - 0.3.2 (2026-12-22): L1, Figuren in der Basis, Baugerüst, Kampf-Vorführung im Test-Modus.
 - 0.3.1 (2026-12-22): Weniger KI-Basen, mit Gebäuden und Bauauftrag zum Ansehen.
 - 0.3.0 (2026-12-22): K1, die Ringwelt. Bauen direkt auf der Karte, Ring-Tab.
