@@ -106,6 +106,10 @@ small {
   flex: none;
 }
 
+.resource--full {
+  box-shadow: inset 0 -2px 0 var(--dev);
+}
+
 .resource--food svg { color: #7ddc6f; }
 .resource--water svg { color: #55a8ff; }
 .resource--crystal svg { color: #c58bff; }
@@ -228,19 +232,36 @@ small {
 }
 
 .map__hint {
-  padding: var(--gap);
+  padding: var(--gap) var(--gap) 0;
   font-size: 0.875rem;
   text-align: center;
 }
 
-.crew {
-  flex: 1;
+.map__row button {
   min-block-size: 3.5rem;
-  font-variant-numeric: tabular-nums;
+  padding-inline: 0.75rem;
 }
 
-.crew:not(:disabled) {
+.map__row .main-action {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.main-action:not(:disabled) {
   border-color: var(--accent);
+}
+
+.map__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 3.5rem;
 }
 
 button:disabled {
@@ -282,6 +303,60 @@ button:disabled {
 
 .card:disabled .card__letter {
   opacity: 0.4;
+}
+
+.build-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.card--tall {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  padding: 0.5rem 0.25rem;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.list {
+  display: grid;
+  gap: var(--gap);
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet .store {
+  display: grid;
+  gap: var(--gap);
+  padding: 0;
+  list-style: none;
+}
+
+.store__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.store__amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.store__bar {
+  grid-column: 2 / -1;
+  inline-size: 100%;
+  block-size: 0.5rem;
 }
 
 .sheet p {
