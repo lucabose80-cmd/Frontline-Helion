@@ -1,3 +1,4 @@
+import { aiBaseAt } from '../game/ai.js';
 import { BUILDINGS } from '../game/buildings.js';
 import { SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
@@ -11,16 +12,7 @@ const FAR_TILE = 9;
 const FAR_PIXELS = 4;
 const SPACE = '#04060b';
 const ACCENT = '#4fe3ff';
-const AI_COLORS = ['#ff7a59', '#b18cff', '#7ddc6f', '#ffd34d'];
-// Ein paar Gebäude, damit KI-Basen wie Basen aussehen (x, y, Kantenlänge).
-const AI_BLOCKS = [
-  [5, 7, 2],
-  [2, 5, 2],
-  [8, 5, 1],
-  [3, 10, 1],
-  [8, 9, 2],
-];
-
+export const AI_COLORS = ['#ff7a59', '#b18cff', '#7ddc6f', '#ffd34d'];
 export const SITE_STYLES = {
   ruins: { letter: 'R', color: '#d9c38c' },
   nest: { letter: 'N', color: '#ff6b81' },
@@ -156,7 +148,8 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-function drawOwnBase(ctx, camera, view, world, base, origin, { selected, now }) {
+/** Ein Baufeld mit Gelände und Gebäuden, für die eigene Basis wie für KI-Basen. */
+function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, now }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
   const { tile } = camera;
@@ -168,10 +161,11 @@ function drawOwnBase(ctx, camera, view, world, base, origin, { selected, now }) 
     }
   }
   for (const building of base.buildings) {
-    if (tile >= 12) drawBuilding(ctx, building, tile, now);
+    if (tile >= 12) drawBuilding(ctx, building, tile, now, color);
     else {
       const { w, h } = BUILDINGS[building.type];
-      ctx.fillStyle = ACCENT;
+      // Weit weg zeigt Gelb, wo gerade gebaut wird.
+      ctx.fillStyle = building.buildEnd === null ? color : '#ffe45c';
       ctx.fillRect(building.x * tile, building.y * tile, w * tile - 1, h * tile - 1);
     }
   }
@@ -182,25 +176,11 @@ function drawOwnBase(ctx, camera, view, world, base, origin, { selected, now }) 
   }
   ctx.restore();
   if (tile < 12) {
-    ctx.fillStyle = '#4fe3ff22';
+    ctx.fillStyle = `${color}22`;
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
   }
-  frame(ctx, rect, ACCENT);
-  drawName(ctx, 'Deine Basis', rect, ACCENT);
-}
-
-function drawAiBase(ctx, camera, view, world, origin, size, color) {
-  const rect = plotOnScreen(camera, view, world, origin, size);
-  if (!rect) return;
-  const { tile } = camera;
-  ctx.fillStyle = `${color}2e`;
-  ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
-  ctx.fillStyle = color;
-  for (const [x, y, s] of AI_BLOCKS) {
-    ctx.fillRect(rect.x + x * tile, rect.y + y * tile, s * tile - 1, s * tile - 1);
-  }
   frame(ctx, rect, color);
-  drawName(ctx, 'KI-Basis', rect, color);
+  drawName(ctx, name, rect, color);
 }
 
 export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS) {
@@ -220,17 +200,26 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
 
 /**
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
- * homes: [{ origin, own }] für alle Heimatplätze.
+ * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
 export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, now }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
   drawGround(ctx, world, camera, view, snap);
-  homes.forEach(({ origin, own }, i) => {
-    if (!own) drawAiBase(ctx, camera, view, world, origin, base, AI_COLORS[i % AI_COLORS.length]);
-  });
-  drawOwnBase(ctx, camera, view, world, base, homes.find((h) => h.own).origin, { selected, now });
+  for (const home of homes) {
+    drawPlot(
+      ctx,
+      camera,
+      view,
+      world,
+      home.own ? base : aiBaseAt(home.ai, now).base,
+      home.origin,
+      home.own
+        ? { color: ACCENT, name: 'Deine Basis', selected, now }
+        : { color: home.color, name: 'KI-Basis', now },
+    );
+  }
   for (const site of world.sites) {
     const at = worldToScreen(camera, view, world, site.x + 1, site.y + 1);
     if (at.x < -20 || at.y < -20 || at.x > view.width + 20 || at.y > view.height + 20) continue;

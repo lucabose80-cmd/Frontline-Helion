@@ -42,7 +42,7 @@ export function drawTerrain(ctx, type, x, y, s, checker) {
   }
 }
 
-export function drawBuilding(ctx, building, s, now) {
+export function drawBuilding(ctx, building, s, now, accent = ACCENT) {
   const def = BUILDINGS[building.type];
   const x = building.x * s;
   const y = building.y * s;
@@ -52,7 +52,7 @@ export function drawBuilding(ctx, building, s, now) {
 
   ctx.fillStyle = unfinished ? '#0d2a36' : '#12485c';
   ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-  ctx.strokeStyle = ACCENT;
+  ctx.strokeStyle = accent;
   ctx.lineWidth = 2;
   ctx.setLineDash(unfinished ? [4, 3] : []);
   ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
@@ -72,7 +72,8 @@ export function drawBuilding(ctx, building, s, now) {
   }
 
   if (building.buildEnd !== null) {
-    const total = BUILD_SECONDS[building.lvl] * 1000;
+    // KI-Basen bringen ihre eigene Auftragsdauer mit.
+    const total = building.buildMs ?? BUILD_SECONDS[building.lvl] * 1000;
     const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
     ctx.fillStyle = '#000a';
     ctx.fillRect(x + 4, y + 4, w - 8, 4);

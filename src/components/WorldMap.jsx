@@ -3,6 +3,7 @@ import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { clampCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
 import { drawWorld } from '../render/drawWorld.js';
 import { PixelIcon } from './PixelIcon.jsx';
+import { aiSite } from './SiteSheet.jsx';
 
 const DRAG = 8; // px, ab hier ist es ein Wischen
 const HIT = 20; // halbe Trefferfläche eines Symbols
@@ -79,9 +80,8 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     redraw();
   }, [view, seed, world, home, base.w, base.h, mapRef, redraw]);
 
-  // Der Sekundentakt zählt nur, solange etwas gebaut wird.
-  const building = base.buildings.some((b) => b.buildEnd !== null);
-  useEffect(() => redraw(), [base.buildings, selected, building && now, redraw]);
+  // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
+  useEffect(() => redraw(), [base.buildings, selected, now, redraw]);
 
   useEffect(
     () => () => {
@@ -123,9 +123,15 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       camera: () => ({ ...mapRef.current.camera }),
       screenOf: (x, y) => at(home.origin.x + x + 0.5, home.origin.y + y + 0.5),
       sites: () => world.sites.map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
+      // Springt zur ersten KI-Basis und gibt ihre Bildschirmmitte zurück.
+      showAi: (tile) => {
+        const { x, y } = aiSite(homes[0], base, world);
+        move(clampCamera({ x, y, tile }, view, world));
+        return at(x, y);
+      },
     };
     return () => delete window.__karte;
-  }, [devMode, view, world, home, mapRef]);
+  }, [devMode, view, world, homes, home, base, mapRef, move]);
 
   const goHome = () => {
     stopInertia();
@@ -147,7 +153,14 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       else setTimeout(() => onTile(tile));
       return;
     }
-    // Sonst das nächste Symbol in Reichweite, sonst eine fremde Basis unter dem Finger.
+    // Dann eine fremde Basis unter dem Finger, sonst das nächste Symbol in Reichweite.
+    const other = homes.findIndex(
+      (h) => !h.own && worldToBase(h.origin, base, world, Math.floor(point.x), Math.floor(point.y)),
+    );
+    if (other >= 0) {
+      setTimeout(() => onSite(aiSite(homes[other], base, world)));
+      return;
+    }
     let best = null;
     let bestDistance = HIT;
     for (const site of world.sites) {
@@ -156,14 +169,6 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       if (distance <= bestDistance) {
         best = { kind: site.kind, x: site.x + 1, y: site.y + 1 };
         bestDistance = distance;
-      }
-    }
-    if (!best) {
-      const other = homes.find(
-        (h) => !h.own && worldToBase(h.origin, base, world, Math.floor(point.x), Math.floor(point.y)),
-      );
-      if (other) {
-        best = { kind: 'ai', x: other.origin.x + base.w / 2, y: wrapY(world, other.origin.y + base.h / 2) };
       }
     }
     if (best) setTimeout(() => onSite(best));

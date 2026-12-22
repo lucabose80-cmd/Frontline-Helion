@@ -1,5 +1,8 @@
+import { aiBaseAt } from '../game/ai.js';
+import { BUILDINGS } from '../game/buildings.js';
+import { wrapY } from '../game/ring.js';
 import { distanceTo, TRAVEL_SECONDS_PER_TILE } from '../game/routes.js';
-import { formatTravel } from './format.js';
+import { formatCountdown, formatTravel } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
 export const SITE_INFO = {
@@ -9,11 +12,39 @@ export const SITE_INFO = {
   position: { name: 'Stellung', text: 'Ein befestigter Punkt, den man halten kann.', stage: 6 },
   spot: { name: 'Baupunkt', text: 'Fester Untergrund für einen Außenposten.', stage: null },
   boss: { name: 'Boss', text: 'Ein riesiges Wesen, das diesen Sektor beherrscht.', stage: 4 },
-  ai: { name: 'KI-Basis', text: 'Eine vom Computer geführte Kolonie, kein echter Spieler.', stage: null },
+  ai: { name: 'KI-Basis', text: 'Vom Computer geführt, kein echter Spieler.', stage: null },
 };
 
+/** Eine KI-Basis als antippbares Ziel: ihre Mitte in Weltkacheln. */
+export function aiSite(other, base, world) {
+  const { origin } = other;
+  return { kind: 'ai', home: other, x: origin.x + base.w / 2, y: wrapY(world, origin.y + base.h / 2) };
+}
+
+/** Was in einer KI-Basis steht und gerade passiert. */
+function AiDetails({ layout, now }) {
+  const { base, job } = aiBaseAt(layout, now);
+  const busy = base.buildings.find((b) => b.id === job.id);
+  const counts = new Map();
+  for (const { type } of base.buildings) {
+    if (type !== 'core') counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  return (
+    <>
+      <p>
+        Baut gerade: <strong>{BUILDINGS[busy.type].name}</strong> auf Stufe {busy.lvl + 1}, noch{' '}
+        {formatCountdown((job.endsAt - now) / 1000)}
+      </p>
+      <p>
+        {BUILDINGS.core.name} Stufe {base.buildings[0].lvl},{' '}
+        {[...counts].map(([type, count]) => `${count} × ${BUILDINGS[type].name}`).join(', ')}
+      </p>
+    </>
+  );
+}
+
 /** Sheet zu einem Ziel oder einer fremden Basis: nur ansehen. */
-export function SiteSheet({ world, home, site, onClose }) {
+export function SiteSheet({ world, home, site, now, onView, onClose }) {
   const info = site && SITE_INFO[site.kind];
   const tiles = site && distanceTo(world, home.node, site.x, site.y);
   return (
@@ -24,6 +55,14 @@ export function SiteSheet({ world, home, site, onClose }) {
           <p>
             Entfernung: <strong>{tiles} Kacheln</strong>, Reisezeit {formatTravel(tiles * TRAVEL_SECONDS_PER_TILE)}
           </p>
+          {site.kind === 'ai' && (
+            <>
+              <AiDetails layout={site.home.ai} now={now} />
+              <button type="button" className="wide" onClick={() => onView({ x: site.x, y: site.y, tile: 28 })}>
+                Auf der Karte ansehen
+              </button>
+            </>
+          )}
           {info.stage && <p className="muted">Kommt in Etappe {info.stage}</p>}
           {site.kind === 'spot' && <p className="muted">Außenposten kommen mit dem nächsten Stand.</p>}
         </>
