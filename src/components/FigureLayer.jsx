@@ -126,6 +126,7 @@ export const FigureLayer = forwardRef(function FigureLayer(
     window.__figuren = {
       frames: () => live.current.frame,
       count: () => live.current.crowd?.figures.length ?? 0,
+      working: () => live.current.crowd?.figures.filter((f) => f.working).length ?? 0,
     };
     return () => delete window.__figuren;
   }, [devMode, plot.own]);

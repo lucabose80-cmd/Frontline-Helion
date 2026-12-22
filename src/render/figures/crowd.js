@@ -5,11 +5,14 @@ import { createRng } from '../../game/rng.js';
 import { buildGraph, findPath, nodeXY, workSpots } from './walk.js';
 
 // Figuren zeigen nur: Sie lesen den Spielstand und ändern ihn nie. Nichts wird gespeichert.
-// Ein Schritt = 1/10 s. Eine Figur geht je Schritt 1 Grafik-Pixel (16 je Kachel).
+// Ein Schritt = 1/10 s. Eine Figur geht je Schritt 1 Grafik-Pixel (16 je Kachel),
+// der Bautrupp auf dem Weg zu einer neuen Baustelle rennt.
 
 export const STEPS_PER_TILE = 16;
 export const MAX_FIGURES = 24;
 export const CREW_SIZE = 3;
+/** Grafik-Pixel je Schritt beim Rennen: Auch kurze Bauzeiten (30 s) sollen zu sehen sein. */
+const RUN = 4;
 const CHEER = 10; // Schritte Jubel nach dem Fertigwerden
 
 /** Laufende Bauaufträge mit ihrer Trupp-Nummer. */
@@ -56,6 +59,7 @@ function newFigure(crowd, role, slot, crew = 0) {
     cheer: 0,
     left: false,
     working: false,
+    running: false,
     site: null,
   };
 }
@@ -131,6 +135,7 @@ export function syncCrowd(crowd, state) {
     const busy = site?.building.id ?? null;
     if (busy !== figure.site) {
       figure.site = busy;
+      figure.running = busy !== null;
       figure.working = false;
       figure.wait = 0;
     }
@@ -175,12 +180,14 @@ export function stepCrowd(crowd) {
       const from = nodeXY(crowd.graph, figure.node);
       const to = nodeXY(crowd.graph, figure.path[0]);
       if (to.x !== from.x) figure.left = to.x < from.x;
-      if (++figure.off >= STEPS_PER_TILE) {
+      figure.off += figure.running ? RUN : 1;
+      if (figure.off >= STEPS_PER_TILE) {
         figure.node = figure.path.shift();
         figure.off = 0;
       }
       continue;
     }
+    figure.running = false;
     const site = figure.site === null ? null : crowd.sites.find((s) => s.building.id === figure.site);
     if (site) {
       if (!figure.working) {
