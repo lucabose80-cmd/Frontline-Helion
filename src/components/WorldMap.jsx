@@ -1,0 +1,337 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { deltaY, worldToBase, wrapY } from '../game/ring.js';
+import { clampCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
+import { drawWorld } from '../render/drawWorld.js';
+import { PixelIcon } from './PixelIcon.jsx';
+
+const DRAG = 8; // px, ab hier ist es ein Wischen
+const HIT = 20; // halbe Trefferfläche eines Symbols
+const BUILD_TILE = 24; // darunter zoomt ein Tipp aufs Baufeld erst heran
+const ZOOM_STEP = 1.5;
+const FRICTION = 0.004; // Nachlauf: Anteil je ms
+
+/**
+ * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
+ * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
+ */
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode }) {
+  const boxRef = useRef(null);
+  const canvasRef = useRef(null);
+  const fpsRef = useRef(null);
+  const frameRef = useRef(0);
+  const inertiaRef = useRef(null);
+  const sceneRef = useRef(null);
+  const [view, setView] = useState(null);
+  sceneRef.current = { world, homes, home, base, selected, now, view };
+
+  const draw = useCallback(() => {
+    frameRef.current = 0;
+    const scene = sceneRef.current;
+    const canvas = canvasRef.current;
+    const map = mapRef.current;
+    if (!scene.view || !canvas || !map.camera) return;
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.round(scene.view.width * ratio);
+    const height = Math.round(scene.view.height * ratio);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawWorld(ctx, { ...scene, camera: map.camera, ratio });
+  }, [mapRef]);
+
+  const redraw = useCallback(() => {
+    if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
+  }, [draw]);
+
+  const stopInertia = () => {
+    cancelAnimationFrame(inertiaRef.current);
+    inertiaRef.current = null;
+  };
+
+  const move = useCallback(
+    (camera) => {
+      mapRef.current.camera = camera;
+      redraw();
+    },
+    [mapRef, redraw],
+  );
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const measure = () => setView({ width: box.clientWidth, height: box.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  // Neue Kolonie oder erster Start: auf die eigene Basis.
+  useLayoutEffect(() => {
+    if (!view?.width) return;
+    const map = mapRef.current;
+    if (map.seed !== seed) {
+      map.seed = seed;
+      map.camera = homeCamera(home.origin, base, view, world);
+    } else map.camera = clampCamera(map.camera, view, world);
+    redraw();
+  }, [view, seed, world, home, base.w, base.h, mapRef, redraw]);
+
+  // Der Sekundentakt zählt nur, solange etwas gebaut wird.
+  const building = base.buildings.some((b) => b.buildEnd !== null);
+  useEffect(() => redraw(), [base.buildings, selected, building && now, redraw]);
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+      stopInertia();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!showFps) return undefined;
+    let id;
+    let frames = 0;
+    let since = performance.now();
+    const loop = (time) => {
+      draw();
+      frames++;
+      if (time - since >= 500) {
+        fpsRef.current.textContent = `${Math.round((frames * 1000) / (time - since))} Bilder/s`;
+        frames = 0;
+        since = time;
+      }
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(id);
+  }, [showFps, draw]);
+
+  // Für den Rauchtest: wo liegt was am Bildschirm?
+  useEffect(() => {
+    if (!devMode || !view) return undefined;
+    const at = (x, y) => {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const p = worldToScreen(mapRef.current.camera, view, world, x, y);
+      return { x: rect.left + p.x, y: rect.top + p.y };
+    };
+    window.__karte = {
+      camera: () => ({ ...mapRef.current.camera }),
+      screenOf: (x, y) => at(home.origin.x + x + 0.5, home.origin.y + y + 0.5),
+      sites: () => world.sites.map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
+    };
+    return () => delete window.__karte;
+  }, [devMode, view, world, home, mapRef]);
+
+  const goHome = () => {
+    stopInertia();
+    move(homeCamera(home.origin, base, view, world));
+  };
+  const zoom = (factor, px = view.width / 2, py = view.height / 2) => {
+    stopInertia();
+    const next = zoomAt(mapRef.current.camera, view, world, factor, px, py);
+    move(settle(next, view, world, window.devicePixelRatio || 1));
+  };
+
+  function tap(px, py) {
+    const camera = mapRef.current.camera;
+    const point = screenToWorld(camera, view, world, px, py);
+    const tile = worldToBase(home.origin, base, world, Math.floor(point.x), Math.floor(point.y));
+    if (tile) {
+      if (camera.tile < BUILD_TILE) zoom(BUILD_TILE / camera.tile, px, py);
+      // Erst nach diesem Ereignis öffnen, sonst schließt "closedby" das neue Sheet gleich wieder.
+      else setTimeout(() => onTile(tile));
+      return;
+    }
+    // Sonst das nächste Symbol in Reichweite, sonst eine fremde Basis unter dem Finger.
+    let best = null;
+    let bestDistance = HIT;
+    for (const site of world.sites) {
+      const at = worldToScreen(camera, view, world, site.x + 1, site.y + 1);
+      const distance = Math.hypot(at.x - px, at.y - py);
+      if (distance <= bestDistance) {
+        best = { kind: site.kind, x: site.x + 1, y: site.y + 1 };
+        bestDistance = distance;
+      }
+    }
+    if (!best) {
+      const other = homes.find(
+        (h) => !h.own && worldToBase(h.origin, base, world, Math.floor(point.x), Math.floor(point.y)),
+      );
+      if (other) {
+        best = { kind: 'ai', x: other.origin.x + base.w / 2, y: wrapY(world, other.origin.y + base.h / 2) };
+      }
+    }
+    if (best) setTimeout(() => onSite(best));
+  }
+
+  // Gesten: ein Finger wischt, zwei zoomen.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const pointers = new Map();
+    let gesture = null;
+
+    const local = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    };
+    const pinch = () => {
+      const [a, b] = [...pointers.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, size: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+    };
+    const ratio = () => window.devicePixelRatio || 1;
+
+    const down = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      const moving = inertiaRef.current !== null;
+      stopInertia();
+      const point = local(e);
+      pointers.set(e.pointerId, point);
+      if (pointers.size === 1) {
+        // Ein Finger auf der noch gleitenden Karte hält sie nur an.
+        gesture = { start: point, tap: !moving, drag: false, samples: [{ ...point, t: e.timeStamp }] };
+      } else if (pointers.size === 2) {
+        gesture = { tap: false, drag: true, pinch: pinch() };
+      }
+    };
+
+    const moveHandler = (e) => {
+      const previous = pointers.get(e.pointerId);
+      if (!previous || !gesture) return;
+      const point = local(e);
+      pointers.set(e.pointerId, point);
+      const { view: size, world: ring } = sceneRef.current;
+      if (pointers.size >= 2) {
+        const next = pinch();
+        let camera = zoomAt(mapRef.current.camera, size, ring, next.size / gesture.pinch.size, next.x, next.y);
+        camera = pan(camera, size, ring, next.x - gesture.pinch.x, next.y - gesture.pinch.y);
+        gesture.pinch = next;
+        move(camera);
+        return;
+      }
+      if (!gesture.drag) {
+        if (Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < DRAG) return;
+        gesture.drag = true;
+        gesture.tap = false;
+        move(pan(mapRef.current.camera, size, ring, point.x - gesture.start.x, point.y - gesture.start.y));
+      } else {
+        move(pan(mapRef.current.camera, size, ring, point.x - previous.x, point.y - previous.y));
+      }
+      gesture.samples.push({ ...point, t: e.timeStamp });
+      while (gesture.samples.length > 2 && e.timeStamp - gesture.samples[0].t > 100) gesture.samples.shift();
+    };
+
+    const glide = (vx, vy) => {
+      let last = performance.now();
+      const step = (time) => {
+        const dt = Math.min(32, Math.max(0, time - last));
+        last = time;
+        const { view: size, world: ring } = sceneRef.current;
+        move(pan(mapRef.current.camera, size, ring, vx * dt, vy * dt));
+        const keep = Math.max(0, 1 - FRICTION * dt);
+        vx *= keep;
+        vy *= keep;
+        inertiaRef.current = Math.hypot(vx, vy) > 0.03 ? requestAnimationFrame(step) : null;
+      };
+      inertiaRef.current = requestAnimationFrame(step);
+    };
+
+    const end = (e) => {
+      if (!pointers.delete(e.pointerId) || !gesture) return;
+      const { view: size, world: ring } = sceneRef.current;
+      if (pointers.size === 1) {
+        // Nach dem Zoomen wischt der verbliebene Finger weiter.
+        move(settle(mapRef.current.camera, size, ring, ratio()));
+        const [point] = pointers.values();
+        gesture = { start: point, tap: false, drag: true, samples: [{ ...point, t: e.timeStamp }] };
+        return;
+      }
+      if (pointers.size > 0) return;
+      const done = gesture;
+      gesture = null;
+      if (e.type === 'pointercancel') return;
+      if (done.tap) {
+        const point = local(e);
+        tapRef.current(point.x, point.y);
+      } else if (done.samples?.length > 1) {
+        const first = done.samples[0];
+        const last = done.samples.at(-1);
+        const dt = last.t - first.t;
+        // Nur wer beim Loslassen noch in Bewegung war, bekommt Nachlauf.
+        if (dt > 0 && e.timeStamp - last.t < 60) glide((last.x - first.x) / dt, (last.y - first.y) / dt);
+      }
+    };
+
+    const wheel = (e) => {
+      e.preventDefault();
+      const point = local(e);
+      zoomRef.current(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), point.x, point.y);
+    };
+    // Ohne das folgt dem Antippen ein "click", der schon im geöffneten Sheet landen kann.
+    const stopClick = (e) => e.cancelable && e.preventDefault();
+
+    canvas.addEventListener('pointerdown', down);
+    canvas.addEventListener('pointermove', moveHandler);
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('wheel', wheel, { passive: false });
+    canvas.addEventListener('touchend', stopClick, { passive: false });
+    return () => {
+      canvas.removeEventListener('pointerdown', down);
+      canvas.removeEventListener('pointermove', moveHandler);
+      canvas.removeEventListener('pointerup', end);
+      canvas.removeEventListener('pointercancel', end);
+      canvas.removeEventListener('wheel', wheel);
+      canvas.removeEventListener('touchend', stopClick);
+    };
+  }, [mapRef, move]);
+
+  // Die Gesten-Handler leben länger als ein Rendern.
+  const tapRef = useRef(tap);
+  const zoomRef = useRef(zoom);
+  tapRef.current = tap;
+  zoomRef.current = zoom;
+
+  function onKeyDown(e) {
+    const step = 64;
+    const keys = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    if (keys[e.key]) {
+      stopInertia();
+      move(pan(mapRef.current.camera, view, world, ...keys[e.key]));
+    } else if (e.key === '+') zoom(ZOOM_STEP);
+    else if (e.key === '-') zoom(1 / ZOOM_STEP);
+    else return;
+    e.preventDefault();
+  }
+
+  return (
+    <div className="board" ref={boxRef}>
+      <canvas
+        ref={canvasRef}
+        className="board__canvas"
+        data-testid="world-map"
+        role="application"
+        tabIndex={0}
+        aria-label="Weltkarte. Pfeiltasten verschieben, Plus und Minus zoomen."
+        onKeyDown={onKeyDown}
+      />
+      {showFps && <output ref={fpsRef} className="fps" />}
+      <div className="map-buttons">
+        <button type="button" aria-label="Meine Basis" title="Meine Basis" onClick={goHome}>
+          <PixelIcon id="home" size={24} />
+        </button>
+        <button type="button" aria-label="Vergrößern" onClick={() => zoom(ZOOM_STEP)}>
+          +
+        </button>
+        <button type="button" aria-label="Verkleinern" onClick={() => zoom(1 / ZOOM_STEP)}>
+          −
+        </button>
+      </div>
+    </div>
+  );
+}
