@@ -5,8 +5,9 @@ import { BUILD_SECONDS, BUILDINGS } from '../game/buildings.js';
 const GROUND = ['#172133', '#192437'];
 const ACCENT = '#4fe3ff';
 
-function drawTerrain(ctx, type, x, y, s) {
-  ctx.fillStyle = GROUND[(x / s + y / s) % 2];
+/** checker ist die Summe der ganzzahligen Kachelkoordinaten, für das Schachbrett. */
+export function drawTerrain(ctx, type, x, y, s, checker) {
+  ctx.fillStyle = GROUND[checker & 1];
   ctx.fillRect(x, y, s, s);
   const rect = (color, rx, ry, rw, rh) => {
     ctx.fillStyle = color;
@@ -32,6 +33,8 @@ function drawTerrain(ctx, type, x, y, s) {
       ctx.lineTo(x + (cx - r * 0.7) * s, y + cy * s);
       ctx.fill();
     }
+  } else if (type === 'road') {
+    rect('#33415c', 0, 0, 1, 1);
   } else if (type === 'ruin') {
     rect('#8a7a5c', 0.12, 0.3, 0.18, 0.6);
     rect('#8a7a5c', 0.42, 0.55, 0.22, 0.35);
@@ -39,7 +42,7 @@ function drawTerrain(ctx, type, x, y, s) {
   }
 }
 
-function drawBuilding(ctx, building, s, now) {
+export function drawBuilding(ctx, building, s, now) {
   const def = BUILDINGS[building.type];
   const x = building.x * s;
   const y = building.y * s;
@@ -75,18 +78,5 @@ function drawBuilding(ctx, building, s, now) {
     ctx.fillRect(x + 4, y + 4, w - 8, 4);
     ctx.fillStyle = '#ffe45c';
     ctx.fillRect(x + 4, y + 4, (w - 8) * progress, 4);
-  }
-}
-
-/** Zeichnet die ganze Kolonie mit Kachelgröße s (in Canvas-Einheiten). */
-export function drawBase(ctx, base, s, { selected, now }) {
-  for (let y = 0; y < base.h; y++) {
-    for (let x = 0; x < base.w; x++) drawTerrain(ctx, base.tiles[y * base.w + x].t, x * s, y * s, s);
-  }
-  for (const building of base.buildings) drawBuilding(ctx, building, s, now);
-  if (selected) {
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(selected.x * s + 1, selected.y * s + 1, s - 2, s - 2);
   }
 }

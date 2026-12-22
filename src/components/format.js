@@ -31,3 +31,12 @@ export function formatCountdown(seconds) {
   const two = (n) => String(n).padStart(2, '0');
   return h ? `${h}:${two(m)}:${two(total % 60)}` : `${m}:${two(total % 60)}`;
 }
+
+/** Reisezeit: 16 min, 4 h 5 min. */
+export function formatTravel(seconds) {
+  const minutes = Math.round(seconds / 60);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}

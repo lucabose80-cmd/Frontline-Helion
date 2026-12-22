@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const TABS = ['Kolonie', 'Karte', 'Truppen', 'Forschung', 'Mehr'];
+const TABS = ['Karte', 'Ring', 'Truppen', 'Forschung', 'Mehr'];
 const MIN_TARGET = 40;
 
 let errors;
@@ -78,22 +78,41 @@ test('Test-Modus erscheint nur mit ?dev=1 und gibt Ressourcen', async ({ page })
   await expectGoodLayout(page);
 });
 
-/** Tippt auf dem Handy, klickt am PC mitten auf eine Kachel des Rasters. */
-async function tapTile(page, { hasTouch }, x, y) {
-  const canvas = page.getByTestId('base-canvas');
-  const box = await canvas.boundingBox();
-  const position = { x: ((x + 0.5) * box.width) / 12, y: ((y + 0.5) * box.height) / 16 };
-  await (hasTouch ? canvas.tap({ position }) : canvas.click({ position }));
+const mapCanvas = (page) => page.getByTestId('world-map');
+const camera = (page) => page.evaluate(() => window.__karte.camera());
+
+/** Tippt auf dem Handy, klickt am PC auf einen Bildschirmpunkt. */
+async function press(page, { hasTouch }, { x, y }) {
+  await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 }
 
-test('Raster passt ganz auf den Bildschirm', async ({ page }) => {
-  await page.goto('/');
-  const box = await page.getByTestId('base-canvas').boundingBox();
-  const stage = await page.locator('.stage').boundingBox();
-  expect(box.width / box.height).toBeCloseTo(12 / 16, 2);
-  expect(box.width / 12).toBeGreaterThanOrEqual(20);
-  expect(box.y).toBeGreaterThanOrEqual(stage.y);
-  expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height);
+/** Kachel des eigenen Baufelds antippen. */
+async function tapTile(page, use, x, y) {
+  await page.waitForFunction(() => window.__karte);
+  await press(page, use, await page.evaluate(([tx, ty]) => window.__karte.screenOf(tx, ty), [x, y]));
+}
+
+/** Wischt in der Kartenmitte um (dx, dy) und hält vor dem Loslassen an (kein Nachlauf). */
+async function swipe(page, dx, dy) {
+  const box = await mapCanvas(page).boundingBox();
+  const x = box.x + box.width / 2 - dx / 2;
+  const y = box.y + box.height / 2 - dy / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 4 });
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+}
+
+test('Beim Start ist das Baufeld in voller Breite zu sehen', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  const box = await mapCanvas(page).boundingBox();
+  const [first, last] = await page.evaluate(() => [window.__karte.screenOf(0, 0), window.__karte.screenOf(11, 15)]);
+  const { tile } = await camera(page);
+  expect(tile).toBeGreaterThanOrEqual(24);
+  expect(first.x - tile / 2).toBeGreaterThanOrEqual(box.x);
+  expect(last.x + tile / 2).toBeLessThanOrEqual(box.x + box.width);
   await expectGoodLayout(page);
 });
 
@@ -126,11 +145,92 @@ test('Bauen mit 2 Tipps, Spielstand überlebt Neuladen', async ({ page }, testIn
 });
 
 test('Kommandokern ausbauen und abbrechen', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/?dev=1');
   await tapTile(page, testInfo.project.use, 5, 7);
   const sheet = page.getByRole('dialog', { name: 'Kommandokern' });
   await sheet.getByRole('button', { name: /Auf Stufe 2/ }).click();
   await page.getByTestId('crew').click();
   await sheet.getByRole('button', { name: 'Ausbau abbrechen' }).click();
   await expect(page.getByTestId('crew')).toBeDisabled();
+});
+
+test('Wischen öffnet kein Sheet, einmal um den Ring führt zurück, Meine Basis auch', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  const start = await camera(page);
+  await swipe(page, 0, -200);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await camera(page)).y).toBeCloseTo(start.y + 200 / start.tile, 0);
+
+  // Mit den Pfeiltasten (64 px je Schritt) genau einmal herum: 600 Kacheln.
+  await page.getByRole('button', { name: 'Meine Basis' }).click();
+  await mapCanvas(page).focus();
+  const steps = Math.round((600 * start.tile) / 64);
+  for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowDown');
+  const around = await camera(page);
+  const off = (((around.y - start.y) % 600) + 600) % 600;
+  expect(Math.min(off, 600 - off)).toBeLessThan(64 / start.tile);
+
+  await page.getByRole('button', { name: 'Meine Basis' }).click();
+  expect(await camera(page)).toEqual(start);
+});
+
+test('Ziel antippen öffnet sein Sheet', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Verkleinern' }).click();
+  const box = await mapCanvas(page).boundingBox();
+  const sites = await page.evaluate(() => window.__karte.sites());
+  // Ein Ziel mit Abstand zu Rand, Test-Chip und Knöpfen.
+  const site = sites.find(
+    (s) => s.x > box.x + 30 && s.x < box.x + box.width - 90 && s.y > box.y + 70 && s.y < box.y + box.height - 30,
+  );
+  await press(page, testInfo.project.use, site);
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toContainText('Reisezeit');
+  await expectGoodLayout(page);
+});
+
+test('Tipp im Ring-Tab springt auf der Karte dorthin', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  const start = await camera(page);
+  await page.getByRole('navigation').getByRole('button', { name: 'Ring' }).click();
+  const ring = page.getByTestId('ring-map');
+  const box = await ring.boundingBox();
+  // Oben im Ring liegt die der Basis gegenüberliegende Seite.
+  const outer = Math.min(box.width, box.height) / 2 - 10;
+  await ring.click({ position: { x: box.width / 2, y: box.height / 2 - outer * 0.8 } });
+  await expect(mapCanvas(page)).toBeVisible();
+  await page.waitForFunction(() => window.__karte);
+  const there = await camera(page);
+  expect(there.tile).toBe(12);
+  expect(Math.abs(Math.abs(there.y - start.y) - 300)).toBeLessThan(10);
+});
+
+test('zwei Finger zoomen, ohne ein Sheet zu öffnen', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.use.hasTouch, 'nur mit Touch');
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  const start = await camera(page);
+  const box = await mapCanvas(page).boundingBox();
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, spread) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd'
+          ? []
+          : [
+              { x: cx - spread, y: cy, id: 1 },
+              { x: cx + spread, y: cy, id: 2 },
+            ],
+    });
+  await touch('touchStart', 120);
+  for (const spread of [100, 80, 60]) await touch('touchMove', spread);
+  await touch('touchEnd');
+  await expect.poll(async () => (await camera(page)).tile).toBeLessThan(start.tile * 0.7);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

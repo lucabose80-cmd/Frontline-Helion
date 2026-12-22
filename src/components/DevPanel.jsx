@@ -7,7 +7,7 @@ const HOUR = 3600 * 1000;
 const GIFT = Object.fromEntries(RESOURCES.map(({ id }) => [id, 1000]));
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
-export function DevPanel({ setState }) {
+export function DevPanel({ setState, showFps, onFps, onRandomSpot }) {
   return (
     <ChipSheet label="Test-Modus" title="Test-Modus" className="chip--dev">
       <div className="button-grid">
@@ -25,6 +25,12 @@ export function DevPanel({ setState }) {
         </button>
         <button type="button" onClick={() => setState(newColony())}>
           Neue Kolonie
+        </button>
+        <button type="button" onClick={onRandomSpot}>
+          Zu zufälliger Stelle
+        </button>
+        <button type="button" aria-pressed={showFps} onClick={onFps}>
+          Bildrate {showFps ? 'ausblenden' : 'anzeigen'}
         </button>
       </div>
     </ChipSheet>
