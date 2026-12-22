@@ -41,7 +41,7 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <ResourceBar res={state.res} />
+        <ResourceBar state={state} />
       </header>
       <main className={full ? 'stage stage--full' : 'stage'}>
         {DEV_MODE && (

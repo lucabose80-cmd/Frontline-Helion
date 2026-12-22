@@ -18,7 +18,7 @@ const FRICTION = 0.004; // Nachlauf: Anteil je ms
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode, state, figures }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode, state, figures, stalled, ghost, focus, onGhost }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -28,7 +28,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const [view, setView] = useState(null);
   const layers = useRef(new Map()); // Figuren-Ebenen je Heimatplatz
   const accent = FACTIONS[figures.faction].accent;
-  sceneRef.current = { world, homes, home, base, selected, now, view, accent };
+  sceneRef.current = { world, homes, home, base, selected, stalled, ghost, now, view, accent, onGhost };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -86,8 +86,16 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     redraw();
   }, [view, seed, world, home, base.w, base.h, mapRef, redraw]);
 
+  // Zu einer Kachel des Baufelds springen (z. B. aus dem Trupp-Sheet).
+  useEffect(() => {
+    if (!focus || !view) return;
+    const { x, y } = focus;
+    const tile = Math.max(mapRef.current.camera.tile, BUILD_TILE);
+    move(clampCamera({ x: home.origin.x + x, y: home.origin.y + y, tile }, view, world));
+  }, [focus]);
+
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, now, accent, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, redraw]);
 
   useEffect(
     () => () => {
@@ -196,6 +204,19 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     };
     const ratio = () => window.devicePixelRatio || 1;
 
+    /** Kachel des eigenen Baufelds unter einem Punkt, sonst null. */
+    const baseTile = (p) => {
+      const { view: size, world: ring, home: own, base: field } = sceneRef.current;
+      const at = screenToWorld(mapRef.current.camera, size, ring, p.x, p.y);
+      return worldToBase(own.origin, field, ring, Math.floor(at.x), Math.floor(at.y));
+    };
+    /** Liegt der Punkt auf dem Umriss? Dann wird er gezogen statt der Karte. */
+    const onOutline = (p) => {
+      const outline = sceneRef.current.ghost;
+      const tile = outline && baseTile(p);
+      return Boolean(tile) && outline.cells.some((c) => c.x === tile.x && c.y === tile.y);
+    };
+
     const down = (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       canvas.setPointerCapture(e.pointerId);
@@ -205,7 +226,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       pointers.set(e.pointerId, point);
       if (pointers.size === 1) {
         // Ein Finger auf der noch gleitenden Karte hält sie nur an.
-        gesture = { start: point, tap: !moving, drag: false, samples: [{ ...point, t: e.timeStamp }] };
+        gesture = { start: point, tap: !moving, drag: false, ghost: onOutline(point), samples: [{ ...point, t: e.timeStamp }] };
       } else if (pointers.size === 2) {
         gesture = { tap: false, drag: true, pinch: pinch() };
       }
@@ -223,6 +244,14 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         camera = pan(camera, size, ring, next.x - gesture.pinch.x, next.y - gesture.pinch.y);
         gesture.pinch = next;
         move(camera);
+        return;
+      }
+      if (gesture.ghost) {
+        if (!gesture.drag && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < DRAG) return;
+        gesture.drag = true;
+        gesture.tap = false;
+        const tile = baseTile(point);
+        if (tile) sceneRef.current.onGhost(tile);
         return;
       }
       if (!gesture.drag) {
@@ -265,7 +294,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       if (pointers.size > 0) return;
       const done = gesture;
       gesture = null;
-      if (e.type === 'pointercancel') return;
+      if (e.type === 'pointercancel' || (done.ghost && done.drag)) return;
       if (done.tap) {
         const point = local(e);
         tapRef.current(point.x, point.y);

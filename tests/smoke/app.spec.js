@@ -68,7 +68,7 @@ test('Test-Modus erscheint nur mit ?dev=1 und gibt Ressourcen', async ({ page })
   await page.getByRole('button', { name: 'Test-Modus' }).click();
   const give = page.getByRole('button', { name: '+1000 je Ressource' });
   await give.click();
-  await expect(page.getByTestId('res-food')).toHaveText('1k');
+  await expect(page.getByTestId('res-food')).toHaveText('1,1k');
   await page.getByRole('button', { name: 'Ressourcen leeren' }).click();
   await expect(page.getByTestId('res-food')).toHaveText('0');
 
@@ -126,7 +126,7 @@ test('Bauen mit 2 Tipps, Spielstand überlebt Neuladen', async ({ page }, testIn
   expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   await sheet.getByRole('button', { name: /Wohnturm/ }).click();
   await expect(sheet).toBeHidden();
-  const crew = page.getByTestId('crew');
+  const crew = page.getByTestId('main-action');
   await expect(crew).toHaveText(/Wohnturm: noch 0:/);
 
   await page.reload();
@@ -149,9 +149,9 @@ test('Kommandokern ausbauen und abbrechen', async ({ page }, testInfo) => {
   await tapTile(page, testInfo.project.use, 5, 7);
   const sheet = page.getByRole('dialog', { name: 'Kommandokern' });
   await sheet.getByRole('button', { name: /Auf Stufe 2/ }).click();
-  await page.getByTestId('crew').click();
+  await page.getByTestId('main-action').click();
   await sheet.getByRole('button', { name: 'Ausbau abbrechen' }).click();
-  await expect(page.getByTestId('crew')).toBeDisabled();
+  await expect(page.getByTestId('main-action')).toBeDisabled();
 });
 
 test('Wischen öffnet kein Sheet, einmal um den Ring führt zurück, Meine Basis auch', async ({ page }) => {
@@ -310,4 +310,75 @@ test('Der eigene Bautrupp ist nach wenigen Sekunden an der Baustelle', async ({ 
   await tapTile(page, testInfo.project.use, 3, 6);
   await page.getByRole('dialog').getByRole('button', { name: /Wohnturm/ }).click();
   await expect.poll(() => page.evaluate(() => window.__figuren.working()), { timeout: 8000 }).toBeGreaterThan(0);
+});
+
+const noScroll = (sheet) => sheet.evaluate((el) => el.scrollHeight <= el.clientHeight);
+
+async function dev(page, ...names) {
+  await page.getByRole('button', { name: 'Test-Modus' }).click();
+  for (const name of names) await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+}
+
+test('Bauen kostet Legierung, Einsammeln bringt neue', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await expect(page.getByTestId('res-alloy')).toHaveText('260');
+  await tapTile(page, testInfo.project.use, 3, 6);
+  await page.getByRole('dialog').getByRole('button', { name: /Wohnturm/ }).click();
+  await expect(page.getByTestId('res-alloy')).toHaveText('240');
+  await dev(page, 'Bau sofort fertig', '1 Stunde weg');
+  const main = page.getByTestId('main-action');
+  await expect(main).toContainText('Einsammeln: 10 Legierung');
+  await expectGoodLayout(page);
+  await main.click();
+  await expect(page.getByTestId('res-alloy')).toHaveText('250');
+  await page.getByRole('button', { name: 'Lager' }).click();
+  const store = page.getByRole('dialog', { name: 'Lager' });
+  await expect(store.getByTestId('store-alloy')).toContainText('250 / 400');
+  await expectGoodLayout(page);
+  expect(await noScroll(store)).toBe(true);
+});
+
+test('Depot platzieren, ein Gebäude versetzen und zurücknehmen', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await tapTile(page, testInfo.project.use, 3, 6);
+  await page.getByRole('dialog').getByRole('button', { name: /Speicherdepot/ }).click();
+  const build = page.getByRole('button', { name: 'Hier bauen' });
+  await expect(build).toBeEnabled();
+  await expectGoodLayout(page);
+  // Auf den Kern gelegt passt es nicht, daneben wieder.
+  await tapTile(page, testInfo.project.use, 5, 7);
+  await expect(build).toBeDisabled();
+  await tapTile(page, testInfo.project.use, 3, 8);
+  await build.click();
+  await expect(page.getByTestId('main-action')).toContainText('Speicherdepot: noch 0:');
+  await dev(page, 'Bau sofort fertig');
+
+  await tapTile(page, testInfo.project.use, 3, 8);
+  const sheet = page.getByRole('dialog', { name: 'Speicherdepot' });
+  await expect(sheet).toContainText('Lagerplatz');
+  await expectGoodLayout(page);
+  expect(await noScroll(sheet)).toBe(true);
+  await sheet.getByRole('button', { name: 'Versetzen' }).click();
+  await tapTile(page, testInfo.project.use, 7, 9);
+  await page.getByRole('button', { name: 'Hierhin' }).click();
+  await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await tapTile(page, testInfo.project.use, 3, 8);
+  await expect(sheet).toBeVisible();
+});
+
+test('Kern 7 hat drei Bautrupps mit eigenem Sheet', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await dev(page, ...Array(6).fill('Kern +1 Stufe'), 'Lager füllen');
+  await tapTile(page, testInfo.project.use, 3, 6);
+  await page.getByRole('dialog').getByRole('button', { name: /Wohnturm/ }).click();
+  await page.getByTestId('main-action').click();
+  const sheet = page.getByRole('dialog', { name: 'Bautrupps' });
+  await expect(sheet).toContainText('Trupp 2: frei');
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: /Trupp 1: Wohnturm/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Wohnturm' })).toBeVisible();
 });

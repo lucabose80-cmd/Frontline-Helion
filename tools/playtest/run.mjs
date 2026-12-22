@@ -1,0 +1,31 @@
+// npm run playtest -- --days 7 --bots bauer,sparer,gelegen,chaot --seeds 1-5
+import { BOTS, play } from './bots.mjs';
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const at = args.indexOf(`--${name}`);
+  return at >= 0 ? args[at + 1] : fallback;
+};
+const days = Number(option('days', '7'));
+const bots = option('bots', Object.keys(BOTS).join(',')).split(',');
+const [first, last = first] = option('seeds', '1-5').split('-').map(Number);
+
+let failed = false;
+for (const name of bots) {
+  for (let seed = first; seed <= last; seed++) {
+    const r = play(name, seed, days);
+    // Zwei gleiche Läufe müssen denselben Stand ergeben.
+    if (seed === first && JSON.stringify(play(name, seed, days).state) !== JSON.stringify(r.state)) {
+      r.errors.push('zwei gleiche Läufe weichen ab');
+    }
+    console.log(`${name} (Seed ${seed})\n  ${r.rows.join(' | ')}`);
+    console.log(
+      `  längste Pause ${(r.gap / 3600000).toFixed(1)} h · Besuche mit Mangel ${Math.round((100 * r.short) / r.visits)} % · ` +
+        `Legierung voll ${Math.round((100 * r.full) / r.visits)} % · Trupp 2 ab Tag ${r.crewDay[2] ?? '-'}, Trupp 3 ab Tag ${r.crewDay[3] ?? '-'} · ` +
+        `Auslastung ${Math.round((100 * r.busy) / r.slots)} % · nie gebaut: ${r.never.join(', ') || '-'}`,
+    );
+    for (const error of r.errors) console.log(`  FEHLER: ${error}`);
+    failed ||= r.errors.length > 0;
+  }
+}
+process.exit(failed ? 1 : 0);

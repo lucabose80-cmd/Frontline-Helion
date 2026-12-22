@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { tick } from '../game/build.js';
 import { parseSave, serialize } from '../game/save.js';
 import { createState } from '../game/state.js';
+import { tick } from '../game/time.js';
 
 export const SAVE_KEY = 'frontline-helion-save';
 
