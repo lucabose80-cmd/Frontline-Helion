@@ -14,6 +14,7 @@ import {
 import { BUILDABLE, BUILDINGS, MAX_LEVEL } from '../game/buildings.js';
 import { buildingStatus, nominalOutput, nominalUse } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
+import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatCountdown, formatDuration } from './format.js';
 import { Sheet } from './Sheet.jsx';
 import { statusText } from './status.js';
@@ -32,7 +33,7 @@ const NAMES = Object.fromEntries(RESOURCES.map(({ id, name }) => [id, name]));
 const missing = (state, cost) => formatAmount(Math.ceil(cost - state.res.alloy));
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
 
-function BuildMenu({ state, tile, onBuild, onMove }) {
+function BuildMenu({ state, tile, accent, onBuild, onMove }) {
   const { base } = state;
   // Was auf diesem Gelände grundsätzlich nicht geht, wird gar nicht erst angeboten.
   const type = base.tiles[tile.y * base.w + tile.x].t;
@@ -44,7 +45,7 @@ function BuildMenu({ state, tile, onBuild, onMove }) {
       {blockers.includes('busy') && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
       <div className="build-grid">
         {choices.map((id, i) => {
-          const { name, letter, w, h } = BUILDINGS[id];
+          const { name, w, h } = BUILDINGS[id];
           const blocker = blockers[i];
           const cost = buildCost(id, 0);
           const rearrange = blocker === 'space' && isLarge(id);
@@ -62,8 +63,8 @@ function BuildMenu({ state, tile, onBuild, onMove }) {
               disabled={blocker !== null && !rearrange}
               onClick={() => (rearrange ? onMove() : onBuild(id))}
             >
-              <span className="card__letter" aria-hidden="true">
-                {letter}
+              <span className="card__art">
+                <BuildingIcon type={id} accent={accent} />
               </span>
               <span>{name}</span>
               <small>{note ?? `${formatAmount(cost)} Legierung`}</small>
@@ -95,7 +96,7 @@ function figuresOf(base, building) {
   return lines;
 }
 
-function BuildingDetails({ state, building, now, onUpgrade, onCancel, onMove }) {
+function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, onMove }) {
   const { base } = state;
   const working = building.lvl > 0;
   const status = working ? statusText(buildingStatus(state, building), building.type) : null;
@@ -136,12 +137,16 @@ function BuildingDetails({ state, building, now, onUpgrade, onCancel, onMove }) 
   };
   return (
     <>
-      <p>Stufe {building.lvl}</p>
+      <div className="building-head">
+        <BuildingIcon type={building.type} accent={accent} />
+        <p>Stufe {building.lvl}</p>
+      </div>
       {info}
       {blocker && <p className="muted">{notes[blocker]}</p>}
       {blocker !== 'max' && (
         <button type="button" className="wide" disabled={blocker !== null} onClick={onUpgrade}>
-          Auf Stufe {building.lvl + 1} ausbauen · {formatAmount(cost)} Legierung · {formatDuration(buildSeconds(building.lvl))}
+          Auf Stufe {building.lvl + 1} ausbauen · {formatAmount(cost)} Legierung ·{' '}
+          <span className="nowrap">{formatDuration(buildSeconds(building.lvl))}</span>
         </button>
       )}
       {!BUILDINGS[building.type].unique && (
@@ -154,7 +159,7 @@ function BuildingDetails({ state, building, now, onUpgrade, onCancel, onMove }) 
 }
 
 /** Sheet zur angetippten Kachel: Bauen auf freiem Feld, sonst Gebäude ansehen und ausbauen. */
-export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove }) {
+export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove, accent }) {
   const { base } = state;
   const building = tile && buildingAt(base, tile.x, tile.y);
   const title = !tile
@@ -174,6 +179,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
         <BuildMenu
           state={state}
           tile={tile}
+          accent={accent}
           onBuild={(id) => {
             if (!isLarge(id)) return act((s) => startBuild(s, id, tile.x, tile.y, Date.now()));
             onPlace(id, tile);
@@ -190,6 +196,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           state={state}
           building={building}
           now={now}
+          accent={accent}
           onUpgrade={() => act((s) => startUpgrade(s, building.id, Date.now()))}
           onCancel={() => act((s) => cancelBuild(s, building.id))}
           onMove={() => {

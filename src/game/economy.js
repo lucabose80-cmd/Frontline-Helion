@@ -34,11 +34,13 @@ export function isFull(state, id) {
   return LIMITED.includes(id) && stored(state, id) >= capacity(state.base) - EPSILON;
 }
 
-/** Legt amount ein, höchstens bis zur Grenze. Was schon darüber liegt, bleibt. */
+/** Legt amount ein, höchstens bis zur Grenze, und gibt den Zuwachs zurück. Was schon darüber liegt, bleibt. */
 function put(draft, id, amount, cap) {
   const room = LIMITED.includes(id) ? Math.max(0, cap - stored(draft, id)) : Infinity;
   const target = PENDING.includes(id) ? draft.pending : draft.res;
-  target[id] += Math.min(amount, room);
+  const added = Math.min(amount, room);
+  target[id] += added;
+  return added;
 }
 
 /** Nimmt amount, zuerst aus dem Ausgang, dann aus dem Lager. */
@@ -61,12 +63,15 @@ function siteBonus(base, building) {
 
 /**
  * Verbrauch und Erzeugung eines Schritts. Verändert draft.res und draft.pending.
- * report (Map id -> Status) nimmt auf, warum ein Gebäude steht.
+ * report (Map id -> Status) nimmt auf, warum ein Gebäude steht, ledger die einzelnen Zu- und Abgänge.
  */
-export function produce(draft, report) {
+export function produce(draft, report, ledger) {
+  const book = (id, type, amount) => ledger?.push({ id, type, amount });
   const { base } = draft;
   const cap = capacity(base);
-  for (const [id, perHour] of Object.entries(CORE_SUPPLY)) put(draft, id, perHour * HOURS, cap);
+  for (const [id, perHour] of Object.entries(CORE_SUPPLY)) {
+    book(id, 'core', put(draft, id, perHour * HOURS, cap));
+  }
 
   const working = [];
   let demand = 0;
@@ -76,8 +81,9 @@ export function produce(draft, report) {
     const full = isFull(draft, def.out);
     report?.set(building.id, full ? 'full' : 'running');
     const share = def.factor[building.lvl] * HOURS;
-    if (building.type === 'reactor') put(draft, 'energy', def.rate * share, cap);
-    else if (!full) {
+    if (building.type === 'reactor') book('energy', 'reactor', put(draft, 'energy', def.rate * share, cap));
+    else if (full) book(def.out, building.type, 0);
+    else {
       working.push({ building, def, share });
       demand += (def.use.energy ?? 0) * share;
     }
@@ -86,6 +92,9 @@ export function produce(draft, report) {
   // Reicht die Energie nicht, laufen alle mit demselben Anteil.
   const power = demand > draft.res.energy ? draft.res.energy / demand : 1;
   take(draft, 'energy', demand * power);
+  for (const { building, def, share } of ledger ? working : []) {
+    if (def.use.energy) book('energy', building.type, -def.use.energy * share * power);
+  }
   if (power < 1 - EPSILON) for (const { building } of working) report?.set(building.id, 'energy');
 
   const run = (type) => {
@@ -98,10 +107,11 @@ export function produce(draft, report) {
         const have = stored(draft, input);
         const part = need > have ? have / need : 1;
         take(draft, input, need * part);
+        book(input, type, -need * part);
         amount *= part;
         if (part < 1 - EPSILON) report?.set(building.id, input);
       }
-      put(draft, def.out, def.rate * amount * siteBonus(base, building), cap);
+      book(def.out, type, put(draft, def.out, def.rate * amount * siteBonus(base, building), cap));
     }
   };
   // Verbindliche Reihenfolge: Recycler und Bohrer erzeugen, dann trinkt und schmilzt der Rest.
@@ -145,6 +155,25 @@ export function buildingStatuses(state) {
   for (const b of state.base.buildings) report.set(b.id, b.lvl === 0 ? 'building' : null);
   produce({ base: state.base, res: { ...state.res }, pending: { ...state.pending } }, report);
   return report;
+}
+
+/**
+ * Woher eine Ressource gerade kommt und wohin sie geht, je Gebäudetyp und Stunde.
+ * Echte Werte: Mangel und volle Lager sind eingerechnet.
+ */
+export function resourceFlow(state, id) {
+  const ledger = [];
+  produce({ base: state.base, res: { ...state.res }, pending: { ...state.pending } }, null, ledger);
+  const income = new Map();
+  const spending = new Map();
+  for (const entry of ledger) {
+    if (entry.id !== id) continue;
+    const side = entry.amount < 0 ? spending : income;
+    side.set(entry.type, (side.get(entry.type) ?? 0) + entry.amount / HOURS);
+  }
+  const list = (side) => [...side].map(([type, perHour]) => ({ type, perHour }));
+  const net = [...income.values(), ...spending.values()].reduce((a, b) => a + b, 0);
+  return { income: list(income), spending: list(spending), net };
 }
 
 export function buildingStatus(state, building) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CORE_CAP, DEPOT_CAP } from '../../src/game/balance.js';
-import { buildingStatus, capacity, collect, isFull, nominalOutput, stored } from '../../src/game/economy.js';
+import { buildingStatus, capacity, collect, isFull, nominalOutput, resourceFlow, stored } from '../../src/game/economy.js';
 import { mainAction } from '../../src/game/mainAction.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
@@ -75,6 +75,18 @@ describe('Produktion', () => {
 
   it('zählt das Depot zur Lagergrenze', () => {
     expect(capacity(colony('depot').base)).toBe(CORE_CAP[1] + DEPOT_CAP[1]);
+  });
+
+  it('nennt Zugänge und Verbrauch je Ressource, passend zur echten Produktion', () => {
+    const state = colony('drill', 'drill', 'reactor', 'smelter');
+    state.res.crystal = 100;
+    const crystal = resourceFlow(state, 'crystal');
+    expect(crystal.income).toEqual([{ type: 'drill', perHour: expect.closeTo(60, 6) }]);
+    expect(crystal.spending).toEqual([{ type: 'smelter', perHour: expect.closeTo(-60, 6) }]);
+    const energy = resourceFlow(state, 'energy');
+    expect(energy.income.map((f) => f.type)).toEqual(['core', 'reactor']);
+    expect(energy.net).toBeCloseTo(110 - 56, 6);
+    expect(tick(state, HOUR).res.energy).toBeCloseTo(energy.net, 6);
   });
 
   it('sammelt ein und bietet das als Haupt-Aktion an', () => {
