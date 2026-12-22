@@ -1,6 +1,6 @@
-import { BUILD_SECONDS, BUILDINGS } from '../game/buildings.js';
+import { BUILDINGS, buildSeconds } from '../game/buildings.js';
 import { buildingAt } from '../game/build.js';
-import { ART_TILE, buildingSprite } from './buildingArt.js';
+import { ART_TILE, buildingSprite, COIL_CORE } from './buildingArt.js';
 
 // Platzhalter-Grafik bis Etappe 3: farbige Kacheln, Gebäude aus buildingArt.js.
 
@@ -92,6 +92,34 @@ function drawWarning(ctx, x, y, s) {
   ctx.fillText('!', x + size / 2, y + size + 1);
 }
 
+/** Was die Zündung beschleunigt. */
+const BOOSTED = ['drill', 'smelter', 'recycler', 'hydro'];
+const BOOST = '#ffb454';
+const COOL = '#8fd0ff';
+
+/** Heller Rahmen um ein Gebäude: gekühlter Partner oder Zündung. */
+function drawGlow(ctx, x, y, w, h, color) {
+  ctx.fillStyle = `${color}33`;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+}
+
+/** Platz in der Warteschlange als Nummer oben rechts. */
+function drawQueueNumber(ctx, number, x, y, s) {
+  const r = Math.max(6, s * 0.2);
+  ctx.beginPath();
+  ctx.arc(x - r, y + r, r, 0, Math.PI * 2);
+  ctx.fillStyle = BOOST;
+  ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.font = `bold ${Math.round(r * 1.5)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(number), x - r, y + r + 0.5);
+}
+
 /** Umriss beim Platzieren: passende Kacheln hell, unpassende mit Kreuz. */
 export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
   for (const cell of cells) {
@@ -120,7 +148,10 @@ export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
   ctx.setLineDash([]);
 }
 
-export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = false) {
+/**
+ * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), boost, cooled (ids zum Hervorheben).
+ */
+export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = false, extras = {}) {
   const def = BUILDINGS[building.type];
   // Links und rechts je 2 Grafik-Pixel frei: Gasse für die Figuren.
   const inset = s / 8;
@@ -132,7 +163,7 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
   let progress = 1;
   if (building.buildEnd !== null) {
     // KI-Basen bringen ihre eigene Auftragsdauer mit.
-    const total = building.buildMs ?? BUILD_SECONDS[building.lvl] * 1000;
+    const total = building.buildMs ?? buildSeconds(building.lvl) * 1000;
     progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
   }
   const image = buildingSprite(building.type, accent);
@@ -168,7 +199,18 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     ctx.fillText(text, x + w - 2, y + h + 1);
   }
 
+  if (building.type === 'coil' && !unfinished && extras.charge > 0) {
+    const px = s / ART_TILE;
+    const rows = Math.max(1, Math.round(COIL_CORE.h * Math.min(1, extras.charge)));
+    ctx.fillStyle = extras.charge >= 1 ? '#fff6b0' : '#c58bff';
+    ctx.fillRect(left + COIL_CORE.x * px, top + (COIL_CORE.y + COIL_CORE.h - rows) * px, COIL_CORE.w * px, rows * px);
+  }
+  if (extras.boost && !unfinished && BOOSTED.includes(building.type)) drawGlow(ctx, x, y, w, h, BOOST);
+  if (extras.cooled?.includes(building.id)) drawGlow(ctx, x, y, w, h, COOL);
+
   if (warn) drawWarning(ctx, x + 2, y + 2, s);
+  const place = extras.queue?.indexOf(building.id) ?? -1;
+  if (place >= 0) drawQueueNumber(ctx, place + 1, x + w, y, s);
 
   if (building.buildEnd !== null) {
     drawScaffold(ctx, x, y, w, h, s, `${accent}99`);

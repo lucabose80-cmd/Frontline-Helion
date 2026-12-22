@@ -2,19 +2,29 @@
 import {
   buildBlocker,
   buildCost,
+  enqueue,
   findAnchor,
   isLarge,
   moveBlocker,
   moveBuilding,
   nearestAnchor,
+  queueBlocker,
   startBuild,
   startBuildAt,
   startUpgrade,
   upgradeBlocker,
 } from '../../src/game/build.js';
-import { BUILDABLE, BUILDINGS, MAX_LEVEL } from '../../src/game/buildings.js';
+import { BUILD_SECONDS, BUILDABLE, BUILDINGS, MAX_LEVEL } from '../../src/game/buildings.js';
 import { crewBusy, crewJobs, crewSlots } from '../../src/game/crews.js';
-import { buildingStatuses, capacity, collect, isFull } from '../../src/game/economy.js';
+import {
+  buildingStatuses,
+  capacity,
+  collect,
+  cooling,
+  coolingPartners,
+  ignite,
+  isFull,
+} from '../../src/game/economy.js';
 import { createRng } from '../../src/game/rng.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
@@ -32,7 +42,7 @@ export const BOTS = {
 };
 
 /** Reihenfolge, in der die vernünftigen Bots Neues bauen. */
-const ORDER = ['reactor', 'drill', 'smelter', 'recycler', 'hydro', 'depot', 'habitat'];
+const ORDER = ['reactor', 'drill', 'smelter', 'fabricator', 'pump', 'coil', 'recycler', 'hydro', 'depot', 'habitat'];
 
 /** Alle Kachelecken, Kristalladern zuerst (für den Bohrer). */
 function cells(base) {
@@ -45,8 +55,41 @@ function build(state, type, now) {
     const anchor = nearestAnchor(state.base, type, 5, 7);
     return anchor ? startBuildAt(state, type, anchor.x, anchor.y, now) : state;
   }
-  const spot = cells(state.base).find((c) => findAnchor(state.base, type, c.x, c.y));
+  const spots = cells(state.base).filter((c) => findAnchor(state.base, type, c.x, c.y));
+  let spot = spots[0];
+  if (type === 'pump') {
+    // Dorthin, wo sie die meisten noch ungekühlten Schmelzen erreicht.
+    const gain = (c) =>
+      coolingPartners(state.base, 'pump', c.x, c.y).filter(
+        (id) => !cooling(state.base, state.base.buildings.find((b) => b.id === id)),
+      ).length;
+    spot = spots.reduce((best, c) => (gain(c) > gain(best) ? c : best), spot);
+  } else if (type === 'smelter') {
+    // Möglichst ans Wasser, damit eine Pumpe daneben passt.
+    const wet = (c) => {
+      const a = findAnchor(state.base, type, c.x, c.y);
+      return state.base.tiles.some((tile, i) => {
+        const x = i % state.base.w;
+        const y = Math.floor(i / state.base.w);
+        return tile.t === 'water' && x >= a.x - 1 && x <= a.x + 2 && y >= a.y - 1 && y <= a.y + 2;
+      });
+    };
+    spot = spots.find(wet) ?? spot;
+  }
   return spot ? startBuild(state, type, spot.x, spot.y, now) : state;
+}
+
+/** Am Ende des Besuchs: die Warteschlange mit den billigsten Stufen füllen. */
+function fillQueue(state, bot, rng) {
+  let next = state;
+  for (;;) {
+    const open = next.base.buildings.filter((b) => queueBlocker(next, b) === null);
+    if (!open.length) return next;
+    const chosen = bot.random
+      ? open[rng.int(open.length)]
+      : open.sort((a, b) => a.lvl - b.lvl || (a.type === 'core') - (b.type === 'core'))[0];
+    next = enqueue(next, chosen.id);
+  }
 }
 
 /** Ein oder zwei Gebäude versetzen, damit das große irgendwo Platz findet. */
@@ -113,8 +156,10 @@ function act(state, bot, rng, now) {
   let next = collect(state);
   let started = 0;
   while (!crewBusy(next)) {
-    // Kein Platz für das Depot: umräumen.
-    if (buildBlocker(next, 'depot', 0, 0) === 'space') next = makeRoom(next, 'depot') ?? next;
+    // Kein Platz für ein großes Gebäude: umräumen.
+    for (const big of ['depot', 'fabricator']) {
+      if (buildBlocker(next, big, 0, 0) === 'space') next = makeRoom(next, big) ?? next;
+    }
     const option = choose(next, bot, rng);
     if (!option || option.cost > next.res.alloy) break;
     if (bot.reserve && option.lvl > 0 && next.res.alloy - option.cost < bot.reserve * capacity(next.base)) break;
@@ -127,7 +172,14 @@ function act(state, bot, rng, now) {
     const b = next.base.buildings[rng.int(next.base.buildings.length)];
     next = moveBuilding(next, b.id, rng.int(next.base.w), rng.int(next.base.h));
   }
-  return { state: next, started };
+  next = fillQueue(next, bot, rng);
+  let boosts = 0;
+  if (!bot.random || rng.int(2)) {
+    const lit = ignite(next);
+    if (lit !== next) boosts = 1;
+    next = lit;
+  }
+  return { state: next, started, boosts };
 }
 
 function check(state) {
@@ -145,7 +197,7 @@ export function play(name, seed, days) {
   const bot = BOTS[name];
   const rng = createRng(seed);
   let state = createState(seed, 0);
-  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0 };
+  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0 };
   let lastBuild = 0;
 
   for (let day = 0; day < days; day++) {
@@ -154,7 +206,16 @@ export function play(name, seed, days) {
       for (let minute = start; minute < start + length; minute++) {
         const now = day * DAY + minute * MINUTE;
         // Die Abwesenheit ist ein einziges großes tick, so wird auch der Offline-Weg geprüft.
+        const waiting = state.queue;
         state = tick(state, now);
+        // Starts aus der Warteschlange zählen auch als Bauen, sonst sieht es nach Stillstand aus.
+        for (const id of waiting.filter((other) => !state.queue.includes(other))) {
+          const b = state.base.buildings.find((other) => other.id === id);
+          const started = b.buildEnd === null ? now : b.buildEnd - BUILD_SECONDS[b.lvl] * 1000;
+          result.gap = Math.max(result.gap, started - lastBuild);
+          lastBuild = Math.max(lastBuild, started);
+          result.queued++;
+        }
         if (minute === start) {
           result.visits++;
           const statuses = [...buildingStatuses(state).values()];
@@ -165,6 +226,7 @@ export function play(name, seed, days) {
         result.slots += crewSlots(state);
         const acted = act(state, bot, rng, now);
         state = acted.state;
+        result.boosts += acted.boosts;
         if (acted.started) {
           result.gap = Math.max(result.gap, now - lastBuild);
           lastBuild = now;
@@ -185,6 +247,7 @@ export function play(name, seed, days) {
   if (!maxed(state)) result.gap = Math.max(result.gap, days * DAY - lastBuild);
   if (result.gap >= DAY) result.errors.push(`${(result.gap / 3600000).toFixed(1)} h lang nichts gebaut`);
   result.never = BUILDABLE.filter((type) => !state.base.buildings.some((b) => b.type === type));
+  result.cooled = state.base.buildings.filter((b) => cooling(state.base, b) > 0).length;
   result.state = state;
   return result;
 }

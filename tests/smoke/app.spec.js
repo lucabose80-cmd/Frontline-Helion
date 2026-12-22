@@ -392,3 +392,91 @@ test('Ressource antippen zeigt Herkunft und Verbrauch', async ({ page }) => {
   await expectGoodLayout(page);
   expect(await noScroll(sheet)).toBe(true);
 });
+
+/** Eine Wasserkachel des eigenen Baufelds, auf der kein Knopf liegt (das Gelände ist zufällig). */
+async function waterTile(page) {
+  return page.evaluate((key) => {
+    const { base } = JSON.parse(localStorage.getItem(key));
+    return base.tiles
+      .map((tile, i) => ({ ...tile, x: i % base.w, y: Math.floor(i / base.w) }))
+      .filter(({ t }) => t === 'water')
+      .map(({ x, y }) => [x, y])
+      .find(([x, y]) => {
+        const at = window.__karte.screenOf(x, y);
+        return document.elementFromPoint(at.x, at.y)?.dataset.testid === 'world-map';
+      });
+  }, 'frontline-helion-save');
+}
+
+test('Gesperrte Karte, Kühlpumpe auf Wasser', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await tapTile(page, testInfo.project.use, 3, 6);
+  const menu = page.getByRole('dialog', { name: 'Boden' });
+  const locked = menu.getByRole('button', { name: /Fabrikator/ });
+  await expect(locked).toContainText('ab Kern 3');
+  await expect(locked).toBeDisabled();
+  await expectGoodLayout(page);
+  expect(await noScroll(menu)).toBe(true);
+  await menu.getByRole('button', { name: 'Schließen' }).click();
+
+  await dev(page, 'Kern +1 Stufe');
+  await expect(page.getByTestId('main-action')).toBeVisible();
+  // Liegt das ganze Wasser unter Knöpfen oder außer Sicht, hilft eine neue Kolonie.
+  let water1 = await waterTile(page);
+  for (let i = 0; !water1 && i < 10; i++) {
+    await dev(page, 'Neue Kolonie', 'Kern +1 Stufe');
+    water1 = await waterTile(page);
+  }
+  const [x, y] = water1;
+  await tapTile(page, testInfo.project.use, x, y);
+  const water = page.getByRole('dialog', { name: 'Kühlwasser' });
+  await water.getByRole('button', { name: /Kühlpumpe/ }).click();
+  await dev(page, 'Bau sofort fertig');
+  await tapTile(page, testInfo.project.use, x, y);
+  const pump = page.getByRole('dialog', { name: 'Kühlpumpe' });
+  await expect(pump).toContainText('Kühlt');
+  await expectGoodLayout(page);
+  expect(await noScroll(pump)).toBe(true);
+});
+
+test('Ausbau einreihen und herausnehmen, Spule laden und zünden', async ({ page }, testInfo) => {
+  const use = testInfo.project.use;
+  await page.goto('/?dev=1');
+  await dev(page, ...Array(3).fill('Kern +1 Stufe'), 'Lager füllen', '+1000 je Ressource');
+  const build = async (name, x, y) => {
+    await tapTile(page, use, x, y);
+    await page.getByRole('dialog').getByRole('button', { name }).click();
+  };
+  await build(/Fabrikator/, 3, 8);
+  await page.getByRole('button', { name: 'Hier bauen' }).click();
+  await dev(page, 'Bau sofort fertig');
+  await build(/Überladungsspule/, 8, 5);
+  await dev(page, 'Bau sofort fertig');
+  await build(/Wohnturm/, 3, 5);
+  await dev(page, 'Bau sofort fertig');
+  // Beide Trupps (Kern 4) belegen.
+  await build(/Wohnturm/, 4, 5);
+  await build(/Wasserrecycler/, 3, 6);
+
+  await tapTile(page, use, 3, 5);
+  const tower = page.getByRole('dialog', { name: 'Wohnturm' });
+  await tower.getByRole('button', { name: /Einreihen/ }).click();
+  await page.getByTestId('main-action').click();
+  const crews = page.getByRole('dialog', { name: 'Bautrupps' });
+  await expect(crews).toContainText('Warteschlange 1/1');
+  await expectGoodLayout(page);
+  expect(await noScroll(crews)).toBe(true);
+  await crews.getByRole('button', { name: /herausnehmen/ }).click();
+  await expect(crews).toContainText('Warteschlange 0/1');
+  await crews.getByRole('button', { name: 'Schließen' }).click();
+
+  await dev(page, 'Spule voll laden');
+  await tapTile(page, use, 8, 5);
+  const coil = page.getByRole('dialog', { name: 'Überladungsspule' });
+  await expect(coil.getByTestId('charge')).toHaveText('400 / 400');
+  await expectGoodLayout(page);
+  expect(await noScroll(coil)).toBe(true);
+  await coil.getByRole('button', { name: /Zünden/ }).click();
+  await expect(page.getByTestId('main-action')).toContainText('Zündung: noch');
+  await expectGoodLayout(page);
+});

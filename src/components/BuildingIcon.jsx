@@ -11,7 +11,7 @@ export function BuildingIcon({ type, accent }) {
     ctx.drawImage(sprite, 0, 0);
   }, [sprite]);
   // Kleine Gebäude doppelt so groß, sonst sind sie im Sheet kaum zu erkennen.
-  const zoom = sprite.width <= 16 ? 2 : 1;
+  const zoom = sprite.width <= 16 && sprite.height <= 16 ? 2 : 1;
   return (
     <canvas
       ref={ref}

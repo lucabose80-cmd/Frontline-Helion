@@ -1,7 +1,7 @@
 import { PENDING, START_RESOURCES } from './balance.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -17,6 +17,10 @@ export function createState(seed, now) {
     simTime: now,
     res: { ...START_RESOURCES },
     pending: createPending(),
+    // Fabrikator: ids der eingereihten Ausbauten. Spule: Ladung und Ende der Zündung (Rechenzeit).
+    queue: [],
+    charge: 0,
+    boostUntil: 0,
     base: {
       w: BASE_WIDTH,
       h: BASE_HEIGHT,

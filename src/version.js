@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.4.1';
+export const APP_VERSION = '0.5.0';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.5.0',
+    date: '2026-12-22',
+    changes: [
+      'Kühlpumpe (ab Kern 2): steht auf Wasser, Schmelzen daneben gewinnen mehr Legierung',
+      'Fabrikator (ab Kern 3): Ausbauten einreihen, sie starten von selbst',
+      'Überladungsspule (ab Kern 4): sammelt überschüssige Energie, gezündet gibt es kurz dreifache Produktion',
+    ],
+  },
   {
     version: '0.4.1',
     date: '2026-12-22',

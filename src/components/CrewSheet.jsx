@@ -1,33 +1,71 @@
 import { CREW_CORE } from '../game/balance.js';
-import { secondsLeft } from '../game/build.js';
+import { buildCost, dequeue, queueSlots, secondsLeft, unlockLevel } from '../game/build.js';
 import { BUILDINGS } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
-import { formatCountdown } from './format.js';
+import { formatAmount, formatCountdown } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
-/** Die drei Bautrupps: Auftrag und Restzeit, frei oder noch gesperrt. */
-export function CrewSheet({ open, onClose, state, now, onJump }) {
+/** Die eingereihten Ausbauten mit Knopf zum Herausnehmen. */
+function Queue({ state, setState }) {
+  const places = queueSlots(state.base);
+  if (!places) return <p className="muted">Warteschlange: Fabrikator bauen (ab Kern {unlockLevel('fabricator')})</p>;
+  return (
+    <>
+      <h2>
+        Warteschlange {state.queue.length}/{places}
+      </h2>
+      {state.queue.length === 0 && (
+        <p className="muted">Sind alle Trupps belegt, tippe ein Gebäude an und wähle "Einreihen".</p>
+      )}
+      <div className="list">
+        {state.queue.map((id, i) => {
+          const { type, lvl } = state.base.buildings.find((b) => b.id === id);
+          return (
+            <div key={id} className="queue-row">
+              <span>
+                {i + 1}. {BUILDINGS[type].name} auf Stufe {lvl + 1}
+              </span>
+              <button
+                type="button"
+                aria-label={`${BUILDINGS[type].name} herausnehmen, ${buildCost(type, lvl)} Legierung zurück`}
+                onClick={() => setState((s) => dequeue(s, id))}
+              >
+                Raus (+{formatAmount(buildCost(type, lvl))})
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** Die drei Bautrupps: Auftrag und Restzeit, frei oder noch gesperrt. Darunter die Warteschlange. */
+export function CrewSheet({ open, onClose, state, setState, now, onJump }) {
   const jobs = crewJobs(state);
   const slots = crewSlots(state);
   return (
     <Sheet open={open} onClose={onClose} title="Bautrupps">
       {open && (
-        <div className="list">
-          {CREW_CORE.map((level, crew) => {
-            const job = jobs.find((j) => j.crew === crew);
-            const building = job && state.base.buildings.find((b) => b.id === job.id);
-            return (
-              <button type="button" key={level} disabled={!building} onClick={() => onJump(building)}>
-                Trupp {crew + 1}:{' '}
-                {building
-                  ? `${BUILDINGS[building.type].name}, noch ${formatCountdown(secondsLeft(building, now))}`
-                  : crew < slots
-                    ? 'frei'
-                    : `ab Kern ${level}`}
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <div className="list">
+            {CREW_CORE.map((level, crew) => {
+              const job = jobs.find((j) => j.crew === crew);
+              const building = job && state.base.buildings.find((b) => b.id === job.id);
+              return (
+                <button type="button" key={level} disabled={!building} onClick={() => onJump(building)}>
+                  Trupp {crew + 1}:{' '}
+                  {building
+                    ? `${BUILDINGS[building.type].name}, noch ${formatCountdown(secondsLeft(building, now))}`
+                    : crew < slots
+                      ? 'frei'
+                      : `ab Kern ${level}`}
+                </button>
+              );
+            })}
+          </div>
+          <Queue state={state} setState={setState} />
+        </>
       )}
     </Sheet>
   );
