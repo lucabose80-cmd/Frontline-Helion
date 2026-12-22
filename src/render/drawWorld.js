@@ -156,7 +156,7 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-function drawOwnBase(ctx, camera, view, world, base, origin, { selected, now }) {
+function drawOwnBase(ctx, camera, view, world, base, origin, { selected, now, accent = ACCENT }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
   const { tile } = camera;
@@ -168,10 +168,10 @@ function drawOwnBase(ctx, camera, view, world, base, origin, { selected, now }) 
     }
   }
   for (const building of base.buildings) {
-    if (tile >= 12) drawBuilding(ctx, building, tile, now);
+    if (tile >= 12) drawBuilding(ctx, building, tile, now, accent);
     else {
       const { w, h } = BUILDINGS[building.type];
-      ctx.fillStyle = ACCENT;
+      ctx.fillStyle = accent;
       ctx.fillRect(building.x * tile, building.y * tile, w * tile - 1, h * tile - 1);
     }
   }
@@ -182,11 +182,11 @@ function drawOwnBase(ctx, camera, view, world, base, origin, { selected, now }) 
   }
   ctx.restore();
   if (tile < 12) {
-    ctx.fillStyle = '#4fe3ff22';
+    ctx.fillStyle = `${accent}22`;
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
   }
-  frame(ctx, rect, ACCENT);
-  drawName(ctx, 'Deine Basis', rect, ACCENT);
+  frame(ctx, rect, accent);
+  drawName(ctx, 'Deine Basis', rect, accent);
 }
 
 function drawAiBase(ctx, camera, view, world, origin, size, color) {
@@ -222,7 +222,7 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own }] für alle Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, now }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, now, accent }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
@@ -230,7 +230,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   homes.forEach(({ origin, own }, i) => {
     if (!own) drawAiBase(ctx, camera, view, world, origin, base, AI_COLORS[i % AI_COLORS.length]);
   });
-  drawOwnBase(ctx, camera, view, world, base, homes.find((h) => h.own).origin, { selected, now });
+  drawOwnBase(ctx, camera, view, world, base, homes.find((h) => h.own).origin, { selected, now, accent });
   for (const site of world.sites) {
     const at = worldToScreen(camera, view, world, site.x + 1, site.y + 1);
     if (at.x < -20 || at.y < -20 || at.x > view.width + 20 || at.y > view.height + 20) continue;

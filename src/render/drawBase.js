@@ -4,6 +4,7 @@ import { BUILD_SECONDS, BUILDINGS } from '../game/buildings.js';
 
 const GROUND = ['#172133', '#192437'];
 const ACCENT = '#4fe3ff';
+const LIGHT = '#e8fbff';
 
 /** checker ist die Summe der ganzzahligen Kachelkoordinaten, für das Schachbrett. */
 export function drawTerrain(ctx, type, x, y, s, checker) {
@@ -42,23 +43,57 @@ export function drawTerrain(ctx, type, x, y, s, checker) {
   }
 }
 
-export function drawBuilding(ctx, building, s, now) {
-  const def = BUILDINGS[building.type];
-  const x = building.x * s;
-  const y = building.y * s;
-  const w = def.w * s;
-  const h = def.h * s;
-  const unfinished = building.lvl === 0;
+/** Gerüst aus Lichtstreben um eine Baustelle. */
+function drawScaffold(ctx, x, y, w, h, s, color) {
+  const px = s / 16;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, px);
+  ctx.beginPath();
+  const bays = Math.max(1, Math.round(w / s));
+  for (let i = 0; i <= bays; i++) {
+    const at = x + (i * w) / bays;
+    ctx.moveTo(at, y - px);
+    ctx.lineTo(at, y + h);
+    if (i === bays) continue;
+    ctx.moveTo(at, y + h);
+    ctx.lineTo(x + ((i + 1) * w) / bays, y + h / 2);
+    ctx.lineTo(at, y);
+  }
+  for (const at of [y, y + h / 2]) {
+    ctx.moveTo(x, at);
+    ctx.lineTo(x + w, at);
+  }
+  ctx.stroke();
+}
 
-  ctx.fillStyle = unfinished ? '#0d2a36' : '#12485c';
-  ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-  ctx.strokeStyle = ACCENT;
+export function drawBuilding(ctx, building, s, now, accent = ACCENT) {
+  const def = BUILDINGS[building.type];
+  // Links und rechts je 2 Grafik-Pixel frei: Gasse für die Figuren.
+  const inset = s / 8;
+  const x = building.x * s + inset;
+  const y = building.y * s + 1;
+  const w = def.w * s - 2 * inset;
+  const h = def.h * s - 2;
+  const unfinished = building.lvl === 0;
+  let progress = 1;
+  if (building.buildEnd !== null) {
+    const total = BUILD_SECONDS[building.lvl] * 1000;
+    progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
+  }
+  // Ein Neubau wächst von unten nach oben, beim Ausbau bleibt das Gebäude stehen.
+  const built = unfinished ? Math.round(h * progress) : h;
+
+  ctx.fillStyle = '#0d2a36';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#12485c';
+  ctx.fillRect(x, y + h - built, w, built);
+  ctx.strokeStyle = accent;
   ctx.lineWidth = 2;
   ctx.setLineDash(unfinished ? [4, 3] : []);
-  ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
   ctx.setLineDash([]);
 
-  ctx.fillStyle = '#e8fbff';
+  ctx.fillStyle = LIGHT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `bold ${Math.round(Math.min(w, h) * 0.5)}px system-ui, sans-serif`;
@@ -68,15 +103,14 @@ export function drawBuilding(ctx, building, s, now) {
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
     ctx.font = `${Math.max(8, Math.round(s * 0.32))}px system-ui, sans-serif`;
-    ctx.fillText(String(building.lvl), x + w - 4, y + h - 3);
+    ctx.fillText(String(building.lvl), x + w - 2, y + h - 1);
   }
 
   if (building.buildEnd !== null) {
-    const total = BUILD_SECONDS[building.lvl] * 1000;
-    const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
+    drawScaffold(ctx, x, y, w, h, s, `${accent}99`);
     ctx.fillStyle = '#000a';
-    ctx.fillRect(x + 4, y + 4, w - 8, 4);
+    ctx.fillRect(x + 3, y + 3, w - 6, 4);
     ctx.fillStyle = '#ffe45c';
-    ctx.fillRect(x + 4, y + 4, (w - 8) * progress, 4);
+    ctx.fillRect(x + 3, y + 3, (w - 6) * progress, 4);
   }
 }

@@ -6,7 +6,7 @@ import { SiteSheet } from './SiteSheet.jsx';
 import { TileSheet } from './TileSheet.jsx';
 import { WorldMap } from './WorldMap.jsx';
 
-export function MapTab({ state, setState, now, mapRef, world, homes, home, showFps, devMode }) {
+export function MapTab({ state, setState, now, mapRef, world, homes, home, showFps, devMode, figures }) {
   const [tile, setTile] = useState(null);
   const [tileOpen, setTileOpen] = useState(false);
   const [site, setSite] = useState(null);
@@ -39,6 +39,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         }}
         showFps={showFps}
         devMode={devMode}
+        state={state}
+        figures={figures}
       />
       <div className="map__row">
         <button

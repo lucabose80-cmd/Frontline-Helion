@@ -2,10 +2,13 @@ import { APP_VERSION, CHANGELOG } from '../version.js';
 import { PixelIcon } from './PixelIcon.jsx';
 import { ChipSheet } from './Sheet.jsx';
 
-function MoreTab() {
+function MoreTab({ figures, onFigures }) {
   return (
     <>
       <p>Version {APP_VERSION}</p>
+      <button type="button" className="chip" aria-pressed={figures} onClick={onFigures}>
+        Figuren: {figures ? 'an' : 'aus'}
+      </button>
       <ChipSheet label="Neuigkeiten" title="Neuigkeiten">
         {CHANGELOG.map(({ version, date, changes }) => (
           <section key={version}>
@@ -24,13 +27,13 @@ function MoreTab() {
   );
 }
 
-export function TabContent({ tab }) {
+export function TabContent({ tab, figures, onFigures }) {
   return (
     <section className="tab-content" aria-labelledby="tab-title">
       <PixelIcon id={tab.id} size={64} />
       <h1 id="tab-title">{tab.name}</h1>
       {tab.id === 'more' ? (
-        <MoreTab />
+        <MoreTab figures={figures} onFigures={onFigures} />
       ) : (
         <>
           <p>{tab.hint}</p>

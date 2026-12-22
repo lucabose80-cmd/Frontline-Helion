@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { clampCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
 import { drawWorld } from '../render/drawWorld.js';
+import { FACTIONS } from '../render/figures/sprites.js';
+import { FigureLayer } from './FigureLayer.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
 
 const DRAG = 8; // px, ab hier ist es ein Wischen
@@ -14,7 +16,7 @@ const FRICTION = 0.004; // Nachlauf: Anteil je ms
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode, state, figures }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -22,7 +24,9 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const inertiaRef = useRef(null);
   const sceneRef = useRef(null);
   const [view, setView] = useState(null);
-  sceneRef.current = { world, homes, home, base, selected, now, view };
+  const layerRef = useRef(null);
+  const accent = FACTIONS[figures.faction].accent;
+  sceneRef.current = { world, homes, home, base, selected, now, view, accent };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -40,6 +44,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     const ctx = canvas.getContext('2d');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawWorld(ctx, { ...scene, camera: map.camera, ratio });
+    layerRef.current?.place();
   }, [mapRef]);
 
   const redraw = useCallback(() => {
@@ -81,7 +86,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
 
   // Der Sekundentakt zählt nur, solange etwas gebaut wird.
   const building = base.buildings.some((b) => b.buildEnd !== null);
-  useEffect(() => redraw(), [base.buildings, selected, building && now, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, building && now, accent, redraw]);
 
   useEffect(
     () => () => {
@@ -320,6 +325,18 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         aria-label="Weltkarte. Pfeiltasten verschieben, Plus und Minus zoomen."
         onKeyDown={onKeyDown}
       />
+      {figures.shown && view && (
+        <FigureLayer
+          ref={layerRef}
+          state={state}
+          mapRef={mapRef}
+          view={view}
+          world={world}
+          home={home}
+          devMode={devMode}
+          {...figures}
+        />
+      )}
       {showFps && <output ref={fpsRef} className="fps" />}
       <div className="map-buttons">
         <button type="button" aria-label="Meine Basis" title="Meine Basis" onClick={goHome}>
