@@ -2,24 +2,29 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.2.0 · Etappe 1 (Raster und Bauen): fertig**
+**Version 0.3.0 · K1 (Der Ring): gebaut, wartet auf die Abnahme durch den Inhaber**
 
 ## Fertig
 
 | Feature | Dateien |
 | --- | --- |
 | Ressourcenleiste mit 7 Ressourcen und Kurzzahlen | `src/game/resources.js`, `src/components/ResourceBar.jsx`, `format.js` |
-| Fünf Tabs mit Platzhaltern, am PC zwei Spalten | `src/components/tabs.js`, `TabBar.jsx`, `TabContent.jsx`, `src/styles.css` |
+| Fünf Tabs (Karte, Ring, Truppen, Forschung, Mehr), am PC zwei Spalten | `src/components/tabs.js`, `TabBar.jsx`, `TabContent.jsx`, `src/styles.css` |
 | Chip plus Bottom-Sheet, erstes Beispiel "Neuigkeiten" | `src/components/Sheet.jsx` |
 | Pixel-Symbole (8 × 8) | `src/components/PixelIcon.jsx` |
 | Test-Modus `?dev=1`: Ressourcen geben und leeren | `src/components/DevPanel.jsx` |
 | Nur `main` wird auf Vercel gebaut | `vercel.json` |
 | Raster 12 × 16 mit Gelände aus dem Seed (Boden, Fels, Kristall, Wasser, Ruine) | `src/game/terrain.js`, `rng.js` |
 | Kommandokern plus 6 Gebäude, Stufe 1 bis 10, Bauzeit 30 s bis 8 h, ein Bautrupp, Abbrechen | `src/game/buildings.js`, `build.js` |
-| Canvas mit Platzhaltern, Lupe beim Antippen kleiner Kacheln | `src/render/drawBase.js`, `src/components/BaseCanvas.jsx` |
-| Bauen mit 2 Tipps über ein Sheet, Bautrupp-Zeile unter dem Raster | `ColonyTab.jsx`, `TileSheet.jsx` |
+| Ringwelt 64 × 600 aus 5 Segmenten mit Gelände, Straßennetz, Zielen und 20 Heimatplätzen | `src/game/ring.js` |
+| Kürzeste Wege auf den Straßen, Entfernung und Reisezeit (45 s je Kachel) | `src/game/routes.js` |
+| Karte mit Wischen (Nachlauf), Zoom (2 Finger, Mausrad, Tasten), Knöpfe "Meine Basis", +, − | `src/render/camera.js`, `drawWorld.js`, `drawBase.js`, `src/components/WorldMap.jsx` |
+| Basis liegt in der Welt, 19 KI-Basen als Platzhalter | `MapTab.jsx`, `useWorld.js` |
+| Ziele antippen: Name, Entfernung, Reisezeit (nur ansehen) | `SiteSheet.jsx` |
+| Ring-Tab: ganzer Ring mit Kern, antippen springt zur Stelle | `src/render/drawRing.js`, `RingTab.jsx` |
+| Bauen mit 2 Tipps über ein Sheet, Bautrupp-Zeile unter dem Raster | `MapTab.jsx`, `TileSheet.jsx` |
 | Lokaler Spielstand mit Version, unlesbare Stände werden gesichert | `src/game/save.js`, `state.js`, `src/components/useGame.js` |
-| Test-Modus: Bau sofort fertig, 1 Stunde vorspulen, neue Kolonie | `DevPanel.jsx` |
+| Test-Modus: Bau sofort fertig, 1 Stunde vorspulen, neue Kolonie, zu zufälliger Stelle, Bildrate anzeigen | `DevPanel.jsx` |
 
 ## Bauregeln
 
@@ -27,6 +32,14 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Kein Gebäude kommt über die Stufe des Kommandokerns.
 - Um den Kern bleibt eine Zone von 6 × 6 Kacheln immer freier Boden.
 - Bauen kostet noch nichts. Kosten kommen mit der Wirtschaft (Etappe 2).
+
+## Kartenregeln
+
+- Das Baufeld (12 × 16) liegt mittig im Heimatsektor; dort gilt das Gelände des Spielstands, außerhalb das des Rings. Der Spielstand bleibt Version 1.
+- Ein Segment hängt nur von Seed und eigener Nummer ab, damit der Ring wachsen kann.
+- Im Höchst-Baufeld (20 × 28) liegen keine Ziele und nur die eigene Zufahrt.
+- Ein Tipp aufs Baufeld unter 24 px Kachelgröße zoomt nur heran.
+- Die Kameraposition wird nicht gespeichert.
 
 ## Regeln, die Tests erzwingen
 
@@ -46,7 +59,11 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-Etappe 2: Wirtschaft und Offline-Fortschritt, mit dem ersten Bot-Playtest.
+1. Der Inhaber spielt 0.3.0 auf dem Handy: Fühlen sich Wischen und Zoomen gut an? Ist die Welt groß genug? Findet man zurück? Trifft man beim Bauen die richtige Kachel?
+2. K2 (0.4.0): Außenposten und Sperren, erst nach der Abnahme.
+3. Danach Etappe 2: Wirtschaft und Offline-Fortschritt, mit dem ersten Bot-Playtest.
+
+Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
 ## Ideenliste
 
@@ -54,6 +71,7 @@ Etappe 2: Wirtschaft und Offline-Fortschritt, mit dem ersten Bot-Playtest.
 
 ## Änderungsverlauf
 
+- 0.3.0 (2026-12-22): K1, die Ringwelt. Bauen direkt auf der Karte, Ring-Tab.
 - 0.2.0 (2026-12-22): Etappe 1, Raster und Bauen.
 - 0.1.1 (2026-12-22): Branches und Vercel eingerichtet.
 - 0.1.0 (2026-12-22): Grundgerüst.

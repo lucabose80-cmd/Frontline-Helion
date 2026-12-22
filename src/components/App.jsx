@@ -1,27 +1,66 @@
-import { useState } from 'react';
-import { ColonyTab } from './ColonyTab.jsx';
+import { useRef, useState } from 'react';
 import { DevPanel } from './DevPanel.jsx';
+import { MapTab } from './MapTab.jsx';
 import { ResourceBar } from './ResourceBar.jsx';
+import { RingTab } from './RingTab.jsx';
 import { TabBar } from './TabBar.jsx';
 import { TabContent } from './TabContent.jsx';
 import { TABS } from './tabs.js';
 import { useGame } from './useGame.js';
+import { useWorld } from './useWorld.js';
 
 const DEV_MODE = new URLSearchParams(window.location.search).get('dev') === '1';
 
 export function App() {
   const { state, setState, now } = useGame();
+  const { world, homes, home } = useWorld(state.seed, state.base);
   const [activeTab, setActiveTab] = useState(TABS[0].id);
+  const [showFps, setShowFps] = useState(false);
+  const [jumps, setJumps] = useState(0);
+  // Die Kamera bleibt beim Wechsel zwischen den Tabs erhalten, wird aber nicht gespeichert.
+  const mapRef = useRef({ camera: null, seed: null });
+
+  // camera null = zurück zur eigenen Basis.
+  function showOnMap(camera) {
+    if (camera) mapRef.current.camera = camera;
+    else mapRef.current.seed = null;
+    setActiveTab('map');
+    setJumps((n) => n + 1);
+  }
+
+  const full = activeTab === 'map' || activeTab === 'ring';
 
   return (
     <div className="app">
       <header className="top">
         <ResourceBar res={state.res} />
       </header>
-      <main className="stage">
-        {DEV_MODE && <DevPanel setState={setState} />}
-        {activeTab === 'colony' ? (
-          <ColonyTab state={state} setState={setState} now={now} />
+      <main className={full ? 'stage stage--full' : 'stage'}>
+        {DEV_MODE && (
+          <DevPanel
+            setState={setState}
+            showFps={showFps}
+            onFps={() => setShowFps((v) => !v)}
+            onRandomSpot={() =>
+              showOnMap({ x: Math.random() * world.w, y: Math.random() * world.h, tile: 14 })
+            }
+          />
+        )}
+        {activeTab === 'map' ? (
+          <MapTab
+            key={jumps}
+            state={state}
+            setState={setState}
+            now={now}
+            mapRef={mapRef}
+            world={world}
+            homes={homes}
+            home={home}
+            showFps={showFps}
+            devMode={DEV_MODE}
+          />
+        ) : activeTab === 'ring' ? (
+          <RingTab world={world} homes={homes} home={home} base={state.base} onJump={showOnMap} />
         ) : (
           <TabContent tab={TABS.find(({ id }) => id === activeTab)} />
         )}
