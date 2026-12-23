@@ -12,10 +12,11 @@ import { cancelWork, marchSeconds, targetName } from '../game/stations.js';
 import { removeTower, startTower, towerBlocker, towerCore, towerCost, towerCount, towerLimit, towerName, towerRefund, towerSeconds, towerSupply, towerUpgradeBlocker, towerWork, upgradeTower } from '../game/towers.js';
 import { Condition } from './Condition.jsx';
 import { costText, formatCountdown, formatDuration } from './format.js';
+import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 
 /** Was ein Überfall trifft. */
-const raidTarget = (state, target) => (target.kind === 'road' ? 'Straße' : targetName(state, target.id));
+const raidTarget = (state, target, look) => (target.kind === 'road' ? 'Straße' : targetName(state, target.id, look));
 
 /** Wann der Überfall kommt. Nur wer das Nest kennt, weiß es früher als 30 min vorher. */
 function arrival(state, raid, now) {
@@ -30,12 +31,13 @@ function arrival(state, raid, now) {
 
 /** Stärke gegen Abwehr eines Überfalls. */
 export function RaidLine({ state, raid, now }) {
+  const look = useLook();
   const { strength, power, holds } = raidOutlook(state, raid);
   return (
     <>
       <span className="fact">
         <span>
-          {raidTarget(state, raid.target)}: Abwehr {power} von {strength}
+          {raidTarget(state, raid.target, look)}: Abwehr {power} von {strength}
         </span>{' '}
         <strong className={holds ? 'good' : 'bad'}>{holds ? 'hält' : 'reicht nicht'}</strong>
       </span>
@@ -45,10 +47,10 @@ export function RaidLine({ state, raid, now }) {
 }
 
 /** Name einer beschädigten Stelle. */
-function placeName(state, key) {
+function placeName(state, key, look) {
   const { kind, station, place } = structureAt(state, key);
   if (kind === 'tower') return towerName(state);
-  return kind === 'road' ? 'Straße' : targetName(state, (place ?? station).id);
+  return kind === 'road' ? 'Straße' : targetName(state, (place ?? station).id, look);
 }
 
 /** Braucht die Abwehr Aufmerksamkeit? */
@@ -71,6 +73,7 @@ const SHOWN = 4; // mehr passt auf kleinen Handys nicht ohne Scrollen, mit Schä
 /** Übersicht der drohenden Überfälle. onTower: Turm setzen, onShow(raid): Weg zeigen. */
 export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow, onReplay }) {
   const active = raidsActive(state);
+  const look = useLook();
   const raids = open ? raidPlan(state).map((raid) => ({ raid, outlook: raidOutlook(state, raid) })) : [];
   raids.sort((a, b) => a.outlook.holds - b.outlook.holds || b.outlook.strength - b.outlook.power - a.outlook.strength + a.outlook.power);
   const damaged = open ? damagedPlaces(state) : [];
@@ -88,7 +91,7 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
           {damaged.length > 0 && (
             <div className="list">
               {damaged.slice(0, 2).map((key) => (
-                <Condition key={key} id={key} state={state} setState={setState} now={now} label={placeName(state, key)} />
+                <Condition key={key} id={key} state={state} setState={setState} now={now} label={placeName(state, key, look)} />
               ))}
             </div>
           )}

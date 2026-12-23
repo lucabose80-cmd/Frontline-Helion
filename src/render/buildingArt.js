@@ -1,4 +1,6 @@
 import { BUILDINGS } from '../game/buildings.js';
+import { factionPixels } from './factionArt.js';
+import { FACTIONS } from './figures/sprites.js';
 
 // Gebäude als im Code gezeichnete Pixelbilder, 16 Grafik-Pixel je Kachel. Platzhalter bis zum
 // Grafik-Pilot (Etappe 3). Draufsicht mit leichter Front, Licht von oben links.
@@ -654,7 +656,10 @@ export function buildingOps(type, accent, stage = 0) {
 
 const cache = new Map();
 
-/** Einmal vorgezeichnetes Bild je Typ und Fraktionsfarbe. */
+/** Fraktion zur Farbe: Beides gehört fest zusammen, so kennt jede Zeichnung ihre Fraktion. */
+const lookOf = (accent) => Object.keys(FACTIONS).find((id) => FACTIONS[id].accent === accent);
+
+/** Einmal vorgezeichnetes Bild je Typ und Fraktion (über ihre Farbe). */
 export function buildingSprite(type, accent, stage = 0) {
   const key = `${type}/${accent}/${stage}`;
   if (!cache.has(key)) {
@@ -663,7 +668,10 @@ export function buildingSprite(type, accent, stage = 0) {
     canvas.width = w * ART_TILE;
     canvas.height = h * ART_TILE;
     const ctx = canvas.getContext('2d');
-    const ops = buildingOps(type, accent, stage);
+    const cells = factionPixels(lookOf(accent), type, stage, canvas.width, canvas.height);
+    const ops = cells
+      ? cells.flatMap((color, i) => (color ? [[color, i % canvas.width, Math.floor(i / canvas.width), 1, 1]] : []))
+      : buildingOps(type, accent, stage);
     for (const [color, x, y, width, height] of ops ?? [[DEEP, 2, 1, canvas.width - 4, canvas.height - 2]]) {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, width, height);

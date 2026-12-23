@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.18';
+export const APP_VERSION = '0.6.19';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.19',
+    date: '2026-12-23',
+    changes: [
+      'Ferron, Vanta und Kael haben eigene Gebäude: jedes Haus, jede Industrie, jedes Kombi-Gebäude, jede Station und jeder Turm mit eigener Form in jeder Ausbaustufe. Zu sehen in den Basen der anderen auf der Karte',
+      'Die Gebäude heißen auch anders: Bei Vanta wohnt man im Schlupfwinkel, bei Kael im Wohncontainer, bei Ferron im Drohnenstock',
+      'Du spielst weiter Aurora. Die anderen drei schaltest du im Test-Modus unter "Aussehen der Fraktion" um',
+    ],
+  },
   {
     version: '0.6.18',
     date: '2026-12-23',

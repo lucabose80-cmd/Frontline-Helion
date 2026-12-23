@@ -1,4 +1,5 @@
 import { decay } from './decay.js';
+import { FACTION_SITES } from './factions/sites.js';
 
 // Ziele auf der Karte als im Code gezeichnete Pixelbilder, im Stil der Gebäude: Licht von oben
 // links, dunkle Kontur. Zwei Größen: groß (32 × 32, 16 Grafik-Pixel je Kachel wie die Gebäude)
@@ -8,7 +9,8 @@ export const SITE_ART_SIZE = 32;
 export const SITE_ICON_SIZE = 16;
 /** Fundstellen und Stationen sind 3 × 3 Kacheln groß. */
 const LARGE = { titan: 48, helium: 48, titanmine: 48, collector: 48 };
-const baseKind = (kind) => kind.replace(/@\d$/, '');
+/** Ohne Fraktion und Stufe: titanmine-kael@1 ist eine titanmine. */
+const baseKind = (kind) => kind.replace(/(-\w+)?(@\d)?$/, '');
 export const artSize = (kind) => LARGE[baseKind(kind)] ?? SITE_ART_SIZE;
 
 const LINE = '#0a0e17';
@@ -952,6 +954,8 @@ ICONS['tower-aurora@2'] = grown('tower-aurora', { g: '#ffd34d' }, {
   14: 'kkkkkkkkkkkkkkkk',
 });
 
+Object.assign(ART, FACTION_SITES);
+
 /** Name des Bildes für eine Ausbaustufe (stage ab 0). Ohne eigenes Bild bleibt es beim ersten. */
 export const stagedKind = (kind, stage) => (stage && ART[`${kind}@${stage}`] ? `${kind}@${stage}` : kind);
 
@@ -963,10 +967,25 @@ export function sitePixels(kind) {
   return g.cells;
 }
 
-/** Zellen der kleinen Fassung. */
+/** Verkleinert ein großes Bild auf die kleine Fassung: je Block die häufigste Farbe, Kontur zählt weniger. */
+function shrink(cells, size) {
+  const step = size / SITE_ICON_SIZE;
+  return Array.from({ length: SITE_ICON_SIZE * SITE_ICON_SIZE }, (_, i) => {
+    const [x, y] = [(i % SITE_ICON_SIZE) * step, Math.floor(i / SITE_ICON_SIZE) * step];
+    const votes = new Map();
+    for (let j = 0; j < step * step; j++) {
+      const color = cells[(y + Math.floor(j / step)) * size + x + (j % step)];
+      votes.set(color, (votes.get(color) ?? 0) + (color === LINE || color === SHADOW || color === null ? 1 : 1.6));
+    }
+    const [best] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a));
+    return best === SHADOW ? null : best;
+  });
+}
+
+/** Zellen der kleinen Fassung. Ohne eigene Zeichnung aus der großen verkleinert. */
 export function siteIconPixels(kind) {
   const icon = ICONS[kind];
-  if (!icon) return null;
+  if (!icon) return ART[kind] ? shrink(sitePixels(kind), artSize(kind)) : null;
   return icon.rows.flatMap((row) => [...row].map((c) => (c === '.' ? null : c === 'k' ? LINE : icon.colors[c])));
 }
 

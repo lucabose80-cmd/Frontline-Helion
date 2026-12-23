@@ -1,5 +1,5 @@
 import { LIMITED, NIGHT_HELIUM_PER_HOUR } from '../game/balance.js';
-import { outerCap, STATION_KINDS } from '../game/stations.js';
+import { outerCap, STATION_KINDS, stationName } from '../game/stations.js';
 import { PixelIcon } from './PixelIcon.jsx';
 import { countOf } from '../game/build.js';
 import { BUILDINGS, buildingName } from '../game/buildings.js';
@@ -7,6 +7,7 @@ import { capacity, isBoosting, isFull, resourceFlow, stored } from '../game/econ
 import { RESOURCES } from '../game/resources.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatTravel } from './format.js';
+import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 
 const LATER = {
@@ -25,6 +26,7 @@ function signed(value) {
 const station = (type) => Object.values(STATION_KINDS).find((k) => k.type === type);
 
 function Rows({ list, base, staff, accent }) {
+  const look = useLook();
   return list.map(({ type, perHour }) => type === 'people' ? (
     <p key={type} className="flow">
       <PixelIcon id="people" size={24} />
@@ -36,7 +38,7 @@ function Rows({ list, base, staff, accent }) {
       {station(type) ? <PixelIcon id={station(type).resource} size={24} /> : <BuildingIcon type={type} accent={accent} />}
       <span>
         {type === 'core' || station(type) ? '' : `${base.buildings.filter((b) => b.type === type && b.lvl > 0).length} × `}
-        {station(type)?.name ?? buildingName(type)}
+        {station(type) ? stationName(station(type).resource, look) : buildingName(type, look)}
       </span>
       <span>{signed(perHour)}</span>
     </p>
@@ -54,6 +56,7 @@ function outlook(state, id, net, cap) {
 /** Sheet zu einer Ressource: Zugänge, Verbrauch und Summe je Stunde. */
 export function ResourceSheet({ id, open, onClose, state, setState, accent }) {
   const { name } = RESOURCES.find((r) => r.id === id);
+  const look = useLook();
   const { base } = state;
   const { income, spending, net } = resourceFlow(state, id);
   const outer = id === 'titan' || id === 'helium';
@@ -83,7 +86,7 @@ export function ResourceSheet({ id, open, onClose, state, setState, accent }) {
             <>
               <h2>Kommt rein je Stunde</h2>
               <Rows list={income} base={base} staff={state.people.staff} accent={accent} />
-              {maker && countOf(base, maker) === 0 && <p className="muted">Mehr davon liefert: {buildingName(maker)}</p>}
+              {maker && countOf(base, maker) === 0 && <p className="muted">Mehr davon liefert: {buildingName(maker, look)}</p>}
               {spending.length > 0 && (
                 <>
                   <h2>Wird verbraucht je Stunde</h2>

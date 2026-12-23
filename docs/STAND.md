@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.18 · Straßen in drei Stufen**, dazu Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.19 · Eigene Gebäude und Namen für Ferron, Vanta und Kael**, dazu Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -39,6 +39,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Test-Modus: 1 und 8 Stunden weg, Lager füllen, Kern +1 Stufe | `DevPanel.jsx` |
 | Pixelbilder für alle Gebäude, im Code gezeichnet (Platzhalter bis Etappe 3); ohne Eintrag erscheint der Buchstabe | `src/render/buildingArt.js`, `BuildingIcon.jsx` |
 | Aussehen je Ausbaustufe: Basis samt Kombis vier Bilder (ab 4, 7, 10), draußen drei (ab 3, 5); auch weit herausgezoomt echte Bilder. Test-Modus: "Alles: nächstes Aussehen" | `src/render/stages.js`, `buildingArt.js`, `siteArt.js` (`@1`, `@2`), `drawFarBuilding` in `drawBase.js` |
+| Eigene Gebäudeformen je Fraktion (Aurora: `buildingArt.js`), jede Ausbaustufe; KI-Basen zeigen sie auf der Karte. Umschalten: Test-Modus, "Aussehen der Fraktion" | `src/render/factionArt.js`, `src/render/factions/` (`ferron.js`, `vanta.js`, `kael.js`, `sites.js` für Stationen und Türme), `towerArt.js` (`stationArt`) |
+| Eigene Gebäudenamen je Fraktion | `src/game/names.js`, `src/components/look.js` (`useLook`) |
 | Ressource in der Leiste antippen: Zugänge, Verbrauch und Summe je Stunde nach Gebäudetyp | `economy.js` (`resourceFlow`), `ResourceSheet.jsx` |
 | Kühlpumpe auf Wasser: berührende Schmelzen (auch schräg) gewinnen mehr Legierung, Partner leuchten auf der Karte | `economy.js` (`cooling`), `TileSheet.jsx`, `drawBase.js` |
 | Fabrikator: Warteschlange für Ausbauten, läuft auch bei Abwesenheit, Nummer am Gebäude, Liste im Trupp-Sheet | `build.js` (`enqueue`), `crews.js` (`startQueued`), `time.js`, `CrewSheet.jsx` |
@@ -193,7 +195,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Großschmelze: je volle Stunde ohne Stocken +5 % bis +10 % (`streakMs`). Plasmakraftwerk: zwei Ladungen, Zünden verbraucht eine.
 - Kommt mit Z2b eine Besetzung dazu, sie beim Verschmelzen zusammenzählen und beim Trennen verteilen.
 - Das Feld `parts` hält die Teile fest. Spielstand-Version bleibt 3.
-- Namen über `buildingName`, Ausbaukosten über `upgradeCost`, Ausbauende über `upgradeEnd`, Platzprüfung nur über `fits` (offen für die Fraktionen).
+- Namen über `buildingName(type, look)` und `stationName(kind, look)` (in der Oberfläche `look` aus `useLook()`, bei fremden Basen deren Fraktion; fehlt ein eigener Name, gilt der allgemeine), Ausbaukosten über `upgradeCost`, Ausbauende über `upgradeEnd`, Platzprüfung nur über `fits` (offen für die Fraktionen).
+- Jeder neue Gebäudetyp braucht vier Formen: Aurora in `buildingArt.js`, die anderen in `src/render/factions/`, dazu Namen in `names.js`. Ein Test prüft alle Bilder je Stufe.
 
 ## Figurenregeln
 
@@ -244,7 +247,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 bis 0.6.18: Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+1. Der Inhaber spielt 0.6.10 bis 0.6.19: Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -256,6 +259,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.19 (2026-12-23): Eigene Formen und Namen aller Gebäude, Stationen und Türme für Ferron, Vanta und Kael, je Ausbaustufe.
 - 0.6.18 (2026-12-23): Straßen in drei Stufen ausbauen, eigenes Aussehen je Stufe, kürzere Unterbrechung. Spielstand 13.
 - 0.6.17 (2026-12-23): Schäden in vier Stufen mit Heilen und Reparatur, Unterversorgung sichtbar.
 - 0.6.16 (2026-12-23): Versorgung über Außenposten weiterleiten, Transporter laden um, Versorgungsweg auf der Karte.

@@ -269,7 +269,7 @@ test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({
   await dev(page, 'Alles in Sicht');
   await press(page, testInfo.project.use, at);
   await expect(sheet).toContainText('Baut gerade');
-  await expect(sheet).toContainText('Kommandokern Stufe');
+  await expect(sheet).toContainText(/(Kommando|Schwarm|Schatten|Sturm)kern Stufe/);
   await expectGoodLayout(page);
   expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   await sheet.getByRole('button', { name: 'Auf der Karte ansehen' }).click();
@@ -808,7 +808,7 @@ test('Baumenü: Infos beim Drüberfahren oder Antippen, feste Höhe, Kombi an de
 
   await menu.getByRole('button', { name: 'Industrie' }).click();
   await look('Nanoschmelze');
-  await expect(about('Nanoschmelze')).toContainText('Kombi: Großschmelze');
+  await expect(about('Nanoschmelze')).toContainText(/Kombi.*: Großschmelze/);
   await look('Überladungsspule');
   await expect(about('Überladungsspule').getByRole('button')).toContainText('Ab Kern 4');
   await page.screenshot({ path: testInfo.outputPath('industrie.png') });
@@ -937,6 +937,34 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
 
   await dev('Straße beschädigen', 'Draußen abreißen');
   await expect.poll(async () => (await read()).cuts.length).toBe(0);
+});
+
+test('Fraktionen: eigene Gebäudenamen in Sheet und Baumenü, alles passt', async ({ page }, testInfo) => {
+  const use = testInfo.project.use;
+  await page.goto('/?dev=1');
+  await dev(page, 'Kern +1 Stufe');
+  for (const [faction, core, house] of [['Ferron', 'Schwarmkern', 'Drohnenstock'], ['Vanta', 'Schattenkern', 'Schlupfwinkel'], ['Kael', 'Sturmkern', 'Wohncontainer']]) {
+    await dev(page, faction);
+    await tapTile(page, use, ...(await tileOf(page, 'core')));
+    const sheet = page.getByRole('dialog', { name: core });
+    await expect(sheet).toContainText('Kommandokern');
+    await expectGoodLayout(page);
+    expect(await noScroll(sheet)).toBe(true);
+    await sheet.getByRole('button', { name: 'Schließen' }).click();
+
+    await tapTile(page, use, 3, 6);
+    const menu = page.getByRole('dialog', { name: 'Bauen auf Boden' });
+    await expect(menu.getByRole('button', { name: new RegExp(`^${house}`) })).toBeVisible();
+    for (const group of ['Industrie', 'Versorgung']) {
+      await menu.getByRole('button', { name: group }).click();
+      // Kein Name läuft aus seiner Karte.
+      expect(await menu.locator('.pick, .combine').evaluateAll((cards) => cards.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
+      expect(await noScroll(menu)).toBe(true);
+      await expectGoodLayout(page);
+    }
+    await page.screenshot({ path: testInfo.outputPath(`${faction}.png`) });
+    await menu.getByRole('button', { name: 'Schließen' }).click();
+  }
 });
 
 test('Aussehen je Stufe: Test-Modus schaltet weiter, weit weg bleiben die Bilder sichtbar', async ({ page }) => {

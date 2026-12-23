@@ -13,10 +13,10 @@ import { beastSprite, figureSprite } from '../figures/sprites.js';
 import { buildingSprite } from '../buildingArt.js';
 import { decay } from '../decay.js';
 import { roadPainter } from '../drawOuter.js';
-import { drawSite, stagedKind } from '../siteArt.js';
-import { buildingStage, outsideStage } from '../stages.js';
+import { drawSite } from '../siteArt.js';
+import { buildingStage } from '../stages.js';
 import { FACTIONS } from '../figures/sprites.js';
-import { towerArt } from '../towerArt.js';
+import { stationArt, towerArt } from '../towerArt.js';
 import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
 import { battlesAt, BITE_MS, BREAK_MS, engaged, gunCondition, isSquad, raiderPoint, squadAt, towerOn, turretOn } from './raids.js';
 
@@ -215,7 +215,7 @@ function paintTarget(ctx, scene, at, { target, tiles }, key, stage) {
     if (road.has(i)) roadPainter(ctx, { ...scene, look: faction }, road)(i, openTiles(state).has(i), stage);
   } else if (target.kind === 'station') {
     const station = state.stations.find((s) => s.id === target.id);
-    const type = stagedKind(STATION_KINDS[lodeOf(state, station).kind].type, outsideStage(station.lvl));
+    const type = stationArt(faction, STATION_KINDS[lodeOf(state, station).kind].type, station.lvl);
     drawSite(ctx, type, at.x, at.y, tile * 3, 16, { stage, seed: station.id });
   } else {
     const building = outpostsOf(state).flatMap((o) => o.buildings).find((b) => key === `post:${b.id}`);

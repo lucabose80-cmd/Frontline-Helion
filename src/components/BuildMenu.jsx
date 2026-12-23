@@ -16,10 +16,12 @@ import {
 import { recipeAt, recipeOf } from '../game/buildInfo.js';
 import { BUILDINGS, buildingName, MAX_LEVEL, roleOf } from '../game/buildings.js';
 import { cooling, coolingPartners, nominalOutput, nominalUse } from '../game/economy.js';
+import { factionName } from '../game/names.js';
 import { roomsOf, teamMs } from '../game/people.js';
 import { HOME, placeById } from '../game/places.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatDuration } from './format.js';
+import { useLook } from './look.js';
 import { HUNGRY_NOTE } from './PeopleSheet.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
 
@@ -135,6 +137,7 @@ function Neighbours({ id, base, anchor }) {
 }
 
 function Combine({ id, base, anchor, accent }) {
+  const look = useLook();
   const recipe = recipeOf(id);
   if (!recipe) {
     return (
@@ -162,8 +165,9 @@ function Combine({ id, base, anchor, accent }) {
         <BuildingIcon type={recipe} accent={accent} />
       </span>
       <span>
-        <strong>Kombi: {buildingName(recipe)}</strong>
-        {coreLevel(base) < unlockLevel(recipe) && <small className="nowrap"> ab Kern {unlockLevel(recipe)}</small>}
+        <strong>
+          Kombi{coreLevel(base) < unlockLevel(recipe) && ` ab Kern ${unlockLevel(recipe)}`}: {buildingName(recipe, look)}
+        </strong>
         <br />
         <small>{hint}</small>
       </span>
@@ -172,16 +176,17 @@ function Combine({ id, base, anchor, accent }) {
 }
 
 function Card({ id, offer, accent, chosen, onChoose, onBuild }) {
+  const look = useLook();
   const pointer = useRef(null);
   const { w, h } = BUILDINGS[id];
   const { cost, poor, short, reason, ready } = offer;
   const recipe = recipeOf(id);
   const label = [
-    buildingName(id),
+    buildingName(id, look),
     `${w} × ${h} Kacheln`,
     `${cost} Legierung`,
     ready ? null : reason,
-    recipe && `lässt sich zu ${buildingName(recipe)} verschmelzen`,
+    recipe && `lässt sich zu ${buildingName(recipe, look)} verschmelzen`,
   ];
   return (
     <button
@@ -207,7 +212,7 @@ function Card({ id, offer, accent, chosen, onChoose, onBuild }) {
         <BuildingIcon type={id} accent={accent} />
       </span>
       {recipe && <MergeMark />}
-      <span>{BUILDINGS[id].shy ?? buildingName(id)}</span>
+      <span>{(!factionName(look, id) && BUILDINGS[id].shy) || buildingName(id, look)}</span>
       {short ? (
         <small>{short}</small>
       ) : (
@@ -221,18 +226,22 @@ function Card({ id, offer, accent, chosen, onChoose, onBuild }) {
 }
 
 function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
+  const look = useLook();
   const { w, h } = BUILDINGS[id];
   const { cost, reason, rearrange, ready, anchor } = offer;
   const seconds = marchTo(state, place) + teamMs(state, buildSeconds(0)) / 1000;
   return (
-    <section className="about" aria-label={`Über ${buildingName(id)}`} data-shown={chosen} inert={!chosen}>
+    <section className="about" aria-label={`Über ${buildingName(id, look)}`} data-shown={chosen} inert={!chosen}>
       <header>
-        <h2>{buildingName(id)}</h2>
+        <h2>{buildingName(id, look)}</h2>
         <small>
           {w} × {h} · {countOf(base, id)} von {countLimit(id, base)} gebaut
         </small>
       </header>
-      <p>{BUILDINGS[id].what}</p>
+      <p>
+        {factionName(look, id) && `${buildingName(id)}: `}
+        {BUILDINGS[id].what}
+      </p>
       <Rates id={id} base={base} anchor={anchor} />
       <Neighbours id={id} base={base} anchor={anchor} />
       {place === HOME && <Combine id={id} base={base} anchor={anchor} accent={accent} />}
