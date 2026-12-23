@@ -16,6 +16,7 @@ import {
   flightSeconds,
 } from '../game/probes.js';
 import { PROBE_TILE_COST } from '../game/balance.js';
+import { wrapY } from '../game/ring.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { mainAction } from '../game/mainAction.js';
 import { buildingAt, moveBuilding, queueSlots, secondsLeft } from '../game/build.js';
@@ -47,6 +48,8 @@ import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
 
 const NAMES = Object.fromEntries(RESOURCES.map(({ id, name }) => [id, name]));
+
+const SHOOTERS = { position: 'einer Stellung', boss: 'einem Boss', ai: 'einer KI-Basis', patrol: 'einer Patrouille' };
 
 const minutes = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`);
 
@@ -213,6 +216,14 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     planner.close();
   }
 
+  const lost = state.probeLosses.find((loss) => loss.unread);
+
+  /** Zur Absturzstelle springen; die Meldung ist damit gelesen. */
+  function showLoss({ x, y }) {
+    setState((s) => ({ ...s, probeLosses: s.probeLosses.map((l) => ({ ...l, unread: false })) }));
+    onView({ x, y: wrapY(world, y), tile: 14 });
+  }
+
   const movingName = layout.selected && buildingName(layout.selected.type);
 
   return (
@@ -351,6 +362,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       />
       <SiteSheet
         world={world}
+        state={state}
+        allSight={devView.sight}
         plot={plot}
         site={siteOpen ? site : null}
         now={now}
@@ -378,6 +391,11 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           setFollow(id);
         }}
       />
+      {!state.notice && lost && (
+        <button type="button" className="map__notice" onClick={() => showLoss(lost)}>
+          Sonde abgeschossen von {SHOOTERS[lost.by]}. <strong>Ansehen</strong>
+        </button>
+      )}
       {state.notice && (
         <button type="button" className="map__notice" onClick={() => setState((s) => ({ ...s, notice: null }))}>
           Neu: Sonden fliegen den Weg, den du antippst. Außer Sicht bleibt alles auf dem letzten Stand.

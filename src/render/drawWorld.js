@@ -1,9 +1,10 @@
 import { aiBaseAt } from '../game/ai.js';
-import { isKnown } from '../game/sight.js';
+import { isKnown, lastSeen, rectInSight } from '../game/sight.js';
 import { BUILDINGS } from '../game/buildings.js';
 import { SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
+import { drawDim } from './dim.js';
 import { drawSite } from './siteArt.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
@@ -325,14 +326,18 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [] }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [], allSight }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
   drawGround(ctx, world, camera, view, snap);
   for (const home of homes) {
-    if (home.own || state.seen[home.index] === undefined) continue;
-    drawPlot(ctx, camera, view, world, aiBaseAt(home.ai, now).base, home.origin, { color: home.color, name: 'KI-Basis', now });
+    const seen = home.own ? null : lastSeen(state, home.index);
+    if (seen === null) continue;
+    // Außer Sicht bleibt die Basis so stehen, wie man sie zuletzt sah.
+    const live = allSight || rectInSight(state, world, { ...home.origin, w: base.w, h: base.h }, now);
+    const at = live ? now : seen;
+    drawPlot(ctx, camera, view, world, aiBaseAt(home.ai, at).base, home.origin, { color: home.color, name: 'KI-Basis', now: at });
   }
   const visible = (x, y) => {
     const at = worldToScreen(camera, view, world, x, y);
@@ -345,6 +350,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     // Zwei Kacheln breit wie das Ziel selbst, weit weg ein Mindestmaß.
     if (at) drawSite(ctx, site.kind, at.x, at.y, camera.tile * 2);
   }
+  if (!allSight) drawDim(ctx, { state, world, camera, view, now });
   drawFog(ctx, world, camera, view, state.known, time);
   const own = homes.find((h) => h.own);
   drawPlot(ctx, camera, view, world, base, own.origin, { color: accent, name: 'Deine Basis', selected, stalled, ghost, now, extras });

@@ -82,7 +82,7 @@ export function RingTab({ world, homes, home, state, now, allSight, onJump }) {
           onClick={onClick}
         />
       </div>
-      <p className="map__hint muted">Tippe auf den Ring, um dorthin zu springen. K ist deine Basis, Dunkles ist noch unerforscht.</p>
+      <p className="map__hint muted">Tippe auf den Ring, um dorthin zu springen. K ist deine Basis, Gedämpftes ist außer Sicht, Dunkles unerforscht.</p>
     </section>
   );
 }
