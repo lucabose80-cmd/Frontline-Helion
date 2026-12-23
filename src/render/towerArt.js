@@ -1,2 +1,2 @@
-/** Bild des Straßenturms in siteArt.js. Später je Fraktion ein eigenes. */
-export const towerArt = (state) => 'roadtower';
+/** Bild eines Straßenturms in siteArt.js, je Fraktion (look) ein eigenes. */
+export const towerArt = (look, tower) => `tower-${look}`;

@@ -163,25 +163,64 @@ const ART = {
     set('#ff5a5a', 16, 3);
   },
 
-  // Straßenturm: Sockel aus Beton, Drehkranz und Doppelrohr, darüber ein Suchlicht.
-  roadtower({ set, rect, oval, poly, outline }) {
-    oval(SHADOW, 16, 27, 13, 4);
-    poly('#55637d', [[4, 27], [8, 18], [24, 18], [28, 27], [25, 30], [7, 30]]);
-    poly('#8595ad', [[6, 25], [9, 18], [23, 18], [26, 25]]);
-    rect('#c3cfdf', 9, 18, 14, 1);
-    rect('#3f4d68', 11, 12, 10, 7);
-    oval('#6f86a3', 16, 12, 7, 5);
-    oval('#c3d4e8', 14, 10, 4, 2.5);
-    for (const x of [11, 18]) {
-      rect('#8595ad', x, 1, 3, 11);
-      rect('#dbe4f0', x, 1, 1, 11);
-      rect('#ffb454', x, 1, 3, 2);
-    }
+  // Lichtpfeiler: schlanker weißer Obelisk, oben ein schwebender Kristall.
+  'tower-aurora'({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 28, 9, 3);
+    poly('#9fb4cc', [[8, 26], [24, 26], [22, 30], [10, 30]]);
+    poly('#eef6ff', [[9, 25], [23, 25], [22, 28], [10, 28]]);
+    poly('#eef6ff', [[12, 25], [14, 11], [18, 11], [20, 25]]);
+    poly('#9fb4cc', [[17, 25], [16.5, 11], [18, 11], [20, 25]]);
+    poly('#4fe3ff', [[16, 0], [20, 5], [16, 10], [12, 5]]);
     outline();
-    rect('#4fe3ff', 13, 13, 6, 2);
-    rect('#e8fbff', 13, 13, 2, 1);
-    for (const x of [9, 15, 21]) rect('#ffe45c', x, 26, 2, 2);
-    set('#ff5a5a', 16, 7);
+    poly('#c8f7ff', [[16, 1], [16, 9], [13, 5]]);
+    rect('#4fe3ff', 15, 14, 2, 10);
+    rect('#e8fbff', 15, 14, 1, 10);
+    for (const x of [11, 20]) set('#4fe3ff', x, 27);
+  },
+  // Drohnennest: dunkler Korb mit roten Waben, Drohnen schwirren darum.
+  'tower-ferron'({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 28, 11, 3);
+    rect('#55637d', 9, 24, 3, 6);
+    rect('#55637d', 20, 24, 3, 6);
+    oval('#6f604c', 16, 18, 10, 9);
+    oval('#b9a58a', 14.5, 16, 7.5, 6.5);
+    for (const [x, y] of [[4, 4], [23, 2], [27, 12], [1, 14]]) rect('#b9a58a', x, y, 4, 3);
+    outline();
+    for (const [x, y] of [[11, 13], [16, 12], [13, 17], [18, 17], [11, 21], [16, 22]]) {
+      rect('#1b1012', x, y, 4, 3);
+      rect('#ff4040', x + 1, y + 1, 2, 1);
+    }
+    for (const [x, y] of [[4, 4], [23, 2], [27, 12], [1, 14]]) rect('#ff4040', x + 1, y + 1, 2, 1);
+  },
+  // Lauerposten: nur eine halb offene Klappe im Boden, darin ein goldenes Auge.
+  'tower-vanta'({ set, rect, oval, poly, outline }) {
+    poly('#1d1530', [[4, 22], [10, 16], [22, 16], [28, 22], [24, 28], [8, 28]]);
+    poly('#2c2148', [[7, 22], [11, 18], [21, 18], [25, 22], [22, 26], [10, 26]]);
+    poly('#3d3357', [[9, 15], [23, 15], [21, 11], [11, 11]]);
+    outline();
+    rect('#05030a', 11, 20, 10, 4);
+    rect('#ffd34d', 14, 21, 4, 2);
+    rect('#05030a', 16, 21, 1, 2);
+    for (const [x, y] of [[8, 22], [23, 22], [12, 12], [19, 12]]) set('#8d5fd6', x, y);
+    rect('#8d5fd6', 12, 27, 8, 1);
+  },
+  // Wachbunker: niedrig, breit, gepanzert, ein dickes Rohr und Sandsäcke.
+  'tower-kael'({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 28, 16, 3);
+    poly('#4b5629', [[1, 28], [5, 13], [27, 13], [31, 28], [29, 31], [3, 31]]);
+    poly('#7a8947', [[3, 25], [7, 13], [25, 13], [29, 25]]);
+    rect('#a3b262', 7, 13, 18, 1);
+    rect('#4b5629', 9, 6, 14, 8);
+    rect('#7a8947', 9, 6, 14, 5);
+    rect('#55606e', 13, 0, 6, 10);
+    rect('#a3adbb', 13, 0, 2, 10);
+    rect('#ff9a2e', 13, 0, 6, 2);
+    for (const x of [2, 8, 20, 26]) oval('#b39a63', x + 2, 28, 3.4, 2.2);
+    outline();
+    rect('#0a0e17', 8, 18, 16, 3);
+    rect('#ff9a2e', 10, 19, 3, 1);
+    rect('#ff9a2e', 19, 19, 3, 1);
+    for (let x = 6; x < 26; x += 4) rect('#ff9a2e', x, 23, 2, 2);
   },
 
   // Krater in einer Straße: aufgeworfene Platten um ein dunkles Loch mit Glut.
@@ -507,23 +546,86 @@ const ICONS = {
       '................',
     ],
   },
-  roadtower: {
-    colors: { l: '#dbe4f0', m: '#8595ad', d: '#55637d', o: '#ffb454', c: '#4fe3ff', y: '#ffe45c' },
+  'tower-aurora': {
+    colors: { w: '#eef6ff', b: '#9fb4cc', c: '#4fe3ff' },
+    rows: [
+      '.......kk.......',
+      '......kcck......',
+      '.....kcwcck.....',
+      '.....kccwck.....',
+      '......kcck......',
+      '......kkkk......',
+      '......kwbk......',
+      '......kcbk......',
+      '......kcbk......',
+      '......kcbk......',
+      '.....kwcbbk.....',
+      '.....kwcbbk.....',
+      '....kkkkkkkk....',
+      '....kwwwwbbk....',
+      '....kkkkkkkk....',
+      '................',
+    ],
+  },
+  'tower-ferron': {
+    colors: { a: '#b9a58a', b: '#6f604c', r: '#ff4040' },
+    rows: [
+      '.kkk.......kkk..',
+      '.krk.......krk..',
+      '.kkk..kkk..kkk..',
+      '....kkaaakk.....',
+      '...kaaaaabbk....',
+      '..kakkakkabbk...',
+      '..kakrakrabbkkk.',
+      '..kaaaaaaabbkrk.',
+      '..kaakkakkabkkk.',
+      '..kaakrakrabk...',
+      '...kaaaaabbk....',
+      '....kkkkkkk.....',
+      '....kbk.kbk.....',
+      '....kbk.kbk.....',
+      '....kkk.kkk.....',
+      '................',
+    ],
+  },
+  'tower-vanta': {
+    colors: { a: '#3d3357', b: '#2c2148', v: '#8d5fd6', g: '#ffd34d' },
     rows: [
       '................',
-      '....kkk..kkk....',
-      '....kok..kok....',
-      '....klk..klk....',
-      '....klk..klk....',
-      '....klkkkklk....',
-      '...kklmllmmkk...',
-      '...kmllllmmmk...',
-      '...kmmccccmmk...',
-      '...kdmmmmmmdk...',
+      '................',
+      '................',
+      '................',
+      '................',
+      '....kkkkkkkk....',
+      '....kaaaaaak....',
+      '...kkkkkkkkkk...',
+      '..kbvbbbbbbvbk..',
+      '..kbbkkkkkkbbk..',
+      '..kbbkgggkkbbk..',
+      '..kbbkkkkkkbbk..',
+      '...kbbvvvvbbk...',
+      '....kkkkkkkk....',
+      '................',
+      '................',
+    ],
+  },
+  'tower-kael': {
+    colors: { a: '#7a8947', b: '#4b5629', o: '#ff9a2e', g: '#a3adbb', s: '#b39a63' },
+    rows: [
+      '................',
+      '......kkkk......',
+      '......kook......',
+      '......kggk......',
+      '......kggk......',
+      '....kkkggkkk....',
+      '....kaaaaabk....',
       '..kkkkkkkkkkkk..',
-      '.kllllllllllllk.',
-      'kmmmmmmmmmmmmmmk',
-      'kddyyddyyddyyddk',
+      '..kaaaaaaaaabk..',
+      '.kakkkkkkkkkabk.',
+      '.kakokkkkkokabk.',
+      '.kaaaaaaaaaaabk.',
+      'kaoaaoaaoaaoabbk',
+      'kssksskssksskssk',
       '.kkkkkkkkkkkkkk.',
       '................',
     ],
@@ -730,6 +832,23 @@ function sprite(key, size, cells) {
   return cache.get(key);
 }
 
+const WEAR_STEPS = 4;
+
+/** Dasselbe Bild mit Ruß, Rissen und Glut, share von 0 bis 1. */
+export function worn(cells, size, share) {
+  if (!share) return cells;
+  return cells.map((color, i) => {
+    if (!color || color === SHADOW || color === LINE) return color;
+    const [x, y] = [i % size, Math.floor(i / size)];
+    // Zwei gezackte Risse quer durch das Bild, dazu Rußflecken.
+    const jag = [0, 1, 2, 1][(y >> 1) % 4];
+    const crack = Math.min(Math.abs(x - size * 0.36 - y * 0.2 - jag), Math.abs(x - size * 0.68 + y * 0.18 + jag));
+    if (crack < share) return y % 7 === 3 ? '#ff7a1a' : LINE;
+    const soot = (((x >> 1) * 7 + (y >> 1) * 13) % 11) / 11;
+    return soot < share * 0.3 ? '#3a3440' : color;
+  });
+}
+
 /** Unter dieser Breite (CSS-Pixel) wird die kleine Fassung genommen. */
 const BIG_FROM = 32;
 /** Kleinste Breite der kleinen Fassung. */
@@ -737,14 +856,16 @@ const ICON_MIN = 24;
 
 /**
  * Bild eines Ziels mit Mitte (x, y). width: Wunschbreite in CSS-Pixeln. Ein Grafik-Pixel ist immer
- * eine ganze Zahl Gerätepixel, damit nichts verwaschen oder ungleich breit wird.
+ * eine ganze Zahl Gerätepixel, damit nichts verwaschen oder ungleich breit wird. wear: Kampfspuren
+ * von 0 bis 1.
  */
-export function drawSite(ctx, kind, x, y, width, min = ICON_MIN) {
+export function drawSite(ctx, kind, x, y, width, min = ICON_MIN, wear = 0) {
   const ratio = ctx.getTransform().a || 1;
   const big = width >= BIG_FROM;
   const size = big ? artSize(kind) : SITE_ICON_SIZE;
   const step = Math.max(1, Math.round((Math.max(width, min) * ratio) / size)) / ratio;
-  const image = sprite(`${kind}/${size}`, size, () => (big ? sitePixels(kind) : siteIconPixels(kind)));
+  const level = Math.ceil(Math.min(1, wear) * WEAR_STEPS);
+  const image = sprite(`${kind}/${size}/${level}`, size, () => worn(big ? sitePixels(kind) : siteIconPixels(kind), size, level / WEAR_STEPS));
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, snap(x - (size * step) / 2), snap(y - (size * step) / 2), size * step, size * step);

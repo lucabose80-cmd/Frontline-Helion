@@ -1,20 +1,21 @@
 import { outpostsOf } from '../../game/places.js';
 import { towerArt } from '../towerArt.js';
 import { towerSpot } from '../../game/towers.js';
-import { inSight, isKnown } from '../../game/sight.js';
 import { worldToScreen } from '../camera.js';
-import { beastSprite, figureSprite } from '../figures/sprites.js';
+import { figureSprite } from '../figures/sprites.js';
 import { badge } from '../badge.js';
 import { drawSite } from '../siteArt.js';
 import { damageAt, repairTeam } from './damage.js';
-import { raiderPoint, raidersAt, replayAt } from './raids.js';
+import { raiderPoint, raidersAt, scarsAt } from './raids.js';
 
 // Überfälle, Schäden und Reparatur auf der Karte. Harte Pixel, keine weichen Verläufe.
 
 const LINE = '#04060b';
+/** Breite eines Turmbilds und wie weit es über der Mitte seiner Kachel sitzt, in Kacheln. */
+export const TOWER_WIDTH = 1.5;
+export const TOWER_UP = 0.2;
 const FAR = 9; // Kachelgröße, unter der Zeichen fester Größe reichen
 const NEAR = 14;
-const BITE_MS = 15000;
 
 const placeAt = ({ camera, view, world }, x, y, reach = 60) => {
   const at = worldToScreen(camera, view, world, x, y);
@@ -23,13 +24,14 @@ const placeAt = ({ camera, view, world }, x, y, reach = 60) => {
 
 /** Straßentürme, auch die im Bau (halb durchsichtig mit Balken). */
 export function drawTowers(ctx, scene) {
-  const { state, camera, now } = scene;
-  const width = camera.tile * 1.5;
+  const { state, camera, now, look } = scene;
+  const width = camera.tile * TOWER_WIDTH;
+  const scars = scarsAt(state, now);
   for (const tower of state.roadTowers) {
     const { x, y } = towerSpot(state, tower);
     const at = placeAt(scene, x + 0.5, y + 0.5);
     if (!at) continue;
-    drawSite(ctx, towerArt(state), at.x, at.y - camera.tile * 0.2, width, 12);
+    drawSite(ctx, towerArt(look, tower), at.x, at.y - camera.tile * TOWER_UP, width, 12, scars.get(tower.id));
     if (tower.lvl > 1 && camera.tile >= 12) badge(ctx, at.x + width * 0.45, at.y - width * 0.55, String(tower.lvl), '#4fe3ff');
   }
   for (const work of state.works) {
@@ -39,7 +41,7 @@ export function drawTowers(ctx, scene) {
     // Beim Ausbau steht der Turm schon.
     if (work.tower === undefined) {
       ctx.globalAlpha = 0.5;
-      drawSite(ctx, towerArt(state), at.x, at.y - camera.tile * 0.2, width, 12);
+      drawSite(ctx, towerArt(look), at.x, at.y - camera.tile * TOWER_UP, width, 12);
       ctx.globalAlpha = 1;
     }
     const half = Math.max(8, width / 2);
@@ -76,7 +78,7 @@ export function drawTowerGhost(ctx, scene, ghost) {
   ctx.fillStyle = ghost.ok ? '#e8fbff55' : '#ff404055';
   ctx.fillRect(at.x - size / 2, at.y - size / 2, size, size);
   ctx.globalAlpha = 0.8;
-  drawSite(ctx, towerArt(scene.state), at.x, at.y - scene.camera.tile * 0.2, scene.camera.tile * 1.5, 16);
+  drawSite(ctx, towerArt(scene.look), at.x, at.y - scene.camera.tile * TOWER_UP, scene.camera.tile * TOWER_WIDTH, 16);
   ctx.globalAlpha = 1;
   ctx.strokeStyle = ghost.ok ? '#ffffff' : '#ff5a5a';
   ctx.lineWidth = 2;
@@ -84,7 +86,7 @@ export function drawTowerGhost(ctx, scene, ghost) {
 }
 
 /** Risse und Ruß über einem Gebäude, für jedes gleich. cover: Anteil, der noch kaputt ist. */
-function drawCracks(ctx, at, width, height, cover) {
+export function drawCracks(ctx, at, width, height, cover) {
   const unit = Math.max(1, Math.round(width / 48));
   const [left, top] = [at.x - width / 2, at.y - height / 2];
   ctx.fillStyle = `rgb(6 8 14 / ${0.2 + 0.3 * cover})`;
@@ -125,7 +127,7 @@ export function drawDamage(ctx, scene) {
 }
 
 /** Eckige Rauchwolken, die in Stufen aufsteigen. */
-function smoke(ctx, x, y, unit, frame) {
+export function smoke(ctx, x, y, unit, frame) {
   for (let i = 0; i < 6; i++) {
     const age = (frame + i * 7) % 42;
     const size = unit * (2 + Math.floor(age / 12));
@@ -222,124 +224,4 @@ export function repairMovers({ state, camera, now, faction }) {
       },
     ];
   });
-}
-
-/** Das Rudel: [Kacheln hinter dem Ersten, Versatz x, y]. */
-const PACK = [[0, 0, 0], [0.7, -0.5, 0.2], [0.9, 0.55, -0.2], [1.7, -0.2, 0.3], [2, 0.5, 0.1]];
-
-function beast(ctx, at, tile, frame, alpha = 1) {
-  const sprite = beastSprite((frame >> 1) % 2 ? 'walkA' : 'walkB');
-  const width = Math.max(12, tile * 0.95);
-  const height = (width * sprite.height) / sprite.width;
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(sprite, at.x - width / 2, at.y - height / 2, width, height);
-  ctx.globalAlpha = 1;
-}
-
-/** Lichtpunkte steigen auf, wo Streuner besiegt wurden. */
-function dissolve(ctx, at, tile, share) {
-  for (let i = 0; i < 9; i++) {
-    const size = Math.max(2, Math.round((tile / 8) * (1 - share)));
-    const x = at.x + (((i * 13) % 9) - 4) * (tile / 9) * (1 + share);
-    const y = at.y + (((i * 7) % 7) - 3) * (tile / 9) - share * tile * (0.6 + (i % 3) * 0.4);
-    ctx.fillStyle = ['#ffffff', '#4fe3ff', '#ffe45c'][i % 3];
-    ctx.fillRect(Math.round(x), Math.round(y), size, size);
-  }
-}
-
-/**
- * Streuner, das Feuer der Abwehr und ihre Kraft als Balken. replay: { entry, start } zeigt statt der
- * laufenden einen vergangenen Überfall, so weit man die Gegend kennt.
- */
-export function raiderMovers(scene) {
-  const { state, world, now, allSight, camera, view, replay } = scene;
-  const seen = (p) => allSight || (replay ? isKnown(state, world, p.x, p.y) : inSight(state, world, p.x, p.y, now));
-  const groups = replay ? [replayAt(state, replay.entry, now - replay.start)] : raidersAt(state, now);
-  const out = [];
-  for (const group of groups) {
-    if (group.fading >= 1 || (replay && !group.outlook.holds && group.over >= 0)) continue;
-    const front = raiderPoint(group);
-    if (group.fading === null && seen(front)) {
-      const guns = group.outlook.shooters[group.step].filter((d) => d.supply > 0);
-      out.push({
-        ...front,
-        paint(ctx, at, { tile }, frame) {
-          guns.forEach((gun, n) => {
-            if ((frame + n * 3) % 10 > 3) return;
-            // Die Streife schießt vom nächsten Punkt ihrer Strecke.
-            const near = gun.rects
-              .map((r) => worldToScreen(camera, view, world, r.x + r.w / 2, r.y + r.h / 2))
-              .reduce((a, b) => (Math.hypot(b.x - at.x, b.y - at.y) < Math.hypot(a.x - at.x, a.y - at.y) ? b : a));
-            for (const [width, color] of [[5, '#4fe3ff66'], [2, '#e8fbff']]) {
-              ctx.strokeStyle = color;
-              ctx.lineWidth = width;
-              ctx.beginPath();
-              ctx.moveTo(near.x, near.y - tile * 0.5);
-              ctx.lineTo(at.x, at.y);
-              ctx.stroke();
-            }
-            ctx.fillStyle = '#ffe45c';
-            for (let i = 0; i < 4; i++) ctx.fillRect(at.x + ((i * 11 + frame * 5) % 16) - 8, at.y + ((i * 7 + frame * 3) % 16) - 8, 3, 3);
-          });
-        },
-      });
-    }
-    PACK.forEach(([behind, dx, dy], n) => {
-      const on = raiderPoint(group, behind);
-      if (!seen(on) || (n && group.walked < behind)) return;
-      const p = { x: on.x + dx, y: on.y + dy };
-      out.push({
-        ...p,
-        paint(ctx, at, { tile }, frame) {
-          if (group.fading !== null) dissolve(ctx, at, Math.max(12, tile), group.fading);
-          else beast(ctx, at, tile, frame + n);
-        },
-      });
-    });
-    if (group.fading === null && seen(front)) {
-      out.push({
-        ...front,
-        paint(ctx, at, { tile }) {
-          const width = Math.max(26, tile * 1.4);
-          ctx.fillStyle = LINE;
-          ctx.fillRect(at.x - width / 2 - 1, at.y - tile * 0.5 - 11, width + 2, 7);
-          ctx.fillStyle = '#ff5a5a';
-          ctx.fillRect(at.x - width / 2, at.y - tile * 0.5 - 10, width * group.left, 5);
-        },
-      });
-    }
-  }
-  // Durchgekommen: Sie beißen noch kurz an ihrem Ziel.
-  if (!replay) {
-    for (const { cut, x, y } of damageAt(state, now)) if (now - cut.at < BITE_MS) out.push(...biters(x, y));
-    return out;
-  }
-  const [group] = groups;
-  if (!group.outlook.holds && group.over >= 0) {
-    const end = raiderPoint(group);
-    const road = group.raid.target.kind === 'road';
-    out.push({
-      ...end,
-      paint(ctx, at, { tile }, frame) {
-        if (road) drawSite(ctx, 'crater', at.x, at.y, tile * 1.7, 12);
-        smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 12)), frame);
-      },
-    });
-    out.push(...biters(end.x, end.y));
-  }
-  return out;
-}
-
-/** Drei Streuner, die an einer Stelle nagen. */
-function biters(x, y) {
-  return [-1, 0, 1].map((side) => ({
-    x: x + side * 0.9,
-    y: y + (side ? 0.5 : -0.4),
-    paint(ctx, at, { tile }, frame) {
-      beast(ctx, { x: at.x, y: at.y - (((frame >> 1) + side + 1) % 2) * 2 }, tile, frame + side + 1);
-      if ((frame + side) % 5 > 1) return;
-      ctx.fillStyle = '#ffe45c';
-      for (let i = 0; i < 3; i++) ctx.fillRect(at.x + ((i * 9 + frame * 4) % 14) - 7, at.y + 4 - i * 3, 3, 3);
-    },
-  }));
 }

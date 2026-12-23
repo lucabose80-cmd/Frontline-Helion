@@ -186,10 +186,14 @@ test('Wischen öffnet kein Sheet, einmal um den Ring führt zurück, Meine Basis
   expect(await camera(page)).toEqual(start);
 });
 
-/** Tippt ein Ziel mit Abstand zu Rand, Test-Chip und Knöpfen an. */
+/** Tippt ein Ziel mit Abstand zu Rand, Test-Chip, Knöpfen und einer Sonde an. */
 async function tapSite(page, use) {
   const box = await mapCanvas(page).boundingBox();
-  const sites = await page.evaluate(() => window.__karte.sites());
+  const sites = await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('frontline-helion-save'));
+    const probes = (save?.probes ?? []).map((p) => window.__karte.probeOnScreen(p.id)).filter(Boolean);
+    return window.__karte.sites().filter((s) => probes.every((p) => Math.hypot(p.x - s.x, p.y - s.y) > 45));
+  });
   const site = sites.find(
     (s) => s.x > box.x + 30 && s.x < box.x + box.width - 90 && s.y > box.y + 70 && s.y < box.y + box.height - 30,
   );
@@ -914,6 +918,8 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await page.locator('.map__notice').click();
   await expect(page.locator('.map__hint')).toContainText('Überfall 1 von');
   await expect(page.getByRole('button', { name: 'Nochmal' })).toBeVisible();
+  // Die Karte geht nah heran und läuft mit.
+  await expect.poll(() => page.evaluate(() => window.__karte.camera().tile)).toBeGreaterThanOrEqual(24);
   await expectGoodLayout(page);
   await shot('rueckblick');
   await page.getByRole('button', { name: 'Schließen' }).click();
