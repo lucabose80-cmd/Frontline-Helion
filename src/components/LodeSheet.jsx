@@ -19,6 +19,7 @@ import {
   stationCore,
   stationCost,
   STATION_KINDS,
+  stationName,
   stationRate,
   stationSeconds,
   stationUpgradeBlocker,
@@ -32,6 +33,7 @@ import { teamMs } from '../game/people.js';
 import { costText, formatCountdown, formatDuration } from './format.js';
 import { Condition } from './Condition.jsx';
 import { SupplyWay } from './Outposts.jsx';
+import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
@@ -171,7 +173,8 @@ function Station({ state, setState, station, lode, now, act, onRoad, onWay }) {
 export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad, onWay }) {
   const lode = lodeKey && lodeByKey(worldFor(state.seed), state.seed, lodeKey);
   const station = lode && stationAt(state, lode.key);
-  const title = !lode ? '' : station ? STATION_KINDS[lode.kind].name : lodeName(lode);
+  const look = useLook();
+  const title = !lode ? '' : station ? stationName(lode.kind, look) : lodeName(lode);
   const act = (change) => {
     setState(change);
     onClose();

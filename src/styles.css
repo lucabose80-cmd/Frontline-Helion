@@ -828,6 +828,9 @@ button.pick[aria-pressed='true'] {
   align-items: center;
   gap: 0.3rem;
 }
+.combine > :last-child {
+  min-inline-size: 0;
+}
 .combine .building-icon {
   max-inline-size: 3.5rem;
   max-block-size: 2rem;
@@ -860,6 +863,9 @@ button.pick[aria-pressed='true'] {
   .combine {
     gap: 0.4rem;
     padding-inline: 0.35rem;
+  }
+  .combine__row {
+    gap: 0.15rem;
   }
   .about {
     gap: 0.2rem;

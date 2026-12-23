@@ -1,14 +1,17 @@
 import { expect, it } from 'vitest';
-import { STATION_KINDS } from '../../src/game/stations.js';
-import { BUILDINGS } from '../../src/game/buildings.js';
+import { FACTION_NAMES } from '../../src/game/names.js';
+import { STATION_KINDS, stationName } from '../../src/game/stations.js';
+import { BUILDINGS, buildingName, recipeText } from '../../src/game/buildings.js';
 import { selectionRect } from '../../src/render/drawBase.js';
 import { createState } from '../../src/game/state.js';
 import { ART_TILE, buildingOps } from '../../src/render/buildingArt.js';
+import { factionPixels } from '../../src/render/factionArt.js';
 import { SITE_KINDS } from '../../src/render/drawWorld.js';
 import { buildingStage, nextLook, outsideStage, stageCount } from '../../src/render/stages.js';
-import { towerArt } from '../../src/render/towerArt.js';
+import { stationArt, towerArt } from '../../src/render/towerArt.js';
 import { artSize, SITE_ICON_SIZE, sitePixels, siteIconPixels } from '../../src/render/siteArt.js';
 
+const RIVALS = ['ferron', 'vanta', 'kael'];
 const LOOKS = Object.keys(BUILDINGS).flatMap((type) => Array.from({ length: stageCount(type) }, (_, stage) => [type, stage]));
 
 it.each(LOOKS)('%s, Bild %i: lässt die Gasse für Figuren frei', (type, stage) => {
@@ -27,15 +30,41 @@ it.each(LOOKS)('%s, Bild %i: lässt die Gasse für Figuren frei', (type, stage) 
   if (stage) expect(ops).not.toEqual(buildingOps(type, '#4fe3ff', stage - 1));
 });
 
+it.each(RIVALS.flatMap((look) => LOOKS.map(([type, stage]) => [look, type, stage])))('%s, %s, Bild %i: eigene Form, Gasse frei', (look, type, stage) => {
+  const [w, h] = [BUILDINGS[type].w * ART_TILE, BUILDINGS[type].h * ART_TILE];
+  const cells = factionPixels(look, type, stage, w, h);
+  expect(cells).toHaveLength(w * h);
+  expect(cells.every((c) => c === null || /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+  const side = cells.filter((c, i) => c && (i % w < 2 || i % w >= w - 2));
+  expect(side).toHaveLength(0);
+  if (stage) expect(cells).not.toEqual(factionPixels(look, type, stage - 1, w, h));
+});
+
+it('jede Fraktion hat eigene Namen, die in Knöpfe und Karten passen', () => {
+  const known = [...Object.keys(BUILDINGS), ...Object.values(STATION_KINDS).map((k) => k.type)];
+  for (const look of RIVALS) {
+    const names = Object.entries(FACTION_NAMES[look]);
+    expect(names.every(([type, name]) => known.includes(type) && name.length <= 17)).toBe(true);
+    expect(new Set(names.map(([, name]) => name)).size).toBe(names.length);
+  }
+  expect(buildingName('habitat', 'vanta')).toBe('Schlupfwinkel');
+  expect([buildingName('habitat', 'aurora'), buildingName('habitat'), buildingName('hydro', 'ferron')]).toEqual(['Wohnturm', 'Wohnturm', 'Hydrokultur']);
+  expect(stationName('titan', 'kael')).toBe('Titanwerk');
+  expect(recipeText('arcology', 'aurora')).toBe(BUILDINGS.arcology.recipe);
+  expect(recipeText('arcology', 'vanta')).toBe('Schattenviertel: 4 × Schlupfwinkel, im Quadrat');
+});
+
 it('das Aussehen wechselt in der Basis bei 4, 7 und 10, draußen bei 3 und 5', () => {
   expect([0, 1, 3, 4, 6, 7, 9, 10].map((lvl) => buildingStage('arcology', lvl))).toEqual([0, 0, 0, 1, 1, 2, 2, 3]);
   expect([1, 2, 3, 4, 5].map((lvl) => buildingStage('turret', lvl))).toEqual([0, 0, 1, 1, 2]);
   expect([1, 2, 3, 4, 5].map(outsideStage)).toEqual([0, 0, 1, 1, 2]);
   expect([nextLook('core', 1), nextLook('core', 7), nextLook('core', 10)]).toEqual([4, 10, null]);
   expect(towerArt('aurora', { lvl: 5 })).toBe('tower-aurora@2');
-  // Ohne Turm (Vorschau) und bei Fraktionen ohne eigene Bilder bleibt es beim ersten.
   expect(towerArt('aurora')).toBe('tower-aurora');
-  expect(towerArt('kael', { lvl: 5 })).toBe('tower-kael');
+  expect(towerArt('kael', { lvl: 5 })).toBe('tower-kael@2');
+  expect(stationArt('aurora', 'titanmine', 3)).toBe('titanmine@1');
+  expect(stationArt('vanta', 'collector', 5)).toBe('collector-vanta@2');
+  // Ohne Turm (Vorschau) bleibt es beim ersten.
 });
 
 it('die Auswahl umfasst das ganze Gebäude, egal welche Kachel angetippt wurde', () => {
@@ -46,8 +75,9 @@ it('die Auswahl umfasst das ganze Gebäude, egal welche Kachel angetippt wurde',
   expect(selectionRect(base, { x: 3, y: 6 })).toEqual({ x: 3, y: 6, w: 1, h: 1 });
 });
 
-const STAGED = ['titanmine', 'collector', 'tower-aurora'].flatMap((kind) => [`${kind}@1`, `${kind}@2`]);
-const OUTER = [...STAGED, 'titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris', 'tower-aurora', 'tower-ferron', 'tower-vanta', 'tower-kael', 'crater', 'flame', 'wrench'];
+const BASE_KINDS = RIVALS.flatMap((look) => ['titanmine', 'collector', 'tower'].map((kind) => `${kind}-${look}`));
+const STAGED = ['titanmine', 'collector', 'tower-aurora', ...BASE_KINDS].flatMap((kind) => [`${kind}@1`, `${kind}@2`]);
+const OUTER = [...STAGED, ...BASE_KINDS, 'titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris', 'tower-aurora', 'crater', 'flame', 'wrench'];
 
 it.each([...SITE_KINDS, ...OUTER])('%s hat ein großes und ein kleines Pixelbild', (kind) => {
   for (const [cells, size] of [[sitePixels(kind), artSize(kind)], [siteIconPixels(kind), SITE_ICON_SIZE]]) {

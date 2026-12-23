@@ -5,6 +5,7 @@ import { roadOffer, startRoad, STATION_KINDS, targetName } from '../game/station
 import { FAR_PROBE_HELIUM, ROAD_MAX_POINTS } from '../game/balance.js';
 import { deltaY } from '../game/ring.js';
 import { costText } from './format.js';
+import { useLook } from './look.js';
 import { LodeSheet, RoadSheet } from './LodeSheet.jsx';
 import { lacking } from '../game/resources.js';
 import {
@@ -154,6 +155,7 @@ function mapExtras(state, tile, ghost) {
 
 /** Der zweizeilige Haupt-Knopf: oben die Aktion, unten klein die Trupps. */
 function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
+  const look = useLook();
   const action = mainAction(state);
   const jobs = crewJobs(state);
   const slots = crewSlots(state);
@@ -161,7 +163,7 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
   // Mit mehreren Trupps oder einer Warteschlange gibt es mehr zu sehen als eine Baustelle.
   const sheet = slots > 1 || places > 0;
   const next = jobs[0];
-  const target = next && jobTarget(state, next, now);
+  const target = next && jobTarget(state, next, now, look);
   const left = target && formatCountdown(target.seconds);
 
   let title;
@@ -388,7 +390,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     setFollow(null);
     const target = roadTarget(state, id);
     const legs = roadLegs(state, target);
-    const names = [null, ...legs.map((leg) => leg.to)].map((at) => targetName(state, at)).join(' › ');
+    const names = [null, ...legs.map((leg) => leg.to)].map((at) => targetName(state, at, figures.faction)).join(' › ');
     const tiles = legs.reduce((sum, leg) => sum + leg.tiles.length, 0);
     const ok = isConnected(state, target);
     const lines = legs.map((leg) => {
@@ -472,7 +474,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   // Während etwas geplant oder abgespielt wird, stört keine Meldung.
   const busy = Boolean(route || mode || founding || overlay.shown || placing !== null);
   const warning = busy ? null : raidWarning(state, now);
-  const movingName = layout.selected && buildingName(layout.selected.type);
+  const movingName = layout.selected && buildingName(layout.selected.type, figures.faction);
 
   return (
     <section className="map" aria-labelledby="tab-title">
@@ -571,7 +573,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         <div className="map__edit">
           <p className="map__hint" role="status">
             {mode.kind === 'place'
-              ? `${buildingName(mode.type)}: antippen oder ziehen`
+              ? `${buildingName(mode.type, figures.faction)}: antippen oder ziehen`
               : movingName
                 ? `${movingName}: neue Stelle antippen oder ziehen`
                 : 'Umbauen: Gebäude antippen'}

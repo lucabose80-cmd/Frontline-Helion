@@ -5,6 +5,7 @@ import { useRaidAlarm } from './useRaidAlarm.js';
 import { isDamaged } from '../render/effects/damage.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { DevPanel } from './DevPanel.jsx';
+import { LookContext } from './look.js';
 import { MapTab } from './MapTab.jsx';
 import { ResourceBar } from './ResourceBar.jsx';
 import { RingTab } from './RingTab.jsx';
@@ -55,60 +56,62 @@ export function App() {
   const full = activeTab === 'map' || activeTab === 'ring';
 
   return (
-    <div className="app">
-      <header className="top">
-        <ResourceBar state={state} setState={setState} accent={FACTIONS[figures.faction].accent} />
-      </header>
-      <main className={full ? 'stage stage--full' : 'stage'}>
-        {DEV_MODE && (
-          <DevPanel
-            world={world}
-            state={state}
-            figureSettings={figureSettings}
-            onDemo={() => {
-              figureSettings.startDemo();
-              showOnMap(null);
-            }}
-            setState={setState}
-            devView={view}
-            onDevView={(key) => setView((v) => ({ ...v, [key]: !v[key] }))}
-            showFps={showFps}
-            docked={docked}
-            onDock={() => setDocked((v) => !v)}
-            onFps={() => setShowFps((v) => !v)}
-            onRandomSpot={() =>
-              showOnMap({ x: Math.random() * world.w, y: Math.random() * world.h, tile: 14 })
-            }
-          />
-        )}
-        {activeTab === 'map' ? (
-          <MapTab
-            key={jumps}
-            state={state}
-            setState={setState}
-            now={now}
-            mapRef={mapRef}
-            world={world}
-            homes={homes}
-            home={home}
-            showFps={showFps}
-            devMode={DEV_MODE}
-            figures={figures}
-            onView={showOnMap}
-            devView={devView}
-          />
-        ) : activeTab === 'ring' ? (
-          <RingTab world={world} homes={homes} home={home} state={state} now={now} allSight={view.sight} look={figures.faction} onJump={showOnMap} />
-        ) : (
-          <TabContent
-            tab={TABS.find(({ id }) => id === activeTab)}
-            figures={figures.shown}
-            onFigures={figureSettings.toggle}
-            alarm={alarm}
-          />
-        )}
-      </main>
-      <TabBar active={activeTab} alerts={{ ring: isDamaged(state) && 'Schäden draußen', map: activeTab !== 'map' && raidWarning(state, now) && 'Überfall droht' }} onSelect={selectTab} />
-    </div>
+    <LookContext value={figures.faction}>
+      <div className="app">
+        <header className="top">
+          <ResourceBar state={state} setState={setState} accent={FACTIONS[figures.faction].accent} />
+        </header>
+        <main className={full ? 'stage stage--full' : 'stage'}>
+          {DEV_MODE && (
+            <DevPanel
+              world={world}
+              state={state}
+              figureSettings={figureSettings}
+              onDemo={() => {
+                figureSettings.startDemo();
+                showOnMap(null);
+              }}
+              setState={setState}
+              devView={view}
+              onDevView={(key) => setView((v) => ({ ...v, [key]: !v[key] }))}
+              showFps={showFps}
+              docked={docked}
+              onDock={() => setDocked((v) => !v)}
+              onFps={() => setShowFps((v) => !v)}
+              onRandomSpot={() =>
+                showOnMap({ x: Math.random() * world.w, y: Math.random() * world.h, tile: 14 })
+              }
+            />
+          )}
+          {activeTab === 'map' ? (
+            <MapTab
+              key={jumps}
+              state={state}
+              setState={setState}
+              now={now}
+              mapRef={mapRef}
+              world={world}
+              homes={homes}
+              home={home}
+              showFps={showFps}
+              devMode={DEV_MODE}
+              figures={figures}
+              onView={showOnMap}
+              devView={devView}
+            />
+          ) : activeTab === 'ring' ? (
+            <RingTab world={world} homes={homes} home={home} state={state} now={now} allSight={view.sight} look={figures.faction} onJump={showOnMap} />
+          ) : (
+            <TabContent
+              tab={TABS.find(({ id }) => id === activeTab)}
+              figures={figures.shown}
+              onFigures={figureSettings.toggle}
+              alarm={alarm}
+            />
+          )}
+        </main>
+        <TabBar active={activeTab} alerts={{ ring: isDamaged(state) && 'Schäden draußen', map: activeTab !== 'map' && raidWarning(state, now) && 'Überfall droht' }} onSelect={selectTab} />
+      </div>
+    </LookContext>
   );
 }

@@ -19,6 +19,7 @@ import {
 import { BUILD_SECONDS } from './buildings.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 import { lodeByKey } from './lodes.js';
+import { factionName } from './names.js';
 import { tilePath } from './paths.js';
 import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
@@ -156,12 +157,15 @@ export function leaveStation(state, id, now = state.lastTick) {
   return { ...free, stations: free.stations.filter((s) => s.id !== id), res: charge(free.res, leaveRefund(free, station), -1) };
 }
 
+/** Name einer Station auf einer Fundstelle der Art kind, mit look wie bei dieser Fraktion. */
+export const stationName = (kind, look) => factionName(look, STATION_KINDS[kind].type) ?? STATION_KINDS[kind].name;
+
 /** Name eines Straßenziels; Außenposten sind nummeriert, sobald es mehrere gibt. null ist die Basis. */
-export function targetName(state, id) {
+export function targetName(state, id, look) {
   if (id === null) return 'Basis';
   const post = state.outposts.findIndex((o) => o.id === id);
   if (post >= 0) return state.outposts.length > 1 ? `Außenposten ${post + 1}` : 'Außenposten';
-  return STATION_KINDS[lodeOf(state, roadTarget(state, id)).kind].name;
+  return stationName(lodeOf(state, roadTarget(state, id)).kind, look);
 }
 
 /**
