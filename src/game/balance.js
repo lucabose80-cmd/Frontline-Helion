@@ -75,6 +75,12 @@ export const STATION_ENERGY = 8;
 /** Legierung je neuer Straßenkachel. */
 export const ROAD_COST = { ground: 4, ruin: 4, rock: 8, crystal: 8, water: 16 };
 export const ROAD_SECONDS_PER_TILE = 1;
+/** Straßenstufen 1 bis 3: nötiger Kern, Preis je Kachel als Vielfaches von ROAD_COST, Bauzeit je Kachel. */
+export const ROAD_CORE = [1, 5, 8];
+export const PAVE_COST = [1, 2, 4];
+export const PAVE_SECONDS_PER_TILE = [1, 3, 6];
+/** So lange dauern Unterbrechung, Heilen und Reparatur je Straßenstufe, verglichen mit Stufe 1. */
+export const ROAD_REPAIR = [1, 0.75, 0.5];
 export const ROAD_MAX_POINTS = 8;
 /** Anmarsch des Bautrupps: etwa 1 s je Kachel. */
 export const MARCH_MIN = 10;

@@ -46,6 +46,8 @@ export function createState(seed, now) {
     stations: [],
     works: [],
     roads: {},
+    // Straßen ab Stufe 2 und ab Stufe 3 (roads.js).
+    paved: [{}, {}],
     outerId: 1,
     // Straßentürme (towers.js). Überfälle (raiders.js): nächster Aufbruch je Nest, Unterbrechungen,
     // Ruhe bis, Ergebnis seit dem letzten Blick.

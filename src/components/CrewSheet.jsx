@@ -14,7 +14,7 @@ export function jobTarget(state, job, now) {
   if (job.kind === 'work') {
     const work = state.works.find((w) => w.id === job.id);
     const station = state.stations.find((s) => s.id === work.station);
-    const names = { found: 'Außenposten', tower: towerName(state), repair: 'Reparatur' };
+    const names = { found: 'Außenposten', tower: towerName(state), repair: 'Reparatur', pave: 'Straßenausbau' };
     const name =
       names[work.kind] ?? (work.kind === 'road' || !station ? 'Straße' : STATION_KINDS[lodeOf(state, station).kind].name);
     return { name, seconds: Math.max(0, work.buildEnd - now) / 1000 };
