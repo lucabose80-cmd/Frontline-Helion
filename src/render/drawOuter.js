@@ -1,6 +1,7 @@
+import { dimOf, stageAt } from '../game/condition.js';
 import { lodesOf } from '../game/lodes.js';
 import { TERRAIN_TYPES } from '../game/ring.js';
-import { isConnected, isLinked, neighbours, openTiles, rectTiles, roadTiles, stationRect } from '../game/roads.js';
+import { isConnected, isLinked, neighbours, openTiles, rectTiles, roadTiles, stationRect, worldTile } from '../game/roads.js';
 import { homePlot, isKnown } from '../game/sight.js';
 import { lodeOf, STATION_KINDS, workFor } from '../game/stations.js';
 import { badge } from './badge.js';
@@ -41,35 +42,58 @@ function directions(world, i, has) {
     });
 }
 
-export function drawRoads(ctx, { state, world, camera, view, now, look, preview }) {
+/** Schadensstufe je Weltkachel, nur die beschädigten Straßen. */
+export function roadStages(state, world) {
+  const out = new Map();
+  for (const key of Object.keys(state.wear)) {
+    const [kind, seg, tile] = key.split(':');
+    if (kind === 'road' && world.segmentIds.includes(Number(seg))) out.set(worldTile(world, { seg: Number(seg), tile: Number(tile) }), stageAt(state, key));
+  }
+  return out;
+}
+
+/** Zeichnet einzelne Straßenkacheln: (Weltkachel, lit, stage). Gibt die Stelle am Bildschirm zurück. */
+export function roadPainter(ctx, { state, world, camera, view, look }, road, planned = new Set()) {
+  // Die Straße läuft sichtbar in Basis und Stationen hinein.
+  const ends = new Set(rectTiles(world, homePlot(state, world)));
+  for (const station of [...state.stations, ...state.outposts]) rectTiles(world, stationRect(station)).forEach((i) => ends.add(i));
+  const joins = (j) => road.has(j) || planned.has(j) || ends.has(j);
+  return (i, lit, stage = 0) => {
+    const at = onScreen(camera, view, world, i);
+    if (!at) return null;
+    const water = TERRAIN_TYPES[world.terrain[i]] === 'water';
+    const [x, y] = [i % world.w, Math.floor(i / world.w)];
+    drawRoadTile(ctx, { look, lit, stage }, at, camera.tile, directions(world, i, joins), water, x + y);
+    return at;
+  };
+}
+
+export function drawRoads(ctx, scene) {
+  const { state, world, camera, now, preview } = scene;
   const built = roadTiles(world, state.roads);
   for (const work of state.works) if (work.kind === 'road') built.push(...builtSoFar(work, now));
   if (!built.length && !preview) return;
   const road = new Set(built);
   const planned = new Set(preview ?? []);
-  // Die Straße läuft sichtbar in Basis und Stationen hinein.
-  const ends = new Set(rectTiles(world, homePlot(state, world)));
-  for (const station of [...state.stations, ...state.outposts]) rectTiles(world, stationRect(station)).forEach((i) => ends.add(i));
-  const joins = (j) => road.has(j) || planned.has(j) || ends.has(j);
   const open = openTiles(state);
-  const draw = (i, lit) => {
-    const at = onScreen(camera, view, world, i);
-    if (!at) return;
-    const water = TERRAIN_TYPES[world.terrain[i]] === 'water';
-    const [x, y] = [i % world.w, Math.floor(i / world.w)];
-    drawRoadTile(ctx, { look, lit }, at, camera.tile, directions(world, i, joins), water, x + y);
-  };
-  for (const i of road) draw(i, open.has(i));
+  const stages = roadStages(state, world);
+  const draw = roadPainter(ctx, scene, road, planned);
+  for (const i of road) draw(i, open.has(i), stages.get(i));
   for (const i of planned) {
     if (road.has(i)) continue;
-    draw(i, true);
     // Geplant: gelb hinterlegt, damit man den Vorschlag auf jedem Boden sieht.
-    const at = onScreen(camera, view, world, i);
+    const at = draw(i, true);
     if (!at) continue;
     ctx.fillStyle = 'rgba(255, 228, 92, 0.35)';
     const size = Math.max(3, camera.tile * 0.8);
     ctx.fillRect(at.x - size / 2, at.y - size / 2, size, size);
   }
+}
+
+/** Schaden und Unterversorgung einer Station: dunkel ohne Verbindung oder ohne Energie. */
+export function stationLook(state, station) {
+  const dark = !isConnected(state, station) || state.res.energy <= 0;
+  return { stage: stageAt(state, `station:${station.id}`), dim: dark ? dimOf(0) : 0, seed: station.id };
 }
 
 /** Kleines Glitzern, time in ms. */
@@ -110,7 +134,7 @@ export function drawSites(ctx, { state, world, camera, view, now, time }) {
       ctx.globalAlpha = 0.45;
       drawSite(ctx, type, at.x, at.y, width, 16);
       ctx.globalAlpha = 1;
-    } else drawSite(ctx, type, at.x, at.y, width, 16);
+    } else drawSite(ctx, type, at.x, at.y, width, 16, stationLook(state, station));
     const half = Math.max(8, width / 2);
     if (work) {
       const length = work.buildEnd - work.start;

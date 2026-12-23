@@ -51,7 +51,8 @@ import { housing, teamSize, teamTime } from '../../src/game/people.js';
 import { pathLength } from '../../src/game/route.js';
 import { isKnown, worldFor } from '../../src/game/sight.js';
 import { defense, foundBlocker, outpostCost, outpostLimit, startFounding, supplyOf } from '../../src/game/outposts.js';
-import { bestTowerSpot, raidOutlook, raidPlan, raidsActive, sendRepair } from '../../src/game/raiders.js';
+import { bestTowerSpot, raidOutlook, raidPlan, raidsActive } from '../../src/game/raiders.js';
+import { damagedPlaces, lineOutput, sendRepair } from '../../src/game/repairs.js';
 import { startTower, towerCount, towerLimit, towerSpots, upgradeTower } from '../../src/game/towers.js';
 import { OUTPOST_BUILDABLE } from '../../src/game/buildings.js';
 
@@ -369,12 +370,12 @@ function outposts(state, bot, rng, now) {
 
 /**
  * Abwehr: Die vernünftigen Bots decken mit Straßentürmen die Wege, die noch durchkommen, und
- * schicken einen Trupp zu Unterbrechungen. Der Chaot setzt Türme irgendwohin, der Sparer keine.
+ * schicken einen Trupp zu Schäden. Der Chaot setzt Türme irgendwohin, der Sparer keine.
  */
 function defend(state, bot, rng, now) {
   let next = state;
   if (bot.reserve || (bot.random && rng.int(4))) return next;
-  for (const cut of bot.random ? [] : next.cuts) next = sendRepair(next, cut.key, now);
+  for (const key of bot.random ? [] : damagedPlaces(next)) next = sendRepair(next, key, now);
   const open = raidPlan(next).some((raid) => !raidOutlook(next, raid).holds);
   if (towerCount(next) >= towerLimit(next)) {
     // Kein Platz mehr für neue: den schwächsten ausbauen.
@@ -443,7 +444,7 @@ export function play(name, seed, days) {
   const bot = BOTS[name];
   const rng = createRng(seed);
   let state = createState(seed, 0);
-  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, hungry: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0, raidsWon: 0, raidsLost: 0, raidTime: 0, cutTime: 0 };
+  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, hungry: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0, raidsWon: 0, raidsLost: 0, raidTime: 0, cutTime: 0, output: 0 };
   let lastBuild = 0;
   let seenLoss = -1;
 
@@ -458,7 +459,13 @@ export function play(name, seed, days) {
         const under = raidsActive(state) && state.stations.length > 0;
         state = tick(state, now);
         // Gezählt wird, was die Wirtschaft rechnet, höchstens 12 Stunden je Abwesenheit.
-        if (under) result.raidTime += Math.min(state.simTime - last, 12 * 60 * MINUTE);
+        if (under) {
+          const span = Math.min(state.simTime - last, 12 * 60 * MINUTE);
+          result.raidTime += span;
+          // Leistung der Stationen mit ihrer Straße, wie man sie beim Öffnen vorfindet.
+          const outputs = state.stations.map((s) => lineOutput(state, s, `station:${s.id}`));
+          result.output += (span * outputs.reduce((a, b) => a + b, 0)) / outputs.length;
+        }
         if (state.raidNews) {
           result.raidsWon += state.raidNews.won;
           result.raidsLost += state.raidNews.lost;

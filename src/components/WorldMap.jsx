@@ -178,7 +178,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   useEffect(() => track(), [follow, replay, track]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, founding, towerGhost, ranges, lines, plan, road, danger, allSight, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, founding, towerGhost, ranges, lines, plan, road, danger, allSight, redraw]);
 
   useEffect(
     () => () => {

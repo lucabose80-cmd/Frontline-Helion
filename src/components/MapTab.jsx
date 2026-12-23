@@ -55,6 +55,7 @@ import { StoreSheet } from './StoreSheet.jsx';
 import { TileSheet } from './TileSheet.jsx';
 import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
+import { beforeRaid } from '../render/effects/raids.js';
 import { raidAlert, raidNewsText, RaidSheet, replayText, warningText, TowerBar, TowerSheet } from './Raids.jsx';
 import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning } from '../game/raiders.js';
 import { towerCore, towerSpotBlocker } from '../game/towers.js';
@@ -262,11 +263,10 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   );
   const ranges = siege && [...siege.ranges, { ...spot, w: 1, h: 1, own: true }].map((rect) => ({ ...rect, r: towerRange(state), color: rect.own ? '#ffe45c' : '#4fe3ff' }));
 
-  const stalled = new Set(
-    [...buildingStatuses(state)]
-      .filter(([id, status]) => isStalled(status, state.base.buildings.find((b) => b.id === id).type))
-      .map(([id]) => id),
-  );
+  const statuses = [...buildingStatuses(state)];
+  const stalled = new Set(statuses.filter(([id, status]) => isStalled(status, state.base.buildings.find((b) => b.id === id).type)).map(([id]) => id));
+  // Wem Energie, Wasser oder Kristall fehlt, dem gehen die Lichter aus. Ein volles Lager ist kein Mangel.
+  const starved = new Set(statuses.filter(([id, status]) => status !== 'full' && stalled.has(id)).map(([id]) => id));
 
   function selectTile(next) {
     if (founding || placing !== null) return undefined;
@@ -343,8 +343,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   }
 
   // Im Rückblick ist zu Beginn noch alles heil, der Schaden entsteht vor den Augen.
-  const replaying = Boolean(overlay.shown?.replay);
-  const shownState = useMemo(() => (replaying ? { ...state, cuts: [], raidLog: [] } : state), [replaying, state]);
+  const replaying = overlay.shown?.replay?.entry;
+  const shownState = useMemo(() => (replaying ? beforeRaid(state, replaying) : state), [replaying, state]);
 
   /** Vergangenen Überfall list[index] auf der Karte abspielen. */
   function playRaid(list, index) {
@@ -488,7 +488,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         now={now}
         selected={tileOpen ? tile : null}
         stalled={stalled}
-        extras={mapExtras(state, tileOpen && !tile?.place ? tile : null, layout.ghost?.place ? null : layout.ghost)}
+        extras={{ ...mapExtras(state, tileOpen && !tile?.place ? tile : null, layout.ghost?.place ? null : layout.ghost), starved }}
         ghost={layout.ghost}
         onGhost={layout.aim}
         focus={focus}

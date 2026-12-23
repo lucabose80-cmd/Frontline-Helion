@@ -177,6 +177,26 @@ export const CUT_MS = 20 * 60000;
 export const SCAR_MS = 24 * HOUR_MS;
 /** So viele Punkte Versorgung verliert ein getroffener Außenposten. */
 export const RAID_SUPPLY_LOSS = 5;
+// Zustand der Bauwerke (condition.js, repairs.js).
+
+/** Unter diesen Prozentwerten ist etwas angeschlagen, beschädigt, schwer beschädigt. */
+export const STAGE_FROM = [75, 50, 25];
+/** Leistung je Schadensstufe. */
+export const STAGE_OUTPUT = [1, 0.9, 0.8, 0.6];
+/** Schaden am Ziel eines Durchbruchs: fest, dazu je nach durchgekommenem Anteil der Stärke. */
+export const HIT_BASE = 10;
+export const HIT_REST = 30;
+/** Schaden an jedem Turm, der mitgekämpft hat: abgewehrt und durchgebrochen. */
+export const GUN_HIT = [10, 20];
+export const HEAL_PER_HOUR = 5;
+/** So viel Versorgung brauchen Türme und Außenposten, um von selbst zu heilen. */
+export const HEAL_SUPPLY = 50;
+/** Reparatur durch einen Trupp: Sekunden je angefangene 10 fehlende Punkte. */
+export const REPAIR_SECONDS = 60;
+export const REPAIR_MAX_SECONDS = 600;
+/** Unter diesen Prozentwerten sieht man etwas an, dass es schlecht versorgt ist. */
+export const SUPPLY_LOW = [75, 50];
+
 export const TOWER_COST = { alloy: 150, titan: 20 };
 /** Ausbau auf Stufe 2 bis 5: Kosten mal TOWER_COST, Bauzeit in Sekunden. Index = heutige Stufe. */
 export const TOWER_UPGRADE = [1, 2, 4, 7, 12];

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { activeCuts, isConnected, isLinked, roadStretch, worldTile } from '../game/roads.js';
+import { conditionOf, roadKey } from '../game/condition.js';
+import { lineOutput, roadOutput } from '../game/repairs.js';
+import { isConnected, isLinked, roadStretch, roadWay, segmentTile } from '../game/roads.js';
 import { lodeByKey } from '../game/lodes.js';
 import { worldFor } from '../game/sight.js';
 import {
@@ -27,8 +29,8 @@ import {
 import { lacking } from '../game/resources.js';
 import { teamMs } from '../game/people.js';
 import { costText, formatCountdown, formatDuration } from './format.js';
+import { Condition } from './Condition.jsx';
 import { SupplyWay } from './Outposts.jsx';
-import { CutRow } from './Raids.jsx';
 import { Sheet } from './Sheet.jsx';
 
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
@@ -50,6 +52,13 @@ const NOTES = {
   helium: () => 'Mehr als ein Heliumsammler geht nicht.',
   busy: () => 'Alle Bautrupps sind beschäftigt.',
 };
+
+/** Schlüssel der schlechtesten Straßenkachel unter tiles, null, wenn alle heil sind. */
+function worstTile(state, tiles) {
+  const world = worldFor(state.seed);
+  const keys = tiles.map((i) => roadKey(segmentTile(world, i))).filter((key) => key in state.wear);
+  return keys.length ? keys.reduce((a, b) => (conditionOf(state, b) < conditionOf(state, a) ? b : a)) : null;
+}
 
 /** Laufender Auftrag draußen mit Abbrechen. */
 function Job({ work, label, now, onCancel }) {
@@ -93,7 +102,10 @@ function Station({ state, setState, station, lode, now, act, onRoad, onWay }) {
   const road = workFor(state, 'road', station.id);
   const connected = isConnected(state, station);
   const linked = isLinked(state, station);
-  const cuts = linked && !connected ? activeCuts(state).filter((c) => c.kind === 'road' || (c.kind === 'station' && c.id === station.id)) : [];
+  const id = `station:${station.id}`;
+  const share = lineOutput(state, station, id);
+  const slow = connected && roadOutput(state, station) < 1;
+  const damagedRoad = (slow || !connected) && worstTile(state, roadWay(state, station));
   const cancel = (work) => () => act((s) => cancelWork(s, work.id, Date.now()));
   const blocker = stationUpgradeBlocker(state, station);
   const cost = stationUpgradeCost(state, station);
@@ -108,15 +120,14 @@ function Station({ state, setState, station, lode, now, act, onRoad, onWay }) {
   return (
     <>
       <p data-testid="status">{status}</p>
-      {cuts.slice(0, 2).map((cut) => (
-        <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
-      ))}
+      <Condition id={id} state={state} setState={setState} now={now} />
+      <Condition id={damagedRoad} state={state} setState={setState} now={now} label={slow ? 'Straße bremst' : 'Straße'} />
       {station.lvl > 0 && (
         <>
           <p className="fact">
             <span>Stufe {station.lvl}: liefert</span>{' '}
             <span>
-              {rate(stationRate(state, station))} {UNIT[lode.kind]} je Stunde
+              {rate(stationRate(state, station) * share)} {UNIT[lode.kind]} je Stunde
             </span>
           </p>
           <p className="fact">
@@ -180,16 +191,11 @@ export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad, onWa
 export function RoadSheet({ at, state, setState, now, onClose }) {
   const stretch = at ? roadStretch(state, at.x, at.y) : [];
   const tiles = stretch.length;
-  const world = worldFor(state.seed);
-  const here = new Set(stretch);
-  const cuts = activeCuts(state).filter((c) => c.kind === 'road' && here.has(worldTile(world, c)));
   return (
     <Sheet open={tiles > 0} onClose={onClose} title="Straße">
       {tiles > 0 && (
         <>
-          {cuts.slice(0, 2).map((cut) => (
-            <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
-          ))}
+          <Condition id={worstTile(state, stretch)} state={state} setState={setState} now={now} />
           <p>
             Dieses Stück ist {tiles} {tiles === 1 ? 'Kachel' : 'Kacheln'} lang. Reißt du es ab, ist alles dahinter von der
             Basis getrennt.

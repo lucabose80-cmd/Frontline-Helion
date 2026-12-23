@@ -1,6 +1,7 @@
 import { BUILDINGS, jobSeconds, roleOf } from '../game/buildings.js';
 import { buildingAt } from '../game/build.js';
 import { buildingStage } from './stages.js';
+import { decay } from './decay.js';
 import { ART_TILE, buildingSprite, CHARGE_CORES } from './buildingArt.js';
 
 // Platzhalter-Grafik bis Etappe 3: farbige Kacheln, Gebäude aus buildingArt.js.
@@ -193,7 +194,8 @@ function drawRising(ctx, image, left, top, def, s, progress) {
 
 /**
  * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), boost, cooled (ids zum Hervorheben),
- * merges (Rahmen zum Verschmelzen, zeichnet drawWorld).
+ * merges (Rahmen zum Verschmelzen, zeichnet drawWorld). worn(building): Schaden und Versorgung, auch im
+ * Außenposten.
  */
 export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = false, extras = {}) {
   const def = BUILDINGS[building.type];
@@ -210,7 +212,7 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     const total = building.buildMs ?? jobSeconds(building) * 1000;
     progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
   }
-  const image = buildingSprite(building.type, accent, buildingStage(building.type, building.lvl));
+  const image = decay(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), extras.worn?.(building));
   const left = building.x * s;
   const top = building.y * s;
   if (unfinished) {
@@ -249,7 +251,8 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     ctx.fillText(text, x + w - 2, y + h + 1);
   }
 
-  const core = CHARGE_CORES[building.type];
+  // Ist die Spule schwer beschädigt, bleibt ihre Anzeige dunkel.
+  const core = extras.worn?.(building).stage !== 3 && CHARGE_CORES[building.type];
   if (core && !unfinished && extras.charge > 0) {
     const px = s / ART_TILE;
     const rows = Math.max(1, Math.round(core.h * Math.min(1, extras.charge)));
@@ -276,12 +279,12 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
  * Dasselbe Gebäude weit herausgezoomt: nur das Bild, ohne Zahl und Zeichen. Gelb umrandet, wo gebaut
  * wird. Ist ein Grafik-Pixel kleiner als ein Gerätepixel, wird geglättet, sonst fielen Pixel weg.
  */
-export function drawFarBuilding(ctx, building, tile, accent) {
+export function drawFarBuilding(ctx, building, tile, accent, worn) {
   const { w, h } = BUILDINGS[building.type];
   const rect = [building.x * tile, building.y * tile, w * tile, h * tile];
   ctx.imageSmoothingEnabled = tile * (ctx.getTransform().a || 1) < ART_TILE;
   if (building.lvl === 0) ctx.globalAlpha = 0.5;
-  ctx.drawImage(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), ...rect);
+  ctx.drawImage(decay(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), worn?.(building)), ...rect);
   ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = false;
   if (building.buildEnd === null) return;

@@ -46,7 +46,7 @@ export function RingTab({ world, homes, home, state, now, allSight, look, onJump
     });
   }, []);
 
-  useEffect(() => draw(), [view, world, homes, focus, base.w, base.h, state.known, state.probes, state.found, state.roads, state.stations, state.outposts, state.roadTowers, state.cuts, now, allSight, look, draw]);
+  useEffect(() => draw(), [view, world, homes, focus, base.w, base.h, state.known, state.probes, state.found, state.roads, state.stations, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, now, allSight, look, draw]);
 
   // Die Schlieren treiben, solange der Tab sichtbar ist.
   useEffect(() => {
@@ -63,7 +63,7 @@ export function RingTab({ world, homes, home, state, now, allSight, look, onJump
     const py = e.clientY - rect.top;
     const geometry = ringGeometry(view, world, focus);
     // Ein Schadenszeichen führt genau zu seiner Stelle.
-    const mark = ringMarks(geometry, world, state, now).find((m) => Math.abs(m.px - px) <= MARK_HIT && Math.abs(m.py - py) <= MARK_HIT);
+    const mark = ringMarks(geometry, world, state).find((m) => Math.abs(m.px - px) <= MARK_HIT && Math.abs(m.py - py) <= MARK_HIT);
     if (mark) {
       onJump({ x: mark.x, y: mark.y, tile: MARK_TILE });
       return;
