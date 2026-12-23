@@ -960,3 +960,48 @@ test('Aussehen je Stufe: Test-Modus schaltet weiter, weit weg bleiben die Bilder
   // Gezeichnet wird erst im nächsten Bild.
   await expect.poll(colors).toBeGreaterThan(4);
 });
+
+test('Versorgungskette: vom Außenposten aus weiterbauen, Versorgungsweg zeigen', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
+  const openPost = async (post) => {
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Meine Basis' }).click();
+      expect(await atPost(page, post)).toBe(true);
+    }).toPass();
+    const at = await page.evaluate(([x, y]) => window.__karte.screenOfWorld(x, y), [post.x + 3.5, post.y + 3.5]);
+    await page.mouse.click(at.x, at.y);
+    return page.getByRole('dialog', { name: 'Leitstand' });
+  };
+  // Kern 7 für zwei Außenposten.
+  await dev(page, 'Alles aufdecken', ...Array(6).fill('Kern +1 Stufe'), 'Außenposten sofort', 'Außenposten sofort', '+1000 je Ressource');
+  await expect.poll(async () => (await read()).outposts.length).toBe(2);
+  const [near] = (await read()).outposts;
+  let sheet = await openPost(near);
+  await sheet.getByRole('button', { name: 'Straße ziehen' }).click();
+  await page.getByRole('button', { name: 'Bauen', exact: true }).click();
+  await dev(page, 'Bau sofort fertig');
+  sheet = await openPost(near);
+  await expect(sheet.getByTestId('supply-way')).toContainText('Außenposten 1');
+  // Je nach Gelände hängt der zweite Posten schon am ersten, dann gibt es hier nichts zu tun.
+  const relay = sheet.getByRole('button', { name: 'Von hier weiterleiten' });
+  if (await relay.count()) {
+    await relay.click();
+    await expectGoodLayout(page);
+    await sheet.getByRole('button', { name: /^Außenposten 2/ }).click();
+    await expect(page.locator('.map__hint')).toContainText('Legierung');
+    await page.getByRole('button', { name: 'Bauen', exact: true }).click();
+  } else await sheet.getByRole('button', { name: 'Schließen' }).click();
+
+  // Die fertige Kette aus dem Test-Modus: Weg bis zur Titanmine.
+  await dev(page, 'Versorgungskette');
+  await expect.poll(async () => (await read()).outposts[0].id).not.toBe(near.id);
+  sheet = await openPost((await read()).outposts[0]);
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('leitstand-kette.png') });
+  await sheet.getByTestId('supply-way').click();
+  await expect(page.locator('.map__hint')).toContainText('Basis › ');
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.waitForTimeout(500);
+});

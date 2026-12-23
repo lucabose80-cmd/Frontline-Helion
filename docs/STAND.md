@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.17 · Schäden in Stufen und sichtbare Unterversorgung**, dazu Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.17 · Schäden in Stufen und sichtbare Unterversorgung**, dazu Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -63,6 +63,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Die Leute des Bautrupps laufen aus dem Baufeld hinaus, arbeiten draußen und kommen dort wieder herein (nur Anzeige, `crowd.js`); Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
 | Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
+| Versorgungskette: Straße von einem Außenposten aus weiterführen, Weg zeigen, Transporter je Teilstrecke, Kisten am Umschlagplatz; Test-Modus "Versorgungskette" | `roads.js` (`roadLegs`, `behind`, `planRoad` mit `from`), `stations.js` (`relayTargets`, `targetName`), `movers.js` (`supplyLegs`), `Outposts.jsx` |
 | Überfälle der Streuner, Straßentürme, Streife, Unterbrechungen, "Trupp schicken" | `src/game/raiders.js`, `towers.js`, `roads.js` (`isLinked`, `isConnected`) |
 | Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
 | Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über "Aussehen der Fraktion" im Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`, `drawTruck`), `towerArt.js`, `siteArt.js` |
@@ -98,6 +99,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Versorgung 25 bis 100 %: mit Straße und vollem Lager +60 Punkte je Stunde, sonst -15. Turm 6 Energie, Wachstube 10 Nahrung je Stunde mal `LOW[Stufe]`, nach Basis und Stationen.
 - Abwehr = Summe aus (3 + 2 × Stufe) je Turm und Wachstube, mal Versorgung. Gegen Überfälle zählt sie je gedeckter Wegkachel (siehe unten).
 - Je Außenposten eine Station mehr. Sicht 8. Aufgeben: halbe Gründungskosten zurück, laufende Bauten voll.
+- Kette: Versorgung und Fracht laufen durch jeden Außenposten und jede Station hindurch (Lager bleibt nur zu Hause). Ist ein Stück unterbrochen oder ein Posten aufgegeben, trifft es alles, was keinen anderen Weg hat. Schlecht versorgte Posten leiten trotzdem voll weiter.
+- Eine Straße "von hier" hält Abstand zu vorhandenen Straßen, sonst ginge die Versorgung am Posten vorbei. Zu schon Verbundenem entsteht ein zweiter Weg, der bei Überfällen einspringt.
 - Orte: Hauptbasis (id 0) und Außenposten sind gleich aufgebaut (`places.js`). Wirtschaft, Lager, Verschmelzen, Warteschlange und Kühlung kennen nur die Hauptbasis.
 - Seit Spielstand Version 8 (`outposts`, `supply`).
 - Bot-Playtest 14 Tage: Die Stufen zu Hause liegen ähnlich, mit Außenposten ist der Kern teils eine Stufe später. Die investierte Legierung zu Hause liegt bei einigen Bots 20 bis 30 % niedriger (Gründung plus Ansparen). Preise nach dem Test mit dem Inhaber prüfen.
@@ -246,6 +249,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 ## Änderungsverlauf
 
 - 0.6.17 (2026-12-23): Schäden in vier Stufen mit Heilen und Reparatur, Unterversorgung sichtbar.
+- 0.6.16 (2026-12-23): Versorgung über Außenposten weiterleiten, Transporter laden um, Versorgungsweg auf der Karte.
 - 0.6.15 (2026-12-23): Aussehen von Gebäuden, Türmen und Stationen je Ausbaustufe, echte Gebäudebilder weit herausgezoomt.
 - 0.6.14 (2026-12-23): Aussehen der Straßen, Transporter und Türme je Fraktion, Schäden an Türmen und Straße sichtbar, Wachen kämpfen selbst.
 - 0.6.13 (2026-12-23): Rückblick und Warnung bei Überfällen, eigene Stufen für Straßentürme.

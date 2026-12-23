@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { lodeByKey, lodesOf } from '../game/lodes.js';
-import { insertPoint, tilePoints, roadTarget, stationRect } from '../game/roads.js';
-import { roadOffer, startRoad, STATION_KINDS } from '../game/stations.js';
+import { insertPoint, isConnected, roadLegs, roadTarget, stationRect, tilePoints } from '../game/roads.js';
+import { roadOffer, startRoad, STATION_KINDS, targetName } from '../game/stations.js';
 import { FAR_PROBE_HELIUM, ROAD_MAX_POINTS } from '../game/balance.js';
 import { deltaY } from '../game/ring.js';
 import { costText } from './format.js';
@@ -63,7 +63,7 @@ import { FoundBar, GroundSheet } from './Outposts.jsx';
 import { foundBlocker, outpostAnchor, outpostCore, towerRange } from '../game/outposts.js';
 import { findBuilding, HOME, placeOf, placeById } from '../game/places.js';
 import { coreLevel } from '../game/build.js';
-import { isKnown } from '../game/sight.js';
+import { distance, isKnown } from '../game/sight.js';
 
 const RAID_COLOR = '#ff5a5a';
 
@@ -226,7 +226,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     if (target?.road !== undefined) {
       // Nur übernehmen, wenn dorthin auch eine Straße geht, sonst bleibt der alte Vorschlag.
       const next = points.slice(0, ROAD_MAX_POINTS);
-      const ok = Boolean(roadOffer(state, target.road, next).plan);
+      const ok = Boolean(roadOffer(state, target.road, next, target.from).plan);
       setRoadNote(!ok);
       return ok ? next : (previous ?? []);
     }
@@ -236,10 +236,11 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   });
   const { route } = planner;
   const building = route?.target?.road;
+  const roadFrom = route?.target?.from ?? null;
   // Die Wegsuche nur neu, wenn sich Punkte, Straßen, Stationen oder Gesehenes ändern.
   const offer = useMemo(
-    () => (building === undefined ? null : roadOffer(state, building, route.points)),
-    [building, route?.points, state.roads, state.stations, state.known, state.works, Math.floor(state.res.alloy)],
+    () => (building === undefined ? null : roadOffer(state, building, route.points, roadFrom)),
+    [building, roadFrom, route?.points, state.roads, state.stations, state.known, state.works, Math.floor(state.res.alloy)],
   );
   const plan = route && (offer ? roadSummary(world, offer, state.res, route.points) : planSummary(state, world, now, route, farProbe));
   // Test-Modus: alle Schussfelder zeigen.
@@ -356,33 +357,54 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     });
   }
 
-  function planRoad(stationId) {
+  /** Straße zu einem Ziel planen, mit from von diesem Außenposten aus. */
+  function planRoad(stationId, from = null) {
     setLodeKey(null);
     setTileOpen(false);
     setFollow(null);
     setRoadNote(false);
-    planner.open({ road: stationId });
-    // Basis, Station und Vorschlag zusammen ins Bild holen.
-    const { plan: way } = roadOffer(state, stationId, []);
+    planner.open({ road: stationId, from });
+    // Anfang, Ziel und Vorschlag zusammen ins Bild holen.
+    const { plan: way } = roadOffer(state, stationId, [], from);
     if (!way) return;
     const target = stationRect(roadTarget(state, stationId));
     const points = tilePoints(world, way.tiles);
-    // Der Weg beginnt am Baufeld: seine Mitte und die Station im selben Umlauf um den Ring.
+    // Beginnt der Weg am Baufeld oder an einem Außenposten, gehört auch dessen Mitte ins Bild.
+    const start = from === null ? { ...home.origin, w: state.base.w, h: state.base.h } : roadTarget(state, from);
+    const atStart = from !== null || distance(world, { x: points[0].x - 0.5, y: points[0].y - 0.5 }, start) < start.w + start.h;
     const near = (x, y, at) => ({ x, y: at.y + deltaY(world, at.y, y) });
     overlay.fitTo([
       ...points,
-      near(home.origin.x + state.base.w / 2, home.origin.y + state.base.h / 2, points[0]),
+      ...(atStart ? [near(start.x + start.w / 2, start.y + start.h / 2, points[0])] : []),
       near(target.x + target.w / 2, target.y + target.h / 2, points.at(-1)),
     ]);
   }
 
+  /** Den Versorgungsweg zu einem Ort einzeichnen, eine Linie je Teilstrecke. */
+  function showWay(id) {
+    setLodeKey(null);
+    setTileOpen(false);
+    setFollow(null);
+    const target = roadTarget(state, id);
+    const legs = roadLegs(state, target);
+    const names = [null, ...legs.map((leg) => leg.to)].map((at) => targetName(state, at)).join(' › ');
+    const tiles = legs.reduce((sum, leg) => sum + leg.tiles.length, 0);
+    const ok = isConnected(state, target);
+    const lines = legs.map((leg) => {
+      const points = tilePoints(world, leg.tiles);
+      return { points: points.length > 1 ? points : [points[0], points[0]], color: ok ? '#7ddc6f' : RAID_COLOR };
+    });
+    overlay.showLines(`${names} · ${tiles} Kacheln${ok ? '' : ' · unterbrochen, hier kommt gerade nichts an'}`, lines);
+  }
+
   /** Neuer Zwischenpunkt; gibt seine Nummer zurück, damit er gleich weitergezogen werden kann. */
   function addRoadPoint(point) {
-    if (route.points.length >= ROAD_MAX_POINTS) return -1;
+    if (route.points.length >= ROAD_MAX_POINTS || !offer.plan) return -1;
     const target = stationRect(roadTarget(state, building));
-    const from = { x: home.origin.x + state.base.w / 2, y: home.origin.y + state.base.h / 2 };
+    // Der Weg beginnt nicht immer an der Basis, sondern oft an einem Außenposten.
+    const [from] = tilePoints(world, offer.plan.tiles);
     const next = insertPoint(world, from, route.points, { x: target.x + target.w / 2, y: target.y + target.h / 2 }, point);
-    if (!roadOffer(state, building, next.points).plan) {
+    if (!roadOffer(state, building, next.points, roadFrom).plan) {
       setRoadNote(true);
       return -1;
     }
@@ -421,7 +443,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   function launch() {
     const { target, points } = route;
     setState((s) => {
-      if (offer) return startRoad(s, target.road, points, Date.now());
+      if (offer) return startRoad(s, target.road, points, Date.now(), target.from);
       return target === null
         ? startProbe(s, world, points, Date.now(), farProbe)
         : redirectProbe(s, world, target, points, Date.now(), farProbe);
@@ -634,6 +656,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onPlace={(type, at) => layout.place(type, at)}
         onMove={(building, at) => layout.rearrange(building, at)}
         onRoad={planRoad}
+        onWay={showWay}
       />
       <RaidSheet
         open={panel === 'raids'}
@@ -677,6 +700,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         now={now}
         onClose={() => setLodeKey(null)}
         onRoad={planRoad}
+        onWay={showWay}
       />
       <GroundSheet
         at={ground}

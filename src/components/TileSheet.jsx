@@ -221,7 +221,7 @@ function Merge({ state, building, onMerge }) {
   );
 }
 
-function BuildingDetails({ state, setState, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onLeave, onDuty }) {
+function BuildingDetails({ state, setState, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onWay, onLeave, onDuty }) {
   const base = placeById(state, place);
   const home = place === HOME;
   const working = building.lvl > 0;
@@ -237,7 +237,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
         </p>
       ))}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
-      {building.type === 'command' && <OutpostInfo state={state} outpost={base} onRoad={onRoad} onLeave={onLeave} />}
+      {building.type === 'command' && <OutpostInfo state={state} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
       {building.type === 'turret' && <p className="muted">Deckt alles im Umkreis von {TURRET_RANGE} Kacheln, auch vor Überfällen.</p>}
       {building.type === 'guard' && working && <GuardDuty building={building} now={now} onDuty={onDuty} />}
       {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}
@@ -328,7 +328,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
 }
 
 /** Sheet zur angetippten Kachel: Bauen auf freiem Feld, sonst Gebäude ansehen und ausbauen. */
-export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove, onTitan, onRoad, accent }) {
+export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove, onTitan, onRoad, onWay, accent }) {
   const place = tile?.place ?? HOME;
   const base = placeById(state, place) ?? state.base;
   const building = tile && buildingAt(base, tile.x, tile.y);
@@ -373,6 +373,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           place={place}
           building={building}
           onRoad={onRoad}
+          onWay={onWay}
           onDuty={() => setState((s) => switchDuty(s, building.id, Date.now()))}
           onLeave={() => act((s) => leaveOutpost(s, place, upgradeCost, Date.now()))}
           now={now}

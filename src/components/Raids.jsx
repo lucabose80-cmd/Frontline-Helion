@@ -8,18 +8,14 @@ import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
 import { damagedPlaces, structureAt } from '../game/repairs.js';
 import { worldFor } from '../game/sight.js';
-import { cancelWork, lodeOf, marchSeconds, STATION_KINDS } from '../game/stations.js';
+import { cancelWork, marchSeconds, targetName } from '../game/stations.js';
 import { removeTower, startTower, towerBlocker, towerCore, towerCost, towerCount, towerLimit, towerName, towerRefund, towerSeconds, towerSupply, towerUpgradeBlocker, towerWork, upgradeTower } from '../game/towers.js';
 import { Condition } from './Condition.jsx';
 import { costText, formatCountdown, formatDuration } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
 /** Was ein Überfall trifft. */
-function targetName(state, target) {
-  if (target.kind === 'road') return 'Straße';
-  if (target.kind === 'outpost') return 'Außenposten';
-  return STATION_KINDS[lodeOf(state, state.stations.find((s) => s.id === target.id)).kind].name;
-}
+const raidTarget = (state, target) => (target.kind === 'road' ? 'Straße' : targetName(state, target.id));
 
 /** Wann der Überfall kommt. Nur wer das Nest kennt, weiß es früher als 30 min vorher. */
 function arrival(state, raid, now) {
@@ -39,7 +35,7 @@ export function RaidLine({ state, raid, now }) {
     <>
       <span className="fact">
         <span>
-          {targetName(state, raid.target)}: Abwehr {power} von {strength}
+          {raidTarget(state, raid.target)}: Abwehr {power} von {strength}
         </span>{' '}
         <strong className={holds ? 'good' : 'bad'}>{holds ? 'hält' : 'reicht nicht'}</strong>
       </span>
@@ -50,10 +46,9 @@ export function RaidLine({ state, raid, now }) {
 
 /** Name einer beschädigten Stelle. */
 function placeName(state, key) {
-  const { kind, station } = structureAt(state, key);
+  const { kind, station, place } = structureAt(state, key);
   if (kind === 'tower') return towerName(state);
-  if (kind === 'post') return 'Außenposten';
-  return targetName(state, { kind, id: station?.id });
+  return kind === 'road' ? 'Straße' : targetName(state, (place ?? station).id);
 }
 
 /** Braucht die Abwehr Aufmerksamkeit? */
