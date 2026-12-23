@@ -3,7 +3,7 @@ import { aiBaseAt } from '../game/ai.js';
 import { neighbourSectors, sectorOf, sectorRect } from '../game/explore.js';
 import { worldToBase } from '../game/ring.js';
 import { clampCamera, fitCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
-import { drawWorld, SITE_STYLES } from '../render/drawWorld.js';
+import { drawWorld, SITE_KINDS } from '../render/drawWorld.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { AI_FIGURES, FigureLayer } from './FigureLayer.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
@@ -198,7 +198,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       screenOf: (x, y) => at(home.origin.x + x + 0.5, home.origin.y + y + 0.5),
       sites: () =>
         world.sites
-          .filter((s) => SITE_STYLES[s.kind] && known.has(sectorOf(world, s.x, s.y)))
+          .filter((s) => SITE_KINDS.includes(s.kind) && known.has(sectorOf(world, s.x, s.y)))
           .map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
       // Dunkle Sektoren neben erkundeten.
       adjacent: () => [...new Set(explored.flatMap((id) => neighbourSectors(world, id)))].filter((id) => !known.has(id)),
@@ -262,7 +262,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       }
     };
     for (const site of world.sites) {
-      if (SITE_STYLES[site.kind] && known(site.x, site.y)) {
+      if (SITE_KINDS.includes(site.kind) && known(site.x, site.y)) {
         offer({ kind: site.kind, key: site.key, x: site.x + 1, y: site.y + 1 }, site.x + 1, site.y + 1);
       }
     }

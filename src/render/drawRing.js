@@ -3,6 +3,7 @@ import { formatCountdown } from '../components/format.js';
 import { deltaY, SEGMENT, wrapY } from '../game/ring.js';
 import { drawDrift, drawSymbol, segmentImages } from './drawWorld.js';
 import { FOG_PIXELS, fogImage } from './fog.js';
+import { drawSite } from './siteArt.js';
 
 // Der ganze Ring von oben: y läuft als Winkel um die Mitte, x = 0 liegt innen.
 const STRIP = 2; // Kacheln je Streifen
@@ -125,7 +126,7 @@ export function drawRing(ctx, { world, homes, base, view, geometry, explored, fa
   for (const site of world.sites) {
     if (site.kind !== 'boss' || !known.has(sectorOf(world, site.x, site.y))) continue;
     const p = ringPoint(geometry, world, site.x + 1, site.y + 1);
-    drawSymbol(ctx, p.x, p.y, { letter: '!', color: '#ff4040' }, 6);
+    drawSite(ctx, 'boss', p.x, p.y, 16, 16);
   }
   for (const { origin, own, color, sector } of homes) {
     if (!known.has(sector)) continue;
