@@ -55,7 +55,7 @@ function course(probe, now) {
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onLode, onRoad, founding, onFounding }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onRoadInsert, onRoadRemove, onLode, onRoad, founding, onFounding }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -67,7 +67,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const accent = FACTIONS[figures.faction].accent;
   const movers = useRef(null);
   const courses = state.probes.map((probe) => course(probe, now));
-  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, founding, onFounding };
+  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, onRoadInsert, onRoadRemove, founding, onFounding };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -383,6 +383,18 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       return -1;
     };
 
+    /** Liegt der Punkt auf (oder knapp neben) der geplanten Straße? Dann wird sie verbogen. */
+    const onPlanned = (p) => {
+      const { road: tiles, view: size, world: ring } = sceneRef.current;
+      if (!tiles) return false;
+      const camera = mapRef.current.camera;
+      const reach = Math.max(HIT, camera.tile * 0.7);
+      return tiles.some((i) => {
+        const at = worldToScreen(camera, size, ring, (i % ring.w) + 0.5, Math.floor(i / ring.w) + 0.5);
+        return Math.hypot(at.x - p.x, at.y - p.y) <= reach;
+      });
+    };
+
     const down = (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       canvas.setPointerCapture(e.pointerId);
@@ -392,7 +404,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       pointers.set(e.pointerId, point);
       if (pointers.size === 1) {
         // Ein Finger auf der noch gleitenden Karte hält sie nur an.
-        gesture = { start: point, tap: !moving, drag: false, ghost: onOutline(point), found: onFoundingGhost(point), handle: handleAt(point), samples: [{ ...point, t: e.timeStamp }] };
+        gesture = { start: point, tap: !moving, drag: false, ghost: onOutline(point), found: onFoundingGhost(point), handle: handleAt(point), bend: onPlanned(point), samples: [{ ...point, t: e.timeStamp }] };
       } else if (pointers.size === 2) {
         gesture = { tap: false, drag: true, pinch: pinch() };
       }
@@ -427,8 +439,15 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         sceneRef.current.onFounding(screenToWorld(mapRef.current.camera, size, ring, point.x, point.y));
         return;
       }
+      if (gesture.handle < 0 && gesture.bend && !gesture.drag) {
+        if (Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < DRAG) return;
+        // An der Straße gefasst: neuer Punkt, der dem Finger folgt.
+        const from = screenToWorld(mapRef.current.camera, size, ring, gesture.start.x, gesture.start.y);
+        gesture.handle = sceneRef.current.onRoadInsert(from);
+        if (gesture.handle < 0) gesture.bend = false;
+      }
       if (gesture.handle >= 0) {
-        if (!gesture.drag && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < DRAG) return;
+        if (!gesture.drag && !gesture.bend && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < DRAG) return;
         gesture.drag = true;
         gesture.tap = false;
         const at = screenToWorld(mapRef.current.camera, size, ring, point.x, point.y);
@@ -477,7 +496,8 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       const done = gesture;
       gesture = null;
       if (e.type === 'pointercancel' || ((done.ghost || done.found || done.handle >= 0) && done.drag)) return;
-      if (done.tap) {
+      if (done.tap && done.handle >= 0 && sceneRef.current.road) sceneRef.current.onRoadRemove(done.handle);
+      else if (done.tap) {
         const point = local(e);
         tapRef.current(point.x, point.y);
       } else if (done.samples?.length > 1) {

@@ -15,6 +15,10 @@ export const CREW_SIZE = 3;
 /** Grafik-Pixel je Schritt beim Rennen: Auch kurze Bauzeiten (30 s) sollen zu sehen sein. */
 const RUN = 4;
 const CHEER = 10; // Schritte Jubel nach dem Fertigwerden
+/** So lange braucht ein Trupp höchstens bis zum Rand, bevor er draußen weiterläuft (ms). */
+export const EXIT_MS = 3000;
+const EXIT_RUN = 6; // Grafik-Pixel je Schritt
+export const exitDelay = (work) => Math.min(EXIT_MS, work.march * 500);
 
 /** Laufende Bauaufträge mit ihrer Trupp-Nummer. */
 export function buildSites(state, now = state.lastTick) {
@@ -31,6 +35,15 @@ export function buildSites(state, now = state.lastTick) {
 
 /** Trupps, die gerade draußen auf der Karte bauen. */
 const awayCrews = (state) => outsideJobs(state).map((w) => w.crew).filter((crew) => crew !== null);
+
+/** Ecke am Baufeld, die dem Ziel eines Auftrags draußen am nächsten liegt. */
+function exitNode(crowd, point) {
+  const distance = (n) => {
+    const p = nodeXY(crowd.graph, n);
+    return Math.abs(p.x - point.x) + Math.abs(p.y - point.y);
+  };
+  return crowd.graph.reachable.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+}
 
 /** Ändert sich genau dann, wenn Wege und Rollen neu bestimmt werden müssen. */
 export function sceneKey(state) {
@@ -68,6 +81,9 @@ function newFigure(crowd, role, slot, crew = 0) {
     working: false,
     running: false,
     site: null,
+    leaving: null, // Zeit (ms), bis zu der die Figur das Baufeld verlassen hat
+    showAt: 0, // vorher noch unterwegs nach Hause
+    hidden: false,
   };
 }
 
@@ -83,7 +99,7 @@ function crewSpot(crowd, figure, site) {
 }
 
 /** Netz, Zahl und Aufträge an den Spielstand anpassen. Vorhandene Figuren bleiben. */
-export function syncCrowd(crowd, state) {
+export function syncCrowd(crowd, state, { now = Infinity, exits = {} } = {}) {
   const key = sceneKey(state);
   if (key === crowd.key) return crowd;
   crowd.key = key;
@@ -111,11 +127,42 @@ export function syncCrowd(crowd, state) {
   // Kleine Basen (KI) zeigen nur einen Trupp.
   const crews = Math.min(crewSlots(state), Math.max(1, Math.floor(crowd.limit / (2 * CREW_SIZE))));
   const outside = new Set(awayCrews(state));
-  crowd.figures = crowd.figures.filter((f) => f.role !== 'crew' || (f.crew < crews && !outside.has(f.crew)));
+  // Neu draußen: Die Leute laufen sichtbar zum Rand, statt zu verschwinden.
+  for (const work of outsideJobs(state)) {
+    if (work.crew === null || !exits[work.key] || crowd.away.get(work.crew)?.id === work.key) continue;
+    const node = exitNode(crowd, exits[work.key]);
+    crowd.away.set(work.crew, { id: work.key, node, march: work.march, buildEnd: work.buildEnd });
+    const gone = work.start + exitDelay(work);
+    if (now >= gone) continue;
+    for (const f of crowd.figures) {
+      if (f.role !== 'crew' || f.crew !== work.crew || f.hidden) continue;
+      Object.assign(f, { leaving: gone, site: null, working: false, running: true, wait: 0, cheer: 0 });
+      walkTo(crowd, f, node);
+    }
+  }
+  // Wieder frei: Sie kommen dort herein, wo sie hinausgegangen sind.
+  const back = new Map();
+  for (const [crew, gone] of crowd.away) {
+    if (outside.has(crew)) continue;
+    crowd.away.delete(crew);
+    // Abgebrochene (noch nicht fällige) sind sofort wieder da.
+    if (now >= gone.buildEnd) back.set(crew, gone);
+  }
+  crowd.figures = crowd.figures.filter(
+    (f) => f.role !== 'crew' || (f.crew < crews && (outside.has(f.crew) ? f.leaving !== null : f.leaving === null)),
+  );
   for (let crew = 0; crew < crews; crew++) {
     if (outside.has(crew)) continue;
     const have = crowd.figures.filter((f) => f.role === 'crew' && f.crew === crew).length;
-    for (let slot = have; slot < CREW_SIZE; slot++) crowd.figures.push(newFigure(crowd, 'crew', slot, crew));
+    for (let slot = have; slot < CREW_SIZE; slot++) {
+      const figure = newFigure(crowd, 'crew', slot, crew);
+      const home = back.get(crew);
+      if (home) {
+        const showAt = home.buildEnd + home.march * 1000 + slot * 300;
+        if (showAt > now) Object.assign(figure, { showAt, hidden: true, node: home.node, target: home.node });
+      }
+      crowd.figures.push(figure);
+    }
   }
 
   const residents = crowd.figures.filter((f) => f.role === 'resident');
@@ -129,6 +176,7 @@ export function syncCrowd(crowd, state) {
   crowd.figures = crowd.figures.filter((f) => !gone.has(f));
 
   for (const figure of crowd.figures) {
+    if (figure.leaving !== null) continue;
     // Eingeschlossen: auf den nächsten erreichbaren Knoten springen.
     if (!crowd.graph.open[figure.node]) {
       const from = nodeXY(crowd.graph, figure.node);
@@ -169,10 +217,10 @@ export function syncCrowd(crowd, state) {
 }
 
 /** Figuren schon verteilt, der Bautrupp steht direkt an seiner Baustelle. */
-export function createCrowd(state, seed, limit = MAX_FIGURES) {
-  const crowd = { rng: createRng(seed), limit, nextId: 0, figures: [], sites: [], flash: null, key: null };
+export function createCrowd(state, seed, limit = MAX_FIGURES, options) {
+  const crowd = { rng: createRng(seed), limit, nextId: 0, figures: [], sites: [], flash: null, key: null, away: new Map() };
   crowd.graph = buildGraph(state.base);
-  syncCrowd(crowd, state);
+  syncCrowd(crowd, state, options);
   for (const figure of crowd.figures) {
     if (figure.site !== null) {
       figure.node = figure.target;
@@ -183,9 +231,13 @@ export function createCrowd(state, seed, limit = MAX_FIGURES) {
 }
 
 /** Ein Bild weiter. */
-export function stepCrowd(crowd) {
+export function stepCrowd(crowd, now = Infinity) {
   if (crowd.flash && ++crowd.flash.age > 8) crowd.flash = null;
+  // Wer das Baufeld verlassen hat, läuft ab jetzt draußen auf der Karte.
+  crowd.figures = crowd.figures.filter((f) => f.leaving === null || now < f.leaving);
   for (const figure of crowd.figures) {
+    figure.hidden = figure.showAt > now;
+    if (figure.hidden) continue;
     if (figure.cheer > 0) {
       figure.cheer--;
       continue;
@@ -195,13 +247,15 @@ export function stepCrowd(crowd) {
       const from = nodeXY(crowd.graph, figure.node);
       const to = nodeXY(crowd.graph, figure.path[0]);
       if (to.x !== from.x) figure.left = to.x < from.x;
-      figure.off += figure.running ? RUN : 1;
+      figure.off += figure.leaving !== null ? EXIT_RUN : figure.running ? RUN : 1;
       if (figure.off >= STEPS_PER_TILE) {
         figure.node = figure.path.shift();
         figure.off = 0;
       }
       continue;
     }
+    // Am Rand angekommen: kurz warten, bis die Figur draußen erscheint.
+    if (figure.leaving !== null) continue;
     figure.running = false;
     const site = figure.site === null ? null : crowd.sites.find((s) => s.building.id === figure.site);
     if (site) {

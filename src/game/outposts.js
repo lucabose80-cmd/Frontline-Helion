@@ -202,7 +202,7 @@ export function outsideJobs(state) {
         y: outpost.y + b.y + BUILDINGS[b.type].h / 2,
       })),
   );
-  return [...(state.works ?? []).map((w) => ({ ...w, key: `work-${w.id}` })), ...posts];
+  return [...(state.works ?? []).map((w) => ({ ...w, key: w.id })), ...posts];
 }
 
 /** Was im Umkreis eines Turms (6 Kacheln) um die Fläche liegt: { stations, road }. */

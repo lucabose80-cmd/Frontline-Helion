@@ -294,7 +294,7 @@ function drawCourses(ctx, camera, view, world, courses) {
 
 export const HANDLE = 9;
 
-/** Der geplante Weg mit nummerierten Punkten. Straßen zeigen statt der Linie ihre Kacheln. */
+/** Der geplante Weg mit seinen Punkten. Straßen zeigen statt Linie und Nummern ihre Kacheln. */
 function drawPlan(ctx, camera, view, world, points, line) {
   if (line) drawLine(ctx, camera, view, world, points, ACCENT);
   points.slice(1).forEach((p, i) => {
@@ -307,7 +307,9 @@ function drawPlan(ctx, camera, view, world, points, line) {
     ctx.font = 'bold 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(i + 1), at.x, at.y + 1);
+    // Bei Straßen zählt die Reihenfolge nicht, ein Quadrat reicht.
+    if (line) ctx.fillText(String(i + 1), at.x, at.y + 1);
+    else ctx.fillRect(at.x - 3, at.y - 3, 6, 6);
   });
 }
 

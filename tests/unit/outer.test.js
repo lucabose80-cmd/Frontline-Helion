@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { startUpgrade, upgradeBlocker, upgradeCost } from '../../src/game/build.js';
 import { lodesOf } from '../../src/game/lodes.js';
 import { createWorld, MAX_PLOT, ownHomeIndex, SOLO_SEGMENTS, TERRAIN_TYPES } from '../../src/game/ring.js';
-import { isConnected, planRoad, rectTiles, roadStretch } from '../../src/game/roads.js';
+import { insertPoint, isConnected, planRoad, rectTiles, roadStretch } from '../../src/game/roads.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { homePlot, inSight, revealRect, worldFor } from '../../src/game/sight.js';
 import { createState, SAVE_VERSION } from '../../src/game/state.js';
@@ -245,5 +245,17 @@ describe('Titan am Kommandokern und alte Stände', () => {
   it('speichert und liest Station und Straße', () => {
     const state = startRoad(supplied(7, 3, false), 1, [], 0);
     expect(parseSave(serialize(state))).toEqual(state);
+  });
+});
+
+describe('Zwischenpunkte der Straße', () => {
+  it('sortiert neue Punkte dort ein, wo der Weg am wenigsten länger wird', () => {
+    const world = { h: 600 };
+    const from = { x: 0, y: 10 };
+    const to = { x: 30, y: 10 };
+    const far = insertPoint(world, from, [], to, { x: 20, y: 14 });
+    const near = insertPoint(world, from, far.points, to, { x: 8, y: 14 });
+    expect(near.index).toBe(0);
+    expect(near.points.map((p) => p.x)).toEqual([8, 20]);
   });
 });
