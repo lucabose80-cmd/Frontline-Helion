@@ -1,7 +1,10 @@
 import { CORE_TITAN, COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
 import { canPay, charge } from './resources.js';
-import { BUILDABLE, BUILDINGS, buildSeconds, jobSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
+import { BUILDABLE, BUILDINGS, OUTPOST_BUILDABLE, buildSeconds, jobSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
+import { commandLimit, outpostRect } from './outposts.js';
+import { findBuilding, HOME, placeById, placeOf, withBuildings } from './places.js';
+import { marchSeconds } from './stations.js';
 
 // Bauregeln. Die Uhrzeit (now, in ms) kommt immer von außen.
 
@@ -64,13 +67,20 @@ export function nearestAnchor(base, type, x, y, ignoreId) {
   return best;
 }
 
+/** Stufe des Kommandokerns bzw. im Außenposten des Leitstands. */
 export function coreLevel(base) {
-  return base.buildings.find((b) => b.type === 'core').lvl;
+  return base.buildings.find((b) => b.type === 'core' || b.type === 'command').lvl;
 }
+
+/** Was sich an diesem Ort setzen lässt. */
+export const buildableIn = (placeId) => (placeId === HOME ? BUILDABLE : OUTPOST_BUILDABLE);
 
 /** Wie viele Gebäude dieses Typs erlaubt sind. */
 export function countLimit(type, base) {
   if (BUILDINGS[type].unique) return 1;
+  // Geschütztürme: zwei, ab Leitstand 3 drei, ab 5 vier.
+  if (type === 'turret') return 2 + (coreLevel(base) >= 3) + (coreLevel(base) >= 5);
+  if (type === 'guard') return 1;
   if (type === 'depot' || type === 'pump') return coreLevel(base) < 6 ? 1 : 2;
   if (type === 'fabricator' || type === 'coil') return 1;
   return BUILDINGS[type].max * (1 + Math.floor(coreLevel(base) / 3));
@@ -102,25 +112,39 @@ export function upgradeCost(state, building) {
 }
 
 /** Warum (x, y) nicht bebaut werden kann: 'type', 'locked', 'limit', 'space', 'busy', 'cost' oder null. */
-export function buildBlocker(state, type, x, y) {
-  if (!BUILDABLE.includes(type)) return 'type';
-  if (coreLevel(state.base) < unlockLevel(type)) return 'locked';
-  if (countOf(state.base, type) >= countLimit(type, state.base)) return 'limit';
+export function buildBlocker(state, type, x, y, placeId = HOME) {
+  const place = placeById(state, placeId);
+  if (!place || !buildableIn(placeId).includes(type)) return 'type';
+  if (coreLevel(place) < unlockLevel(type)) return 'locked';
+  if (countOf(place, type) >= countLimit(type, place)) return 'limit';
   // Große Gebäude dürfen irgendwo stehen, der Platz wird in der Vorschau gewählt.
-  const room = isLarge(type) ? nearestAnchor(state.base, type, x, y) : findAnchor(state.base, type, x, y);
+  const room = isLarge(type) ? nearestAnchor(place, type, x, y) : findAnchor(place, type, x, y);
   if (!room) return 'space';
   if (crewBusy(state)) return 'busy';
   if (state.res.alloy < buildCost(type, 0)) return 'cost';
   return null;
 }
 
+/** Höchste Stufe, die dieses Gebäude überhaupt erreichen kann. */
+export function maxLevel(state, building) {
+  return BUILDINGS[building.type].where === 'outpost' ? commandLimit(state) : MAX_LEVEL;
+}
+
+/** Anmarsch zu einem Außenposten in Sekunden, zu Hause 0. */
+export function marchTo(state, placeId) {
+  if (placeId === HOME) return 0;
+  const { x, y, w, h } = outpostRect(placeById(state, placeId));
+  return marchSeconds(state, x + w / 2, y + h / 2);
+}
+
 /** Warum nicht ausgebaut werden kann: 'building', 'queued', 'max', 'core', 'busy', 'cost' oder null. */
 export function upgradeBlocker(state, building) {
   if (building.buildEnd !== null) return 'building';
   if (state.queue.includes(building.id)) return 'queued';
-  if (building.lvl >= MAX_LEVEL) return 'max';
-  // Kein Gebäude überholt den Kommandokern.
-  if (building.type !== 'core' && building.lvl >= coreLevel(state.base)) return 'core';
+  if (building.lvl >= maxLevel(state, building)) return 'max';
+  // Kein Gebäude überholt den Kommandokern bzw. den Leitstand.
+  const leader = building.type === 'core' || building.type === 'command';
+  if (!leader && building.lvl >= coreLevel(placeById(state, placeOf(state, building.id) ?? HOME))) return 'core';
   if (crewBusy(state)) return 'busy';
   if (!canPay(state.res, upgradeCost(state, building))) return 'cost';
   return null;
@@ -138,7 +162,8 @@ export function queueSlots(base) {
 export function queueBlocker(state, building) {
   const upgrade = upgradeBlocker(state, building);
   if (['building', 'queued', 'max', 'core'].includes(upgrade)) return upgrade;
-  const slots = queueSlots(state.base);
+  // Die Warteschlange gilt nur zu Hause.
+  const slots = BUILDINGS[building.type].where ? 0 : queueSlots(state.base);
   if (!slots) return 'none';
   if (!crewBusy(state)) return 'free';
   if (state.queue.length >= slots) return 'full';
@@ -162,49 +187,47 @@ export function dequeue(state, id) {
 
 export { buildSeconds };
 
-function withBuildings(state, buildings) {
-  return { ...state, base: { ...state.base, buildings } };
-}
-
 function pay(state, cost, sign = 1) {
   return { ...state, res: charge(state.res, cost, sign) };
 }
 
-export function startBuild(state, type, x, y, now) {
-  const anchor = findAnchor(state.base, type, x, y);
-  if (!anchor || buildBlocker(state, type, x, y)) return state;
-  return placeBuilding(state, type, anchor, now);
+export function startBuild(state, type, x, y, now, placeId = HOME) {
+  const place = placeById(state, placeId);
+  const anchor = place && findAnchor(place, type, x, y);
+  if (!anchor || buildBlocker(state, type, x, y, placeId)) return state;
+  return placeBuilding(state, type, anchor, now, placeId);
 }
 
 /** Wie startBuild, aber mit fester linker oberer Ecke (Platzieren großer Gebäude). */
-export function startBuildAt(state, type, x, y, now) {
-  if (!fits(state.base, type, x, y) || buildBlocker(state, type, x, y)) return state;
-  return placeBuilding(state, type, { x, y }, now);
+export function startBuildAt(state, type, x, y, now, placeId = HOME) {
+  const place = placeById(state, placeId);
+  if (!place || !fits(place, type, x, y) || buildBlocker(state, type, x, y, placeId)) return state;
+  return placeBuilding(state, type, { x, y }, now, placeId);
 }
 
-function placeBuilding(state, type, anchor, now) {
+/** Felder eines neuen Auftrags: draußen kommt der Anmarsch dazu. */
+function order(state, placeId, now, seconds) {
+  const march = marchTo(state, placeId);
+  return { buildEnd: now + (march + seconds) * 1000, crew: freeCrew(state), ...(march ? { march } : {}) };
+}
+
+function placeBuilding(state, type, anchor, now, placeId) {
   const id = state.base.nextId;
-  const building = {
-    id,
-    type,
-    x: anchor.x,
-    y: anchor.y,
-    lvl: 0,
-    buildEnd: now + buildSeconds(0) * 1000,
-    crew: freeCrew(state),
-  };
+  const building = { id, type, x: anchor.x, y: anchor.y, lvl: 0, ...order(state, placeId, now, buildSeconds(0)) };
   const paid = pay(state, { alloy: buildCost(type, 0) });
-  return { ...paid, base: { ...state.base, nextId: id + 1, buildings: [...state.base.buildings, building] } };
+  const counted = { ...paid, base: { ...paid.base, nextId: id + 1 } };
+  return withBuildings(counted, placeId, [...placeById(counted, placeId).buildings, building]);
 }
 
 export function startUpgrade(state, id, now) {
-  const target = state.base.buildings.find((b) => b.id === id);
+  const target = findBuilding(state, id);
   if (!target || upgradeBlocker(state, target)) return state;
-  const buildEnd = upgradeEnd(state, target, now);
-  const crew = freeCrew(state);
+  const placeId = placeOf(state, id);
+  const job = order(state, placeId, now, (upgradeEnd(state, target, now) - now) / 1000);
   return withBuildings(
     pay(state, upgradeCost(state, target)),
-    state.base.buildings.map((b) => (b === target ? { ...b, buildEnd, crew } : b)),
+    placeId,
+    placeById(state, placeId).buildings.map((b) => (b === target ? { ...b, ...job } : b)),
   );
 }
 
@@ -228,7 +251,7 @@ export function restoreParts(base, building) {
  * ein Ausbau behält seine Stufe, beim Verschmelzen stehen wieder die Teile da. Der nächste Eintrag der Warteschlange rückt bei now nach.
  */
 export function cancelBuild(state, id, now = state.lastTick) {
-  const target = state.base.buildings.find((b) => b.id === id);
+  const target = findBuilding(state, id);
   if (!target || target.buildEnd === null) return state;
   // Verschmelzen ist kostenlos, also gibt es auch nichts zurück.
   if (target.merging) {
@@ -236,12 +259,13 @@ export function cancelBuild(state, id, now = state.lastTick) {
     startQueued(apart, now);
     return apart;
   }
-  const refunded = pay(state, upgradeCost(state, target), -1);
+  const placeId = placeOf(state, id);
+  const { buildings } = placeById(state, placeId);
+  const idle = ({ march, ...b }) => ({ ...b, buildEnd: null, crew: null });
   const next = withBuildings(
-    refunded,
-    target.lvl === 0
-      ? state.base.buildings.filter((b) => b !== target)
-      : state.base.buildings.map((b) => (b === target ? { ...b, buildEnd: null, crew: null } : b)),
+    pay(state, upgradeCost(state, target), -1),
+    placeId,
+    target.lvl === 0 ? buildings.filter((b) => b !== target) : buildings.map((b) => (b === target ? idle(b) : b)),
   );
   startQueued(next, now);
   return next;
@@ -254,18 +278,20 @@ export function secondsLeft(building, now) {
 
 /** Warum nicht versetzt werden kann: 'unique', 'building', 'space' oder null. */
 export function moveBlocker(state, id, x, y) {
-  const target = state.base.buildings.find((b) => b.id === id);
+  const target = findBuilding(state, id);
   if (!target || BUILDINGS[target.type].unique) return 'unique';
   if (target.buildEnd !== null) return 'building';
-  if (!fits(state.base, target.type, x, y, id)) return 'space';
+  if (!fits(placeById(state, placeOf(state, id)), target.type, x, y, id)) return 'space';
   return null;
 }
 
 /** Versetzen: kostenlos, sofort, ohne Bautrupp. Ändert nur x und y. */
 export function moveBuilding(state, id, x, y) {
   if (moveBlocker(state, id, x, y)) return state;
+  const placeId = placeOf(state, id);
   return withBuildings(
     state,
-    state.base.buildings.map((b) => (b.id === id ? { ...b, x, y } : b)),
+    placeId,
+    placeById(state, placeId).buildings.map((b) => (b.id === id ? { ...b, x, y } : b)),
   );
 }

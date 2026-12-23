@@ -29,6 +29,7 @@ for (const name of bots) {
         ` · gesehen ${Math.round(100 * r.known)} % · Sonden ${r.sent}, verloren ${r.lost} · verschmolzen ${r.merges}-mal, am Ende: ${r.merged.join(', ') || '-'} · investiert ${Math.round(r.invested / 1000)}k`,
     );
     console.log(`  draußen: ${r.outer}`);
+    console.log(`  Außenposten: ${r.posts.join(' · ') || '-'}`);
     for (const error of r.errors) console.log(`  FEHLER: ${error}`);
     failed ||= r.errors.length > 0;
   }

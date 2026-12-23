@@ -49,6 +49,8 @@ import {
 } from '../../src/game/probes.js';
 import { pathLength } from '../../src/game/route.js';
 import { isKnown, worldFor } from '../../src/game/sight.js';
+import { defense, foundBlocker, outpostCost, outpostLimit, startFounding, supplyOf } from '../../src/game/outposts.js';
+import { OUTPOST_BUILDABLE } from '../../src/game/buildings.js';
 
 const MINUTE = 60000;
 export const DAY = 1440 * MINUTE;
@@ -323,6 +325,45 @@ function outside(state, bot, rng, now) {
   return next;
 }
 
+/** Passende Stelle neben einer Station. */
+function outpostSpot(state) {
+  for (const station of state.stations) {
+    for (let dy = -16; dy <= 16; dy += 2) {
+      for (let dx = -16; dx <= 16; dx += 2) {
+        const [x, y] = [station.x + dx, (station.y + dy + worldFor(state.seed).h) % worldFor(state.seed).h];
+        const blocker = foundBlocker(state, x, y);
+        if (blocker === null || blocker === 'cost') return { x, y, ready: blocker === null };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Außenposten gründen, sobald erlaubt, anbinden und ausbauen. save: Die vernünftigen Bots sparen
+ * dafür, sobald das Titan reicht.
+ */
+function outposts(state, bot, rng, now) {
+  let next = state;
+  let save = false;
+  const founding = next.works.some((w) => w.kind === 'found');
+  if (!founding && next.outposts.length < outpostLimit(next) && next.res.titan >= outpostCost(next).titan) {
+    const spot = outpostSpot(next);
+    if (spot?.ready) next = startFounding(next, spot.x, spot.y, now);
+    else if (spot) save = !bot.random;
+  }
+  for (const outpost of next.outposts) {
+    if (!isConnected(next, outpost)) next = startRoad(next, outpost.id, [], now);
+    const post = () => next.outposts.find((o) => o.id === outpost.id);
+    for (const type of OUTPOST_BUILDABLE) {
+      const spot = post().tiles.map((_, i) => ({ x: i % 8, y: Math.floor(i / 8) })).find((c) => findAnchor(post(), type, c.x, c.y));
+      if (spot) next = startBuild(next, type, spot.x, spot.y, now, outpost.id);
+    }
+    for (const b of post().buildings) next = startUpgrade(next, b.id, now);
+  }
+  return { state: next, save };
+}
+
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
   let { state: next, merges } = mergeAll(collect(state), bot, rng, now);
@@ -332,7 +373,10 @@ function act(state, bot, rng, now) {
   const before = next.works.length;
   next = outside(next, bot, rng, now);
   started += next.works.length - before;
-  while (!crewBusy(next)) {
+  const posts = outposts(next, bot, rng, now);
+  if (posts.state !== next) started++;
+  next = posts.state;
+  while (!posts.save && !crewBusy(next)) {
     // Kein Platz für ein großes Gebäude: umräumen.
     for (const big of ['depot', 'fabricator']) {
       if (buildBlocker(next, big, 0, 0) === 'space') next = makeRoom(next, big) ?? next;
@@ -438,6 +482,7 @@ export function play(name, seed, days) {
   result.merged = state.base.buildings.filter((b) => b.parts).map((b) => BUILDINGS[b.type].name);
   result.cooled = state.base.buildings.filter((b) => cooling(state.base, b) > 0).length;
   result.known = knownShare(state);
+  result.posts = state.outposts.map((o) => `${o.buildings.map((b) => b.lvl).join('/')} Abwehr ${defense(state, o)} (${Math.round(supplyOf(state, o))} %)`);
   result.outer = `${state.stations.length} Stationen (Stufe ${state.stations.map((s) => s.lvl).join('/') || '-'}), Titan ${Math.round(state.res.titan)}, Helium ${Math.round(state.res.helium)}`;
   result.state = state;
   return result;

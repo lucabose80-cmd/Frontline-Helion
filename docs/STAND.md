@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.7 · Stationen und Versorgungswege** (K2b). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.9 · Außenposten** (K2c). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -58,11 +58,25 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Meldung nach einem Abschuss mit Sprung zur Stelle | `MapTab.jsx` |
 | Fundstellen: Titan an den Bergen (je Heimatsektor eine, je neutralem eine reiche), Helium-3 (zwei je neutralem Sektor), 3 × 3 Kacheln, Schimmer knapp vor dem gesehenen Land, Meldung beim Entdecken | `src/game/lodes.js`, `src/render/drawOuter.js`, `MapTab.jsx` |
 | Stationen (Titanmine, Heliumsammler) bauen, ausbauen, aufgeben; Sheet an der Fundstelle | `src/game/stations.js`, `supply.js`, `LodeSheet.jsx` |
-| Straßen selbst ziehen (Zwischenpunkte antippen), bauen lassen, stückweise abreißen | `src/game/roads.js`, `useRouteMode.js`, `LodeSheet.jsx` (`RoadSheet`) |
-| Bautrupp läuft sichtbar hin, arbeitet und läuft zurück; Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
+| Straßen: Vorschlag wird ganz gezeigt, mit Finger oder Maus verbiegen (Punkt antippen löscht), bauen lassen, stückweise abreißen | `src/game/roads.js` (`planRoad`, `insertPoint`), `MapTab.jsx`, `WorldMap.jsx`, `LodeSheet.jsx` (`RoadSheet`) |
+| Die Leute des Bautrupps laufen aus dem Baufeld hinaus, arbeiten draußen und kommen dort wieder herein (nur Anzeige, `crowd.js`); Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
+| Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
+| Test-Modus: Außenposten sofort, entfernen, Versorgung 25 % | `DevPanel.jsx` |
 | Test-Modus: Fundstellen aufdecken, Draußen abreißen, 12 Stunden weg ("Bau sofort fertig" gilt auch draußen) | `DevPanel.jsx` |
 | Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort am Ziel, Sonde unverwundbar, Schussfelder zeigen, Alles in Sicht, Segment andocken | `DevPanel.jsx` |
+
+## Regeln für Außenposten
+
+- Höchstens 3 (Kern 5, 7, 9), Kosten 2.500 / 5.000 / 9.000 Legierung und 150 / 300 / 600 Titan, 10 min plus Anmarsch. 8 × 8 Kacheln in einem neutralen Sektor, alles gesehen, mindestens 40 Kacheln Boden, Mitte frei, 2 Kacheln Abstand zu Zielen, Fundstellen, fremden Baufeldern und anderen Posten, keine Straße darunter.
+- Gebäude: Leitstand (Stufe höchstens 3, 4, 5 bei Kern 5, 7, 9), Geschütztürme (2, ab Leitstand 3 drei, ab 5 vier), eine Wachstube. Kein Gebäude über dem Leitstand. Gebaut mit den Trupps von zu Hause, mit Anmarsch. Keine Warteschlange.
+- Versorgung 25 bis 100 %: mit Straße und vollem Lager +60 Punkte je Stunde, sonst -15. Turm 6 Energie, Wachstube 10 Nahrung je Stunde mal `LOW[Stufe]`, nach Basis und Stationen.
+- Abwehr = Summe aus (3 + 2 × Stufe) je Turm und Wachstube, mal Versorgung. Sie wirkt erst mit den Überfällen (K2d).
+- Je Außenposten eine Station mehr. Sicht 8. Aufgeben: halbe Gründungskosten zurück, laufende Bauten voll.
+- Orte: Hauptbasis (id 0) und Außenposten sind gleich aufgebaut (`places.js`). Wirtschaft, Lager, Verschmelzen, Warteschlange und Kühlung kennen nur die Hauptbasis.
+- Spielstand Version 8 (`outposts`, `supply`).
+- Bot-Playtest 14 Tage: Die Stufen zu Hause liegen ähnlich, mit Außenposten ist der Kern teils eine Stufe später. Die investierte Legierung zu Hause liegt bei einigen Bots 20 bis 30 % niedriger (Gründung plus Ansparen). Preise nach dem Test mit dem Inhaber prüfen.
+- Noch offen: eigene Wachen als Figuren im Posten (heute sieht man nur die Bautrupps aus der Basis), schwere Waffen (K2f).
 
 ## Regeln für Stationen und Straßen
 
@@ -157,8 +171,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.7: Lohnt sich das Erkunden jetzt? Ist das Straßenziehen am Handy angenehm?
-2. Erst nach der Abnahme: K2c Außenposten.
+1. Der Inhaber spielt 0.6.9: Lohnt sich ein Außenposten, passen Preis und Aufbau?
+2. Erst nach der Abnahme: K2d Überfälle und Abwehr.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -169,6 +183,8 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.9 (2026-12-23): K2c, Außenposten gründen, bauen und versorgen.
+- 0.6.8 (2026-12-23): Straßenziehen vereinfacht, Bautrupps laufen aus der Basis hinaus und zurück.
 - 0.6.7 (2026-12-23): K2b, Fundstellen, Stationen, selbst gezogene Straßen, Transporter, Nachtbetrieb, Fernsonde.
 - 0.6.6 (2026-12-23): K2a2 Teil 2: drei Nebelstufen (in Sicht, gesehen, unerforscht), auch im Ring-Tab.
 - 0.6.5 (2026-12-23): K2a2 Teil 1: Sonden fliegen selbst gesteckte Wege und können abgeschossen werden, Patrouillen der Kreaturen.

@@ -669,3 +669,55 @@ test('Station bauen, Straße ziehen, Titan kommt an', async ({ page }) => {
   });
   expect(gained).toBeGreaterThan(1);
 });
+
+test('Außenposten: ansehen, Turm bauen, Straße ziehen, Ring', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  const dev = async (...names) => {
+    await page.getByRole('button', { name: 'Test-Modus' }).click();
+    for (const name of names) await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Test-Modus' }).getByRole('button', { name: 'Schließen' }).click();
+  };
+  await dev('Außenposten sofort', '+1000 je Ressource');
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')).outposts);
+  await expect.poll(async () => (await read()).length).toBe(1);
+
+  // "Meine Basis" springt der Reihe nach durch Basis und Außenposten.
+  const toPost = async () => {
+    const [{ x }] = await read();
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole('button', { name: 'Meine Basis' }).click();
+      const camera = await page.evaluate(() => window.__karte.camera());
+      if (Math.abs(camera.x - x - 4) < 1) return;
+    }
+    throw new Error('Außenposten nicht erreicht');
+  };
+  await toPost();
+  const [post] = await read();
+  const screen = (dx, dy) =>
+    page.evaluate(([x, y]) => window.__karte.screenOfWorld(x, y), [post.x + dx + 0.5, post.y + dy + 0.5]);
+  const command = await screen(3, 3);
+  await page.mouse.click(command.x, command.y);
+  const sheet = page.getByRole('dialog', { name: 'Leitstand' });
+  await expect(sheet).toContainText('Versorgung');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('leitstand.png') });
+  await sheet.getByRole('button', { name: 'Straße ziehen' }).click();
+  await expect(page.locator('.map__hint')).toContainText('Legierung');
+  await page.getByRole('button', { name: 'Bauen', exact: true }).click();
+
+  // Auf einer freien Bodenkachel einen Turm setzen.
+  await toPost();
+  const free = post.tiles.findIndex((t, i) => t.t === 'ground' && (i % 8 < 3 || i % 8 > 4));
+  const tile = await screen(free % 8, Math.floor(free / 8));
+  await page.mouse.click(tile.x, tile.y);
+  const menu = page.getByRole('dialog');
+  await menu.getByRole('button', { name: /Geschützturm/ }).click();
+  await dev('Bau sofort fertig');
+  await expect.poll(async () => (await read())[0].buildings.length).toBe(2);
+  await page.screenshot({ path: testInfo.outputPath('aussenposten.png') });
+  await expectGoodLayout(page);
+
+  await page.getByRole('navigation').getByRole('button', { name: 'Ring' }).click();
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('ring.png') });
+});

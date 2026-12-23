@@ -4,11 +4,13 @@ import { homePlot, inSight } from '../game/sight.js';
 import { tilePath } from '../game/paths.js';
 import { pathLength, pointAlong } from '../game/route.js';
 import { isConnected, roadRoute } from '../game/roads.js';
+import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
 import { builtSoFar } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { beastSprite, figureSprite } from './figures/sprites.js';
 import { drawSite } from './siteArt.js';
+import { exitDelay } from './figures/crowd.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert
 // [{ x, y, paint(ctx, at, camera, frame) }]; neue Arten kommen als Eintrag in KINDS dazu.
@@ -88,20 +90,21 @@ function probes({ state, world, now }) {
   });
 }
 
-const paths = new WeakMap();
+const paths = new Map();
 /** Weg eines Auftrags vom Baufeld zu seiner Stelle, je Auftrag einmal gerechnet. */
-function wayTo(state, world, work) {
-  let way = paths.get(work);
+export function wayTo(state, world, work) {
+  const id = `${state.seed}/${work.key ?? work.id}/${work.start}`;
+  let way = paths.get(id);
   if (!way) {
-    let x;
-    let y;
+    let { x, y } = work;
     if (work.kind === 'road') {
       [x, y] = [work.tiles[0] % world.w, Math.floor(work.tiles[0] / world.w)];
-    } else {
+    } else if (work.kind === 'station') {
       const station = state.stations.find((s) => s.id === work.station);
       [x, y] = [station.x + 1, station.y + 1];
-    }
-    paths.set(work, (way = tilePath(world, homePlot(state, world), x, y).points));
+    } else if (work.kind === 'found') [x, y] = [x + 4, y + 4];
+    if (paths.size >= 64) paths.delete(paths.keys().next().value);
+    paths.set(id, (way = tilePath(world, homePlot(state, world), x, y).points));
   }
   return way;
 }
@@ -138,13 +141,16 @@ const away = new Map();
 function crews({ state, world, now, faction }) {
   const out = [];
   const live = new Set();
-  for (const work of state.works) {
+  for (const work of outsideJobs(state)) {
     if (work.crew === null) continue;
-    const key = `${state.seed}/${work.id}`;
+    const key = `${state.seed}/${work.key}`;
     live.add(key);
     const way = wayTo(state, world, work);
     away.set(key, { seed: state.seed, way, march: work.march, buildEnd: work.buildEnd });
-    const share = (now - work.start) / (work.march * 1000);
+    // Erst wenn die Leute aus dem Baufeld sind, erscheinen sie draußen.
+    const gone = exitDelay(work);
+    if (now - work.start < gone) continue;
+    const share = (now - work.start - gone) / (work.march * 1000 - gone);
     if (share < 1) {
       out.push({ ...pointAlong(way, pathLength(way) * Math.max(0, share)), paint: crewPainter(faction, 'walk') });
       continue;
@@ -154,7 +160,8 @@ function crews({ state, world, now, faction }) {
       const tile = work.tiles[Math.min(work.tiles.length - 1, builtSoFar(work, now).length)];
       at = { x: (tile % world.w) + 0.5, y: Math.floor(tile / world.w) + 0.5 };
     }
-    out.push({ x: at.x, y: at.y + (work.kind === 'road' ? 0.3 : 2.3), paint: crewPainter(faction, 'build') });
+    const below = { road: 0.3, post: 1.2, found: 1, station: 2.3 }[work.kind];
+    out.push({ x: at.x, y: at.y + below, paint: crewPainter(faction, 'build') });
   }
   for (const [key, gone] of away) {
     if (live.has(key)) continue;
@@ -173,8 +180,9 @@ const routes = new WeakMap();
 /** Transporter pendeln auf der Straße, einer je 15 Kacheln, beladen auf dem Heimweg. */
 function trucks({ state, world, camera, now }) {
   if (camera.tile < 6) return [];
-  return state.stations.flatMap((station) => {
-    if (station.lvl < 1 || !isConnected(state, station)) return [];
+  return [...state.stations, ...state.outposts].flatMap((station) => {
+    // Außenposten haben keine Stufe, ihnen wird Nachschub gebracht.
+    if (station.lvl === 0 || !isConnected(state, station)) return [];
     let route = routes.get(state.roads)?.get(station.id);
     if (!route) {
       if (!routes.has(state.roads)) routes.set(state.roads, new Map());
@@ -183,7 +191,8 @@ function trucks({ state, world, camera, now }) {
     if (!route.length) return [];
     const length = Math.max(1, pathLength(route));
     const count = Math.max(1, Math.floor(length / 15));
-    const color = CARGO[lodeOf(state, station).kind];
+    const post = Boolean(station.buildings);
+    const color = post ? '#7ddc6f' : CARGO[lodeOf(state, station).kind];
     return Array.from({ length: count }, (_, n) => {
       const phase = ((now / 1000) * TRUCK_SPEED + (n * 2 * length) / count + station.id * 7) % (2 * length);
       const home = phase > length;
@@ -196,7 +205,7 @@ function trucks({ state, world, camera, now }) {
           ctx.fillRect(p.x - 3 * unit, p.y - 3 * unit, 6 * unit, 6 * unit);
           ctx.fillStyle = '#ffb454';
           ctx.fillRect(p.x - 2 * unit, p.y - 2 * unit, 4 * unit, 4 * unit);
-          ctx.fillStyle = home ? color : '#2f3b54';
+          ctx.fillStyle = home !== post ? color : '#2f3b54';
           ctx.fillRect(p.x - unit, p.y - unit, 2 * unit, 2 * unit);
         },
       };

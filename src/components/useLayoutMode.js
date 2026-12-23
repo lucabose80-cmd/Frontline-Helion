@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { buildingAt, cellFits, fits, moveBuilding, nearestAnchor, startBuildAt } from '../game/build.js';
 import { BUILDINGS } from '../game/buildings.js';
+import { HOME, placeById } from '../game/places.js';
 
 // Platzieren großer Gebäude und Umbauen: ein Umriss auf der Karte, der angetippt oder gezogen wird.
 // mode: null | { kind: 'place', type, x, y } | { kind: 'move', id, x, y, history }  (id null = nichts gewählt)
@@ -11,7 +12,8 @@ function movable(building) {
 
 export function useLayoutMode(state, setState) {
   const [mode, setMode] = useState(null);
-  const { base } = state;
+  const place = mode?.place ?? HOME;
+  const base = placeById(state, place) ?? state.base;
   const target = mode?.kind === 'move' ? base.buildings.find((b) => b.id === mode.id) : null;
   const type = mode?.kind === 'place' ? mode.type : target?.type;
   const ignoreId = target?.id;
@@ -19,6 +21,7 @@ export function useLayoutMode(state, setState) {
   const ghost = type
     ? {
         type,
+        place,
         id: ignoreId,
         x: mode.x,
         y: mode.y,
@@ -54,17 +57,21 @@ export function useLayoutMode(state, setState) {
     selected: target,
     aim,
     place(buildType, tile) {
-      const anchor = nearestAnchor(base, buildType, tile.x, tile.y);
-      if (anchor) setMode({ kind: 'place', type: buildType, ...anchor });
+      const at = tile.place ?? HOME;
+      const anchor = nearestAnchor(placeById(state, at), buildType, tile.x, tile.y);
+      if (anchor) setMode({ kind: 'place', type: buildType, place: at, ...anchor });
     },
-    rearrange(building) {
+    rearrange(building, at = HOME) {
       setMode({
         kind: 'move',
+        place: at,
         history: [],
         ...(movable(building) ? { id: building.id, x: building.x, y: building.y } : { id: null }),
       });
     },
     tap(tile) {
+      // Umgebaut wird immer nur an einem Ort.
+      if ((tile.place ?? HOME) !== place) return;
       const hit = buildingAt(base, tile.x, tile.y);
       if (mode.kind === 'move' && movable(hit) && hit.id !== mode.id) {
         setMode({ ...mode, id: hit.id, x: hit.x, y: hit.y });
@@ -73,19 +80,19 @@ export function useLayoutMode(state, setState) {
     confirm() {
       if (!valid) return;
       if (mode.kind === 'place') {
-        setState((s) => startBuildAt(s, mode.type, mode.x, mode.y, Date.now()));
+        setState((s) => startBuildAt(s, mode.type, mode.x, mode.y, Date.now(), place));
         setMode(null);
       } else {
         const step = { id: mode.id, x: target.x, y: target.y };
         setState((s) => moveBuilding(s, mode.id, mode.x, mode.y));
-        setMode({ kind: 'move', id: null, history: [...mode.history, step] });
+        setMode({ kind: 'move', place, id: null, history: [...mode.history, step] });
       }
     },
     undo() {
       const last = mode.history.at(-1);
       if (!last) return;
       setState((s) => moveBuilding(s, last.id, last.x, last.y));
-      setMode({ kind: 'move', id: null, history: mode.history.slice(0, -1) });
+      setMode({ kind: 'move', place, id: null, history: mode.history.slice(0, -1) });
     },
     close() {
       setMode(null);

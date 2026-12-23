@@ -212,3 +212,36 @@ describe('Kampf-Vorführung', () => {
     expect(end.guards.length).toBeGreaterThan(0);
   });
 });
+
+describe('Trupp draußen', () => {
+  const work = { id: 9, crew: 0, start: 1000, march: 10, buildEnd: 60000 };
+  const crew = (crowd) => crowd.figures.filter((f) => f.role === 'crew' && f.crew === 0);
+
+  it('läuft zum Rand, verschwindet und kommt nach dem Heimweg dort wieder herein', () => {
+    const home = { ...createState(1), works: [] };
+    const crowd = createCrowd(home, 1);
+    const all = crowd.figures.length;
+    const away = { ...home, works: [work] };
+    syncCrowd(crowd, away, { now: 1000, exits: { 9: { x: 0, y: 0 } } });
+    expect(crew(crowd).map((f) => f.leaving)).toEqual([4000, 4000, 4000]);
+    stepCrowd(crowd, 2000);
+    expect(crowd.figures).toHaveLength(all);
+    stepCrowd(crowd, 4000);
+    expect(crew(crowd)).toHaveLength(0);
+    syncCrowd(crowd, home, { now: 60000 });
+    expect(crew(crowd).every((f) => f.hidden)).toBe(true);
+    stepCrowd(crowd, 71000);
+    expect(crew(crowd).some((f) => f.hidden)).toBe(false);
+    expect(crowd.figures).toHaveLength(all);
+  });
+
+  it('ist nach einem Abbruch sofort wieder da', () => {
+    const home = { ...createState(1), works: [] };
+    const crowd = createCrowd(home, 1);
+    syncCrowd(crowd, { ...home, works: [work] }, { now: 1000, exits: { 9: { x: 0, y: 0 } } });
+    stepCrowd(crowd, 5000);
+    syncCrowd(crowd, home, { now: 5000 });
+    expect(crew(crowd)).toHaveLength(3);
+    expect(crew(crowd).some((f) => f.hidden)).toBe(false);
+  });
+});

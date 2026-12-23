@@ -74,7 +74,7 @@ export function drawRoads(ctx, { state, world, camera, view, now, preview }) {
   const planned = new Set(preview ?? []);
   // Die Straße läuft sichtbar in Basis und Stationen hinein.
   const ends = new Set(rectTiles(world, homePlot(state, world)));
-  for (const station of state.stations) rectTiles(world, stationRect(station)).forEach((i) => ends.add(i));
+  for (const station of [...state.stations, ...state.outposts]) rectTiles(world, stationRect(station)).forEach((i) => ends.add(i));
   const joins = (j) => road.has(j) || planned.has(j) || ends.has(j);
   const draw = (i, alpha) => {
     const at = onScreen(camera, view, world, i);
@@ -83,7 +83,16 @@ export function drawRoads(ctx, { state, world, camera, view, now, preview }) {
     drawRoadTile(ctx, at, camera.tile, directions(world, i, joins), water, alpha);
   };
   for (const i of road) draw(i, 1);
-  for (const i of planned) if (!road.has(i)) draw(i, 0.55);
+  for (const i of planned) {
+    if (road.has(i)) continue;
+    draw(i, 0.85);
+    // Geplant: gelb hinterlegt, damit man den Vorschlag auf jedem Boden sieht.
+    const at = onScreen(camera, view, world, i);
+    if (!at) continue;
+    ctx.fillStyle = 'rgba(255, 228, 92, 0.35)';
+    const size = Math.max(3, camera.tile * 0.8);
+    ctx.fillRect(at.x - size / 2, at.y - size / 2, size, size);
+  }
 }
 
 function badge(ctx, x, y, text, color) {

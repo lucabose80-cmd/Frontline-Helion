@@ -42,6 +42,11 @@ group: 'industry',
   coil: { group: 'industry', name: 'Überladungsspule', letter: 'U', w: 1, h: 2, terrain: ['ground'], cost: 40, charges: 1 },
   depot: { group: 'industry', name: 'Speicherdepot', letter: 'S', w: 2, h: 3, terrain: ['ground'], cost: 50 },
 
+  // Nur in Außenposten (where). Der Leitstand begrenzt dort die Stufen der anderen.
+  command: { group: 'special', name: 'Leitstand', letter: 'L', w: 2, h: 2, terrain: ['ground'], unique: true, cost: 100, where: 'outpost' },
+  turret: { group: 'special', name: 'Geschützturm', letter: 'T', w: 1, h: 1, terrain: ['ground'], cost: 60, where: 'outpost' },
+  guard: { group: 'special', name: 'Wachstube', letter: 'V', w: 2, h: 2, terrain: ['ground'], cost: 60, where: 'outpost' },
+
   // Verschmolzene Gebäude. "of": aus welchen Teilen sie entstehen (Reihenfolge = Vorrang der Rezepte).
   // Man baut sie nicht, Kosten sind die Summe der Teile, Erzeugung und Verbrauch auch.
   arcology: {
@@ -74,9 +79,9 @@ export function mergeSeconds(lvl) {
   return BUILD_SECONDS[lvl - 1] / 2;
 }
 
-/** Ganze Dauer des laufenden Auftrags an einem Gebäude. */
+/** Ganze Dauer des laufenden Auftrags an einem Gebäude, draußen samt Anmarsch des Trupps (march). */
 export function jobSeconds(building) {
-  return building.merging ? mergeSeconds(building.lvl) : buildSeconds(building.lvl);
+  return (building.march ?? 0) + (building.merging ? mergeSeconds(building.lvl) : buildSeconds(building.lvl));
 }
 
 /** Name eines Gebäudes. Immer hierüber abfragen (später je Fraktion verschieden). */
@@ -103,4 +108,10 @@ export function upgradeEnd(state, building, time) {
 }
 
 /** Die Gebäude, die man selbst setzen kann. Der Kommandokern steht von Anfang an. */
-export const BUILDABLE = Object.keys(BUILDINGS).filter((type) => !BUILDINGS[type].unique && !BUILDINGS[type].of);
+export const BUILDABLE = Object.keys(BUILDINGS).filter(
+  (type) => !BUILDINGS[type].unique && !BUILDINGS[type].of && !BUILDINGS[type].where,
+);
+/** Was man in einem Außenposten setzen kann. */
+export const OUTPOST_BUILDABLE = Object.keys(BUILDINGS).filter(
+  (type) => BUILDINGS[type].where === 'outpost' && !BUILDINGS[type].unique,
+);

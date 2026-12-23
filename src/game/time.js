@@ -1,4 +1,4 @@
-import { BOOST_MIN, HOUR_MS, NIGHT_HELIUM_PER_HOUR, NIGHT_MS, OFFLINE_CAP_MS, ROAD_SIGHT, STATION_SIGHT, STEP_MS } from './balance.js';
+import { BOOST_MIN, HOUR_MS, NIGHT_HELIUM_PER_HOUR, NIGHT_MS, OFFLINE_CAP_MS, ROAD_SIGHT, STATION_SIGHT, STEP_MS, OUTPOST_SIGHT } from './balance.js';
 import { lodesOf } from './lodes.js';
 import { changeRoads, rectTiles, stationRect } from './roads.js';
 import { markSeen, reveal, sightSources, worldFor } from './sight.js';
@@ -6,6 +6,8 @@ import { lodeKnown } from './stations.js';
 import { crewJobs, startQueued } from './crews.js';
 import { coilOf, produce } from './economy.js';
 import { jobSeconds } from './buildings.js';
+import { outpostRect, raiseOutpost } from './outposts.js';
+import { mapBuildings, outpostsOf } from './places.js';
 import { advanceProbes, shiftProbes } from './probes.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
@@ -14,6 +16,7 @@ import { advanceProbes, shiftProbes } from './probes.js';
 function finished({ merging, ...b }) {
   const done = { ...b, lvl: merging ? b.lvl : b.lvl + 1, buildEnd: null, crew: null };
   delete done.noTitan;
+  delete done.march;
   // Erst jetzt zählt die Großschmelze ihren Serienbetrieb.
   if (merging && b.type === 'megasmelter') done.streakMs = 0;
   return done;
@@ -28,6 +31,9 @@ function finishWork(draft, id) {
     draft.stations = draft.stations.map((s) => (s.id === work.station ? { ...s, lvl: s.lvl + 1 } : s));
     const station = draft.stations.find((s) => s.id === work.station);
     if (station) draft.known = reveal(draft.known, world, { ...stationRect(station), r: STATION_SIGHT });
+  } else if (work.kind === 'found') {
+    raiseOutpost(draft, work);
+    draft.known = reveal(draft.known, world, { ...outpostRect(work), r: OUTPOST_SIGHT });
   } else if (work.kind === 'road') {
     draft.roads = changeRoads(world, draft.roads, work.tiles);
     for (const i of work.tiles) {
@@ -45,7 +51,7 @@ function finishJobs(draft, time) {
   for (let job = crewJobs(draft)[0]; job && job.end <= time; job = crewJobs(draft)[0]) {
     const { kind, id, end } = job;
     if (kind === 'work') finishWork(draft, id);
-    else draft.base = { ...draft.base, buildings: draft.base.buildings.map((b) => (b.id === id ? finished(b) : b)) };
+    else Object.assign(draft, mapBuildings(draft, (b) => (b.id === id ? finished(b) : b)));
     startQueued(draft, end);
   }
 }
@@ -62,7 +68,7 @@ function lookOutside(draft, now) {
   const world = worldFor(draft.seed);
   const fresh = lodesOf(world, draft.seed).filter((l) => !(l.key in draft.found) && lodeKnown(draft, l));
   if (fresh.length) draft.found = { ...draft.found, ...Object.fromEntries(fresh.map((l) => [l.key, true])) };
-  if (!draft.stations.length && !Object.keys(draft.roads).length) return;
+  if (!draft.stations.length && !outpostsOf(draft).length && !Object.keys(draft.roads).length) return;
   for (const source of sightSources({ ...draft, probes: [] }, world, now).slice(1)) markSeen(draft, world, source, now);
 }
 
@@ -84,12 +90,11 @@ export function tick(state, now) {
       const length = w.buildEnd - w.start;
       return w.buildEnd <= now + length ? w : { ...w, start: now, buildEnd: now + length };
     });
-    draft.base = {
-      ...draft.base,
-      buildings: draft.base.buildings.map((b) =>
-        b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + jobSeconds(b) * 1000) },
-      ),
-    };
+    const latest = (b) => Math.min(b.buildEnd, now + jobSeconds(b) * 1000);
+    Object.assign(
+      draft,
+      mapBuildings(draft, (b) => (b.buildEnd === null || latest(b) === b.buildEnd ? b : { ...b, buildEnd: latest(b) })),
+    );
   }
   const end = Math.min(now, draft.lastTick + OFFLINE_CAP_MS);
   while (draft.simTime + STEP_MS <= end) step(draft);
@@ -113,11 +118,7 @@ export function tick(state, now) {
 /** Test-Modus: alle laufenden Aufträge sofort fertig, ohne Ertrag. */
 export function finishBuild(state, now) {
   const draft = {
-    ...state,
-    base: {
-      ...state.base,
-      buildings: state.base.buildings.map((b) => (b.buildEnd === null ? b : { ...b, buildEnd: now })),
-    },
+    ...mapBuildings(state, (b) => (b.buildEnd === null ? b : { ...b, buildEnd: now })),
     works: state.works.map((w) => ({ ...w, buildEnd: now })),
   };
   finishJobs(draft, now);
@@ -126,16 +127,12 @@ export function finishBuild(state, now) {
 
 /** Test-Modus: tut so, als wären ms Millisekunden vergangen. */
 export function shiftTime(state, ms, now) {
-  const buildings = state.base.buildings.map((b) =>
-    b.buildEnd === null ? b : { ...b, buildEnd: b.buildEnd - ms },
-  );
   return tick(
     {
-      ...state,
+      ...mapBuildings(state, (b) => (b.buildEnd === null ? b : { ...b, buildEnd: b.buildEnd - ms })),
       simTime: state.simTime - ms,
       lastTick: state.lastTick - ms,
       boostUntil: state.boostUntil && state.boostUntil - ms,
-      base: { ...state.base, buildings },
       works: shiftWorks(state.works, -ms),
       ...shiftProbes(state, -ms),
     },
