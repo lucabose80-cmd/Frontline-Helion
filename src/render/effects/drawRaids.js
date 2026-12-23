@@ -1,12 +1,13 @@
 import { outpostsOf } from '../../game/places.js';
 import { towerArt } from '../towerArt.js';
 import { towerSpot } from '../../game/towers.js';
-import { inSight } from '../../game/sight.js';
+import { inSight, isKnown } from '../../game/sight.js';
 import { worldToScreen } from '../camera.js';
 import { beastSprite, figureSprite } from '../figures/sprites.js';
+import { badge } from '../badge.js';
 import { drawSite } from '../siteArt.js';
 import { damageAt, repairTeam } from './damage.js';
-import { raiderPoint, raidersAt } from './raids.js';
+import { raiderPoint, raidersAt, replayAt } from './raids.js';
 
 // Überfälle, Schäden und Reparatur auf der Karte. Harte Pixel, keine weichen Verläufe.
 
@@ -27,15 +28,20 @@ export function drawTowers(ctx, scene) {
   for (const tower of state.roadTowers) {
     const { x, y } = towerSpot(state, tower);
     const at = placeAt(scene, x + 0.5, y + 0.5);
-    if (at) drawSite(ctx, towerArt(state), at.x, at.y - camera.tile * 0.2, width, 12);
+    if (!at) continue;
+    drawSite(ctx, towerArt(state), at.x, at.y - camera.tile * 0.2, width, 12);
+    if (tower.lvl > 1 && camera.tile >= 12) badge(ctx, at.x + width * 0.45, at.y - width * 0.55, String(tower.lvl), '#4fe3ff');
   }
   for (const work of state.works) {
     if (work.kind !== 'tower') continue;
     const at = placeAt(scene, work.x, work.y);
     if (!at) continue;
-    ctx.globalAlpha = 0.5;
-    drawSite(ctx, towerArt(state), at.x, at.y - camera.tile * 0.2, width, 12);
-    ctx.globalAlpha = 1;
+    // Beim Ausbau steht der Turm schon.
+    if (work.tower === undefined) {
+      ctx.globalAlpha = 0.5;
+      drawSite(ctx, towerArt(state), at.x, at.y - camera.tile * 0.2, width, 12);
+      ctx.globalAlpha = 1;
+    }
     const half = Math.max(8, width / 2);
     const share = Math.min(1, Math.max(0, (now - work.start) / (work.buildEnd - work.start)));
     ctx.fillStyle = LINE;
@@ -241,12 +247,17 @@ function dissolve(ctx, at, tile, share) {
   }
 }
 
-/** Streuner, das Feuer der Abwehr und ihre Kraft als Balken. */
+/**
+ * Streuner, das Feuer der Abwehr und ihre Kraft als Balken. replay: { entry, start } zeigt statt der
+ * laufenden einen vergangenen Überfall, so weit man die Gegend kennt.
+ */
 export function raiderMovers(scene) {
-  const { state, world, now, allSight, camera, view } = scene;
-  const seen = (p) => allSight || inSight(state, world, p.x, p.y, now);
+  const { state, world, now, allSight, camera, view, replay } = scene;
+  const seen = (p) => allSight || (replay ? isKnown(state, world, p.x, p.y) : inSight(state, world, p.x, p.y, now));
+  const groups = replay ? [replayAt(state, replay.entry, now - replay.start)] : raidersAt(state, now);
   const out = [];
-  for (const group of raidersAt(state, now)) {
+  for (const group of groups) {
+    if (group.fading >= 1 || (replay && !group.outlook.holds && group.over >= 0)) continue;
     const front = raiderPoint(group);
     if (group.fading === null && seen(front)) {
       const guns = group.outlook.shooters[group.step].filter((d) => d.supply > 0);
@@ -299,20 +310,36 @@ export function raiderMovers(scene) {
     }
   }
   // Durchgekommen: Sie beißen noch kurz an ihrem Ziel.
-  for (const { cut, x, y } of damageAt(state, now)) {
-    if (now - cut.at >= BITE_MS) continue;
-    [-1, 0, 1].forEach((side) =>
-      out.push({
-        x: x + side * 0.9,
-        y: y + (side ? 0.5 : -0.4),
-        paint(ctx, at, { tile }, frame) {
-          beast(ctx, { x: at.x, y: at.y - (((frame >> 1) + side + 1) % 2) * 2 }, tile, frame + side + 1);
-          if ((frame + side) % 5 > 1) return;
-          ctx.fillStyle = '#ffe45c';
-          for (let i = 0; i < 3; i++) ctx.fillRect(at.x + ((i * 9 + frame * 4) % 14) - 7, at.y + 4 - i * 3, 3, 3);
-        },
-      }),
-    );
+  if (!replay) {
+    for (const { cut, x, y } of damageAt(state, now)) if (now - cut.at < BITE_MS) out.push(...biters(x, y));
+    return out;
+  }
+  const [group] = groups;
+  if (!group.outlook.holds && group.over >= 0) {
+    const end = raiderPoint(group);
+    const road = group.raid.target.kind === 'road';
+    out.push({
+      ...end,
+      paint(ctx, at, { tile }, frame) {
+        if (road) drawSite(ctx, 'crater', at.x, at.y, tile * 1.7, 12);
+        smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 12)), frame);
+      },
+    });
+    out.push(...biters(end.x, end.y));
   }
   return out;
+}
+
+/** Drei Streuner, die an einer Stelle nagen. */
+function biters(x, y) {
+  return [-1, 0, 1].map((side) => ({
+    x: x + side * 0.9,
+    y: y + (side ? 0.5 : -0.4),
+    paint(ctx, at, { tile }, frame) {
+      beast(ctx, { x: at.x, y: at.y - (((frame >> 1) + side + 1) % 2) * 2 }, tile, frame + side + 1);
+      if ((frame + side) % 5 > 1) return;
+      ctx.fillStyle = '#ffe45c';
+      for (let i = 0; i < 3; i++) ctx.fillRect(at.x + ((i * 9 + frame * 4) % 14) - 7, at.y + 4 - i * 3, 3, 3);
+    },
+  }));
 }

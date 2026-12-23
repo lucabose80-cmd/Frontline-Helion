@@ -1,4 +1,4 @@
-import { SUPPLY_MIN, TOWER_CORE_OFFSET, TOWER_COST, TOWER_GAP, TOWER_SECONDS } from './balance.js';
+import { SUPPLY_MIN, TOWER_CORE_OFFSET, TOWER_COST, TOWER_GAP, TOWER_MAX_LEVEL, TOWER_SECONDS, TOWER_UPGRADE } from './balance.js';
 import { crewBusy } from './crews.js';
 import { commandLimit, supplyOf } from './outposts.js';
 import { outpostsOf } from './places.js';
@@ -6,10 +6,11 @@ import { canPay, charge } from './resources.js';
 import { TERRAIN_TYPES, wrapY } from './ring.js';
 import { blockedFor, roadGroups, roadTiles, segmentTile, stationRect, worldTile } from './roads.js';
 import { isKnown, worldFor } from './sight.js';
-import { addWork } from './stations.js';
+import { addWork, cancelWork } from './stations.js';
 
-// Straßentürme: state.roadTowers = [{ id, seg, tile }], ein Geschützturm auf einer Kachel neben der
-// eigenen Straße oder Station. Gebaut wird er als Auftrag draußen (kind 'tower').
+// Straßentürme: state.roadTowers = [{ id, seg, tile, lvl }], ein Geschützturm auf einer Kachel neben der
+// eigenen Straße oder Station. Gebaut wird er als Auftrag draußen (kind 'tower', beim Ausbau mit tower: id).
+// Jeder Turm hat seine eigene Stufe, unabhängig von Außenposten und Leitstand.
 
 const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').lvl;
 
@@ -17,14 +18,16 @@ const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').l
 export const towerName = (state) => 'Straßenturm';
 export const towerLimit = (state) => Math.max(0, coreLvl(state) - TOWER_CORE_OFFSET);
 export const towerCore = (state) => TOWER_CORE_OFFSET + 1;
-export const towerCost = (state) => TOWER_COST;
-export const towerSeconds = (state) => TOWER_SECONDS;
+/** Kosten und Bauzeit (s) von Stufe lvl auf die nächste, 0 = Neubau. */
+export const towerCost = (state, lvl = 0) =>
+  Object.fromEntries(Object.entries(TOWER_COST).map(([id, amount]) => [id, amount * TOWER_UPGRADE[lvl]]));
+export const towerSeconds = (state, lvl = 0) => TOWER_SECONDS[lvl];
+/** Höchste Stufe: wie bei Stationen die halbe Kernstufe, aufgerundet. */
+export const towerMaxLevel = (state) => Math.min(TOWER_MAX_LEVEL, Math.ceil(coreLvl(state) / 2));
 
-/** Straßentürme haben die Stufe des höchsten Leitstands, ohne Außenposten Stufe 1. */
-export const towerLevel = (state) =>
-  Math.max(1, ...outpostsOf(state).map((o) => o.buildings.find((b) => b.type === 'command').lvl));
-
-const pending = (state) => state.works.filter((w) => w.kind === 'tower');
+const pending = (state) => state.works.filter((w) => w.kind === 'tower' && w.tower === undefined);
+/** Laufender Ausbau eines Turms. */
+export const towerWork = (state, id) => state.works.find((w) => w.kind === 'tower' && w.tower === id);
 export const towerCount = (state) => state.roadTowers.length + pending(state).length;
 
 /** Lage als Weltkachel { x, y } (linke obere Ecke). */
@@ -97,15 +100,43 @@ export function startTower(state, i, now) {
 
 /** Der Stand, als stünde auf i schon ein weiterer Turm (Vorschau). */
 export function withTower(state, i) {
-  return { ...state, roadTowers: [...state.roadTowers, { id: -1, ...segmentTile(worldFor(state.seed), i) }] };
+  return { ...state, roadTowers: [...state.roadTowers, { id: -1, lvl: 1, ...segmentTile(worldFor(state.seed), i) }] };
 }
 
-export const towerRefund = (state) =>
-  Object.fromEntries(Object.entries(towerCost(state)).map(([id, amount]) => [id, Math.floor(amount / 2)]));
+/** Warum der Turm nicht ausgebaut werden kann: 'working', 'max', 'core', 'busy', 'cost' oder null. */
+export function towerUpgradeBlocker(state, tower) {
+  if (towerWork(state, tower.id)) return 'working';
+  if (tower.lvl >= TOWER_MAX_LEVEL) return 'max';
+  if (tower.lvl >= towerMaxLevel(state)) return 'core';
+  if (crewBusy(state)) return 'busy';
+  return canPay(state.res, towerCost(state, tower.lvl)) ? null : 'cost';
+}
 
-export function removeTower(state, id) {
-  if (!state.roadTowers.some((t) => t.id === id)) return state;
-  return { ...state, roadTowers: state.roadTowers.filter((t) => t.id !== id), res: charge(state.res, towerRefund(state), -1) };
+/** Ausbauen. Bis der Trupp fertig ist, schießt der Turm mit seiner alten Stufe weiter. */
+export function upgradeTower(state, id, now) {
+  const tower = state.roadTowers.find((t) => t.id === id);
+  if (!tower || towerUpgradeBlocker(state, tower)) return state;
+  const { x, y } = towerSpot(state, tower);
+  const work = { kind: 'tower', tower: id, seg: tower.seg, tile: tower.tile, x: x + 0.5, y: y + 0.5, paid: towerCost(state, tower.lvl) };
+  return addWork(state, work, x, y, towerSeconds(state, tower.lvl), now);
+}
+
+/** Die Hälfte von allem, was in den Turm geflossen ist. */
+export function towerRefund(state, tower) {
+  const sum = {};
+  for (let lvl = 0; lvl < tower.lvl; lvl++) {
+    for (const [id, amount] of Object.entries(towerCost(state, lvl))) sum[id] = (sum[id] ?? 0) + amount;
+  }
+  return Object.fromEntries(Object.entries(sum).map(([id, amount]) => [id, Math.floor(amount / 2)]));
+}
+
+/** Abreißen. Ein laufender Ausbau wird vorher abgebrochen. */
+export function removeTower(state, id, now = state.lastTick) {
+  const tower = state.roadTowers.find((t) => t.id === id);
+  if (!tower) return state;
+  const work = towerWork(state, id);
+  const free = work ? cancelWork(state, work.id, now) : state;
+  return { ...free, roadTowers: free.roadTowers.filter((t) => t.id !== id), res: charge(free.res, towerRefund(state, tower), -1) };
 }
 
 /**

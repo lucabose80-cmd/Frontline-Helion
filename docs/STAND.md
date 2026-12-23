@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.12 · Überfälle und Abwehr (K2d)**, dazu neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.13 · Rückblick, Warnung und eigene Turmstufen**, dazu Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -65,7 +65,9 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Überfälle der Streuner, Straßentürme, Streife, Unterbrechungen, "Trupp schicken" | `src/game/raiders.js`, `towers.js`, `roads.js` (`isLinked`, `isConnected`) |
 | Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
 | Streuner mit Kraftbalken, Feuer der Abwehr, Krater, Rauch, Risse, zwei Leute flicken, Transporter stauen sich; weit weg und im Ring Zeichen (antippen springt hin), Punkt am Ring-Tab | `src/render/effects/`, `towerArt.js`, `movers.js`, `drawRing.js` |
-| Test-Modus: Streuner jetzt, Straße oder Station beschädigen, Reparatur vorspulen ("Bau sofort fertig" gilt auch für Türme und Trupps) | `DevPanel.jsx` |
+| Rückblick: vergangene Überfälle auf der Karte abspielen, Nochmal, Nächster | `raiders.js` (`raidLog`), `render/effects/raids.js` (`replayAt`), `MapTab.jsx` (`playRaid`) |
+| Warnung 30 min vor der Ankunft auf der Karte, Punkt am Karten-Tab, am PC auch als Browser-Meldung (Mehr) | `raiders.js` (`raidWarning`), `useRaidAlarm.js` |
+| Test-Modus: Streuner jetzt, Überfall in 25 min, Straße oder Station beschädigen, Reparatur vorspulen ("Bau sofort fertig" gilt auch für Türme und Trupps) | `DevPanel.jsx` |
 | Leute: Wohnplätze, Zuzug, Essen und Trinken, Truppgröße und Bauzeit; Knopf und Sheet "Leute" | `src/game/people.js`, `src/components/PeopleSheet.jsx` |
 | Es gibt nur Bewohner als Figuren: Sie werden zum Bautrupp, gehen hinaus und kommen zurück; Wachen im Außenposten | `figures/crowd.js` (`figureShares`, `assignCrews`), `movers.js` |
 | Test-Modus: +5 Leute, Wohnplätze füllen, Nahrung leer | `DevPanel.jsx` |
@@ -102,12 +104,15 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Stärke 10 × Kernstufe. Jeder Turm und jede Wachstube schadet (3 + 2 × Stufe) je Wegkachel im Schussfeld (Quadrat, `towerRange`), mal Versorgung. Reicht es, passiert nichts.
 - Sonst ist die Stelle 20 min unterbrochen: Was dahinter liegt, liefert nicht. Ein Außenposten verliert stattdessen 5 Punkte Versorgung. Nie wird etwas zerstört. Von selbst flicken es zwei Leute (nur Anzeige); ein geschickter Bautrupp ist mit der Ankunft fertig, ohne Kosten.
 - Verbunden: `isLinked` heißt, die Straße liegt; `isConnected` heißt, sie ist gerade frei.
-- Straßenturm: ab Kern 4, höchstens Kern minus 3, 150 Legierung und 20 Titan, 2 min plus Anmarsch, höchstens 2 Kacheln neben Straße oder Station, Sicht 6. Stufe des höchsten Leitstands, sonst 1. Abriss gibt die Hälfte zurück.
+- Straßenturm: ab Kern 4, höchstens Kern minus 3, 150 Legierung und 20 Titan, 2 min plus Anmarsch, höchstens 2 Kacheln neben Straße oder Station, Sicht 6. Jeder Turm hat eine eigene Stufe, höchstens die halbe Kernstufe (aufgerundet, bis 5). Ausbau 300, 600, 1.050, 1.800 Legierung und 40, 80, 140, 240 Titan, 4 bis 30 min; so lange schießt er mit der alten Stufe. Abriss gibt die Hälfte von allem zurück.
 - Versorgung des Turms: die des besten Außenpostens an seiner Straße, nur mit Stationen 100 %, ohne Verbindung zur Basis 25 %.
 - Wachen: "Posten" oder "Straße" (12 Kacheln der Straße, +4 je Stufe), wirkt nach 5 min.
-- Zeit und Herkunft zeigt die Übersicht nur, wenn man das Nest gesehen hat.
+- Zeit und Herkunft zeigt die Übersicht nur, wenn man das Nest gesehen hat. In den letzten 30 min vor der Ankunft kennt man die Zeit immer.
+- Rückblick: Die letzten 6 Überfälle liegen mit Weg, Schaden und Verteidigern im Spielstand (`raidLog`). Abgespielt wird nur, was im gesehenen Land lag.
+- Meldung bei geschlossenem Spiel gibt es im Browser nicht. Mit der App (Capacitor, Etappe 9) lassen sich Überfälle beim Schließen als lokale Benachrichtigung vorplanen, ohne Server.
+- Wachen sind heute Bewohner. Sobald es Armeen gibt (Etappe 4), stehen dort Soldaten.
 - Werte für Türme, Überfälle und Straßen kommen aus Funktionen mit `state` (z. B. `towerCost`, `raidStrength`, `roadTileCosts`, `towerArt`), damit sie je Fraktion verschieden sein können. Heute gelten überall die Werte aus `balance.js`.
-- Seit Spielstand Version 10 (`roadTowers`, `raids`, `cuts`, `raidPeace`, `raidNews`).
+- Seit Spielstand Version 10 (`roadTowers`, `raids`, `cuts`, `raidPeace`, `raidNews`), Version 11: `roadTowers[].lvl`, `raidLog`, `raidWarned`. Türme aus Version 10 behalten die Stufe, die sie vom Leitstand hatten.
 - Bot-Playtest 14 Tage: ganz ohne Abwehr sind höchstens 13 % der Zeit unterbrochen, mit Abwehr 4 bis 9 %. Der sorgfältige Bot wehrt etwa die Hälfte ab, weil die Stärke mit dem Kern schneller wächst als die Turmstufe. Nach dem Spielen prüfen.
 
 ## Regeln für Stationen und Straßen
@@ -210,7 +215,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 bis 0.6.12: Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+1. Der Inhaber spielt 0.6.10 bis 0.6.13: Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -222,6 +227,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.13 (2026-12-23): Rückblick und Warnung bei Überfällen, eigene Stufen für Straßentürme.
 - 0.6.12 (2026-12-23): K2d, Überfälle, Straßentürme, Streife, Schäden und Reparatur auf Karte und Ring.
 - 0.6.11 (2026-12-23): Neues Baumenü mit Reitern, Infofeld und Kombi-Hinweis; Absturz beim Aufbruch nach draußen behoben.
 - 0.6.10 (2026-12-23): Z2a, die Leute der Basis bauen selbst, Wohnplätze, Zuzug, Essen und Trinken.

@@ -37,7 +37,10 @@ function finishWork(draft, id) {
     raiseOutpost(draft, work);
     draft.known = reveal(draft.known, world, { ...outpostRect(work), r: OUTPOST_SIGHT });
   } else if (work.kind === 'tower') {
-    draft.roadTowers = [...draft.roadTowers, { id: work.id, seg: work.seg, tile: work.tile }];
+    draft.roadTowers =
+      work.tower === undefined
+        ? [...draft.roadTowers, { id: work.id, seg: work.seg, tile: work.tile, lvl: 1 }]
+        : draft.roadTowers.map((t) => (t.id === work.tower ? { ...t, lvl: t.lvl + 1 } : t));
     draft.known = reveal(draft.known, world, { x: Math.floor(work.x), y: Math.floor(work.y), w: 1, h: 1, r: TOWER_SIGHT });
   } else if (work.kind === 'repair') {
     fixCut(draft, work.cut, work.buildEnd);

@@ -4,12 +4,14 @@ import {
   PATROL_TILES,
   PATROL_TILES_PER_LEVEL,
   RAID_CORE,
+  RAID_LOG,
   RAID_MS,
   RAID_NOTICE_MS,
   RAID_REACH,
   RAID_SECONDS_PER_TILE,
   RAID_STRENGTH_PER_CORE,
   RAID_SUPPLY_LOSS,
+  RAID_WARN_MS,
   SCAR_MS,
   STEP_MS,
   SUPPLY_MIN,
@@ -22,7 +24,7 @@ import { deltaY, ownHomeIndex } from './ring.js';
 import { activeCuts, rectTiles, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
 import { isKnown, plotRect, aiHomes, worldFor } from './sight.js';
 import { addWork, marchSeconds } from './stations.js';
-import { towerLevel, towerSpot, towerSpots, towerSupply, withTower } from './towers.js';
+import { towerSpot, towerSpots, towerSupply, withTower } from './towers.js';
 
 // Überfälle: Streuner ziehen von den Nestern auf dem kürzesten Weg zu Straßen, Stationen und
 // Außenposten. Nichts ist Zufall, das Ergebnis steht vorher fest.
@@ -103,11 +105,10 @@ export function patrolTiles(state, outpost, lvl) {
 /** Alles, was auf Streuner schießt: [{ key, kind, lvl, supply, rects }]. */
 export function defenders(state) {
   const world = worldFor(state.seed);
-  const lvl = towerLevel(state);
   const out = state.roadTowers.map((tower) => ({
     key: `tower${tower.id}`,
     kind: 'tower',
-    lvl,
+    lvl: tower.lvl,
     supply: towerSupply(state, tower),
     rects: [{ ...towerSpot(state, tower), w: 1, h: 1 }],
   }));
@@ -172,7 +173,6 @@ export function knownWay(state, raid) {
 /** Bester Platz für einen weiteren Turm nach dem, was man vom Weg der Streuner sieht, sonst null. */
 export function bestTowerSpot(state) {
   const world = worldFor(state.seed);
-  const lvl = towerLevel(state);
   const need = raidStrength(state);
   const raids = raidPlan(state).map((raid) => ({ way: knownWay(state, raid), power: raidOutlook(state, raid).power }));
   let best = null;
@@ -180,7 +180,7 @@ export function bestTowerSpot(state) {
     const defender = { rects: [{ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }] };
     let gain = 0;
     for (const { way, power } of raids) {
-      const hits = towerDamage(state, lvl, way.filter((t) => covers(state, world, defender, t)).length);
+      const hits = towerDamage(state, 1, way.filter((t) => covers(state, world, defender, t)).length);
       // Was über die Stärke hinausgeht, hilft kaum noch.
       gain += Math.min(hits, Math.max(0, need - power)) + hits / 1000;
     }
@@ -215,6 +215,47 @@ export function strike(draft, target, at, by) {
   draft.cuts = [...draft.cuts.filter((c) => c.key !== key), { ...target, key, at, by, until }];
 }
 
+/**
+ * Alles, was man braucht, um einen Überfall später noch einmal zu sehen: wer wann wo stand und schoss.
+ * guns: Verteidiger, fire: je Wegkachel ihre Nummern.
+ */
+function record(draft, raid, outlook, at) {
+  const guns = [];
+  const index = new Map();
+  const fire = outlook.shooters.map((here) =>
+    here
+      .filter((d) => d.supply > 0)
+      .map((d) => {
+        if (!index.has(d.key)) {
+          index.set(d.key, guns.length);
+          guns.push(d.rects);
+        }
+        return index.get(d.key);
+      }),
+  );
+  const { strength, power, holds, fallsAt } = outlook;
+  const damage = outlook.damage.map((d) => Math.round(d * 10) / 10);
+  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, strength, power, holds, fallsAt, damage, guns, fire };
+  draft.raidLog = [...draft.raidLog, entry].slice(-RAID_LOG);
+}
+
+/**
+ * Der nächste Überfall, der in höchstens 30 min da ist und vor dem noch nicht gewarnt wurde:
+ * { raid, start, arrive } oder null.
+ */
+export function raidWarning(state, now) {
+  if (!raidsActive(state)) return null;
+  return (
+    raidPlan(state)
+      .map((raid) => ({ raid, start: state.raids[raid.nest], arrive: state.raids[raid.nest] + walkMs(raid) }))
+      .filter(({ raid, start, arrive }) => arrive > now && arrive - now <= RAID_WARN_MS && state.raidWarned[raid.nest] !== start)
+      .sort((a, b) => a.arrive - b.arrive)[0] ?? null
+  );
+}
+
+/** Die Warnung vor diesem Überfall ist gelesen. */
+export const readWarning = (state, { raid, start }) => ({ ...state, raidWarned: { ...state.raidWarned, [raid.nest]: start } });
+
 /** Ein Schritt: Wer bis zur Rechenzeit ankommt, wird abgerechnet. Verändert draft. */
 export function raidStep(draft) {
   const time = draft.simTime;
@@ -231,7 +272,9 @@ export function raidStep(draft) {
     .sort((a, b) => a.arrive - b.arrive);
   for (const { raid, arrive } of due) {
     const news = draft.raidNews ?? { won: 0, lost: 0 };
-    if (raidOutlook(draft, raid).holds) draft.raidNews = { ...news, won: news.won + 1 };
+    const outlook = raidOutlook(draft, raid);
+    record(draft, raid, outlook, arrive);
+    if (outlook.holds) draft.raidNews = { ...news, won: news.won + 1 };
     else {
       // Wird der Weg unterwegs kürzer, zählt der Schritt, in dem sie da sind.
       strike(draft, raid.target, Math.max(arrive, time - STEP_MS), raid.nest);
@@ -260,6 +303,8 @@ export function shiftRaids(state, ms) {
   return {
     raids: Object.fromEntries(Object.entries(state.raids).map(([nest, start]) => [nest, start + ms])),
     cuts: state.cuts.map((c) => ({ ...c, at: c.at + ms, until: c.until + ms })),
+    raidLog: state.raidLog.map((r) => ({ ...r, at: r.at + ms })),
+    raidWarned: Object.fromEntries(Object.entries(state.raidWarned).map(([nest, start]) => [nest, start + ms])),
     raidPeace: state.raidPeace && state.raidPeace + ms,
     outposts: state.outposts.some((o) => o.buildings.some((b) => b.dutyAt))
       ? state.outposts.map((o) => ({ ...o, buildings: o.buildings.map(duty) }))

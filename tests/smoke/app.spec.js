@@ -888,6 +888,40 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await dev('Bau sofort fertig');
   await expect(ring).not.toHaveAccessibleName(/unterbrochen/);
 
+  // Turm antippen und ausbauen.
+  const [tower] = (await read()).roadTowers;
+  const index = tower.seg * 120 * 64 + tower.tile;
+  const at = await page.evaluate(([x, y]) => window.__karte.show(x, y), [(index % 64) + 0.5, Math.floor(index / 64) + 0.5]);
+  await page.mouse.click(at.x, at.y);
+  const towerSheet = page.getByRole('dialog', { name: 'Straßenturm' });
+  await expect(towerSheet).toContainText('Stufe 2 (Stärke 7)');
+  await expectGoodLayout(page);
+  await shot('turm');
+  await towerSheet.getByRole('button', { name: /Stufe 2/ }).click();
+  await dev('Bau sofort fertig');
+  await expect.poll(async () => (await read()).roadTowers[0].lvl).toBe(2);
+
+  // Warnung vorher, danach der Rückblick zum Abspielen.
+  await dev('Überfall in 25 min');
+  const alarm = page.locator('.map__notice--alarm');
+  await expect(alarm).toContainText('Deine Abwehr');
+  await expectGoodLayout(page);
+  await shot('warnung');
+  await alarm.click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev('1 Stunde weg');
+  await page.locator('.map__notice').click();
+  await expect(page.locator('.map__hint')).toContainText('Überfall 1 von');
+  await expect(page.getByRole('button', { name: 'Nochmal' })).toBeVisible();
+  await expectGoodLayout(page);
+  await shot('rueckblick');
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await shield.click();
+  await expect(sheet.getByRole('button', { name: /Rückblick/ })).toBeVisible();
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+
   await dev('Straße beschädigen', 'Draußen abreißen');
   await expect.poll(async () => (await read()).cuts.length).toBe(0);
 });

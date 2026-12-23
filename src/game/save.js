@@ -133,6 +133,11 @@ const MIGRATIONS = {
     raidNews: null,
     notice: { ...save.notice, raids: true },
   }),
+  // Straßentürme bekommen eine eigene Stufe: die, die sie bisher vom höchsten Leitstand hatten.
+  10: (save) => {
+    const lvl = Math.max(1, ...save.outposts.map((o) => o.buildings.find((b) => b.type === 'command').lvl));
+    return { ...save, v: 11, roadTowers: save.roadTowers.map((t) => ({ ...t, lvl })), raidLog: [], raidWarned: {} };
+  },
 };
 
 export function serialize(state) {
@@ -158,7 +163,11 @@ function isValid(save) {
     Array.isArray(save.works) &&
     save.works.every((w) => Number.isFinite(w.buildEnd) && Number.isFinite(w.start)) &&
     Array.isArray(save.roadTowers) &&
-    save.roadTowers.every((t) => Number.isInteger(t.seg) && Number.isInteger(t.tile)) &&
+    save.roadTowers.every((t) => Number.isInteger(t.seg) && Number.isInteger(t.tile) && Number.isInteger(t.lvl)) &&
+    Array.isArray(save.raidLog) &&
+    save.raidLog.every((r) => Array.isArray(r.tiles) && Array.isArray(r.damage)) &&
+    typeof save.raidWarned === 'object' &&
+    save.raidWarned !== null &&
     Array.isArray(save.cuts) &&
     save.cuts.every((c) => Number.isFinite(c.at) && Number.isFinite(c.until)) &&
     typeof save.raids === 'object' &&

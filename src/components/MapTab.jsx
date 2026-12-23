@@ -55,8 +55,8 @@ import { StoreSheet } from './StoreSheet.jsx';
 import { TileSheet } from './TileSheet.jsx';
 import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
-import { raidAlert, raidNewsText, RaidSheet, TowerBar, TowerSheet } from './Raids.jsx';
-import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan } from '../game/raiders.js';
+import { raidAlert, raidNewsText, RaidSheet, replayText, warningText, TowerBar, TowerSheet } from './Raids.jsx';
+import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning } from '../game/raiders.js';
 import { towerCore, towerSpotBlocker } from '../game/towers.js';
 import { FoundBar, GroundSheet } from './Outposts.jsx';
 import { foundBlocker, outpostAnchor, outpostCore, towerRange } from '../game/outposts.js';
@@ -341,6 +341,17 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     overlay.showLines(text + hidden, [{ points: way.length > 1 ? way : [way[0], way[0]], color: RAID_COLOR }]);
   }
 
+  /** Vergangenen Überfall list[index] auf der Karte abspielen. */
+  function playRaid(list, index) {
+    setPanel(null);
+    setFollow(null);
+    const entry = list[index];
+    const way = tilePoints(world, knownWay(state, entry));
+    overlay.showLines(replayText(state, entry, index, list.length, now), [{ points: way.length > 1 ? way : [way[0], way[0]], color: RAID_COLOR }], {
+      replay: { entry, start: Date.now(), list, index },
+    });
+  }
+
   function planRoad(stationId) {
     setLodeKey(null);
     setTileOpen(false);
@@ -431,6 +442,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     onView({ x, y: wrapY(world, y), tile: 14 });
   }
 
+  // Während etwas geplant oder abgespielt wird, stört keine Meldung.
+  const busy = Boolean(route || mode || founding || overlay.shown || placing !== null);
+  const warning = busy ? null : raidWarning(state, now);
   const movingName = layout.selected && buildingName(layout.selected.type);
 
   return (
@@ -491,6 +505,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         follow={follow}
         onUnfollow={() => setFollow(null)}
         allSight={devView.sight}
+        replay={overlay.shown?.replay}
         lines={siege?.lines ?? overlay.shown?.lines}
         fit={overlay.fit}
         showFps={showFps}
@@ -554,6 +569,18 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             {overlay.shown.hint}
           </p>
           <div className="map__row">
+            {overlay.shown.replay && (
+              <>
+                <button type="button" onClick={() => playRaid(overlay.shown.replay.list, overlay.shown.replay.index)}>
+                  Nochmal
+                </button>
+                {overlay.shown.replay.index + 1 < overlay.shown.replay.list.length && (
+                  <button type="button" onClick={() => playRaid(overlay.shown.replay.list, overlay.shown.replay.index + 1)}>
+                    Nächster
+                  </button>
+                )}
+              </>
+            )}
             <button type="button" className="main-action" onClick={overlay.close}>
               Schließen
             </button>
@@ -611,6 +638,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         setState={setState}
         now={now}
         onTower={placeTower}
+        onReplay={() => playRaid(state.raidLog, 0)}
         onShow={showRaid}
       />
       <TowerSheet id={towerId} state={state} setState={setState} now={now} onClose={() => setTowerId(null)} />
@@ -677,30 +705,45 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           setFollow(id);
         }}
       />
-      {!state.notice && !lost && state.raidNews && !route && placing === null && !founding && (
+      {warning && (
+        <button
+          type="button"
+          className="map__notice map__notice--alarm"
+          onClick={() => {
+            setState((s) => readWarning(s, warning));
+            setPanel('raids');
+          }}
+        >
+          {warningText(state, warning, now)} <strong>Ansehen</strong>
+        </button>
+      )}
+      {!warning && !state.notice && !lost && state.raidNews && !busy && (
         <button
           type="button"
           className="map__notice"
           onClick={() => {
+            const { won, lost: through } = state.raidNews;
             setState((s) => ({ ...s, raidNews: null }));
-            setPanel('raids');
+            const list = state.raidLog.slice(-(won + through));
+            if (list.length) playRaid(list, 0);
+            else setPanel('raids');
           }}
         >
-          {raidNewsText(state.raidNews)} <strong>Ansehen</strong>
+          {raidNewsText(state.raidNews)} <strong>Abspielen</strong>
         </button>
       )}
-      {!state.notice && !lost && !state.raidNews && news && !route && placing === null && (
+      {!warning && !state.notice && !lost && !state.raidNews && news && !busy && (
         <button type="button" className="map__notice" onClick={() => openLode(news)}>
           {STATION_KINDS[lodeByKey(world, state.seed, news).kind].resource === 'titan' ? 'Titan' : 'Helium-3'} gefunden.{' '}
           <strong>Ansehen</strong>
         </button>
       )}
-      {!state.notice && lost && (
+      {!warning && !state.notice && lost && !overlay.shown && (
         <button type="button" className="map__notice" onClick={() => showLoss(lost)}>
           Sonde abgeschossen von {SHOOTERS[lost.by]}. <strong>Ansehen</strong>
         </button>
       )}
-      {state.notice && (
+      {!warning && state.notice && (
         <button type="button" className="map__notice" onClick={() => setState((s) => ({ ...s, notice: null }))}>
           {state.notice.raids && 'Neu: Ab Kern 5 überfallen Streuner deine Straßen, frühestens in 24 Stunden. Stelle Türme auf (Knopf mit dem Schild). '}
           {state.notice.people && 'Neu: Deine Leute bauen jetzt selbst und essen mit. '}

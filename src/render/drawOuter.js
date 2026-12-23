@@ -3,6 +3,7 @@ import { TERRAIN_TYPES } from '../game/ring.js';
 import { isConnected, isLinked, neighbours, rectTiles, roadTiles, stationRect } from '../game/roads.js';
 import { homePlot, isKnown } from '../game/sight.js';
 import { lodeOf, STATION_KINDS, workFor } from '../game/stations.js';
+import { badge } from './badge.js';
 import { worldToScreen } from './camera.js';
 import { drawSite } from './siteArt.js';
 
@@ -94,19 +95,6 @@ export function drawRoads(ctx, { state, world, camera, view, now, preview }) {
     const size = Math.max(3, camera.tile * 0.8);
     ctx.fillRect(at.x - size / 2, at.y - size / 2, size, size);
   }
-}
-
-function badge(ctx, x, y, text, color) {
-  ctx.font = 'bold 11px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const width = Math.max(14, ctx.measureText(text).width + 6);
-  ctx.fillStyle = LINE;
-  ctx.fillRect(x - width / 2 - 1, y - 8, width + 2, 16);
-  ctx.fillStyle = color;
-  ctx.fillRect(x - width / 2, y - 7, width, 14);
-  ctx.fillStyle = LINE;
-  ctx.fillText(text, x, y + 0.5);
 }
 
 /** Kleines Glitzern, time in ms. */

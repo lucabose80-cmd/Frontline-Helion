@@ -56,7 +56,7 @@ function course(probe, now) {
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onRoadInsert, onRoadRemove, onLode, onRoad, founding, onFounding, towerGhost, ranges, onTower, defence }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onRoadInsert, onRoadRemove, onLode, onRoad, founding, onFounding, towerGhost, ranges, onTower, defence, replay }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -226,6 +226,11 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         const probe = state.probes.find((p) => p.id === id);
         const p = probe && probeAt(probe, Date.now());
         return p && at(p.x, p.y);
+      },
+      // Stellt eine Stelle der Welt in die Bildmitte und gibt sie am Bildschirm zurück.
+      show: (x, y) => {
+        move(clampCamera({ x, y, tile: BUILD_TILE }, view, world));
+        return at(x, y);
       },
       // Springt zur ersten KI-Basis und gibt ihre Bildschirmmitte zurück.
       showAi: (tile) => {
@@ -618,6 +623,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
           now={now}
           allSight={allSight}
           faction={figures.faction}
+          replay={replay}
           onFrame={track}
         />
       )}
