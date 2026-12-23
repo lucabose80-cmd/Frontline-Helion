@@ -14,6 +14,7 @@ const STEEL = '#8595ad';
 const DARK = '#55637d';
 const DEEP = '#2f3b54';
 const WINDOW = '#ffe9a0';
+const GOLD = '#ffd34d';
 
 /** Kern der Überladungsspule in Grafik-Pixeln. drawBase füllt ihn von unten mit der Ladung. */
 export const COIL_CORE = { x: 6, y: 6, w: 4, h: 19 };
@@ -43,18 +44,46 @@ function brush(ops) {
 
 const ART = {
   // Breite Plattform mit leuchtender Kuppel in der Fraktionsfarbe.
-  core({ p, box, disc }, accent) {
-    box(2, 3, 28, 28, 6);
-    for (const x of [4, 25]) for (const y of [6, 19]) p(DEEP, x, y, 3, 3);
+  core({ p, box, disc }, accent, look) {
+    if (look === 0) {
+      box(4, 9, 24, 22, 6);
+      disc(LINE, 16, 17, 8);
+      disc(DARK, 16, 17, 7);
+      disc(accent, 16, 17, 5);
+      disc(WHITE, 15, 15, 1.5);
+      p(LINE, 13, 25, 6, 6);
+      p(WINDOW, 14, 26, 4, 4);
+      for (const x of [7, 23]) p(accent, x, 27, 2, 1);
+      return;
+    }
+    const edge = look === 3 ? GOLD : LIGHT;
+    box(2, 3, 28, 28, 6, STEEL, edge);
+    if (look === 1) for (const x of [4, 25]) for (const y of [6, 19]) p(DEEP, x, y, 3, 3);
     disc(LINE, 16, 14, 10);
-    disc(DARK, 16, 14, 9);
-    disc(accent, 16, 14, 7);
-    disc(WHITE, 14, 11, 2.5);
+    disc(look === 3 ? GOLD : DARK, 16, 14, 9);
+    disc(accent, 16, 14, look === 3 ? 8 : 7);
+    if (look > 1) disc('#a8f1ff', 16, 14, 5);
+    disc(WHITE, look > 1 ? 16 : 14, look > 1 ? 14 : 11, look === 3 ? 3.5 : 2.5);
+    if (look > 1) {
+      // Vier Ecktürme mit Fenstern
+      for (const x of [2, 23]) {
+        for (const y of [2, 17]) {
+          box(x, y, 7, 11, 6, look === 3 ? WHITE : STEEL, edge);
+          p(accent, x + 2, y + 2, 3, 2);
+          for (const wx of [x + 2, x + 4]) p(WINDOW, wx, y + 6, 1, 3);
+        }
+      }
+    }
     p(LINE, 15, 1, 2, 4);
     p(accent, 15, 0, 2, 2);
+    if (look === 3) {
+      // Lichtstrahl aus der Kuppel
+      p(accent, 14, 0, 4, 11);
+      p(WHITE, 15, 0, 2, 14);
+    }
     p(LINE, 12, 25, 8, 6);
     p(WINDOW, 13, 26, 6, 4);
-    for (const x of [5, 8, 22, 25]) p(accent, x, 27, 2, 1);
+    for (const x of [5, 8, 22, 25]) p(accent, x, 29, 2, 1);
   },
 
   // Leitstand: achteckiger Bunker mit Radarschüssel und Antenne.
@@ -73,19 +102,30 @@ const ART = {
   },
 
   // Geschützturm: Sockel mit drehbarer Kuppel und zwei Rohren.
-  turret({ p, disc }, accent) {
+  turret({ p, disc }, accent, look) {
+    const heavy = look === 2;
     p(LINE, 2, 8, 12, 8);
     p(DARK, 3, 9, 10, 6);
-    p(LIGHT, 3, 9, 10, 1);
-    for (const x of [5, 9]) {
+    p(heavy ? GOLD : LIGHT, 3, 9, 10, 1);
+    if (look === 0) {
+      p(LINE, 6, 2, 4, 8);
+      p(LIGHT, 7, 3, 2, 6);
+      p('#ffb454', 7, 3, 2, 1);
+      disc(LINE, 8, 11, 4);
+      disc(STEEL, 8, 11, 3);
+      p(accent, 7, 10, 2, 2);
+      return;
+    }
+    for (const x of heavy ? [3, 7, 11] : [5, 9]) {
       p(LINE, x - 1, 0, 4, 9);
       p(LIGHT, x, 1, 2, 7);
-      p('#ffb454', x, 1, 2, 2);
+      p(heavy ? accent : '#ffb454', x, 1, 2, heavy ? 3 : 2);
     }
-    disc(LINE, 8, 10, 5);
-    disc(STEEL, 8, 10, 4);
-    p(accent, 6, 9, 4, 2);
-    p(WHITE, 6, 8, 2, 1);
+    disc(LINE, 8, 10, heavy ? 6 : 5);
+    disc(heavy ? GOLD : STEEL, 8, 10, heavy ? 5 : 4);
+    if (heavy) disc(DARK, 8, 10, 4);
+    p(accent, 6, 9, 4, heavy ? 3 : 2);
+    p(WHITE, 6, heavy ? 9 : 8, 2, 1);
   },
 
   // Wachstube: flache Kaserne mit Satteldach, Tür und Fahne.
@@ -106,10 +146,27 @@ const ART = {
   },
 
   // Schmaler, hoher Turm mit vielen hellen Fenstern.
-  habitat({ p, box }, accent) {
-    box(3, 1, 10, 15, 10, STEEL, LIGHT, '#3f4d68');
-    p(accent, 5, 3, 6, 1);
-    for (const y of [6, 9, 12]) for (const x of [5, 7, 10]) p(WINDOW, x, y, 1, 2);
+  habitat({ p, box }, accent, look) {
+    if (look < 2) {
+      const top = look ? 5 : 9;
+      box(3, top, 10, 16 - top, look ? 7 : 4, STEEL, LIGHT, '#3f4d68');
+      if (look) p(accent, 5, 7, 6, 1);
+      for (const x of [4, 10]) p(WINDOW, x, 12, 2, 2);
+      if (look) for (const x of [5, 7, 10]) p(WINDOW, x, 9, 1, 2);
+      p(LINE, 7, 12, 2, 3);
+      p(accent, 7, 13, 2, 2);
+      return;
+    }
+    const top = look === 3;
+    box(top ? 2 : 3, top ? 0 : 1, top ? 12 : 10, top ? 16 : 15, 10, STEEL, top ? GOLD : LIGHT, '#3f4d68');
+    if (top) {
+      // Dachgarten und Lichtbänder an den Kanten
+      p('#2f8a5b', 4, 2, 8, 2);
+      p('#c4f59a', 5, 2, 2, 1);
+      p('#7ddc6f', 9, 3, 2, 1);
+      for (const x of [3, 12]) p(accent, x, 5, 1, 10);
+    } else p(accent, 5, 3, 6, 1);
+    for (const y of [6, 9, 12]) for (const x of top ? [5, 7, 8, 10] : [5, 7, 10]) p(WINDOW, x, y, 1, 2);
     p(LINE, 7, 12, 2, 3);
     p(accent, 7, 13, 2, 2);
   },
@@ -144,88 +201,157 @@ const ART = {
   },
 
   // Bohrturm auf drei Beinen, violette Kristalle am Fuß.
-  drill({ p }, accent) {
+  drill({ p }, accent, look) {
     p(LINE, 2, 12, 12, 4);
     p('#6b748a', 3, 13, 10, 2);
+    const top = look ? 3 : 7;
     // Erst die dunkle Fläche, dann die beiden Streben, sonst zerfällt der Turm in Punkte.
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 13 - top; i++) {
       const out = Math.floor(i / 2);
-      p(LINE, 6 - out, 3 + i, 4 + 2 * out, 1);
-      p(LIGHT, 7 - out, 3 + i);
-      p(STEEL, 8 + out, 3 + i);
+      p(LINE, 6 - out, top + i, 4 + 2 * out, 1);
+      p(look === 3 ? GOLD : LIGHT, 7 - out, top + i);
+      p(look === 3 ? '#c98a12' : STEEL, 8 + out, top + i);
     }
-    p(LINE, 5, 0, 6, 4);
-    p('#ffb454', 6, 1, 4, 2);
-    p(accent, 6, 1);
-    p(WHITE, 7, 4, 1, 9);
-    p(DARK, 8, 4, 1, 9);
-    p(LIGHT, 5, 8, 6, 1);
-    for (const [x, y] of [[3, 12], [11, 12], [10, 14]]) {
+    const head = look > 1 ? 8 : 6;
+    p(LINE, 8 - head / 2, top - 3, head, 4);
+    p(look === 3 ? GOLD : '#ffb454', 9 - head / 2, top - 2, head - 2, 2);
+    p(accent, 9 - head / 2, top - 2, look > 1 ? head - 2 : 1, 1);
+    p(look === 3 ? accent : WHITE, 7, top + 1, 1, 12 - top);
+    p(look === 3 ? WHITE : DARK, 8, top + 1, 1, 12 - top);
+    if (look) p(LIGHT, 5, 8, 6, 1);
+    if (look > 1) {
+      // Maschinenhaus am Fuß, dahinter ragt der Turm auf
+      p(LINE, 2, 9, 12, 7);
+      p(look === 3 ? GOLD : LIGHT, 3, 10, 10, 1);
+      p(STEEL, 3, 11, 10, 1);
+      p(DARK, 3, 12, 10, 3);
+      p(LINE, 5, 11, 6, 4);
+      p('#8b5cd6', 6, 12, 4, 3);
+      p(look === 3 ? WHITE : '#ecd6ff', 7, 12, 2, look === 3 ? 3 : 1);
+      for (const x of [3, 12]) p(look === 3 ? accent : WINDOW, x, 12, 1, 2);
+      return;
+    }
+    for (const [x, y] of [[3, 12], [11, 12], [10, 14]].slice(0, look ? 3 : 1)) {
       p('#c58bff', x, y, 2, 2);
       p('#ecd6ff', x, y);
     }
   },
 
   // Hütte mit zwei Schloten und glühendem Ofenmaul.
-  smelter({ p, box }) {
-    box(2, 8, 28, 23, 12, '#6e5a58', '#a58d86', '#453a42');
-    for (const x of [5, 13]) {
-      p(LINE, x, 1, 6, 13);
-      p('#8d7a78', x + 1, 2, 4, 11);
-      p('#c2aaa2', x + 1, 2, 1, 11);
-      p('#ff9a2e', x + 1, 2, 4, 2);
-      p('#ffe45c', x + 2, 2, 2, 1);
+  smelter({ p, box }, accent, look) {
+    const hall = look ? 8 : 14;
+    box(2, hall, 28, 31 - hall, look ? 12 : 10, '#6e5a58', look === 3 ? GOLD : '#a58d86', '#453a42');
+    for (const x of [[7], [5, 13], [3, 10, 17], [2, 9, 17, 24]][look]) {
+      const y = look ? 1 : 6;
+      p(LINE, x, y, 6, 13);
+      p('#8d7a78', x + 1, y + 1, 4, 11);
+      p('#c2aaa2', x + 1, y + 1, 1, 11);
+      p('#ff9a2e', x + 1, y + 1, 4, look > 1 ? 3 : 2);
+      p('#ffe45c', x + 2, y + 1, 2, look > 1 ? 2 : 1);
     }
-    p(LINE, 6, 20, 12, 10);
-    p('#b8321f', 7, 21, 10, 9);
-    p('#ff7a1a', 8, 23, 8, 7);
-    p('#ffe45c', 10, 26, 4, 4);
+    if (look === 3) {
+      // Glühende Rinne quer über das Dach
+      p(LINE, 3, 14, 26, 4);
+      p('#ff7a1a', 4, 15, 24, 2);
+      p('#ffe45c', 6, 15, 20, 1);
+    }
+    for (const x of [[6], [6], [3, 17], [3, 17]][look]) {
+      const small = look === 0;
+      p(LINE, x, small ? 23 : 20, 12, small ? 7 : 10);
+      p('#b8321f', x + 1, small ? 24 : 21, 10, small ? 6 : 9);
+      p('#ff7a1a', x + 2, small ? 26 : 23, 8, small ? 4 : 7);
+      p('#ffe45c', x + 4, look === 3 ? 24 : small ? 28 : 26, 4, look === 3 ? 6 : small ? 2 : 4);
+      if (look === 3) p(WHITE, x + 5, 27, 2, 3);
+    }
     // Fertige Barren
-    for (const [x, y] of [[20, 22], [24, 22], [22, 19]]) {
+    for (const [x, y] of look > 1 ? [] : [[20, 26], [24, 22], [22, 19]].slice(0, look ? 3 : 1).concat(look ? [[20, 22]] : [])) {
       p(LINE, x - 1, y - 1, 5, 4);
       p(LIGHT, x, y, 3, 2);
       p(WHITE, x, y, 3, 1);
     }
-    p('#ff9a2e', 23, 12, 4, 2);
+    if (look === 1) p('#ff9a2e', 23, 12, 4, 2);
   },
 
   // Ring mit gleißendem Plasma und vier Spulen.
-  reactor({ p, disc }, accent) {
+  reactor({ p, disc }, accent, look) {
     p(LINE, 2, 3, 28, 28);
     p(DEEP, 3, 4, 26, 26);
-    p(DARK, 3, 4, 26, 1);
+    p(look === 3 ? GOLD : DARK, 3, 4, 26, 1);
+    if (look === 0) {
+      disc(LINE, 16, 17, 9);
+      disc(STEEL, 16, 17, 8);
+      disc(LINE, 16, 17, 6);
+      disc('#c98a12', 16, 17, 5);
+      disc('#ffe45c', 16, 17, 3);
+      for (const x of [5, 23]) {
+        p(LINE, x - 1, 15, 6, 5);
+        p(accent, x, 16, 4, 3);
+      }
+      return;
+    }
     disc(LINE, 16, 17, 13);
-    disc(LIGHT, 16, 16, 12);
+    disc(look === 3 ? GOLD : LIGHT, 16, 16, 12);
     disc(STEEL, 16, 17, 11);
-    disc(LINE, 16, 17, 8);
-    disc('#c98a12', 16, 17, 7);
-    disc('#ffe45c', 16, 17, 5);
-    disc(WHITE, 16, 17, 2.5);
+    disc(LINE, 16, 17, look > 1 ? 9 : 8);
+    disc(look === 3 ? accent : '#c98a12', 16, 17, look > 1 ? 8 : 7);
+    disc('#ffe45c', 16, 17, look > 1 ? 6 : 5);
+    disc(WHITE, 16, 17, look === 3 ? 4.5 : look === 2 ? 3.5 : 2.5);
     for (const [x, y, w, h] of [[13, 3, 6, 6], [13, 25, 6, 6], [3, 14, 6, 6], [23, 14, 6, 6]]) {
       p(LINE, x, y, w, h);
       p(accent, x + 1, y + 1, w - 2, h - 2);
       p(WHITE, x + 1, y + 1, w - 2, 1);
     }
+    if (look < 2) return;
+    // Kühltürme in den Ecken, auf der letzten Stufe mit Plasmabögen
+    for (const x of [2, 22]) {
+      for (const y of [1, 22]) {
+        p(LINE, x, y, 8, 9);
+        p(look === 3 ? GOLD : LIGHT, x + 1, y + 1, 6, 3);
+        p(accent, x + 2, y + 2, 4, 1);
+        p(DARK, x + 1, y + 4, 6, 4);
+        if (look === 3) p(WHITE, x + 3, y + 5, 2, 2);
+      }
+    }
+    if (look === 3) for (const [x, y] of [[10, 10], [11, 11], [21, 10], [20, 11], [10, 23], [11, 22], [21, 23], [20, 22]]) p(WHITE, x, y);
   },
 
   // Vier Wohntürme, mit Brücken verbunden, Dachgärten obenauf.
-  arcology({ p, box }, accent) {
+  arcology({ p, box, disc }, accent, look) {
+    const low = look === 0 ? 5 : 0;
+    const edge = look === 3 ? GOLD : LIGHT;
     for (const [x, y] of [[2, 0], [20, 0], [2, 16], [20, 16]]) {
-      box(x, y, 10, 15, 8, STEEL, LIGHT, '#3f4d68');
-      p('#2f8a5b', x + 2, y + 2, 6, 3);
-      p('#c4f59a', x + 3, y + 2, 1, 2);
-      p('#7ddc6f', x + 5, y + 3, 2, 1);
-      for (const wx of [x + 2, x + 4, x + 7]) p(WINDOW, wx, y + 9, 1, 3);
+      box(x, y + low, 10, 15 - low, 8 - low, STEEL, edge, '#3f4d68');
+      p('#2f8a5b', x + 2, y + low + 2, 6, 3);
+      p('#c4f59a', x + 3, y + low + 2, 1, 2);
+      if (look) p('#7ddc6f', x + 5, y + 3, 2, 1);
+      for (const wx of [x + 2, x + 4, x + 7]) p(WINDOW, wx, y + (look ? 9 : 12), 1, look ? 3 : 2);
+      if (look > 1) for (const wx of [x + 1, x + 8]) p(accent, wx, y + 7, 1, 7);
     }
     // Brücken und Atrium
-    for (const [x, y, w, h] of [[11, 5, 10, 4], [11, 21, 10, 4], [5, 14, 4, 3], [23, 14, 4, 3]]) {
+    for (const [x, y, w, h] of look ? [[11, 5, 10, 4], [11, 21, 10, 4], [5, 14, 4, 3], [23, 14, 4, 3]] : [[11, 7, 10, 4], [11, 25, 10, 4], [5, 14, 4, 8], [23, 14, 4, 8]]) {
       p(LINE, x, y, w, h);
       p(accent, x + 1, y + 1, w - 2, h - 2);
     }
-    p(LINE, 12, 11, 8, 9);
-    p('#2f8a5b', 13, 12, 6, 7);
-    p('#c4f59a', 14, 13, 2, 2);
-    p('#7ddc6f', 16, 15, 2, 3);
+    if (look < 2) {
+      p(LINE, 12, 11, 8, 9);
+      p('#2f8a5b', 13, 12, 6, 7);
+      p('#c4f59a', 14, 13, 2, 2);
+      p('#7ddc6f', 16, 15, 2, 3);
+      return;
+    }
+    // Gläserne Gartenkuppel über der Mitte
+    p(LINE, 9, 13, 14, 12);
+    p('#3f4d68', 10, 19, 12, 5);
+    for (const x of [11, 14, 17, 20]) p(WINDOW, x, 20, 1, 3);
+    for (const [color, less] of [[LINE, 0], [edge, 1], ['#2f8a5b', 2]]) disc(color, 16, 13, (look === 3 ? 9 : 7) - less);
+    p('#7ddc6f', 12, 13, 3, 2);
+    p('#c4f59a', 17, 10, 2, 3);
+    p('#d6fff0', 13, 9, 2, 1);
+    if (look === 3) {
+      p(LINE, 14, 0, 4, 9);
+      p(accent, 15, 0, 2, 8);
+      p(WHITE, 15, 0, 1, 8);
+    }
   },
 
   // Zwei Öfen mit gemeinsamer Halle.
@@ -364,25 +490,25 @@ const ART = {
 };
 
 /** Rechtecke [Farbe, x, y, Breite, Höhe] eines Gebäudes, null ohne eigenes Bild. */
-export function buildingOps(type, accent) {
+export function buildingOps(type, accent, look = 1) {
   if (!ART[type]) return null;
   const ops = [];
-  ART[type](brush(ops), accent);
+  ART[type](brush(ops), accent, look);
   return ops;
 }
 
 const cache = new Map();
 
 /** Einmal vorgezeichnetes Bild je Typ und Fraktionsfarbe. */
-export function buildingSprite(type, accent) {
-  const key = `${type}/${accent}`;
+export function buildingSprite(type, accent, look = 1) {
+  const key = `${type}/${accent}/${look}`;
   if (!cache.has(key)) {
     const { w, h, letter } = BUILDINGS[type];
     const canvas = document.createElement('canvas');
     canvas.width = w * ART_TILE;
     canvas.height = h * ART_TILE;
     const ctx = canvas.getContext('2d');
-    const ops = buildingOps(type, accent);
+    const ops = buildingOps(type, accent, look);
     for (const [color, x, y, width, height] of ops ?? [[DEEP, 2, 1, canvas.width - 4, canvas.height - 2]]) {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, width, height);
