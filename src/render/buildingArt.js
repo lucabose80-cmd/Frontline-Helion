@@ -57,6 +57,54 @@ const ART = {
     for (const x of [5, 8, 22, 25]) p(accent, x, 27, 2, 1);
   },
 
+  // Leitstand: achteckiger Bunker mit Radarschüssel und Antenne.
+  command({ p, box, disc }, accent) {
+    box(2, 8, 28, 23, 8, '#4a5a4e', '#8fa58f', '#2e3a32');
+    for (const x of [3, 25]) p(DEEP, x, 9, 4, 4);
+    disc(LINE, 13, 16, 8);
+    disc(LIGHT, 13, 16, 7);
+    disc(STEEL, 14, 17, 5.5);
+    disc(accent, 13, 16, 2);
+    p(LINE, 22, 1, 4, 16);
+    p(LIGHT, 23, 2, 2, 14);
+    p(accent, 22, 0, 4, 3);
+    p(WHITE, 23, 0, 2, 1);
+    for (const x of [6, 10, 19, 23]) p(WINDOW, x, 26, 3, 3);
+  },
+
+  // Geschützturm: Sockel mit drehbarer Kuppel und zwei Rohren.
+  turret({ p, disc }, accent) {
+    p(LINE, 2, 8, 12, 8);
+    p(DARK, 3, 9, 10, 6);
+    p(LIGHT, 3, 9, 10, 1);
+    for (const x of [5, 9]) {
+      p(LINE, x - 1, 0, 4, 9);
+      p(LIGHT, x, 1, 2, 7);
+      p('#ffb454', x, 1, 2, 2);
+    }
+    disc(LINE, 8, 10, 5);
+    disc(STEEL, 8, 10, 4);
+    p(accent, 6, 9, 4, 2);
+    p(WHITE, 6, 8, 2, 1);
+  },
+
+  // Wachstube: flache Kaserne mit Satteldach, Tür und Fahne.
+  guard({ p, box }, accent) {
+    box(2, 9, 28, 22, 10, '#8a5a3c', '#d39a6a', '#54382a');
+    for (let y = 12; y < 20; y += 3) p('#6e4630', 3, y, 26, 1);
+    p(LINE, 13, 22, 7, 9);
+    p(DEEP, 14, 23, 5, 8);
+    p(WINDOW, 17, 26, 1, 2);
+    for (const x of [5, 23]) {
+      p(LINE, x - 1, 22, 6, 6);
+      p(WINDOW, x, 23, 4, 4);
+    }
+    p(LINE, 6, 0, 3, 12);
+    p(LIGHT, 7, 1, 1, 10);
+    p(accent, 9, 1, 10, 6);
+    p(WHITE, 9, 1, 10, 1);
+  },
+
   // Schmaler, hoher Turm mit vielen hellen Fenstern.
   habitat({ p, box }, accent) {
     box(3, 1, 10, 15, 10, STEEL, LIGHT, '#3f4d68');

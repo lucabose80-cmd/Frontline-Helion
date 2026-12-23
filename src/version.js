@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.8';
+export const APP_VERSION = '0.6.9';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.9',
+    date: '2026-12-23',
+    changes: [
+      'Außenposten: Ab Kern 5 gründest du in einem neutralen Sektor eine kleine Verteidigungsanlage mit Leitstand, Geschütztürmen und Wachstube. Tippe dafür auf freies, schon gesehenes Land',
+      'Der Außenposten braucht eine Straße zur Basis, sonst sinkt seine Versorgung. Er erlaubt eine weitere Station',
+      '"Meine Basis" springt der Reihe nach durch Basis und Außenposten. Überfälle kommen in einer späteren Version',
+    ],
+  },
   {
     version: '0.6.8',
     date: '2026-12-23',

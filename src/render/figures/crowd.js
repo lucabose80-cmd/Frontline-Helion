@@ -1,6 +1,7 @@
 import { coreLevel } from '../../game/build.js';
 import { BUILDINGS, jobSeconds } from '../../game/buildings.js';
 import { crewJobs, crewSlots } from '../../game/crews.js';
+import { outsideJobs } from '../../game/outposts.js';
 import { createRng } from '../../game/rng.js';
 import { buildGraph, findPath, nodeXY, workSpots } from './walk.js';
 
@@ -22,8 +23,9 @@ export const exitDelay = (work) => Math.min(EXIT_MS, work.march * 500);
 /** Laufende Bauaufträge mit ihrer Trupp-Nummer. */
 export function buildSites(state, now = state.lastTick) {
   // Baustellen draußen auf der Karte haben keine Figuren in der Basis.
-  return crewJobs(state).filter((job) => job.kind === 'building').map((job) => {
-    const building = state.base.buildings.find((x) => x.id === job.id);
+  const own = new Map(state.base.buildings.map((b) => [b.id, b]));
+  return crewJobs(state).filter((job) => job.kind === 'building' && own.has(job.id)).map((job) => {
+    const building = own.get(job.id);
     // KI-Basen bringen ihre eigene Auftragsdauer mit.
     const total = building.buildMs ?? jobSeconds(building) * 1000;
     const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
@@ -32,7 +34,7 @@ export function buildSites(state, now = state.lastTick) {
 }
 
 /** Trupps, die gerade draußen auf der Karte bauen. */
-const awayCrews = (state) => (state.works ?? []).map((w) => w.crew).filter((crew) => crew !== null);
+const awayCrews = (state) => outsideJobs(state).map((w) => w.crew).filter((crew) => crew !== null);
 
 /** Ecke am Baufeld, die dem Ziel eines Auftrags draußen am nächsten liegt. */
 function exitNode(crowd, point) {
@@ -126,10 +128,10 @@ export function syncCrowd(crowd, state, { now = Infinity, exits = {} } = {}) {
   const crews = Math.min(crewSlots(state), Math.max(1, Math.floor(crowd.limit / (2 * CREW_SIZE))));
   const outside = new Set(awayCrews(state));
   // Neu draußen: Die Leute laufen sichtbar zum Rand, statt zu verschwinden.
-  for (const work of state.works ?? []) {
-    if (work.crew === null || !exits[work.id] || crowd.away.get(work.crew)?.id === work.id) continue;
-    const node = exitNode(crowd, exits[work.id]);
-    crowd.away.set(work.crew, { id: work.id, node, march: work.march, buildEnd: work.buildEnd });
+  for (const work of outsideJobs(state)) {
+    if (work.crew === null || !exits[work.key] || crowd.away.get(work.crew)?.id === work.key) continue;
+    const node = exitNode(crowd, exits[work.key]);
+    crowd.away.set(work.crew, { id: work.key, node, march: work.march, buildEnd: work.buildEnd });
     const gone = work.start + exitDelay(work);
     if (now >= gone) continue;
     for (const f of crowd.figures) {

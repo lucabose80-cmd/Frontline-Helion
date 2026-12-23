@@ -52,7 +52,12 @@ export function rectTiles(world, { x, y, w, h }) {
   return out;
 }
 
-export const stationRect = ({ x, y }) => ({ x, y, w: LODE_SIZE, h: LODE_SIZE });
+/** Fläche eines Straßenziels: Stationen sind 3 × 3, Außenposten bringen w und h mit. */
+export const stationRect = ({ x, y, w = LODE_SIZE, h = LODE_SIZE }) => ({ x, y, w, h });
+
+/** Alles, was eine Straße braucht: Stationen und Außenposten. */
+const targets = (state) => [...state.stations, ...(state.outposts ?? [])];
+export const roadTarget = (state, id) => targets(state).find((t) => t.id === id);
 
 /** Die Kacheln rund um ein Rechteck, ohne Ecken. */
 function ringAround(world, rect) {
@@ -71,8 +76,9 @@ const networks = new WeakMap();
 export function network(state) {
   let byStations = networks.get(state.roads);
   if (!byStations) networks.set(state.roads, (byStations = new WeakMap()));
-  let found = byStations.get(state.stations);
-  if (found) return found;
+  const known = byStations.get(state.stations);
+  if (known && known.outposts === state.outposts) return known;
+  let found;
   const world = worldFor(state.seed);
   const road = new Set(roadTiles(world, state.roads));
   const previous = new Map();
@@ -85,7 +91,7 @@ export function network(state) {
     }
   };
   for (const i of ringAround(world, homePlot(state, world))) enter(i, null);
-  const edges = state.stations.map((s) => ({ id: s.id, edge: ringAround(world, stationRect(s)) }));
+  const edges = targets(state).map((s) => ({ id: s.id, edge: ringAround(world, stationRect(s)) }));
   for (let n = 0; n < queue.length; n++) {
     const i = queue[n];
     for (const j of neighbours(world, i)) enter(j, i);
@@ -95,7 +101,7 @@ export function network(state) {
       for (const j of edge) enter(j, i);
     }
   }
-  byStations.set(state.stations, (found = { tiles: new Set(previous.keys()), stations, previous }));
+  byStations.set(state.stations, (found = { tiles: new Set(previous.keys()), stations, previous, outposts: state.outposts }));
   return found;
 }
 
@@ -140,6 +146,7 @@ function blockedFor(state, world) {
   });
   for (const site of world.sites) if (site.kind !== 'spot') add({ x: site.x, y: site.y, w: 2, h: 2 });
   for (const lode of lodesOf(world, state.seed)) add(stationRect(lode));
+  for (const outpost of state.outposts ?? []) add(stationRect(outpost));
   return (i) => closed.has(i) || !isKnown(state, world, i % world.w, Math.floor(i / world.w));
 }
 
@@ -160,7 +167,7 @@ export function planRoad(state, station, points = []) {
   // Gesucht wird von den Bauwerken selbst aus, so zählt auch die erste Kachel daneben. Ihre
   // eigenen Kacheln gehören nicht zum Weg.
   const inside = new Set(rectTiles(world, homePlot(state, world)));
-  for (const other of state.stations) {
+  for (const other of targets(state)) {
     if (own.stations.has(other.id)) rectTiles(world, stationRect(other)).forEach((i) => inside.add(i));
   }
   let starts = [...inside, ...own.tiles];

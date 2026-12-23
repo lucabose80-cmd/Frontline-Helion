@@ -74,7 +74,7 @@ export function drawRoads(ctx, { state, world, camera, view, now, preview }) {
   const planned = new Set(preview ?? []);
   // Die Straße läuft sichtbar in Basis und Stationen hinein.
   const ends = new Set(rectTiles(world, homePlot(state, world)));
-  for (const station of state.stations) rectTiles(world, stationRect(station)).forEach((i) => ends.add(i));
+  for (const station of [...state.stations, ...state.outposts]) rectTiles(world, stationRect(station)).forEach((i) => ends.add(i));
   const joins = (j) => road.has(j) || planned.has(j) || ends.has(j);
   const draw = (i, alpha) => {
     const at = onScreen(camera, view, world, i);

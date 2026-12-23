@@ -9,6 +9,9 @@ import {
   QUEUE_SLOTS,
 } from '../game/balance.js';
 import {
+  buildableIn,
+  marchTo,
+  maxLevel,
   buildBlocker,
   buildCost,
   buildingAt,
@@ -26,7 +29,7 @@ import {
   upgradeBlocker,
   upgradeCost,
 } from '../game/build.js';
-import { BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf, buildingName, mergeSeconds, upgradeEnd } from '../game/buildings.js';
+import { BUILDINGS, MAX_LEVEL, RECIPES, roleOf, buildingName, mergeSeconds, upgradeEnd } from '../game/buildings.js';
 import { mergeBlocker, mergeBuildings, mergeOptions, splitBlocker, splitBuilding } from '../game/merge.js';
 import {
   boostSeconds,
@@ -47,6 +50,10 @@ import { costText, formatAmount, formatCountdown, formatDuration } from './forma
 import { lacking } from '../game/resources.js';
 import { Sheet } from './Sheet.jsx';
 import { statusText } from './status.js';
+import { HOME, placeById } from '../game/places.js';
+import { OUTPOST_USE, LOW, TURRET_RANGE } from '../game/balance.js';
+import { OutpostInfo } from './Outposts.jsx';
+import { leaveOutpost } from '../game/outposts.js';
 
 const TERRAIN = {
   ground: { name: 'Boden', hint: '' },
@@ -66,11 +73,12 @@ const percent = (share) => `${Math.round(share * 100)} %`;
 const smelters = (count) => (count === 1 ? '1 Schmelze' : `${count} Schmelzen`);
 
 function BuildMenu({ state, tile, accent, onBuild, onMove }) {
-  const { base } = state;
+  const place = tile.place ?? HOME;
+  const base = placeById(state, place);
   // Was auf diesem Gelände grundsätzlich nicht geht, wird gar nicht erst angeboten.
   const type = base.tiles[tile.y * base.w + tile.x].t;
-  const choices = BUILDABLE.filter((id) => BUILDINGS[id].terrain.includes(type));
-  const blockers = choices.map((id) => buildBlocker(state, id, tile.x, tile.y));
+  const choices = buildableIn(place).filter((id) => BUILDINGS[id].terrain.includes(type));
+  const blockers = choices.map((id) => buildBlocker(state, id, tile.x, tile.y, place));
   return (
     <>
       {TERRAIN[type].hint && <p className="muted">{TERRAIN[type].hint}</p>}
@@ -91,7 +99,7 @@ function BuildMenu({ state, tile, accent, onBuild, onMove }) {
           const rearrange = blocker === 'space' && isLarge(id);
           const note = {
             locked: `ab Kern ${unlockLevel(id)}`,
-            limit: 'Höchstzahl: Kern ausbauen',
+            limit: place === HOME ? 'Höchstzahl: Kern ausbauen' : 'Höchstzahl erreicht',
             space: rearrange ? 'Kein Platz, erst umbauen' : 'passt hier nicht',
             cost: `fehlen ${missing(state, cost)} Legierung`,
           }[blocker];
@@ -128,6 +136,12 @@ function figuresOf(base, building) {
   const output = nominalOutput(building, base);
   if (output) {
     lines.push(line(`Erzeugt ${NAMES[output.id]}`, output.perHour, next && nominalOutput(next, base).perHour, ' je Stunde'));
+  }
+  for (const [id, perHour] of Object.entries(OUTPOST_USE[building.type] ?? {})) {
+    lines.push(line(`Braucht ${NAMES[id]}`, perHour * LOW[building.lvl], next && perHour * LOW[next.lvl], ' je Stunde'));
+  }
+  if (building.type === 'turret' || building.type === 'guard') {
+    lines.push(line('Stärke', 3 + 2 * building.lvl, next && 3 + 2 * next.lvl, ''));
   }
   nominalUse(building).forEach(({ id, perHour }, i) => {
     lines.push(line(`Braucht ${NAMES[id]}`, perHour, next && nominalUse(next)[i].perHour, ' je Stunde'));
@@ -254,8 +268,9 @@ function Merge({ state, building, onMerge }) {
   );
 }
 
-function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan }) {
-  const { base } = state;
+function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onLeave }) {
+  const base = placeById(state, place);
+  const home = place === HOME;
   const working = building.lvl > 0;
   const status = working ? statusText(buildingStatus(state, building), building.type) : null;
   const lines = working ? figuresOf(base, building) : [];
@@ -268,6 +283,8 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
         </p>
       ))}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
+      {building.type === 'command' && <OutpostInfo state={state} outpost={base} onRoad={onRoad} onLeave={onLeave} />}
+      {building.type === 'turret' && <p className="muted">Deckt alles im Umkreis von {TURRET_RANGE} Kacheln. Überfälle kommen in einer späteren Version.</p>}
       {building.type === 'habitat' && <p className="muted">Wohnplätze zählen, sobald das Personal kommt.</p>}
       <Special state={state} building={building} now={now} onIgnite={onIgnite} />
     </>
@@ -297,16 +314,16 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
   const cost = building.lvl < MAX_LEVEL ? upgradeCost(state, building) : {};
   const needsTitan = cost.titan > state.res.titan;
   // Sind alle Trupps belegt, übernimmt die Warteschlange.
-  const queueing = blocker === 'busy' && queueSlots(base) > 0;
+  const queueing = home && blocker === 'busy' && queueSlots(base) > 0;
   const full = queueing && queueBlocker(state, building);
-  const place = state.queue.indexOf(building.id);
+  const slot = state.queue.indexOf(building.id);
   const notes = {
     busy: queueing
       ? { full: 'Die Warteschlange ist voll.', cost: `Es fehlen ${short(state, cost)}` }[full]
       : 'Alle Bautrupps sind beschäftigt.',
-    queued: `Wartet auf Platz ${place + 1} auf einen Bautrupp.`,
-    core: 'Erst den Kommandokern ausbauen',
-    max: 'Höchststufe erreicht',
+    queued: `Wartet auf Platz ${slot + 1} auf einen Bautrupp.`,
+    core: home ? 'Erst den Kommandokern ausbauen' : 'Erst den Leitstand ausbauen',
+    max: building.lvl < MAX_LEVEL && !home ? 'Höher geht es mit dem nächsten Kommandokern.' : 'Höchststufe erreicht',
     cost: `Es fehlen ${short(state, cost)}`,
   };
   return (
@@ -315,7 +332,7 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
         <BuildingIcon type={building.type} accent={accent} />
         <p>Stufe {building.lvl}</p>
       </div>
-      <Merge state={state} building={building} onMerge={onMerge} />
+      {home && <Merge state={state} building={building} onMerge={onMerge} />}
       {info}
       {notes[blocker] && <p className="muted">{notes[blocker]}</p>}
       {queueing && (
@@ -331,7 +348,7 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
       {!queueing && blocker !== 'max' && blocker !== 'queued' && (
         <button type="button" className="wide" disabled={blocker !== null} onClick={onUpgrade}>
           Auf Stufe {building.lvl + 1} ausbauen · {costText(cost)} ·{' '}
-          <span className="nowrap">{formatDuration((upgradeEnd(state, building, now) - now) / 1000)}</span>
+          <span className="nowrap">{formatDuration(marchTo(state, place) + (upgradeEnd(state, building, now) - now) / 1000)}</span>
         </button>
       )}
       {needsTitan && (
@@ -356,8 +373,9 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
 }
 
 /** Sheet zur angetippten Kachel: Bauen auf freiem Feld, sonst Gebäude ansehen und ausbauen. */
-export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove, onTitan, accent }) {
-  const { base } = state;
+export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove, onTitan, onRoad, accent }) {
+  const place = tile?.place ?? HOME;
+  const base = placeById(state, place) ?? state.base;
   const building = tile && buildingAt(base, tile.x, tile.y);
   const title = !tile
     ? ''
@@ -378,12 +396,12 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           tile={tile}
           accent={accent}
           onBuild={(id) => {
-            if (!isLarge(id)) return act((s) => startBuild(s, id, tile.x, tile.y, Date.now()));
+            if (!isLarge(id)) return act((s) => startBuild(s, id, tile.x, tile.y, Date.now(), place));
             onPlace(id, tile);
             return onClose();
           }}
           onMove={() => {
-            onMove(null);
+            onMove(null, place);
             onClose();
           }}
         />
@@ -391,7 +409,10 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
       {building && (
         <BuildingDetails
           state={state}
+          place={place}
           building={building}
+          onRoad={onRoad}
+          onLeave={() => act((s) => leaveOutpost(s, place, upgradeCost, Date.now()))}
           now={now}
           accent={accent}
           onUpgrade={() => act((s) => startUpgrade(s, building.id, Date.now()))}
@@ -403,7 +424,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           onSplit={() => act((s) => splitBuilding(s, building.id))}
           onTitan={onTitan}
           onMove={() => {
-            onMove(building);
+            onMove(building, place);
             onClose();
           }}
         />

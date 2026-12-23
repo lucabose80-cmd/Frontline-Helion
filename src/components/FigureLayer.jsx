@@ -5,6 +5,7 @@ import { createCrowd, stepCrowd, STEPS_PER_TILE, syncCrowd } from '../render/fig
 import { DEMO_STEPS } from '../render/figures/battle.js';
 import { drawFigures, LAYER_PAD } from '../render/figures/draw.js';
 import { wayTo } from '../render/movers.js';
+import { outsideJobs } from '../game/outposts.js';
 
 const FRAME = 100; // ms je Bild
 const IDLE = 120000; // ohne Berührung danach halbe Rate
@@ -15,11 +16,11 @@ export const AI_FIGURES = 6;
 /** Je Auftrag draußen die Kachel des Baufelds, über die der Trupp hinausläuft. */
 function exitsOf(state, world, plot) {
   const exits = {};
-  for (const work of state.works ?? []) {
+  for (const work of outsideJobs(state)) {
     if (work.crew === null) continue;
     const first = wayTo(state, world, work)[0];
     const tile = worldToBase(plot.origin, state.base, world, Math.floor(first.x), Math.floor(first.y));
-    if (tile) exits[work.id] = { x: tile.x + 0.5, y: tile.y + 0.5 };
+    if (tile) exits[work.key] = { x: tile.x + 0.5, y: tile.y + 0.5 };
   }
   return exits;
 }
@@ -87,7 +88,7 @@ export const FigureLayer = forwardRef(function FigureLayer(
     if (!live.current.crowd) return;
     syncCrowd(live.current.crowd, state, { now: Date.now(), exits: exitsOf(state, props.current.world, props.current.plot) });
     paint();
-  }, [state.base.buildings, state.works, paint]);
+  }, [state.base.buildings, state.works, state.outposts, paint]);
 
   useEffect(() => paint(), [faction, paint]);
   useEffect(() => place(), [view, plot, place]);

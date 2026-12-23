@@ -3,6 +3,7 @@ import { dequeue, queueSlots, secondsLeft, unlockLevel, upgradeCost } from '../g
 import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
 import { lodeOf, STATION_KINDS } from '../game/stations.js';
+import { findBuilding } from '../game/places.js';
 import { costText, formatCountdown } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
@@ -11,10 +12,11 @@ export function jobTarget(state, job, now) {
   if (job.kind === 'work') {
     const work = state.works.find((w) => w.id === job.id);
     const station = state.stations.find((s) => s.id === work.station);
-    const name = work.kind === 'road' || !station ? 'Straße' : STATION_KINDS[lodeOf(state, station).kind].name;
+    const name =
+      work.kind === 'found' ? 'Außenposten' : work.kind === 'road' || !station ? 'Straße' : STATION_KINDS[lodeOf(state, station).kind].name;
     return { name, seconds: Math.max(0, work.buildEnd - now) / 1000 };
   }
-  const building = state.base.buildings.find((b) => b.id === job.id);
+  const building = findBuilding(state, job.id);
   return { name: buildingName(building.type), seconds: secondsLeft(building, now) };
 }
 

@@ -21,7 +21,7 @@ import { crewBusy, freeCrew, startQueued } from './crews.js';
 import { lodeByKey } from './lodes.js';
 import { tilePath } from './paths.js';
 import { canPay, charge } from './resources.js';
-import { changeRoads, isConnected, planRoad, roadCost, roadStretch } from './roads.js';
+import { changeRoads, isConnected, planRoad, roadCost, roadStretch, roadTarget } from './roads.js';
 import { homePlot, isKnown, worldFor } from './sight.js';
 
 // Stationen auf den Fundstellen und Bauaufträge im freien Land:
@@ -36,7 +36,9 @@ export const STATION_KINDS = {
 const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').lvl;
 
 export const outerCap = (state) => OUTER_CAP_PER_CORE * coreLvl(state);
-export const stationLimit = (state) => STATION_CORE.filter((level) => coreLvl(state) >= level).length;
+/** Je Außenposten eine Station mehr. */
+export const stationLimit = (state) =>
+  STATION_CORE.filter((level) => coreLvl(state) >= level).length + (state.outposts?.length ?? 0);
 export const stationCore = () => STATION_CORE[0];
 /** Höchstens ein Heliumsammler, damit für alle genug da ist. */
 export const heliumLimit = () => 1;
@@ -154,7 +156,7 @@ export function leaveStation(state, id, now = state.lastTick) {
 /** Was die Straße kostet und dauert: { plan, cost, seconds, blocker }. blocker: 'path', 'connected', 'pending', 'busy', 'cost'. */
 export function roadOffer(state, stationId, points) {
   const world = worldFor(state.seed);
-  const station = state.stations.find((s) => s.id === stationId);
+  const station = roadTarget(state, stationId);
   const plan = station && planRoad(state, station, points);
   if (!plan) return { plan: null, cost: { alloy: 0 }, seconds: 0, blocker: 'path' };
   const cost = roadCost(world, plan.fresh);
