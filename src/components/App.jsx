@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { revealRect } from '../game/sight.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { DevPanel } from './DevPanel.jsx';
 import { MapTab } from './MapTab.jsx';
@@ -11,6 +12,12 @@ import { useFigureSettings } from './useFigureSettings.js';
 import { useGame } from './useGame.js';
 import { useWorld } from './useWorld.js';
 
+/** Für "Schussfelder zeigen": so tun, als kenne man alles. */
+const everything = (world, homes) => ({
+  all: revealRect({}, world, { x: 0, y: 0, w: world.w, h: world.h }),
+  homes: Object.fromEntries(homes.filter((h) => !h.own).map((h) => [h.index, 0])),
+});
+
 const DEV_MODE = new URLSearchParams(window.location.search).get('dev') === '1';
 
 export function App() {
@@ -19,6 +26,9 @@ export function App() {
   const { world, homes, home } = useWorld(state.seed, state.base, docked);
   const [activeTab, setActiveTab] = useState(TABS[0].id);
   const [showFps, setShowFps] = useState(false);
+  // Test-Modus, nur Anzeige: alle Schussfelder und alles in Sicht.
+  const [view, setView] = useState({ fields: false, sight: false });
+  const devView = view.fields ? { ...view, ...everything(world, homes) } : view;
   const [jumps, setJumps] = useState(0);
   const figureSettings = useFigureSettings();
   const { figures } = figureSettings;
@@ -49,12 +59,15 @@ export function App() {
         {DEV_MODE && (
           <DevPanel
             world={world}
+            state={state}
             figureSettings={figureSettings}
             onDemo={() => {
               figureSettings.startDemo();
               showOnMap(null);
             }}
             setState={setState}
+            devView={view}
+            onDevView={(key) => setView((v) => ({ ...v, [key]: !v[key] }))}
             showFps={showFps}
             docked={docked}
             onDock={() => setDocked((v) => !v)}
@@ -78,9 +91,10 @@ export function App() {
             devMode={DEV_MODE}
             figures={figures}
             onView={showOnMap}
+            devView={devView}
           />
         ) : activeTab === 'ring' ? (
-          <RingTab world={world} homes={homes} home={home} base={state.base} explored={state.explored} probe={state.probe} now={now} onJump={showOnMap} />
+          <RingTab world={world} homes={homes} home={home} state={state} now={now} allSight={view.sight} onJump={showOnMap} />
         ) : (
           <TabContent
             tab={TABS.find(({ id }) => id === activeTab)}

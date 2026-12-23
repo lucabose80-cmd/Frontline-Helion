@@ -26,7 +26,7 @@ for (const name of bots) {
     );
     console.log(
       `  Zündungen je Tag ${(r.boosts / days).toFixed(1)} · Starts aus der Warteschlange ${r.queued} · gekühlte Schmelzen ${r.cooled}` +
-        ` · erkundet ${r.explored} Sektoren (2 ab Tag ${r.sectorDay[2] ?? '-'}, 4 ab ${r.sectorDay[4] ?? '-'}, 8 ab ${r.sectorDay[8] ?? '-'}) · verschmolzen ${r.merges}-mal, am Ende: ${r.merged.join(', ') || '-'} · investiert ${Math.round(r.invested / 1000)}k`,
+        ` · gesehen ${Math.round(100 * r.known)} % · Sonden ${r.sent}, verloren ${r.lost} · verschmolzen ${r.merges}-mal, am Ende: ${r.merged.join(', ') || '-'} · investiert ${Math.round(r.invested / 1000)}k`,
     );
     for (const error of r.errors) console.log(`  FEHLER: ${error}`);
     failed ||= r.errors.length > 0;

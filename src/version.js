@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.4';
+export const APP_VERSION = '0.6.5';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.5',
+    date: '2026-12-23',
+    changes: [
+      'Sonden fliegen jetzt den Weg, den du antippst, und decken nur auf, was sie dabei sehen. Du kannst sie umlenken, anhalten, zurückrufen und mitfliegen',
+      'Stellungen, Bosse, KI-Basen und streifende Kreaturen schießen auf Sonden',
+    ],
+  },
   {
     version: '0.6.4',
     date: '2026-12-23',
