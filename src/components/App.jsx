@@ -108,7 +108,7 @@ export function App() {
           />
         )}
       </main>
-      <TabBar active={activeTab} alerts={{ ring: isDamaged(state) && 'Versorgung unterbrochen', map: activeTab !== 'map' && raidWarning(state, now) && 'Überfall droht' }} onSelect={selectTab} />
+      <TabBar active={activeTab} alerts={{ ring: isDamaged(state) && 'Schäden draußen', map: activeTab !== 'map' && raidWarning(state, now) && 'Überfall droht' }} onSelect={selectTab} />
     </div>
   );
 }

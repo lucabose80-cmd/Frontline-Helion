@@ -9,7 +9,7 @@ import { routeTiles } from '../game/probes.js';
 import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
 import { outerCap } from '../game/stations.js';
-import { CUT_MS } from '../game/balance.js';
+import { conditionOf, roadKey } from '../game/condition.js';
 import { raidCore, raidPlan, strike, walkMs } from '../game/raiders.js';
 import { roadTiles, roadWay, segmentTile } from '../game/roads.js';
 import { placeRecipe } from './devRecipes.js';
@@ -94,15 +94,27 @@ function hit(state, kind) {
   return next;
 }
 
-/** Alle Unterbrechungen sind in 30 s behoben. */
-function repairSoon(state) {
-  const until = state.simTime + 30000;
-  return { ...state, cuts: state.cuts.map((c) => (c.until > until ? { ...c, until, at: until - CUT_MS } : c)) };
+/** Alles, was kaputtgehen kann, verliert 30 Punkte, auch die Hauptbasis. */
+function damageAll(state) {
+  const world = worldFor(state.seed);
+  const keys = [
+    ...roadTiles(world, state.roads).map((i) => roadKey(segmentTile(world, i))),
+    ...state.stations.filter((s) => s.lvl > 0).map((s) => `station:${s.id}`),
+    ...state.roadTowers.map((t) => `tower:${t.id}`),
+    ...state.outposts.flatMap((o) => o.buildings.filter((b) => b.lvl > 0).map((b) => `post:${b.id}`)),
+    ...state.base.buildings.filter((b) => b.lvl > 0).map((b) => `base:${b.id}`),
+  ];
+  return { ...state, wear: Object.fromEntries(keys.map((key) => [key, Math.max(0, conditionOf(state, key) - 30)])) };
 }
+
+/** Alles heil, keine Unterbrechung mehr. */
+const repairAll = (state) => ({ ...state, wear: {}, cuts: [], works: state.works.filter((w) => w.kind !== 'repair') });
+
+const supplyAt = (percent) => (state) => ({ ...state, supply: Object.fromEntries(state.outposts.map((o) => [o.id, percent])) });
 
 /** Stationen, Straßen und Aufträge draußen ohne Rückgabe entfernen. */
 function clearOutside(state) {
-  const next = { ...state, stations: [], works: [], roads: {}, outposts: [], supply: {}, roadTowers: [], cuts: [], raids: {}, raidNews: null, raidLog: [], raidWarned: {} };
+  const next = { ...state, stations: [], works: [], roads: {}, outposts: [], supply: {}, roadTowers: [], cuts: [], wear: {}, raids: {}, raidNews: null, raidLog: [], raidWarned: {} };
   startQueued(next, next.lastTick);
   return next;
 }
@@ -207,8 +219,11 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => ({ ...s, outposts: [], supply: {}, works: s.works.filter((w) => w.kind !== 'found'), cuts: s.cuts.filter((c) => c.kind !== 'outpost') }))}>
           Außenposten entfernen
         </button>
-        <button type="button" onClick={() => setState((s) => ({ ...s, supply: Object.fromEntries(s.outposts.map((o) => [o.id, 25])) }))}>
-          Versorgung 25 %
+        <button type="button" onClick={() => setState(supplyAt(60))}>
+          Versorgung 60 %
+        </button>
+        <button type="button" onClick={() => setState(supplyAt(30))}>
+          Versorgung 30 %
         </button>
         <button type="button" onClick={() => setState(raidNow)}>
           Streuner jetzt
@@ -222,8 +237,11 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => hit(s, 'station'))}>
           Station beschädigen
         </button>
-        <button type="button" onClick={() => setState(repairSoon)}>
-          Reparatur vorspulen
+        <button type="button" onClick={() => setState(damageAll)}>
+          Alles beschädigen
+        </button>
+        <button type="button" onClick={() => setState(repairAll)}>
+          Alles reparieren
         </button>
         <button type="button" onClick={() => setState(clearOutside)}>
           Draußen abreißen

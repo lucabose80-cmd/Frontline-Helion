@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CUT_MS, RAID_MS } from '../../src/game/balance.js';
+import { conditionOf } from '../../src/game/condition.js';
+import { repairBlocker, sendRepair } from '../../src/game/repairs.js';
+import { RAID_MS } from '../../src/game/balance.js';
 import { startBuild } from '../../src/game/build.js';
 import { crewSlots } from '../../src/game/crews.js';
 import { lodesOf } from '../../src/game/lodes.js';
@@ -14,8 +16,6 @@ import {
   readWarning,
   raidsActive,
   raidStrength,
-  repairBlocker,
-  sendRepair,
   strike,
   switchDuty,
   walkMs,
@@ -84,7 +84,8 @@ function raidAt(state, at) {
 const roadCut = (state, i) => {
   const world = worldFor(state.seed);
   const draft = { ...state };
-  strike(draft, { kind: 'road', seg: world.segmentIds[Math.floor(i / 7680)], tile: i % 7680 }, 0, 'test');
+  // Nach drei Treffern ist sie schwer beschädigt und fällt aus.
+  for (let n = 0; n < 3; n++) strike(draft, { kind: 'road', seg: world.segmentIds[Math.floor(i / 7680)], tile: i % 7680 }, 0, 'test');
   return draft;
 };
 
@@ -109,8 +110,15 @@ describe('Überfälle', () => {
     expect(quiet.raidNews).toBeNull();
   });
 
-  it('unterbrechen ohne Abwehr 20 Minuten lang die Lieferung', () => {
-    const state = raidAt(supplied(), 10 * MINUTE);
+  it('beschädigen ohne Abwehr das Ziel, unterbrochen ist es erst schwer beschädigt', () => {
+    const fresh = raidAt(supplied(), 10 * MINUTE);
+    const [raid] = raidPlan(fresh);
+    const { key } = raidOutlook(fresh, raid);
+    const once = tick(fresh, 11 * MINUTE);
+    expect(conditionOf(once, key)).toBeCloseTo(60, 0);
+    expect(once.cuts[0].until).toBe(once.cuts[0].at);
+    expect(isConnected(once, once.stations[0])).toBe(true);
+    const state = { ...fresh, wear: { [key]: 60 } };
     const [station] = state.stations;
     const hit = tick(state, 11 * MINUTE);
     expect(hit.raidNews).toEqual({ won: 0, lost: 1 });
@@ -168,12 +176,13 @@ describe('Überfälle', () => {
     expect(arrive).toBeLessThanOrEqual(100 * HOUR + RAID_MS);
   });
 
-  it('treffen beim Außenposten nur die Versorgung', () => {
+  it('treffen beim Außenposten ein Gebäude und die Versorgung, trennen ihn aber nicht', () => {
     const state = withPost();
     const draft = { ...state };
     strike(draft, { kind: 'outpost', id: state.outposts[0].id }, 5, 'test');
     expect(draft.supply[state.outposts[0].id]).toBe(95);
     expect(draft.cuts[0].until).toBe(5);
+    expect(Object.values(draft.wear)).toEqual([60]);
     expect(isConnected(draft, state.outposts[0])).toBe(true);
   });
 });
@@ -290,20 +299,20 @@ describe('Streife', () => {
 });
 
 describe('Trupp schicken', () => {
-  it('behebt die Unterbrechung bei der Ankunft und belegt so lange einen Trupp', () => {
+  it('macht alles heil, behebt die Unterbrechung und belegt so lange einen Trupp', () => {
     const state = supplied();
     const [station] = state.stations;
     const cut = roadCut(state, planRoad({ ...state, roads: {} }, station).tiles[2]);
     const sent = sendRepair(cut, cut.cuts[0].key, 0);
     const [work] = sent.works;
-    expect(work.buildEnd).toBe(work.march * 1000);
     expect(sent.res).toEqual(cut.res);
-    expect(repairBlocker(sent, sent.cuts[0], 0)).toBe('pending');
+    expect(repairBlocker(sent, cut.cuts[0].key)).toBe('pending');
     const done = tick(sent, work.buildEnd + 10000);
     expect(done.works).toEqual([]);
     expect(isConnected(done, station)).toBe(true);
     expect(done.cuts[0]).toMatchObject({ until: work.buildEnd, fixed: true });
-    expect(repairBlocker(cut, cut.cuts[0], CUT_MS - 1000)).toBe('late');
+    expect(done.wear).toEqual({});
+    expect(repairBlocker(done, cut.cuts[0].key)).toBe('done');
   });
 });
 

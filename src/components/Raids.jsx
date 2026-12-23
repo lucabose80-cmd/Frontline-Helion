@@ -1,19 +1,20 @@
-import { scarsAt } from '../render/effects/raids.js';
 import { useState } from 'react';
+import { isDamaged } from '../render/effects/damage.js';
 import { DUTY_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
 import { towerDamage, towerRange } from '../game/outposts.js';
-import { cutPoint, dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, repairBlocker, repairMarch, repairWork, sendRepair, switchDuty, walkMs } from '../game/raiders.js';
+import { dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, switchDuty, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
-import { activeCuts } from '../game/roads.js';
+import { damagedPlaces, structureAt } from '../game/repairs.js';
 import { worldFor } from '../game/sight.js';
 import { cancelWork, lodeOf, marchSeconds, STATION_KINDS } from '../game/stations.js';
 import { removeTower, startTower, towerBlocker, towerCore, towerCost, towerCount, towerLimit, towerName, towerRefund, towerSeconds, towerSupply, towerUpgradeBlocker, towerWork, upgradeTower } from '../game/towers.js';
+import { Condition } from './Condition.jsx';
 import { costText, formatCountdown, formatDuration } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
-/** Was ein Überfall oder eine Unterbrechung trifft. */
+/** Was ein Überfall trifft. */
 function targetName(state, target) {
   if (target.kind === 'road') return 'Straße';
   if (target.kind === 'outpost') return 'Außenposten';
@@ -47,36 +48,17 @@ export function RaidLine({ state, raid, now }) {
   );
 }
 
-const REPAIR_NOTES = {
-  pending: 'Ein Trupp ist unterwegs.',
-  late: 'Ein Trupp käme nicht früher an.',
-  busy: 'Alle Bautrupps sind beschäftigt.',
-};
-
-/** Eine Unterbrechung mit Restzeit und "Trupp schicken". */
-export function CutRow({ state, setState, cut, now }) {
-  const blocker = repairBlocker(state, cut, now);
-  const work = repairWork(state, cut);
-  const left = (work ? work.buildEnd : cut.until) - now;
-  return (
-    <div className="queue-row">
-      <span>
-        {targetName(state, cut)} unterbrochen, repariert in <strong>{formatCountdown(Math.max(0, left) / 1000)}</strong>
-        {REPAIR_NOTES[blocker] && <small className="muted"> {REPAIR_NOTES[blocker]}</small>}
-      </span>
-      <button type="button" disabled={blocker !== null} onClick={() => setState((s) => sendRepair(s, cut.key, Date.now()))}>
-        Trupp schicken
-        {blocker === null && ` (${formatCountdown(repairMarch(state, cut))})`}
-      </button>
-    </div>
-  );
+/** Name einer beschädigten Stelle. */
+function placeName(state, key) {
+  const { kind, station } = structureAt(state, key);
+  if (kind === 'tower') return towerName(state);
+  if (kind === 'post') return 'Außenposten';
+  return targetName(state, { kind, id: station?.id });
 }
-
-const openCuts = (state) => activeCuts(state).filter((cut) => cutPoint(state, cut) !== null);
 
 /** Braucht die Abwehr Aufmerksamkeit? */
 export const raidAlert = (state) =>
-  openCuts(state).length > 0 || (raidsActive(state) && raidPlan(state).some((raid) => !raidOutlook(state, raid).holds));
+  isDamaged(state) || (raidsActive(state) && raidPlan(state).some((raid) => !raidOutlook(state, raid).holds));
 
 const TOWER_NOTES = {
   core: (state) => `${towerName(state)} gibt es ab Kern ${towerCore(state)}.`,
@@ -89,14 +71,15 @@ const TOWER_NOTES = {
   cost: (state) => `Es fehlen ${costText(lacking(state.res, towerCost(state)))}.`,
 };
 
-const SHOWN = 4; // mehr passt auf kleinen Handys nicht ohne Scrollen
+const SHOWN = 4; // mehr passt auf kleinen Handys nicht ohne Scrollen, mit Schäden noch weniger
 
 /** Übersicht der drohenden Überfälle. onTower: Turm setzen, onShow(raid): Weg zeigen. */
 export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow, onReplay }) {
   const active = raidsActive(state);
   const raids = open ? raidPlan(state).map((raid) => ({ raid, outlook: raidOutlook(state, raid) })) : [];
   raids.sort((a, b) => a.outlook.holds - b.outlook.holds || b.outlook.strength - b.outlook.power - a.outlook.strength + a.outlook.power);
-  const cuts = open ? openCuts(state) : [];
+  const damaged = open ? damagedPlaces(state) : [];
+  const shown = SHOWN - Math.min(2, damaged.length);
   const limit = towerLimit(state);
   let intro = `Streuner kommen alle ${RAID_MS / 3600000} Stunden. Tippe auf einen Überfall, um den Weg zu sehen.`;
   if (coreLevel(state.base) < raidCore(state)) intro = `Ab Kern ${raidCore(state)} überfallen Streuner aus den Nestern deine Straßen und Stationen.`;
@@ -107,22 +90,22 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
       {open && (
         <>
           <p className="muted">{intro}</p>
-          {cuts.length > 0 && (
+          {damaged.length > 0 && (
             <div className="list">
-              {cuts.slice(0, 2).map((cut) => (
-                <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
+              {damaged.slice(0, 2).map((key) => (
+                <Condition key={key} id={key} state={state} setState={setState} now={now} label={placeName(state, key)} />
               ))}
             </div>
           )}
-          {cuts.length > 2 && <p className="muted">Und {cuts.length - 2} weitere Unterbrechungen.</p>}
+          {damaged.length > 2 && <p className="muted">Und {damaged.length - 2} weitere Schäden.</p>}
           <div className="list">
-            {raids.slice(0, SHOWN).map(({ raid }) => (
+            {raids.slice(0, shown).map(({ raid }) => (
               <button type="button" key={raid.nest} className="raid" onClick={() => onShow(raid)}>
                 <RaidLine state={state} raid={raid} now={now} />
               </button>
             ))}
           </div>
-          {raids.length > SHOWN && <p className="muted">Und {raids.length - SHOWN} weitere.</p>}
+          {raids.length > shown && <p className="muted">Und {raids.length - shown} weitere.</p>}
           <p className="fact">
             <span>Straßentürme</span>{' '}
             <span>
@@ -239,7 +222,7 @@ export function TowerSheet({ id, state, setState, now, onClose }) {
             Schießt {towerRange(state)} Kacheln weit, je Kachel Weg mit Stärke {towerDamage(state, tower.lvl, 1)}. Ohne Verbindung zur Basis schießt er nur mit{' '}
             {SUPPLY_MIN} %.
           </p>
-          {scarsAt(state, now).has(tower.id) && <p className="muted">Kampfspuren vom letzten Überfall. Er schießt trotzdem mit voller Stärke.</p>}
+          <Condition id={`tower:${tower.id}`} state={state} setState={setState} now={now} />
           <TowerUpgrade state={state} tower={tower} act={act} />
           <button
             type="button"

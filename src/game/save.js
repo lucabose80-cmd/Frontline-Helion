@@ -1,5 +1,6 @@
 import { PENDING, START_RESOURCES } from './balance.js';
 import { BUILDINGS, jobSeconds } from './buildings.js';
+import { roadKey } from './condition.js';
 import { housing } from './people.js';
 import { mapBuildings } from './places.js';
 import { startQueued } from './crews.js';
@@ -103,6 +104,14 @@ function settle(save) {
   };
 }
 
+/** Was ein alter Überfall beschädigt hätte. Beim Außenposten der Leitstand, sofern er noch steht. */
+function hitKey(save, target) {
+  if (target.kind === 'road') return roadKey(target);
+  if (target.kind === 'station') return `station:${target.id}`;
+  const command = save.outposts.find((o) => o.id === target.id)?.buildings.find((b) => b.type === 'command');
+  return `post:${command?.id ?? 0}`;
+}
+
 // Schritte von einer Spielstand-Version zur nächsten.
 const MIGRATIONS = {
   // Wirtschaft: Startvorräte auffüllen, Ausgang und Rechenzeit anlegen, Trupp-Nummern vergeben.
@@ -147,6 +156,7 @@ const MIGRATIONS = {
     raidLog: save.raidLog.map((r) => ({
       ...r,
       wear: {
+        key: hitKey(save, r.target),
         hit: [100, r.holds ? 100 : 60],
         guns: r.guns.map((rects) => (rects.length > 1 || rects[0].w > 1 ? null : [100, r.holds ? 90 : 80])),
       },

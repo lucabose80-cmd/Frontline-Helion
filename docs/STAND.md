@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.15 · Aussehen je Ausbaustufe**, dazu Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.17 · Schäden in Stufen und sichtbare Unterversorgung**, dazu Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -70,11 +70,13 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Streuner mit Kraftbalken, Feuer der Abwehr, Krater, Rauch, Risse, zwei Leute flicken, Transporter stauen sich; weit weg und im Ring Zeichen (antippen springt hin), Punkt am Ring-Tab | `src/render/effects/`, `towerArt.js`, `movers.js`, `drawRing.js` |
 | Rückblick: vergangene Überfälle auf der Karte abspielen, Nochmal, Nächster | `raiders.js` (`raidLog`), `render/effects/raids.js` (`replayAt`), `MapTab.jsx` (`playRaid`) |
 | Warnung 30 min vor der Ankunft auf der Karte, Punkt am Karten-Tab, am PC auch als Browser-Meldung (Mehr) | `raiders.js` (`raidWarning`), `useRaidAlarm.js` |
-| Test-Modus: Streuner jetzt, Überfall in 25 min, Straße oder Station beschädigen, Reparatur vorspulen ("Bau sofort fertig" gilt auch für Türme und Trupps) | `DevPanel.jsx` |
+| Schäden in vier Stufen und Unterversorgung als Filter über jedes fertige Bild (jede Ausbaustufe, Fraktion, Kombi) | `src/render/decay.js`, eingehängt in `drawSite`, `drawBuilding`, `drawFarBuilding`, `drawRoadTile` |
+| Zustand, Heilen, Reparieren; Anzeige mit "Trupp schicken" in allen Fenstern | `src/game/condition.js`, `repairs.js`, `src/components/Condition.jsx` |
+| Test-Modus: Streuner jetzt, Überfall in 25 min, Straße oder Station beschädigen, Alles beschädigen (auch die Hauptbasis), Alles reparieren ("Bau sofort fertig" gilt auch für Türme und Trupps) | `DevPanel.jsx` |
 | Leute: Wohnplätze, Zuzug, Essen und Trinken, Truppgröße und Bauzeit; Knopf und Sheet "Leute" | `src/game/people.js`, `src/components/PeopleSheet.jsx` |
 | Es gibt nur Bewohner als Figuren: Sie werden zum Bautrupp, gehen hinaus und kommen zurück; Wachen im Außenposten | `figures/crowd.js` (`figureShares`, `assignCrews`), `movers.js` |
 | Test-Modus: +5 Leute, Wohnplätze füllen, Nahrung leer | `DevPanel.jsx` |
-| Test-Modus: Außenposten sofort, entfernen, Versorgung 25 % | `DevPanel.jsx` |
+| Test-Modus: Außenposten sofort, entfernen, Versorgung 60 % und 30 % | `DevPanel.jsx` |
 | Test-Modus: Fundstellen aufdecken, Draußen abreißen, 12 Stunden weg ("Bau sofort fertig" gilt auch draußen) | `DevPanel.jsx` |
 | Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort am Ziel, Sonde unverwundbar, Schussfelder zeigen, Alles in Sicht, Segment andocken | `DevPanel.jsx` |
 
@@ -105,7 +107,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 - Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln, jedes alle 6 h, auf dem kürzesten Weg, 10 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
 - Stärke 10 × Kernstufe. Jeder Turm und jede Wachstube schadet (3 + 2 × Stufe) je Wegkachel im Schussfeld (Quadrat, `towerRange`), mal Versorgung. Reicht es, passiert nichts.
-- Sonst ist die Stelle 20 min unterbrochen: Was dahinter liegt, liefert nicht. Ein Außenposten verliert stattdessen 5 Punkte Versorgung. Nie wird etwas zerstört. Von selbst flicken es zwei Leute (nur Anzeige); ein geschickter Bautrupp ist mit der Ankunft fertig, ohne Kosten.
+- Sonst nimmt das Ziel Schaden, siehe "Regeln für Schäden". Ein Außenposten verliert dazu 5 Punkte Versorgung.
 - Verbunden: `isLinked` heißt, die Straße liegt; `isConnected` heißt, sie ist gerade frei.
 - Straßenturm: ab Kern 4, höchstens Kern minus 3, 150 Legierung und 20 Titan, 2 min plus Anmarsch, höchstens 2 Kacheln neben Straße oder Station, Sicht 6. Jeder Turm hat eine eigene Stufe, höchstens die halbe Kernstufe (aufgerundet, bis 5). Ausbau 300, 600, 1.050, 1.800 Legierung und 40, 80, 140, 240 Titan, 4 bis 30 min; so lange schießt er mit der alten Stufe. Abriss gibt die Hälfte von allem zurück.
 - Versorgung des Turms: die des besten Außenpostens an seiner Straße, nur mit Stationen 100 %, ohne Verbindung zur Basis 25 %.
@@ -115,9 +117,21 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Meldung bei geschlossenem Spiel gibt es im Browser nicht. Mit der App (Capacitor, Etappe 9) lassen sich Überfälle beim Schließen als lokale Benachrichtigung vorplanen, ohne Server.
 - Wachen sind heute Bewohner. Sobald es Armeen gibt (Etappe 4), stehen dort Soldaten.
 - Neue Gebäude, auch Kombis, brauchen für jede Nummer aus `stageCount` ein eigenes Bild; ein Test prüft das. Ab wann ein Bild wechselt, steht nur in `stages.js`. Bilder kommen immer über `buildingSprite`, `drawSite` oder `drawRoadTile`.
-- Werte für Türme, Überfälle und Straßen kommen aus Funktionen mit `state` (z. B. `towerCost`, `raidStrength`, `roadTileCosts`, `towerArt`), damit sie je Fraktion verschieden sein können. `towerArt(look, tower)` und `drawRoadTile(ctx, style, …)` bekommen das Aussehen als Parameter. Kampfspuren an Türmen sind reine Anzeige, die Regeln kennen keinen Schaden an Türmen. Heute gelten überall die Werte aus `balance.js`.
+- Werte für Türme, Überfälle und Straßen kommen aus Funktionen mit `state` (z. B. `towerCost`, `raidStrength`, `roadTileCosts`, `towerArt`), damit sie je Fraktion verschieden sein können. `towerArt(look, tower)` und `drawRoadTile(ctx, style, …)` bekommen das Aussehen als Parameter. Heute gelten überall die Werte aus `balance.js`.
 - Seit Spielstand Version 10 (`roadTowers`, `raids`, `cuts`, `raidPeace`, `raidNews`), Version 11: `roadTowers[].lvl`, `raidLog`, `raidWarned`. Türme aus Version 10 behalten die Stufe, die sie vom Leitstand hatten.
-- Bot-Playtest 14 Tage: ganz ohne Abwehr sind höchstens 13 % der Zeit unterbrochen, mit Abwehr 4 bis 9 %. Der sorgfältige Bot wehrt etwa die Hälfte ab, weil die Stärke mit dem Kern schneller wächst als die Turmstufe. Nach dem Spielen prüfen.
+- Bot-Playtest 14 Tage (0.6.17): ganz ohne Abwehr sind Stationen 8 bis 10 % der Zeit unterbrochen und leisten im Schnitt 87 %, mit Abwehr höchstens 4 % und 99 bis 100 %.
+
+## Regeln für Schäden
+
+- Zustand 0 bis 100 % je Straßenkachel, Station, Straßenturm und Gebäude (`state.wear`, nur was nicht heil ist). Ab 75 % heil, darunter angeschlagen (leistet 90 %), unter 50 % beschädigt (80 %), unter 25 % schwer beschädigt (60 %). Nie wird etwas zerstört.
+- Ein Überfall, der durchkommt, nimmt dem Ziel 10 Punkte plus 30 mal den Anteil seiner Stärke, der übrig ist. Beim Außenposten trifft es das Gebäude am Ende des Wegs. Türme, die geschossen haben, verlieren 10 (abgewehrt) oder 20 Punkte, Leute nichts.
+- Wird eine Straße oder Station schwer beschädigt getroffen, ist sie 20 min unterbrochen: Was dahinter liegt, liefert nicht.
+- Leistung wirkt auf Ertrag und Nachschub (`lineOutput`: Stelle mal schlechteste Straßenkachel auf dem Weg) und auf die Stärke der Verteidiger (Versorgung mal Leistung, nie unter 25 %).
+- Von selbst heilen 5 Punkte je Stunde, nur mit Verbindung zur Basis, Türme und Außenposten ab 50 % Versorgung. Ein Bautrupp braucht Anmarsch plus 1 min je 10 fehlende Punkte (höchstens 10 min), kostet nichts und macht das ganze Straßenstück oder den ganzen Außenposten heil.
+- Unterversorgung macht nur dunkel (unter 75 % halb, unter 50 % ganz), keinen Schaden. In der Basis gehen die Lichter aus, wenn Energie, Wasser oder Kristall fehlt.
+- Die Hauptbasis greift noch niemand an: Schäden dort zeigt nur der Test-Modus, sie haben noch keine Wirkung (Etappe 4b).
+- Neue Bauwerke brauchen kein Schadensbild, nur einen Schlüssel in `structureAt` und den Filter beim Zeichnen.
+- Seit Spielstand Version 12 (`wear`, `raidLog[].wear`). Ältere Stände kommen heil an.
 
 ## Regeln für Stationen und Straßen
 
@@ -219,7 +233,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 bis 0.6.15: Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+1. Der Inhaber spielt 0.6.10 bis 0.6.17: Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -231,6 +245,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.17 (2026-12-23): Schäden in vier Stufen mit Heilen und Reparatur, Unterversorgung sichtbar.
 - 0.6.15 (2026-12-23): Aussehen von Gebäuden, Türmen und Stationen je Ausbaustufe, echte Gebäudebilder weit herausgezoomt.
 - 0.6.14 (2026-12-23): Aussehen der Straßen, Transporter und Türme je Fraktion, Schäden an Türmen und Straße sichtbar, Wachen kämpfen selbst.
 - 0.6.13 (2026-12-23): Rückblick und Warnung bei Überfällen, eigene Stufen für Straßentürme.

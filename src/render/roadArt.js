@@ -1,3 +1,5 @@
+import { decayRoad } from './decay.js';
+
 // Straßen und Transporter je Fraktion als Pixelbilder, 16 Grafik-Pixel je Kachel wie Gebäude und Gelände.
 const LINE = '#0a0e17';
 const hash = (a, b, c = 0) => ((a * 73856093) ^ (b * 19349663) ^ (c * 83492791)) >>> 0;
@@ -92,7 +94,7 @@ function tileImage({ look, lit }, links, water, i) {
 }
 
 /** Weit weg zählt nur Farbe und Rhythmus: durchgezogen, gepunktet, gestrichelt oder breit. */
-function far(ctx, { look, lit }, at, tile, links, n) {
+function far(ctx, { look, lit, stage = 0 }, at, tile, links, n) {
   const tone = (color) => (lit ? color : unlit(color));
   const bar = (width, color) => {
     ctx.fillStyle = tone(color);
@@ -122,16 +124,18 @@ function far(ctx, { look, lit }, at, tile, links, n) {
     bar(6, '#ff9a2e');
     bar(3, '#66733c');
   }
+  // Schäden als dunkle Lücke.
+  if (stage > 1) dot(stage === 3 ? tile : tile * 0.6, LINE);
 }
 
 /**
- * Eine Straßenkachel mit Mitte at. style: { look (Fraktion), lit (hängt an der Basis) }, links:
+ * Eine Straßenkachel mit Mitte at. style: { look (Fraktion), lit (hängt an der Basis), stage (Schaden) }, links:
  * Richtungen, in die sie weiterführt, n: feste Nummer der Kachel für wiederkehrende Teile.
  */
 export function drawRoadTile(ctx, style, at, tile, links, water, n) {
   if (tile < 10) return far(ctx, style, at, tile, links, n);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(tileImage(style, links, water, n % 4), at.x - tile / 2, at.y - tile / 2, tile, tile);
+  ctx.drawImage(decayRoad(tileImage(style, links, water, n % 4), style.stage, n), at.x - tile / 2, at.y - tile / 2, tile, tile);
 }
 
 /** Transporter je Fraktion um (x, y). cargo: Farbe der Ladung oder null, wenn er leer fährt. */

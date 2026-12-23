@@ -143,7 +143,8 @@ export function covers(state, world, defender, i) {
 
 /**
  * Wie ein Überfall jetzt ausginge: { strength, power, holds, damage (bis zu jeder Wegkachel),
- * fallsAt (Nummer der Wegkachel, auf der sie besiegt sind, oder -1), shooters (je Wegkachel) }.
+ * fallsAt (Nummer der Wegkachel, auf der sie besiegt sind, oder -1), shooters (je Wegkachel), key und
+ * hit (was am Ziel Schaden nimmt, Zustand vorher und nachher) }.
  */
 export function raidOutlook(state, raid) {
   const world = worldFor(state.seed);
@@ -165,7 +166,11 @@ export function raidOutlook(state, raid) {
     const before = conditionOf(state, d.key);
     d.wear = [before, Math.max(0, before - gunDamage(state, fallsAt >= 0))];
   }
-  return { strength, power: Math.floor(total), holds: fallsAt >= 0, damage, fallsAt, shooters };
+  const holds = fallsAt >= 0;
+  const key = wearKey(state, raid.target, raid.tiles.at(-1));
+  const before = conditionOf(state, key);
+  const hit = [before, holds ? before : Math.max(0, before - hitDamage(state, restOf({ strength, damage })))];
+  return { strength, power: Math.floor(total), holds, damage, fallsAt, shooters, key, hit };
 }
 
 /** Kennt man das Nest? Nur dann weiß man, wann und woher sie kommen. */
@@ -256,8 +261,8 @@ export function strike(draft, target, at, by, rest = 1, from = undefined) {
 
 /**
  * Alles, was man braucht, um einen Überfall später noch einmal zu sehen: wer wann wo stand und schoss.
- * guns: Verteidiger, fire: je Wegkachel ihre Nummern, wear: Zustand vorher und nachher, des Ziels (hit)
- * und je Verteidiger (guns, null bei Leuten).
+ * guns: Verteidiger, fire: je Wegkachel ihre Nummern, wear: Zustand vorher und nachher, des Ziels (hit,
+ * Schlüssel key) und je Verteidiger (guns, null bei Leuten).
  */
 function record(draft, raid, outlook, at) {
   const guns = [];
@@ -275,11 +280,9 @@ function record(draft, raid, outlook, at) {
         return index.get(d.key);
       }),
   );
-  const { strength, power, holds, fallsAt } = outlook;
+  const { strength, power, holds, fallsAt, key, hit } = outlook;
   const damage = outlook.damage.map((d) => Math.round(d * 10) / 10);
-  const before = conditionOf(draft, wearKey(draft, raid.target, raid.tiles.at(-1)));
-  const hit = [before, holds ? before : Math.max(0, before - hitDamage(draft, restOf(outlook)))];
-  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, strength, power, holds, fallsAt, damage, guns, fire, wear: { hit, guns: gunWear } };
+  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, strength, power, holds, fallsAt, damage, guns, fire, wear: { key, hit, guns: gunWear } };
   draft.raidLog = [...draft.raidLog, entry].slice(-RAID_LOG);
 }
 

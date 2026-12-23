@@ -7,8 +7,11 @@ import { drawDim } from './dim.js';
 import { drawSite } from './siteArt.js';
 import { drawHints, drawRoads, drawSites } from './drawOuter.js';
 import { drawFloor, drawFoundings } from './drawOutposts.js';
+import { dimOf, stageAt } from '../game/condition.js';
+import { supplyOf } from '../game/outposts.js';
 import { isConnected, isLinked } from '../game/roads.js';
-import { drawDamage, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
+import { drawBolt } from './decay.js';
+import { drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
 import { drawBuilding, drawFarBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -163,8 +166,11 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
   if (floor) drawFloor(ctx, base, tile);
   for (const building of base.buildings) {
     if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id), extras);
-    else drawFarBuilding(ctx, building, tile, color);
+    else drawFarBuilding(ctx, building, tile, color, extras?.worn);
   }
+  // Der Leitstand zeigt, wie der ganze Außenposten versorgt ist.
+  const command = floor && tile >= 12 && base.buildings.find((b) => b.type === 'command');
+  if (command) drawBolt(ctx, (command.x + 1.7) * tile, (command.y + 0.3) * tile, extras.worn(command).dim);
   if (ghost) drawGhost(ctx, ghost, tile, color);
   if (tile >= 12) for (const merge of extras?.merges ?? []) drawMergeFrame(ctx, merge, tile);
   if (selected) {
@@ -181,6 +187,9 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
   frame(ctx, rect, color);
   drawName(ctx, name, rect, color);
 }
+
+/** Schaden und Unterversorgung der Gebäude eines Orts. dimmed(building): wie dunkel. */
+const wornLook = (state, kind, dimmed) => (b) => ({ stage: stageAt(state, `${kind}:${b.id}`), dim: b.lvl ? dimmed(b) : 0, seed: b.id });
 
 /** Linienzug in Weltkacheln (y fortlaufend) am Bildschirm. */
 function drawLine(ctx, camera, view, world, points, color) {
@@ -336,7 +345,6 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawRoads(ctx, { ...outer, preview: road });
   drawSites(ctx, outer);
   drawTowers(ctx, outer);
-  drawDamage(ctx, outer);
   for (const home of homes) {
     const seen = home.own ? null : lastSeen(state, home.index);
     if (seen === null) continue;
@@ -367,7 +375,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     stalled,
     ghost: ghost && !ghost.place ? ghost : null,
     now,
-    extras,
+    extras: { ...extras, worn: wornLook(state, 'base', (b) => (extras?.starved?.has(b.id) ? 2 : 0)) },
   });
   for (const outpost of state.outposts) {
     drawPlot(ctx, camera, view, world, outpost, outpost, {
@@ -378,6 +386,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
       selected: selected?.place === outpost.id ? selected : null,
       ghost: ghost?.place === outpost.id ? ghost : null,
       now,
+      extras: { worn: wornLook(state, 'post', () => dimOf(supplyOf(state, outpost))) },
       floor: true,
     });
   }

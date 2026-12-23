@@ -6,7 +6,7 @@ import { supplyOf } from './outposts.js';
 import { teamMs } from './people.js';
 import { outpostsOf } from './places.js';
 import { activeCuts, isLinked, linkedTiles, roadStretch, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
-import { worldFor } from './sight.js';
+import { homePlot, worldFor } from './sight.js';
 import { addWork, marchSeconds } from './stations.js';
 import { towerSpot, towerSupply } from './towers.js';
 
@@ -50,7 +50,8 @@ export function structureAt(state, key) {
   const building = place?.buildings.find((b) => b.id === id);
   if (!building) return null;
   const { w, h } = BUILDINGS[building.type];
-  return { kind, place, building, x: (place.x ?? 0) + building.x + w / 2, y: (place.y ?? 0) + building.y + h / 2 };
+  const plot = kind === 'post' ? place : homePlot(state, world);
+  return { kind, place, building, x: plot.x + building.x + w / 2, y: plot.y + building.y + h / 2 };
 }
 
 /** Heilt es von selbst? Nur mit Verbindung zur Basis, Türme und Außenposten ab der halben Versorgung. */

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CUT_MS, SCAR_MS } from '../../src/game/balance.js';
+import { CUT_MS } from '../../src/game/balance.js';
 import { finishBuild } from '../../src/game/time.js';
 import { lodesOf } from '../../src/game/lodes.js';
-import { bestTowerSpot, raidOutlook, raidPlan, sendRepair, strike } from '../../src/game/raiders.js';
+import { bestTowerSpot, raidOutlook, raidPlan, strike } from '../../src/game/raiders.js';
+import { conditionOf } from '../../src/game/condition.js';
+import { healedAt, sendRepair } from '../../src/game/repairs.js';
 import { crewSlots } from '../../src/game/crews.js';
 import { openTiles, roadWay, segmentTile } from '../../src/game/roads.js';
 import { distance, homePlot, revealRect, worldFor } from '../../src/game/sight.js';
@@ -11,12 +13,12 @@ import { startRoad, startStation } from '../../src/game/stations.js';
 import { ringGeometry, ringMarks } from '../../src/render/drawRing.js';
 import { damageAt, isDamaged, repairersAway, repairTeam } from '../../src/render/effects/damage.js';
 import { tick } from '../../src/game/time.js';
-import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, replayMs, scarsAt, squadAt } from '../../src/render/effects/raids.js';
+import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, beforeRaid, gunCondition, replayMs, squadAt } from '../../src/render/effects/raids.js';
 import { unlit } from '../../src/render/roadArt.js';
 import { startTower } from '../../src/game/towers.js';
 import { figureShares } from '../../src/render/figures/crowd.js';
 
-/** Titanstation im Heimatsektor mit Straße, in der Mitte getroffen. */
+/** Titanstation im Heimatsektor mit Straße, in der Mitte schwer beschädigt. */
 function damaged(seed = 1) {
   const world = worldFor(seed);
   let state = createState(seed, 0);
@@ -31,28 +33,32 @@ function damaged(seed = 1) {
   state = finishBuild(startStation(state, lode.key, 0), 0);
   state = finishBuild(startRoad(state, state.stations[0].id, [], 0), 0);
   const way = roadWay(state, state.stations[0]);
-  strike(state, { kind: 'road', ...segmentTile(world, way[way.length >> 1]) }, 0, 'test');
+  for (let n = 0; n < 3; n++) strike(state, { kind: 'road', ...segmentTile(world, way[way.length >> 1]) }, 0, 'test');
   return state;
 }
 
 describe('Schäden', () => {
-  it('zeigen erst den Krater, dann einen Tag lang die geflickte Stelle', () => {
+  it('sind zu sehen, solange der Zustand schlecht ist, und werden dabei Stufe um Stufe besser', () => {
     const state = damaged();
+    const [{ key }] = state.cuts;
     expect(isDamaged(state)).toBe(true);
-    expect(damageAt(state, CUT_MS / 2)[0]).toMatchObject({ phase: 'damaged', progress: 0.5 });
-    expect(damageAt(state, CUT_MS)[0].phase).toBe('scar');
-    expect(damageAt(state, SCAR_MS)).toEqual([]);
+    const stages = [0, 24, 49, 74, 75].map((wear) => damageAt({ ...state, wear: { [key]: wear } })[0]?.stage);
+    expect(stages).toEqual([3, 3, 2, 1, undefined]);
+    // Leicht angeschlagen meldet der Ring-Tab nicht mehr.
+    expect(isDamaged({ ...state, cuts: [], wear: { [key]: 60 } })).toBe(false);
   });
 
-  it('lassen zwei Leute hinlaufen, die genau zum Ende fertig sind', () => {
+  it('lassen zwei Leute hinlaufen, die arbeiten, bis die Straße wieder heil aussieht', () => {
     const state = damaged();
     const [cut] = state.cuts;
+    const until = healedAt(state, cut.key);
+    expect(until).toBeGreaterThan(CUT_MS);
     expect(repairTeam(state, cut, 1000)).toBeNull();
     expect(repairTeam(state, cut, 20100).pose).toBe('walk');
-    expect(repairTeam(state, cut, CUT_MS - 1).pose).toBe('build');
-    expect(repairTeam(state, cut, CUT_MS + 1).pose).toBe('cheer');
+    expect(repairTeam(state, cut, until - 1).pose).toBe('build');
+    expect(repairTeam(state, cut, until + 1).pose).toBe('cheer');
     // Sie fehlen so lange unter den Leuten der Basis, wenn sie von dort kommen.
-    expect(repairersAway(state, CUT_MS - 1)).toBe(repairTeam(state, cut, CUT_MS - 1).home ? 2 : 0);
+    expect(repairersAway(state, until - 1)).toBe(repairTeam(state, cut, until - 1).home ? 2 : 0);
     expect(repairersAway({ seed: 1 }, 0)).toBe(0);
     expect(figureShares(state).total).toBeGreaterThan(2);
   });
@@ -64,16 +70,17 @@ describe('Schäden', () => {
   });
 
   it('verschwinden mit der abgerissenen Straße', () => {
-    expect(damageAt({ ...damaged(), roads: {} }, 1000)).toEqual([]);
+    expect(damageAt({ ...damaged(), roads: {} })).toEqual([]);
   });
 
   it('werden auf dem Ring zu einem Zeichen mit Zahl, wenn sie nah beieinander liegen', () => {
     const state = damaged();
     const world = worldFor(1);
-    strike(state, { kind: 'station', id: state.stations[0].id }, 10, 'test');
+    for (let n = 0; n < 2; n++) strike(state, { kind: 'station', id: state.stations[0].id }, 10, 'test');
     const tiny = ringGeometry({ width: 100, height: 100 }, world, 0);
-    expect(ringMarks(tiny, world, state, 1000)).toMatchObject([{ count: 2, repairing: false }]);
-    expect(ringMarks(tiny, world, state, CUT_MS + 10)).toEqual([]);
+    expect(ringMarks(tiny, world, state)).toMatchObject([{ icon: 'flame' }]);
+    expect(ringMarks(tiny, world, state)[0].count).toBeGreaterThan(1);
+    expect(ringMarks(tiny, world, { ...state, cuts: [], wear: {} })).toEqual([]);
   });
 });
 
@@ -108,13 +115,20 @@ describe('Kampf', () => {
     return { state: after, entry: after.raidLog[0], id: after.roadTowers[0].id };
   }
 
-  it('hinterlässt am Turm Spuren, die mit der Reparatur verschwinden', () => {
+  it('beschädigt den Turm, im Rückblick erst nach und nach', () => {
     const { state, entry, id } = fought();
-    const fresh = scarsAt(state, entry.at).get(id);
-    expect(fresh).toBeGreaterThan(0);
-    expect(scarsAt(state, entry.at + CUT_MS / 2).get(id)).toBeCloseTo(fresh / 2);
-    expect(scarsAt(state, entry.at + CUT_MS).size).toBe(0);
-    if (entry.holds) expect(fresh).toBeLessThanOrEqual(0.5);
+    const now = conditionOf(state, `tower:${id}`);
+    expect(now).toBeLessThan(100);
+    expect(entry.wear.guns[0]).toEqual([100, entry.holds ? 90 : 80]);
+    expect(conditionOf(beforeRaid(state, entry), `tower:${id}`)).toBe(100);
+    const at = (ms) => {
+      const group = replayAt(state, entry, ms);
+      const [fight] = engaged(group);
+      return fight && gunCondition(group, fight);
+    };
+    expect(at(replayMs(state, entry))).toBe(entry.wear.guns[0][1]);
+    const steps = Array.from({ length: 100 }, (_, n) => at(n * 300)).filter((c) => c !== undefined);
+    expect(steps.every((c, n) => !n || c <= steps[n - 1])).toBe(true);
   });
 
   it('zeigt nach einem Durchbruch noch kurz, wie die Streuner am Ziel nagen', () => {
