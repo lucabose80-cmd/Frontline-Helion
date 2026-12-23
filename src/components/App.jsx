@@ -80,7 +80,7 @@ export function App() {
             onView={showOnMap}
           />
         ) : activeTab === 'ring' ? (
-          <RingTab world={world} homes={homes} home={home} base={state.base} explored={state.explored} onJump={showOnMap} />
+          <RingTab world={world} homes={homes} home={home} base={state.base} explored={state.explored} probe={state.probe} now={now} onJump={showOnMap} />
         ) : (
           <TabContent
             tab={TABS.find(({ id }) => id === activeTab)}

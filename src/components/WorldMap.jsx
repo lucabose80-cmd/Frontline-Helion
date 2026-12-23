@@ -15,7 +15,7 @@ const BUILD_TILE = 24; // darunter zoomt ein Tipp aufs Baufeld erst heran
 const ZOOM_STEP = 1.5;
 const FRICTION = 0.004; // Nachlauf: Anteil je ms
 const REVEAL = 1000; // ms, bis ein aufgedeckter Sektor hell ist
-const DRIFT_FRAME = 100; // ms je Bild, solange Nebel im Bild treibt
+const DRIFT_FRAME = 250; // ms je Bild, solange Nebel im Bild treibt
 
 /** Liegt im Bildausschnitt (oder knapp daneben) Unerforschtes? */
 function fogInView({ view, world, explored }, camera) {
