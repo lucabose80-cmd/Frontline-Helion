@@ -18,6 +18,7 @@ import { distance, homePlot, worldFor } from '../game/sight.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending, startKnown } from '../game/state.js';
 import { finishBuild, shiftTime, tick } from '../game/time.js';
+import { nextLook } from '../render/stages.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { ChipSheet } from './Sheet.jsx';
 import { newColony } from './useGame.js';
@@ -140,6 +141,20 @@ function raiseCore(state) {
   return next;
 }
 
+/** Alles, was Stufen hat, springt zum nächsten Aussehen, nach dem letzten wieder zum ersten. */
+function nextLooks(state) {
+  const up = (type) => (b) => (b.lvl === 0 ? b : { ...b, lvl: nextLook(type ?? b.type, b.lvl) ?? 1 });
+  const base = clearQueue(state);
+  return {
+    ...base,
+    base: { ...base.base, buildings: base.base.buildings.map(up()) },
+    outposts: base.outposts.map((o) => ({ ...o, buildings: o.buildings.map(up()) })),
+    // Türme und Stationen wechseln bei denselben Stufen wie ein Geschützturm.
+    roadTowers: base.roadTowers.map(up('turret')),
+    stations: base.stations.map(up('turret')),
+  };
+}
+
 function fillCoil(state) {
   const coil = activeCoil(state.base);
   return coil ? { ...state, charge: coilCapacity(coil) } : state;
@@ -241,6 +256,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState(raiseCore)}>
           Kern +1 Stufe
+        </button>
+        <button type="button" onClick={() => setState(nextLooks)}>
+          Alles: nächstes Aussehen
         </button>
         <button type="button" onClick={() => setState((s) => ({ ...s, people: { ...s.people, staff: s.people.staff + 5 } }))}>
           +5 Leute

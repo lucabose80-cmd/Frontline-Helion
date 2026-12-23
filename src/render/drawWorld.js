@@ -1,6 +1,5 @@
 import { aiBaseAt } from '../game/ai.js';
 import { isKnown, lastSeen, rectInSight } from '../game/sight.js';
-import { BUILDINGS } from '../game/buildings.js';
 import { SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
@@ -11,7 +10,7 @@ import { drawFloor, drawFoundings } from './drawOutposts.js';
 import { isConnected, isLinked } from '../game/roads.js';
 import { targetName } from '../game/stations.js';
 import { drawDamage, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
-import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
+import { drawBuilding, drawFarBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
 const CHUNK_TILE = 16; // Pixel je Kachel im Block
@@ -165,12 +164,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
   if (floor) drawFloor(ctx, base, tile);
   for (const building of base.buildings) {
     if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id), extras);
-    else {
-      const { w, h } = BUILDINGS[building.type];
-      // Weit weg zeigt Gelb, wo gerade gebaut wird.
-      ctx.fillStyle = building.buildEnd === null ? color : '#ffe45c';
-      ctx.fillRect(building.x * tile, building.y * tile, w * tile - 1, h * tile - 1);
-    }
+    else drawFarBuilding(ctx, building, tile, color);
   }
   if (ghost) drawGhost(ctx, ghost, tile, color);
   if (tile >= 12) for (const merge of extras?.merges ?? []) drawMergeFrame(ctx, merge, tile);

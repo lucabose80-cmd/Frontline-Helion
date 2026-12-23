@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.14 · Aurora-Straßen, sichtbare Treffer und kämpfende Wachen**, dazu Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.16 · Versorgung über Außenposten weiterleiten**, dazu Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -38,6 +38,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Status je Gebäude, Warnzeichen auf stehenden oder gebremsten Gebäuden, volle Lager markiert | `status.js`, `TileSheet.jsx`, `ResourceBar.jsx` |
 | Test-Modus: 1 und 8 Stunden weg, Lager füllen, Kern +1 Stufe | `DevPanel.jsx` |
 | Pixelbilder für alle Gebäude, im Code gezeichnet (Platzhalter bis Etappe 3); ohne Eintrag erscheint der Buchstabe | `src/render/buildingArt.js`, `BuildingIcon.jsx` |
+| Aussehen je Ausbaustufe: Basis samt Kombis vier Bilder (ab 4, 7, 10), draußen drei (ab 3, 5); auch weit herausgezoomt echte Bilder. Test-Modus: "Alles: nächstes Aussehen" | `src/render/stages.js`, `buildingArt.js`, `siteArt.js` (`@1`, `@2`), `drawFarBuilding` in `drawBase.js` |
 | Ressource in der Leiste antippen: Zugänge, Verbrauch und Summe je Stunde nach Gebäudetyp | `economy.js` (`resourceFlow`), `ResourceSheet.jsx` |
 | Kühlpumpe auf Wasser: berührende Schmelzen (auch schräg) gewinnen mehr Legierung, Partner leuchten auf der Karte | `economy.js` (`cooling`), `TileSheet.jsx`, `drawBase.js` |
 | Fabrikator: Warteschlange für Ausbauten, läuft auch bei Abwesenheit, Nummer am Gebäude, Liste im Trupp-Sheet | `build.js` (`enqueue`), `crews.js` (`startQueued`), `time.js`, `CrewSheet.jsx` |
@@ -62,6 +63,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Die Leute des Bautrupps laufen aus dem Baufeld hinaus, arbeiten draußen und kommen dort wieder herein (nur Anzeige, `crowd.js`); Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
 | Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
+| Versorgungskette: Straße von einem Außenposten aus weiterführen, Weg zeigen, Transporter je Teilstrecke, Kisten am Umschlagplatz; Test-Modus "Versorgungskette" | `roads.js` (`roadLegs`, `behind`, `planRoad` mit `from`), `stations.js` (`relayTargets`, `targetName`), `movers.js` (`supplyLegs`), `Outposts.jsx` |
 | Überfälle der Streuner, Straßentürme, Streife, Unterbrechungen, "Trupp schicken" | `src/game/raiders.js`, `towers.js`, `roads.js` (`isLinked`, `isConnected`) |
 | Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
 | Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über "Aussehen der Fraktion" im Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`, `drawTruck`), `towerArt.js`, `siteArt.js` |
@@ -95,6 +97,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Versorgung 25 bis 100 %: mit Straße und vollem Lager +60 Punkte je Stunde, sonst -15. Turm 6 Energie, Wachstube 10 Nahrung je Stunde mal `LOW[Stufe]`, nach Basis und Stationen.
 - Abwehr = Summe aus (3 + 2 × Stufe) je Turm und Wachstube, mal Versorgung. Gegen Überfälle zählt sie je gedeckter Wegkachel (siehe unten).
 - Je Außenposten eine Station mehr. Sicht 8. Aufgeben: halbe Gründungskosten zurück, laufende Bauten voll.
+- Kette: Versorgung und Fracht laufen durch jeden Außenposten und jede Station hindurch (Lager bleibt nur zu Hause). Ist ein Stück unterbrochen oder ein Posten aufgegeben, trifft es alles, was keinen anderen Weg hat. Schlecht versorgte Posten leiten trotzdem voll weiter.
+- Eine Straße "von hier" hält Abstand zu vorhandenen Straßen, sonst ginge die Versorgung am Posten vorbei. Zu schon Verbundenem entsteht ein zweiter Weg, der bei Überfällen einspringt.
 - Orte: Hauptbasis (id 0) und Außenposten sind gleich aufgebaut (`places.js`). Wirtschaft, Lager, Verschmelzen, Warteschlange und Kühlung kennen nur die Hauptbasis.
 - Seit Spielstand Version 8 (`outposts`, `supply`).
 - Bot-Playtest 14 Tage: Die Stufen zu Hause liegen ähnlich, mit Außenposten ist der Kern teils eine Stufe später. Die investierte Legierung zu Hause liegt bei einigen Bots 20 bis 30 % niedriger (Gründung plus Ansparen). Preise nach dem Test mit dem Inhaber prüfen.
@@ -113,6 +117,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Rückblick: Die letzten 6 Überfälle liegen mit Weg, Schaden und Verteidigern im Spielstand (`raidLog`). Abgespielt wird nur, was im gesehenen Land lag.
 - Meldung bei geschlossenem Spiel gibt es im Browser nicht. Mit der App (Capacitor, Etappe 9) lassen sich Überfälle beim Schließen als lokale Benachrichtigung vorplanen, ohne Server.
 - Wachen sind heute Bewohner. Sobald es Armeen gibt (Etappe 4), stehen dort Soldaten.
+- Neue Gebäude, auch Kombis, brauchen für jede Nummer aus `stageCount` ein eigenes Bild; ein Test prüft das. Ab wann ein Bild wechselt, steht nur in `stages.js`. Bilder kommen immer über `buildingSprite`, `drawSite` oder `drawRoadTile`.
 - Werte für Türme, Überfälle und Straßen kommen aus Funktionen mit `state` (z. B. `towerCost`, `raidStrength`, `roadTileCosts`, `towerArt`), damit sie je Fraktion verschieden sein können. `towerArt(look, tower)` und `drawRoadTile(ctx, style, …)` bekommen das Aussehen als Parameter. Kampfspuren an Türmen sind reine Anzeige, die Regeln kennen keinen Schaden an Türmen. Heute gelten überall die Werte aus `balance.js`.
 - Seit Spielstand Version 10 (`roadTowers`, `raids`, `cuts`, `raidPeace`, `raidNews`), Version 11: `roadTowers[].lvl`, `raidLog`, `raidWarned`. Türme aus Version 10 behalten die Stufe, die sie vom Leitstand hatten.
 - Bot-Playtest 14 Tage: ganz ohne Abwehr sind höchstens 13 % der Zeit unterbrochen, mit Abwehr 4 bis 9 %. Der sorgfältige Bot wehrt etwa die Hälfte ab, weil die Stärke mit dem Kern schneller wächst als die Turmstufe. Nach dem Spielen prüfen.
@@ -217,7 +222,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 bis 0.6.14: Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+1. Der Inhaber spielt 0.6.10 bis 0.6.16: Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -229,6 +234,8 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.16 (2026-12-23): Versorgung über Außenposten weiterleiten, Transporter laden um, Versorgungsweg auf der Karte.
+- 0.6.15 (2026-12-23): Aussehen von Gebäuden, Türmen und Stationen je Ausbaustufe, echte Gebäudebilder weit herausgezoomt.
 - 0.6.14 (2026-12-23): Aussehen der Straßen, Transporter und Türme je Fraktion, Schäden an Türmen und Straße sichtbar, Wachen kämpfen selbst.
 - 0.6.13 (2026-12-23): Rückblick und Warnung bei Überfällen, eigene Stufen für Straßentürme.
 - 0.6.12 (2026-12-23): K2d, Überfälle, Straßentürme, Streife, Schäden und Reparatur auf Karte und Ring.

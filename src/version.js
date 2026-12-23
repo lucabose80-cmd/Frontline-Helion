@@ -1,8 +1,27 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.14';
+export const APP_VERSION = '0.6.16';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.16',
+    date: '2026-12-23',
+    changes: [
+      'Versorgung weiterleiten: Tippe im Außenposten den Leitstand an und wähle "Von hier weiterleiten". So ziehst du die Straße zum nächsten Außenposten oder zu einer Station weiter',
+      'Transporter fahren von Ort zu Ort und laden am Außenposten um, zu sehen an den Kisten: Nachschub grün hinaus, Titan und Helium zurück',
+      'Ist die Kette vorn unterbrochen, bekommt alles dahinter nichts mehr. Der Knopf "Versorgungsweg" zeigt dir die ganze Strecke auf der Karte',
+      'Mehrere Außenposten haben jetzt Nummern',
+    ],
+  },
+  {
+    version: '0.6.15',
+    date: '2026-12-23',
+    changes: [
+      'Gebäude wachsen sichtbar: Ab Stufe 4, 7 und 10 bekommt jedes Gebäude der Basis ein neues Aussehen, auch der Kommandokern und die Kombi-Gebäude',
+      'Draußen genauso: Geschützturm, Wachstube, Leitstand, Lichtpfeiler, Titanmine und Heliumsammler ändern sich ab Stufe 3 und 5',
+      'Weit herausgezoomt siehst du jetzt echte kleine Gebäude statt einfarbiger Kästchen',
+    ],
+  },
   {
     version: '0.6.14',
     date: '2026-12-23',

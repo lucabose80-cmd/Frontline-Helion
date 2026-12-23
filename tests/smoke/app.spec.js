@@ -932,6 +932,28 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await expect.poll(async () => (await read()).cuts.length).toBe(0);
 });
 
+test('Aussehen je Stufe: Test-Modus schaltet weiter, weit weg bleiben die Bilder sichtbar', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await dev(page, 'Alles aufdecken', 'Außenposten sofort', 'Alles: nächstes Aussehen');
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
+  await expect.poll(async () => (await read()).outposts[0]?.buildings[0].lvl).toBe(3);
+  // Der Kern wurde für den Außenposten auf 5 gehoben.
+  const { base } = await read();
+  expect(base.buildings.map((b) => b.lvl)).toEqual([7]);
+  await page.evaluate(() => window.__karte.beside(0, 0, 8));
+  // Weit weg ist der Kern kein einfarbiges Kästchen, sondern ein Bild mit mehreren Farben.
+  const colors = () => page.evaluate(() => {
+    const canvas = document.querySelector('[data-testid="world-map"]');
+    const box = canvas.getBoundingClientRect();
+    const ratio = canvas.width / box.width;
+    const { x, y } = window.__karte.screenOf(5, 7);
+    const { data } = canvas.getContext('2d').getImageData((x - box.left - 4) * ratio, (y - box.top - 4) * ratio, 16 * ratio, 16 * ratio);
+    return new Set(new Uint32Array(data.buffer)).size;
+  });
+  // Gezeichnet wird erst im nächsten Bild.
+  await expect.poll(colors).toBeGreaterThan(4);
+});
+
 test('Versorgungskette: vom Außenposten aus weiterbauen, Versorgungsweg zeigen', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
