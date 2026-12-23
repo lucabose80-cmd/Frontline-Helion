@@ -9,6 +9,7 @@ import { builtSoFar } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { beastSprite, figureSprite } from './figures/sprites.js';
 import { drawSite } from './siteArt.js';
+import { exitDelay } from './figures/crowd.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert
 // [{ x, y, paint(ctx, at, camera, frame) }]; neue Arten kommen als Eintrag in KINDS dazu.
@@ -90,7 +91,7 @@ function probes({ state, world, now }) {
 
 const paths = new WeakMap();
 /** Weg eines Auftrags vom Baufeld zu seiner Stelle, je Auftrag einmal gerechnet. */
-function wayTo(state, world, work) {
+export function wayTo(state, world, work) {
   let way = paths.get(work);
   if (!way) {
     let x;
@@ -144,7 +145,10 @@ function crews({ state, world, now, faction }) {
     live.add(key);
     const way = wayTo(state, world, work);
     away.set(key, { seed: state.seed, way, march: work.march, buildEnd: work.buildEnd });
-    const share = (now - work.start) / (work.march * 1000);
+    // Erst wenn die Leute aus dem Baufeld sind, erscheinen sie draußen.
+    const gone = exitDelay(work);
+    if (now - work.start < gone) continue;
+    const share = (now - work.start - gone) / (work.march * 1000 - gone);
     if (share < 1) {
       out.push({ ...pointAlong(way, pathLength(way) * Math.max(0, share)), paint: crewPainter(faction, 'walk') });
       continue;

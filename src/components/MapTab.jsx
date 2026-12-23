@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { lodeByKey, lodesOf } from '../game/lodes.js';
-import { tilePoints } from '../game/roads.js';
+import { insertPoint, tilePoints } from '../game/roads.js';
 import { roadOffer, startRoad, STATION_KINDS } from '../game/stations.js';
 import { FAR_PROBE_HELIUM, ROAD_MAX_POINTS } from '../game/balance.js';
 import { deltaY } from '../game/ring.js';
@@ -106,7 +106,15 @@ function roadSummary(world, offer, res, points) {
     road: plan?.fresh ?? [],
     points: [tiles[0] ?? { x: 0, y: 0 }, ...points],
     blocker,
-    hint: [line, problem ?? (points.length ? null : 'Antippen setzt einen Zwischenpunkt.')].filter(Boolean).join(' · '),
+    hint: [
+      line,
+      problem ??
+        (points.length
+          ? 'Punkt ziehen verschiebt, Punkt antippen löscht.'
+          : 'Das ist der günstigste Weg. Zum Ändern die Straße wegziehen oder aufs Land tippen.'),
+    ]
+      .filter(Boolean)
+      .join(' · '),
   };
 }
 
@@ -197,8 +205,15 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const [farProbe, setFarProbe] = useState(false);
   const [lodeKey, setLodeKey] = useState(null);
   const [roadAt, setRoadAt] = useState(null);
-  const planner = useRouteMode((target, points) => {
-    if (target?.road !== undefined) return points.slice(0, ROAD_MAX_POINTS);
+  const [roadNote, setRoadNote] = useState(false);
+  const planner = useRouteMode((target, points, previous) => {
+    if (target?.road !== undefined) {
+      // Nur übernehmen, wenn dorthin auch eine Straße geht, sonst bleibt der alte Vorschlag.
+      const next = points.slice(0, ROAD_MAX_POINTS);
+      const ok = Boolean(roadOffer(state, target.road, next).plan);
+      setRoadNote(!ok);
+      return ok ? next : (previous ?? []);
+    }
     const probe = state.probes.find((p) => p.id === target);
     const from = probe ? probeAt(probe, Date.now()) : homeCentre(state, world);
     return orderRoute(state, world, from, points, farProbe).slice(1);
@@ -262,7 +277,34 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   function planRoad(stationId) {
     setLodeKey(null);
     setFollow(null);
+    setRoadNote(false);
     planner.open({ road: stationId });
+    // Basis, Station und Vorschlag zusammen ins Bild holen.
+    const { plan: way } = roadOffer(state, stationId, []);
+    if (!way) return;
+    const station = state.stations.find((s) => s.id === stationId);
+    const points = tilePoints(world, way.tiles);
+    // Der Weg beginnt am Baufeld: seine Mitte und die Station im selben Umlauf um den Ring.
+    const near = (x, y, at) => ({ x, y: at.y + deltaY(world, at.y, y) });
+    overlay.fitTo([
+      ...points,
+      near(home.origin.x + state.base.w / 2, home.origin.y + state.base.h / 2, points[0]),
+      near(station.x + 1.5, station.y + 1.5, points.at(-1)),
+    ]);
+  }
+
+  /** Neuer Zwischenpunkt; gibt seine Nummer zurück, damit er gleich weitergezogen werden kann. */
+  function addRoadPoint(point) {
+    if (route.points.length >= ROAD_MAX_POINTS) return -1;
+    const station = state.stations.find((s) => s.id === building);
+    const from = { x: home.origin.x + state.base.w / 2, y: home.origin.y + state.base.h / 2 };
+    const next = insertPoint(world, from, route.points, { x: station.x + 1.5, y: station.y + 1.5 }, point);
+    if (!roadOffer(state, building, next.points).plan) {
+      setRoadNote(true);
+      return -1;
+    }
+    planner.set(next.points);
+    return next.index;
   }
 
   /** Fehlt Titan: zur nächsten bekannten Fundstelle ohne Station, sonst eine Sonde planen. */
@@ -295,6 +337,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         : redirectProbe(s, world, target, points, Date.now(), farProbe);
     });
     setFarProbe(false);
+    setRoadNote(false);
     planner.close();
   }
 
@@ -344,9 +387,11 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onProbe={(id) => !mode && !overlay.shown && setProbeId(id)}
         plan={plan?.points}
         road={plan?.road}
+        onRoadInsert={addRoadPoint}
+        onRoadRemove={(index) => planner.set(route.points.filter((p, i) => i !== index))}
         onLode={(key) => !mode && !overlay.shown && setLodeKey(key)}
         onRoad={(at) => !mode && !overlay.shown && setRoadAt(at)}
-        onRoutePoint={planner.add}
+        onRoutePoint={offer ? addRoadPoint : planner.add}
         onRouteDrag={planner.drag}
         danger={danger}
         follow={follow}
@@ -362,6 +407,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       {plan ? (
         <div className="map__edit">
           <p className="map__hint" role="status">
+            {offer && roadNote ? 'Da geht keine Straße lang (Ungesehenes oder belegt). ' : ''}
             {plan.hint}
           </p>
           <div className="map__row">

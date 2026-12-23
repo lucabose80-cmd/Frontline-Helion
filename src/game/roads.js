@@ -1,7 +1,7 @@
 import { ROAD_COST } from './balance.js';
 import { lodesOf, LODE_SIZE } from './lodes.js';
 import { flood } from './paths.js';
-import { MAX_PLOT, ownHomeIndex, SEGMENT, TERRAIN_TYPES, wrapY } from './ring.js';
+import { deltaY, MAX_PLOT, ownHomeIndex, SEGMENT, TERRAIN_TYPES, wrapY } from './ring.js';
 import { homePlot, isKnown, worldFor } from './sight.js';
 
 // Straßen: state.roads = { [segment]: sortierte Kachelnummern y × 64 + x im Segment }. Verbunden ist,
@@ -183,6 +183,22 @@ export function planRoad(state, station, points = []) {
   const way = tiles.filter((i) => !inside.has(i));
   if (!way.length) return null;
   return { tiles: way, fresh: [...new Set(way.filter((i) => !built.has(i)))] };
+}
+
+/**
+ * Neuen Zwischenpunkt dort in points einfügen, wo er den Weg von from nach to am wenigsten
+ * verlängert. So entsteht kein Zickzack, egal in welcher Reihenfolge angetippt wird.
+ */
+export function insertPoint(world, from, points, to, point) {
+  const stops = [from, ...points, to];
+  const gap = (a, b) => Math.hypot(a.x - b.x, deltaY(world, a.y, b.y));
+  let at = 0;
+  let least = Infinity;
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const extra = gap(stops[i], point) + gap(point, stops[i + 1]) - gap(stops[i], stops[i + 1]);
+    if (extra < least) [at, least] = [i, extra];
+  }
+  return { index: at, points: [...points.slice(0, at), point, ...points.slice(at)] };
 }
 
 export function roadCost(world, tiles) {
