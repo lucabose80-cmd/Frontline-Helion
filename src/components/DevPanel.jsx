@@ -1,8 +1,9 @@
-import { CHARGE_CAP, LIMITED } from '../game/balance.js';
-import { dequeue } from '../game/build.js';
-import { MAX_LEVEL } from '../game/buildings.js';
+import { LIMITED } from '../game/balance.js';
+import { coreLevel, dequeue, unlockLevel } from '../game/build.js';
+import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
-import { activeCoil, capacity } from '../game/economy.js';
+import { activeCoil, capacity, coilCapacity } from '../game/economy.js';
+import { placeRecipe } from './devRecipes.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending } from '../game/state.js';
 import { finishBuild, shiftTime } from '../game/time.js';
@@ -36,12 +37,19 @@ function raiseCore(state) {
 
 function fillCoil(state) {
   const coil = activeCoil(state.base);
-  return coil ? { ...state, charge: CHARGE_CAP[coil.lvl] } : state;
+  return coil ? { ...state, charge: coilCapacity(coil) } : state;
 }
 
 /** Alle Einträge herausnehmen, mit Rückgabe. */
 function clearQueue(state) {
   return state.queue.reduce(dequeue, state);
+}
+
+/** Teile eines Rezepts hinstellen, vorher den Kern so weit heben, wie es dafür braucht. */
+function prepare(state, type) {
+  let next = state;
+  while (coreLevel(next.base) < unlockLevel(type)) next = raiseCore(next);
+  return placeRecipe(next, type);
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
@@ -103,6 +111,14 @@ export function DevPanel({ setState, showFps, onFps, onRandomSpot, figureSetting
         <button type="button" disabled={!figures.shown} onClick={watch}>
           Kampf vorführen
         </button>
+      </div>
+      <h2 className="dev-head">Rezept hinstellen</h2>
+      <div className="button-grid">
+        {RECIPES.map((type) => (
+          <button type="button" key={type} onClick={() => setState((s) => prepare(s, type))}>
+            {buildingName(type)}
+          </button>
+        ))}
       </div>
       <h2 className="dev-head">Aussehen der Fraktion</h2>
       <div className="button-grid">

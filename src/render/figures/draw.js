@@ -1,4 +1,5 @@
 import { BUILDINGS } from '../../game/buildings.js';
+import { ART_TILE, buildingSprite } from '../buildingArt.js';
 import { demoFrame } from './battle.js';
 import { figurePosition, STEPS_PER_TILE } from './crowd.js';
 import { beastSprite, FACTIONS, figureSprite, FIGURE_H, FIGURE_W } from './sprites.js';
@@ -75,6 +76,20 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
   if (crowd.flash) {
     const { building, age } = crowd.flash;
     const { w, h } = BUILDINGS[building.type];
+    // Frisch verschmolzen: Die Teile schieben sich von außen zusammen.
+    const apart = Math.max(0, 6 - age) * 2;
+    if (building.parts && apart) {
+      ctx.globalAlpha = 0.85;
+      for (const part of building.parts) {
+        const size = BUILDINGS[part.type];
+        const out = (at, length, whole) => Math.sign(at * 2 + length - whole) * apart;
+        ctx.drawImage(
+          buildingSprite(part.type, accent),
+          (building.x + part.dx) * ART_TILE + out(part.dx, size.w, w),
+          (building.y + part.dy) * ART_TILE + out(part.dy, size.h, h),
+        );
+      }
+    }
     ctx.globalAlpha = Math.max(0, 0.8 - age * 0.1);
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 2;

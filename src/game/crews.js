@@ -1,5 +1,5 @@
 import { CREW_CORE } from './balance.js';
-import { buildSeconds } from './buildings.js';
+import { upgradeEnd } from './buildings.js';
 
 // Bautrupps: Jeder laufende Auftrag speichert seine Trupp-Nummer (crew 0 bis 2).
 
@@ -40,7 +40,7 @@ export function startQueued(draft, time) {
     draft.base = {
       ...draft.base,
       buildings: draft.base.buildings.map((b) =>
-        b.id === first ? { ...b, buildEnd: time + buildSeconds(b.lvl) * 1000, crew } : b,
+        b.id === first ? { ...b, buildEnd: upgradeEnd(draft, b, time), crew } : b,
       ),
     };
   }

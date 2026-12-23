@@ -2,8 +2,10 @@
 import {
   buildBlocker,
   buildCost,
+  countOf,
   enqueue,
   findAnchor,
+  fits,
   isLarge,
   moveBlocker,
   moveBuilding,
@@ -14,7 +16,7 @@ import {
   startUpgrade,
   upgradeBlocker,
 } from '../../src/game/build.js';
-import { BUILD_SECONDS, BUILDABLE, BUILDINGS, MAX_LEVEL } from '../../src/game/buildings.js';
+import { BUILD_SECONDS, BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf } from '../../src/game/buildings.js';
 import { crewBusy, crewJobs, crewSlots } from '../../src/game/crews.js';
 import {
   buildingStatuses,
@@ -25,6 +27,7 @@ import {
   ignite,
   isFull,
 } from '../../src/game/economy.js';
+import { mergeBuildings, mergeOptions, splitBuilding } from '../../src/game/merge.js';
 import { createRng } from '../../src/game/rng.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
@@ -120,6 +123,76 @@ function makeRoom(state, type, depth = 2) {
   return null;
 }
 
+/** Ganz freies Rechteck für ein Rezept, sonst null. */
+function freeRect(base, type) {
+  const { w, h } = BUILDINGS[type];
+  for (let y = 0; y + h <= base.h; y++) {
+    for (let x = 0; x + w <= base.w; x++) {
+      if (fits(base, type, x, y)) return { x, y };
+    }
+  }
+  return null;
+}
+
+/** Passende Teile gleicher Stufe auf freie Fläche zusammenschieben. */
+function gather(state, type) {
+  const groups = Object.entries(BUILDINGS[type].of).map(([part, n]) => ({
+    n,
+    list: state.base.buildings.filter(
+      (b) => b.type === part && b.lvl > 0 && b.buildEnd === null && !state.queue.includes(b.id),
+    ),
+  }));
+  for (let lvl = MAX_LEVEL; lvl >= 1; lvl--) {
+    if (!groups.every((g) => g.list.filter((b) => b.lvl === lvl).length >= g.n)) continue;
+    const at = freeRect(state.base, type);
+    if (!at) return state;
+    // Die großen Teile zuerst, Reihe für Reihe.
+    let next = state;
+    for (const { n, list } of groups) {
+      for (const b of list.filter((other) => other.lvl === lvl).slice(0, n)) {
+        const { w, h } = BUILDINGS[type];
+        const spot = Array.from({ length: w * h }, (_, i) => ({ x: at.x + (i % w), y: at.y + Math.floor(i / w) })).find(
+          (c) => {
+            const size = BUILDINGS[b.type];
+            return c.x + size.w <= at.x + w && c.y + size.h <= at.y + h && !moveBlocker(next, b.id, c.x, c.y);
+          },
+        );
+        if (!spot) return state;
+        next = moveBuilding(next, b.id, spot.x, spot.y);
+      }
+    }
+    return next;
+  }
+  return state;
+}
+
+/** Verschmelzen, was geht. Der Chaot tut es zufällig und trennt auch wieder. */
+function mergeAll(state, bot, rng) {
+  let next = state;
+  let merges = 0;
+  for (const type of RECIPES) {
+    if (bot.random && rng.int(3)) continue;
+    if (!mergeOptions(next).some((o) => o.type === type && o.ready)) next = gather(next, type);
+    const option = mergeOptions(next).find((o) => o.type === type && o.ready);
+    if (!option) continue;
+    next = mergeBuildings(next, type, option.ids);
+    merges++;
+  }
+  if (bot.random && rng.int(20) === 0) {
+    const whole = next.base.buildings.find((b) => b.parts);
+    if (whole) next = splitBuilding(next, whole.id);
+  }
+  // Eine Pumpe, die nach dem Zusammenschieben nichts mehr kühlt, zieht nach.
+  for (const pump of next.base.buildings.filter((b) => b.type === 'pump')) {
+    if (coolingPartners(next.base, 'pump', pump.x, pump.y).length) continue;
+    const spot = cells(next.base).find(
+      (c) => !moveBlocker(next, pump.id, c.x, c.y) && coolingPartners(next.base, 'pump', c.x, c.y).length,
+    );
+    if (spot) next = moveBuilding(next, pump.id, spot.x, spot.y);
+  }
+  return { state: next, merges };
+}
+
 /** Alles, was gerade baubar oder ausbaubar wäre, wenn die Legierung reichte. */
 function options(state) {
   const list = [];
@@ -153,7 +226,7 @@ function choose(state, bot, rng) {
 
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
-  let next = collect(state);
+  let { state: next, merges } = mergeAll(collect(state), bot, rng);
   let started = 0;
   while (!crewBusy(next)) {
     // Kein Platz für ein großes Gebäude: umräumen.
@@ -179,7 +252,7 @@ function act(state, bot, rng, now) {
     if (lit !== next) boosts = 1;
     next = lit;
   }
-  return { state: next, started, boosts };
+  return { state: next, started, boosts, merges };
 }
 
 function check(state) {
@@ -197,7 +270,7 @@ export function play(name, seed, days) {
   const bot = BOTS[name];
   const rng = createRng(seed);
   let state = createState(seed, 0);
-  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0 };
+  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0 };
   let lastBuild = 0;
 
   for (let day = 0; day < days; day++) {
@@ -227,6 +300,7 @@ export function play(name, seed, days) {
         const acted = act(state, bot, rng, now);
         state = acted.state;
         result.boosts += acted.boosts;
+        result.merges += acted.merges;
         if (acted.started) {
           result.gap = Math.max(result.gap, now - lastBuild);
           lastBuild = now;
@@ -246,7 +320,12 @@ export function play(name, seed, days) {
   }
   if (!maxed(state)) result.gap = Math.max(result.gap, days * DAY - lastBuild);
   if (result.gap >= DAY) result.errors.push(`${(result.gap / 3600000).toFixed(1)} h lang nichts gebaut`);
-  result.never = BUILDABLE.filter((type) => !state.base.buildings.some((b) => b.type === type));
+  result.never = BUILDABLE.filter((type) => !countOf(state.base, type));
+  result.invested = state.base.buildings.reduce((sum, b) => {
+    for (let lvl = 0; lvl < b.lvl; lvl++) sum += buildCost(b.type, lvl);
+    return sum;
+  }, 0);
+  result.merged = state.base.buildings.filter((b) => b.parts).map((b) => BUILDINGS[b.type].name);
   result.cooled = state.base.buildings.filter((b) => cooling(state.base, b) > 0).length;
   result.state = state;
   return result;

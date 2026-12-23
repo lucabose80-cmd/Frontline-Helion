@@ -1,5 +1,5 @@
 import { aiBaseAt } from '../game/ai.js';
-import { BUILDINGS } from '../game/buildings.js';
+import { buildingName } from '../game/buildings.js';
 import { wrapY } from '../game/ring.js';
 import { distanceTo, TRAVEL_SECONDS_PER_TILE } from '../game/routes.js';
 import { formatCountdown, formatTravel } from './format.js';
@@ -32,12 +32,12 @@ function AiDetails({ layout, now }) {
   return (
     <>
       <p>
-        Baut gerade: <strong>{BUILDINGS[busy.type].name}</strong> auf Stufe {busy.lvl + 1}, noch{' '}
+        Baut gerade: <strong>{buildingName(busy.type)}</strong> auf Stufe {busy.lvl + 1}, noch{' '}
         {formatCountdown((job.endsAt - now) / 1000)}
       </p>
       <p>
-        {BUILDINGS.core.name} Stufe {base.buildings[0].lvl},{' '}
-        {[...counts].map(([type, count]) => `${count} × ${BUILDINGS[type].name}`).join(', ')}
+        {buildingName('core')} Stufe {base.buildings[0].lvl},{' '}
+        {[...counts].map(([type, count]) => `${count} × ${buildingName(type)}`).join(', ')}
       </p>
     </>
   );

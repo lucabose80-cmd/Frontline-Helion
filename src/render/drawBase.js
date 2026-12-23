@@ -1,6 +1,6 @@
-import { BUILDINGS, buildSeconds } from '../game/buildings.js';
+import { BUILDINGS, buildSeconds, roleOf } from '../game/buildings.js';
 import { buildingAt } from '../game/build.js';
-import { ART_TILE, buildingSprite, COIL_CORE } from './buildingArt.js';
+import { ART_TILE, buildingSprite, CHARGE_CORES } from './buildingArt.js';
 
 // Platzhalter-Grafik bis Etappe 3: farbige Kacheln, Gebäude aus buildingArt.js.
 
@@ -106,6 +106,41 @@ function drawGlow(ctx, x, y, w, h, color) {
   ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
 }
 
+const MERGE = '#ffe45c';
+
+/** Rahmen um Teile, die verschmelzen können: leuchtend, wenn es geht, gestrichelt, wenn die Stufen nicht passen. */
+export function drawMergeFrame(ctx, { type, x, y, ready }, s) {
+  const { w, h } = BUILDINGS[type];
+  const rect = [x * s + 1.5, y * s + 1.5, w * s - 3, h * s - 3];
+  if (ready) {
+    // Weicher Schein hinter der klaren Linie.
+    ctx.strokeStyle = `${MERGE}55`;
+    ctx.lineWidth = 7;
+    ctx.strokeRect(...rect);
+  }
+  ctx.strokeStyle = ready ? MERGE : '#ffffffcc';
+  ctx.lineWidth = 2;
+  ctx.setLineDash(ready ? [] : [5, 4]);
+  ctx.strokeRect(...rect);
+  ctx.setLineDash([]);
+  // Kleines Symbol oben in der Mitte: zwei Pfeile, die zusammenlaufen.
+  const r = Math.max(6, s * 0.24);
+  const cx = x * s + (w * s) / 2;
+  const cy = y * s + 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = ready ? MERGE : '#c3cfdf';
+  ctx.fill();
+  ctx.fillStyle = '#000';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + side * r * 0.1, cy);
+    ctx.lineTo(cx + side * r * 0.75, cy - r * 0.55);
+    ctx.lineTo(cx + side * r * 0.75, cy + r * 0.55);
+    ctx.fill();
+  }
+}
+
 /** Platz in der Warteschlange als Nummer oben rechts. */
 function drawQueueNumber(ctx, number, x, y, s) {
   const r = Math.max(6, s * 0.2);
@@ -149,7 +184,8 @@ export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
 }
 
 /**
- * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), boost, cooled (ids zum Hervorheben).
+ * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), boost, cooled (ids zum Hervorheben),
+ * merges (Rahmen zum Verschmelzen, zeichnet drawWorld).
  */
 export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = false, extras = {}) {
   const def = BUILDINGS[building.type];
@@ -199,13 +235,14 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     ctx.fillText(text, x + w - 2, y + h + 1);
   }
 
-  if (building.type === 'coil' && !unfinished && extras.charge > 0) {
+  const core = CHARGE_CORES[building.type];
+  if (core && !unfinished && extras.charge > 0) {
     const px = s / ART_TILE;
-    const rows = Math.max(1, Math.round(COIL_CORE.h * Math.min(1, extras.charge)));
+    const rows = Math.max(1, Math.round(core.h * Math.min(1, extras.charge)));
     ctx.fillStyle = extras.charge >= 1 ? '#fff6b0' : '#c58bff';
-    ctx.fillRect(left + COIL_CORE.x * px, top + (COIL_CORE.y + COIL_CORE.h - rows) * px, COIL_CORE.w * px, rows * px);
+    ctx.fillRect(left + core.x * px, top + (core.y + core.h - rows) * px, core.w * px, rows * px);
   }
-  if (extras.boost && !unfinished && BOOSTED.includes(building.type)) drawGlow(ctx, x, y, w, h, BOOST);
+  if (extras.boost && !unfinished && BOOSTED.includes(roleOf(building.type))) drawGlow(ctx, x, y, w, h, BOOST);
   if (extras.cooled?.includes(building.id)) drawGlow(ctx, x, y, w, h, COOL);
 
   if (warn) drawWarning(ctx, x + 2, y + 2, s);
