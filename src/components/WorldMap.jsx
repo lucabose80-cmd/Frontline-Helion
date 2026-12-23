@@ -8,6 +8,7 @@ import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
 import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { lodesOf } from '../game/lodes.js';
 import { roadTiles } from '../game/roads.js';
+import { towerSpot } from '../game/towers.js';
 import { OUTPOST_SIZE } from '../game/balance.js';
 import { clampCamera, fitCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
 import { drawWorld, HANDLE, SITE_KINDS } from '../render/drawWorld.js';
@@ -55,7 +56,7 @@ function course(probe, now) {
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onRoadInsert, onRoadRemove, onLode, onRoad, founding, onFounding }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onRoadInsert, onRoadRemove, onLode, onRoad, founding, onFounding, towerGhost, ranges, onTower, defence }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -67,7 +68,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const accent = FACTIONS[figures.faction].accent;
   const movers = useRef(null);
   const courses = state.probes.map((probe) => course(probe, now));
-  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, onRoadInsert, onRoadRemove, founding, onFounding };
+  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, onRoadInsert, onRoadRemove, founding, onFounding, towerGhost, ranges };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -167,7 +168,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   useEffect(() => track(), [follow, track]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.stations, state.works, state.outposts, founding, lines, plan, road, danger, allSight, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, founding, towerGhost, ranges, lines, plan, road, danger, allSight, redraw]);
 
   useEffect(
     () => () => {
@@ -259,7 +260,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     const camera = mapRef.current.camera;
     const point = screenToWorld(camera, view, world, px, py);
     const onMap = point.x >= 0 && point.x < world.w;
-    if (founding) {
+    if (founding || towerGhost) {
       if (onMap) onFounding(point);
       return;
     }
@@ -300,6 +301,16 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     );
     if (other >= 0) {
       setTimeout(() => onSite(aiSite(homes[other], base, world)));
+      return;
+    }
+    // Straßentürme sind klein: auf der Kachel oder bis zur halben Trefferfläche daneben.
+    const towers = [
+      ...state.roadTowers.map((t) => ({ id: { tower: t.id }, ...towerSpot(state, t) })),
+      ...state.works.filter((w) => w.kind === 'tower').map((w) => ({ id: { work: w.id }, x: w.x - 0.5, y: w.y - 0.5 })),
+    ];
+    const tower = towers.find((t) => near(t.x + 0.5, t.y + 0.5) <= Math.max(HIT / 2, camera.tile * 0.7));
+    if (tower) {
+      setTimeout(() => onTower(tower.id));
       return;
     }
     // Fundstellen und Stationen: auf den 3 × 3 Kacheln oder knapp daneben.
@@ -363,9 +374,13 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       return Boolean(tile) && outline.cells.some((c) => c.x === tile.x && c.y === tile.y);
     };
 
-    /** Liegt der Punkt auf dem Umriss eines neuen Außenpostens? */
+    /** Liegt der Punkt auf dem Umriss eines neuen Außenpostens oder Straßenturms? */
     const onFoundingGhost = (p) => {
-      const { founding: ghost, view: size, world: ring } = sceneRef.current;
+      const { founding: ghost, towerGhost: tower, view: size, world: ring } = sceneRef.current;
+      if (tower) {
+        const at = worldToScreen(mapRef.current.camera, size, ring, tower.x + 0.5, tower.y + 0.5);
+        return Math.hypot(at.x - p.x, at.y - p.y) <= Math.max(HIT, mapRef.current.camera.tile);
+      }
       if (!ghost) return false;
       const at = screenToWorld(mapRef.current.camera, size, ring, p.x, p.y);
       const side = { w: OUTPOST_SIZE, h: OUTPOST_SIZE };
@@ -606,6 +621,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       )}
       {showFps && <output ref={fpsRef} className="fps" />}
       <div className="map-buttons">
+        {defence}
         <button type="button" aria-label="Meine Basis" title="Meine Basis" onClick={goHome}>
           <PixelIcon id="home" size={24} />
         </button>

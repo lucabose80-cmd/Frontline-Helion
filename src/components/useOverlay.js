@@ -18,6 +18,11 @@ export function useOverlay(world, plot) {
     close: () => setShown(null),
     /** Die Karte so stellen, dass alle Punkte zu sehen sind. */
     fitTo: (points) => setFit({ points }),
+    /** Beliebige Wege mit Hinweis zeigen: [{ points, color }]. */
+    showLines(hint, lines) {
+      setShown({ hint, lines });
+      setFit({ points: lines.flatMap(({ points }) => points) });
+    },
     showRoute(x, y, name) {
       const { length, points } = tilePath(world, plot, x, y);
       setShown({

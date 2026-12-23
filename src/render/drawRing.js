@@ -1,5 +1,8 @@
+import { towerSpot } from '../game/towers.js';
+import { drawMark, marksAt } from './effects/drawRaids.js';
+import { raiderPoint, raidersAt } from './effects/raids.js';
 import { probeAt } from '../game/probes.js';
-import { isKnown } from '../game/sight.js';
+import { inSight, isKnown } from '../game/sight.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
 import { dimImage } from './dim.js';
 import { drawDrift, drawSymbol, segmentImages } from './drawWorld.js';
@@ -37,6 +40,24 @@ export function ringPick(geometry, world, px, py) {
   const angle = Math.atan2(py - centre.y, px - centre.x) - offset;
   const x = Math.min(world.w, Math.max(0, ((radius - inner) / (outer - inner)) * world.w));
   return { x, y: wrapY(world, (angle / (Math.PI * 2)) * world.h) };
+}
+
+const MERGE = 20; // px, näher liegende Zeichen werden eins
+
+/** Schadenszeichen auf dem Ring: [{ px, py, x, y, count, repairing }]. */
+export function ringMarks(geometry, world, state, now) {
+  const marks = [];
+  // Das älteste zuerst, damit beim Zusammenlegen nichts springt.
+  for (const mark of marksAt(state, now).sort((a, b) => a.at - b.at)) {
+    const p = ringPoint(geometry, world, mark.x, mark.y);
+    const same = marks.find((m) => Math.hypot(m.px - p.x, m.py - p.y) < MERGE);
+    if (!same) marks.push({ ...mark, px: p.x, py: p.y, count: 1 });
+    else {
+      same.count++;
+      same.repairing &&= mark.repairing;
+    }
+  }
+  return marks;
 }
 
 export function drawRing(ctx, { world, homes, base, view, geometry, state, time = 0, now, allSight }) {
@@ -136,6 +157,14 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
     const p = ringPoint(geometry, world, (i % world.w) + 0.5, Math.floor(i / world.w) + 0.5);
     ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
   }
+  for (const tower of state.roadTowers) {
+    const { x, y } = towerSpot(state, tower);
+    const p = ringPoint(geometry, world, x + 0.5, y + 0.5);
+    ctx.fillStyle = '#04060b';
+    ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    ctx.fillStyle = '#7ddc6f';
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  }
   const taken = new Set(state.stations.map((s) => s.lode));
   for (const lode of lodesOf(world, state.seed)) {
     if (taken.has(lode.key) || !(lode.key in state.found)) continue;
@@ -168,4 +197,15 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
     ctx.fillStyle = '#e8fbff';
     ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
   }
+  for (const group of raidersAt(state, now)) {
+    const at = raiderPoint(group);
+    if (group.fading !== null || !(allSight || inSight(state, world, at.x, at.y, now))) continue;
+    const p = ringPoint(geometry, world, at.x, at.y);
+    ctx.fillStyle = '#04060b';
+    ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
+    ctx.fillStyle = Math.floor(time / 500) % 2 ? '#ffffff' : '#ff5a5a';
+    ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+  }
+  const frame = Math.floor(time / 100);
+  for (const { px, py, count, repairing } of ringMarks(geometry, world, state, now)) drawMark(ctx, px, py, repairing, frame, count);
 }

@@ -153,3 +153,35 @@ export const SUPPLY_MIN = 25;
 export const SUPPLY_UP = 60;
 export const SUPPLY_DOWN = 15;
 export const TURRET_RANGE = 6;
+
+// Überfälle der Streuner und Straßentürme.
+
+export const RAID_CORE = 5; // Kernstufe, ab der Nester angreifen
+/** Abstand zwischen zwei Überfällen desselben Nests. */
+export const RAID_MS = 6 * HOUR_MS;
+/** So lange bleibt ein neu bedrohtes Netz mindestens in Ruhe. */
+export const RAID_NOTICE_MS = 30 * 60000;
+/** Ruhe nach der Übernahme eines älteren Stands. */
+export const RAID_PEACE_MS = 24 * HOUR_MS;
+/** So weit (Wegkosten) dürfen Nester entfernt sein; das nächste greift immer an. */
+export const RAID_REACH = 20;
+export const RAID_SECONDS_PER_TILE = 10;
+export const RAID_STRENGTH_PER_CORE = 10;
+/** So lange ist eine getroffene Straßenkachel oder Station unterbrochen. */
+export const CUT_MS = 20 * 60000;
+/** So lange bleibt die Spur eines Treffers sichtbar. */
+export const SCAR_MS = 24 * HOUR_MS;
+/** So viele Punkte Versorgung verliert ein getroffener Außenposten. */
+export const RAID_SUPPLY_LOSS = 5;
+export const TOWER_COST = { alloy: 150, titan: 20 };
+export const TOWER_SECONDS = 120;
+/** So weit darf ein Straßenturm neben Straße oder Station stehen. */
+export const TOWER_GAP = 2;
+/** Kernstufe minus diesen Wert ist die Höchstzahl der Straßentürme. */
+export const TOWER_CORE_OFFSET = 3;
+export const TOWER_SIGHT = 6;
+/** Streife: gedeckte Straßenkacheln ab dem Außenposten auf Stufe 1 und je weiterer Stufe. */
+export const PATROL_TILES = 12;
+export const PATROL_TILES_PER_LEVEL = 4;
+/** Umschalten zwischen Posten und Streife. */
+export const DUTY_MS = 5 * 60000;

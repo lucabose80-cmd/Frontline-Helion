@@ -1,0 +1,291 @@
+import { describe, expect, it } from 'vitest';
+import { CUT_MS, RAID_MS } from '../../src/game/balance.js';
+import { startBuild } from '../../src/game/build.js';
+import { crewSlots } from '../../src/game/crews.js';
+import { lodesOf } from '../../src/game/lodes.js';
+import { foundBlocker, startFounding } from '../../src/game/outposts.js';
+import {
+  bestTowerSpot,
+  defenders,
+  dutyOf,
+  raidOutlook,
+  raidPlan,
+  raidsActive,
+  raidStrength,
+  repairBlocker,
+  sendRepair,
+  strike,
+  switchDuty,
+  walkMs,
+} from '../../src/game/raiders.js';
+import { changeRoads, isConnected, isLinked, neighbours, planRoad, roadTiles } from '../../src/game/roads.js';
+import { parseSave, serialize } from '../../src/game/save.js';
+import { distance, homePlot, inSight, revealRect, worldFor } from '../../src/game/sight.js';
+import { createState, SAVE_VERSION } from '../../src/game/state.js';
+import { roadOffer, startRoad, startStation } from '../../src/game/stations.js';
+import { finishBuild, shiftTime, tick } from '../../src/game/time.js';
+import { removeTower, startTower, towerBlocker, towerLimit, towerSpot, towerSupply } from '../../src/game/towers.js';
+
+const MINUTE = 60000;
+const HOUR = 60 * MINUTE;
+
+function colony(seed = 1, lvl = 5) {
+  const state = createState(seed, 0);
+  const world = worldFor(seed);
+  state.base.buildings[0].lvl = lvl;
+  state.known = revealRect({}, world, { x: 0, y: 0, w: world.w, h: world.h });
+  Object.assign(state.res, { alloy: 1e5, titan: 500, energy: 4000, food: 1e6, water: 1e6 });
+  state.people.staff = 16 * crewSlots(state);
+  return state;
+}
+
+/** Titanstation im Heimatsektor mit Straße. */
+function supplied(seed = 1, lvl = 5) {
+  let state = colony(seed, lvl);
+  const world = worldFor(seed);
+  const home = homePlot(state, world);
+  const [lode] = lodesOf(world, seed)
+    .filter((l) => l.kind === 'titan')
+    .sort((l, m) => distance(world, home, l) - distance(world, home, m));
+  state = finishBuild(startStation(state, lode.key, 0), 0);
+  return finishBuild(startRoad(state, state.stations[0].id, [], 0), 0);
+}
+
+/** Außenposten mit Straße und Wachstube. */
+function withPost(seed = 1) {
+  let state = colony(seed);
+  const world = worldFor(seed);
+  search: for (let y = 0; y < world.h; y++) {
+    for (let x = 0; x + 8 <= world.w; x++) {
+      if (foundBlocker(state, x, y)) continue;
+      state = finishBuild(startFounding(state, x, y, 0), 0);
+      break search;
+    }
+  }
+  const post = state.outposts[0].id;
+  state = finishBuild(startRoad(state, post, [], 0), 0);
+  for (let i = 0; i < 64; i++) {
+    const next = startBuild(state, 'guard', i % 8, Math.floor(i / 8), 0, post);
+    if (next !== state) return finishBuild(next, 0);
+  }
+  throw new Error('kein Platz');
+}
+
+/** Der erste Überfall kommt genau zur Zeit at an, die anderen Nester schweigen. */
+function raidAt(state, at) {
+  const plan = raidPlan(state);
+  return {
+    ...state,
+    raids: Object.fromEntries(plan.map((raid, i) => [raid.nest, i ? 1e12 : at - walkMs(raid)])),
+  };
+}
+const roadCut = (state, i) => {
+  const world = worldFor(state.seed);
+  const draft = { ...state };
+  strike(draft, { kind: 'road', seg: world.segmentIds[Math.floor(i / 7680)], tile: i % 7680 }, 0, 'test');
+  return draft;
+};
+
+describe('Überfälle', () => {
+  it('kommen in jeder Welt vom nächsten Nest, laufen lückenlos und enden am eigenen Bauwerk', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const state = supplied(seed);
+      const world = worldFor(seed);
+      const plan = raidPlan(state);
+      expect(plan.length).toBeGreaterThan(0);
+      for (const { tiles } of plan) {
+        tiles.slice(1).forEach((tile, i) => expect(neighbours(world, tiles[i])).toContain(tile));
+      }
+    }
+  });
+
+  it('beginnen erst ab Kern 5 und nach der Ruhe', () => {
+    expect(raidsActive(supplied(1, 4))).toBe(false);
+    expect(raidsActive({ ...supplied(), raidPeace: 1 })).toBe(false);
+    expect(raidsActive(supplied())).toBe(true);
+    const quiet = shiftTime(supplied(1, 4), 8 * HOUR, 0);
+    expect(quiet.raidNews).toBeNull();
+  });
+
+  it('unterbrechen ohne Abwehr 20 Minuten lang die Lieferung', () => {
+    const state = raidAt(supplied(), 10 * MINUTE);
+    const [station] = state.stations;
+    const hit = tick(state, 11 * MINUTE);
+    expect(hit.raidNews).toEqual({ won: 0, lost: 1 });
+    expect(hit.cuts).toHaveLength(1);
+    expect(hit.cuts[0]).toMatchObject({ at: 10 * MINUTE, until: 30 * MINUTE });
+    expect(isLinked(hit, station)).toBe(true);
+    const before = tick(state, 9 * MINUTE);
+    if (hit.cuts[0].kind === 'station') expect(isConnected(hit, station)).toBe(false);
+    expect(isConnected(before, station)).toBe(true);
+    expect(isConnected(tick(state, 31 * MINUTE), station)).toBe(true);
+    expect(tick(tick(state, HOUR), 26 * HOUR).cuts.every((c) => c.at > 10 * MINUTE)).toBe(true);
+  });
+
+  it('eine unterbrochene Straße liefert nichts, ist aber noch gebaut', () => {
+    const state = supplied();
+    const [station] = state.stations;
+    const world = worldFor(state.seed);
+    const middle = planRoad({ ...state, roads: {} }, station).tiles[2];
+    state.res.titan = 100;
+    const cut = roadCut(state, middle);
+    expect(isConnected(cut, station)).toBe(false);
+    expect(roadOffer(cut, station.id, []).blocker).toBe('connected');
+    expect(tick(cut, 10 * MINUTE).res.titan).toBe(cut.res.titan);
+    expect(tick(cut, HOUR).res.titan).toBeGreaterThan(cut.res.titan);
+    expect(roadTiles(world, cut.roads)).toContain(middle);
+  });
+
+  it('eine zweite Straße hält die Verbindung', () => {
+    const state = supplied();
+    const [station] = state.stations;
+    const world = worldFor(state.seed);
+    const way = planRoad({ ...state, roads: {} }, station).tiles;
+    // Alles rund um die Straße gilt auch als Straße.
+    const beside = way.flatMap((i) => [i, ...neighbours(world, i)]).flatMap((i) => [i, ...neighbours(world, i)]);
+    const wide = { ...state, roads: changeRoads(world, state.roads, beside) };
+    expect(isConnected(roadCut(wide, way[2]), station)).toBe(true);
+  });
+
+  it('gehen am Stück so aus wie in vielen Schritten, mit mehreren Überfällen', () => {
+    const state = raidAt(supplied(), HOUR);
+    let online = state;
+    for (let t = 1; t <= 8 * 60; t++) online = tick(online, t * MINUTE);
+    const offline = tick(state, 8 * HOUR);
+    expect(offline.raidNews.lost).toBe(2);
+    for (const part of ['raids', 'cuts', 'raidNews', 'res', 'supply']) expect(offline[part]).toEqual(online[part]);
+  });
+
+  it('holen nach langer Abwesenheit nichts nach', () => {
+    const state = raidAt(supplied(), HOUR);
+    const back = tick(state, 100 * HOUR);
+    expect(back.raidNews.lost).toBeLessThanOrEqual(2);
+    const [raid] = raidPlan(back);
+    const arrive = back.raids[raid.nest] + walkMs(raid);
+    expect(arrive).toBeGreaterThan(100 * HOUR);
+    expect(arrive).toBeLessThanOrEqual(100 * HOUR + RAID_MS);
+  });
+
+  it('treffen beim Außenposten nur die Versorgung', () => {
+    const state = withPost();
+    const draft = { ...state };
+    strike(draft, { kind: 'outpost', id: state.outposts[0].id }, 5, 'test');
+    expect(draft.supply[state.outposts[0].id]).toBe(95);
+    expect(draft.cuts[0].until).toBe(5);
+    expect(isConnected(draft, state.outposts[0])).toBe(true);
+  });
+});
+
+describe('Straßentürme', () => {
+  it('sind je Kernstufe begrenzt, kosten Legierung und Titan und geben Sicht', () => {
+    expect([3, 5, 7, 9].map((lvl) => towerLimit(colony(1, lvl)))).toEqual([0, 2, 4, 6]);
+    const state = supplied();
+    const spot = bestTowerSpot(state);
+    const started = startTower(state, spot, 0);
+    expect(started.res.alloy).toBe(state.res.alloy - 150);
+    expect(started.res.titan).toBe(state.res.titan - 20);
+    expect(towerBlocker(started, spot)).toBe('taken');
+    const done = finishBuild(started, 0);
+    const { x, y } = towerSpot(done, done.roadTowers[0]);
+    expect(inSight(done, worldFor(1), x, y, 0)).toBe(true);
+    expect(removeTower(done, done.roadTowers[0].id)).toMatchObject({ roadTowers: [], res: { titan: done.res.titan + 10 } });
+  });
+
+  it('stehen nur neben Straße oder Station', () => {
+    const state = supplied();
+    const [road] = roadTiles(worldFor(1), state.roads);
+    expect(towerBlocker(state, road)).toBe('taken');
+    expect(towerBlocker(state, (road + 64 * 300) % (64 * 600))).toBe('far');
+  });
+
+  it('wehren gut gesetzt Überfälle ab, das Ergebnis steht vorher fest', () => {
+    let repelled = 0;
+    let raids = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      let state = supplied(seed);
+      const alone = raidPlan(state).map((raid) => raidOutlook(state, raid));
+      expect(alone.every((o) => !o.holds && o.power === 0)).toBe(true);
+      for (let n = 0; n < 2; n++) state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
+      const [raid] = raidPlan(state);
+      const { holds, strength, power } = raidOutlook(state, raid);
+      expect(strength).toBe(raidStrength(state));
+      expect(power >= strength).toBe(holds);
+      expect(tick(raidAt(state, HOUR), HOUR + MINUTE).raidNews).toEqual(holds ? { won: 1, lost: 0 } : { won: 0, lost: 1 });
+      for (const r of raidPlan(state)) {
+        raids++;
+        if (raidOutlook(state, r).holds) repelled++;
+      }
+    }
+    expect(repelled / raids).toBeGreaterThan(0.5);
+  });
+
+  it('hängen an der Versorgung ihres Außenpostens', () => {
+    let state = withPost();
+    state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
+    const [tower] = state.roadTowers;
+    const [post] = state.outposts;
+    expect(towerSupply(state, tower)).toBe(100);
+    const weak = { ...state, supply: { [post.id]: 50 } };
+    expect(towerSupply(weak, tower)).toBe(50);
+    const [raid] = raidPlan(state);
+    expect(raidOutlook(weak, raid).power).toBe(Math.floor(raidOutlook(state, raid).damage.at(-1) / 2));
+    // Ohne Außenposten zählt, ob die Straße steht.
+    const station = finishBuild(startTower(supplied(), bestTowerSpot(supplied()), 0), 0);
+    expect(towerSupply(station, station.roadTowers[0])).toBe(100);
+    expect(towerSupply({ ...station, roads: {} }, station.roadTowers[0])).toBe(25);
+  });
+});
+
+describe('Streife', () => {
+  it('wechselt nach 5 Minuten, auch mitten im Überfall, und lässt sich vorher zurücknehmen', () => {
+    const state = withPost();
+    const guard = () => state.outposts[0].buildings.find((b) => b.type === 'guard');
+    const next = switchDuty(state, guard().id, 0);
+    const changed = next.outposts[0].buildings.find((b) => b.type === 'guard');
+    expect(dutyOf(changed, 4 * MINUTE)).toBe('post');
+    expect(dutyOf(changed, 5 * MINUTE)).toBe('road');
+    const undone = switchDuty(next, guard().id, MINUTE).outposts[0].buildings.find((b) => b.type === 'guard');
+    expect(dutyOf(undone, MINUTE)).toBe('post');
+    expect(dutyOf(undone, HOUR)).toBe('post');
+    const at = (time) => defenders({ ...next, simTime: time })[0];
+    expect(at(0)).toMatchObject({ kind: 'guard' });
+    expect(at(6 * MINUTE).kind).toBe('patrol');
+    expect(at(6 * MINUTE).rects.length).toBeLessThanOrEqual(12);
+    expect(shiftTime(next, 6 * MINUTE, 0).outposts[0].buildings.find((b) => b.type === 'guard').dutyAt).toBe(-MINUTE);
+  });
+});
+
+describe('Trupp schicken', () => {
+  it('behebt die Unterbrechung bei der Ankunft und belegt so lange einen Trupp', () => {
+    const state = supplied();
+    const [station] = state.stations;
+    const cut = roadCut(state, planRoad({ ...state, roads: {} }, station).tiles[2]);
+    const sent = sendRepair(cut, cut.cuts[0].key, 0);
+    const [work] = sent.works;
+    expect(work.buildEnd).toBe(work.march * 1000);
+    expect(sent.res).toEqual(cut.res);
+    expect(repairBlocker(sent, sent.cuts[0], 0)).toBe('pending');
+    const done = tick(sent, work.buildEnd + 10000);
+    expect(done.works).toEqual([]);
+    expect(isConnected(done, station)).toBe(true);
+    expect(done.cuts[0]).toMatchObject({ until: work.buildEnd, fixed: true });
+    expect(repairBlocker(cut, cut.cuts[0], CUT_MS - 1000)).toBe('late');
+  });
+});
+
+describe('Spielstand', () => {
+  it('übersteht Speichern und übernimmt Stand 9 mit einem Tag Ruhe', () => {
+    const state = finishBuild(startTower(supplied(), bestTowerSpot(supplied()), 0), 0);
+    expect(parseSave(serialize(state))).toEqual(state);
+    const { roadTowers, raids, cuts, raidPeace, raidNews, ...old } = supplied();
+    const loaded = tick(parseSave(serialize({ ...old, v: 9 })), 2 * HOUR);
+    expect(loaded).toMatchObject({ v: SAVE_VERSION, roadTowers: [], cuts: [], raidPeace: 26 * HOUR });
+    expect(raidsActive(loaded)).toBe(false);
+  });
+
+  it('eine zurückgestellte Uhr verschiebt Überfälle und Unterbrechungen mit', () => {
+    const state = tick(raidAt(supplied(), 10 * MINUTE), 11 * MINUTE);
+    const back = tick(state, MINUTE);
+    expect(back.cuts[0].until).toBe(state.cuts[0].until - 10 * MINUTE);
+  });
+});

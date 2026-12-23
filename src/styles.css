@@ -542,6 +542,30 @@ button:disabled {
   border-block-end: 3px solid var(--accent);
 }
 
+/* Etwas Eigenes ist unterbrochen. */
+.tab__alert {
+  position: absolute;
+  inset: 0.375rem calc(50% - 1.25rem) auto auto;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border: 2px solid var(--panel);
+  background: #ff5a5a;
+}
+
+.raid {
+  display: grid;
+  gap: 0.125rem;
+  text-align: start;
+}
+
+.good {
+  color: #7ddc6f;
+}
+
+.bad {
+  color: #ff8a8a;
+}
+
 .chip {
   padding-inline: 1rem;
   border-radius: 999px;

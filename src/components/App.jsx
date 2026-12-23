@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { revealRect } from '../game/sight.js';
+import { isDamaged } from '../render/effects/damage.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { DevPanel } from './DevPanel.jsx';
 import { MapTab } from './MapTab.jsx';
@@ -103,7 +104,7 @@ export function App() {
           />
         )}
       </main>
-      <TabBar active={activeTab} onSelect={selectTab} />
+      <TabBar active={activeTab} alert={isDamaged(state) ? 'ring' : null} onSelect={selectTab} />
     </div>
   );
 }

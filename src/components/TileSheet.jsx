@@ -56,6 +56,8 @@ import { housing, roomsOf, sizeFactor, teamMs } from '../game/people.js';
 import { crewSlots } from '../game/crews.js';
 import { HUNGRY_NOTE } from './PeopleSheet.jsx';
 import { OutpostInfo } from './Outposts.jsx';
+import { GuardDuty } from './Raids.jsx';
+import { switchDuty } from '../game/raiders.js';
 import { leaveOutpost } from '../game/outposts.js';
 
 const TERRAIN = {
@@ -284,7 +286,7 @@ function Merge({ state, building, onMerge }) {
   );
 }
 
-function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onLeave }) {
+function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onLeave, onDuty }) {
   const base = placeById(state, place);
   const home = place === HOME;
   const working = building.lvl > 0;
@@ -300,7 +302,8 @@ function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCan
       ))}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
       {building.type === 'command' && <OutpostInfo state={state} outpost={base} onRoad={onRoad} onLeave={onLeave} />}
-      {building.type === 'turret' && <p className="muted">Deckt alles im Umkreis von {TURRET_RANGE} Kacheln. Überfälle kommen in einer späteren Version.</p>}
+      {building.type === 'turret' && <p className="muted">Deckt alles im Umkreis von {TURRET_RANGE} Kacheln, auch vor Überfällen.</p>}
+      {building.type === 'guard' && working && <GuardDuty building={building} now={now} onDuty={onDuty} />}
       {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}
       <Special state={state} building={building} now={now} onIgnite={onIgnite} />
     </>
@@ -428,6 +431,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           place={place}
           building={building}
           onRoad={onRoad}
+          onDuty={() => setState((s) => switchDuty(s, building.id, Date.now()))}
           onLeave={() => act((s) => leaveOutpost(s, place, upgradeCost, Date.now()))}
           now={now}
           accent={accent}

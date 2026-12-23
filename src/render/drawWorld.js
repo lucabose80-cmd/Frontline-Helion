@@ -8,7 +8,8 @@ import { drawDim } from './dim.js';
 import { drawSite } from './siteArt.js';
 import { drawHints, drawRoads, drawSites } from './drawOuter.js';
 import { drawFloor, drawFoundings } from './drawOutposts.js';
-import { isConnected } from '../game/roads.js';
+import { isConnected, isLinked } from '../game/roads.js';
+import { drawDamage, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -332,7 +333,7 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road, founding }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road, founding, ranges = [], towerGhost }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
@@ -340,6 +341,8 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   const outer = { state, world, camera, view, now, time };
   drawRoads(ctx, { ...outer, preview: road });
   drawSites(ctx, outer);
+  drawTowers(ctx, outer);
+  drawDamage(ctx, outer);
   for (const home of homes) {
     const seen = home.own ? null : lastSeen(state, home.index);
     if (seen === null) continue;
@@ -375,7 +378,9 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   for (const outpost of state.outposts) {
     drawPlot(ctx, camera, view, world, outpost, outpost, {
       color: accent,
-      name: isConnected(state, outpost) ? 'Außenposten' : 'Außenposten: abgeschnitten',
+      name: isConnected(state, outpost)
+        ? 'Außenposten'
+        : `Außenposten: ${isLinked(state, outpost) ? 'Straße unterbrochen' : 'abgeschnitten'}`,
       selected: selected?.place === outpost.id ? selected : null,
       ghost: ghost?.place === outpost.id ? ghost : null,
       now,
@@ -384,6 +389,8 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   }
   drawFoundings(ctx, { state, world, camera, view, now, ghost: founding });
   for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);
+  drawRanges(ctx, outer, ranges);
+  if (towerGhost) drawTowerGhost(ctx, outer, towerGhost);
   drawCourses(ctx, camera, view, world, courses);
   drawDanger(ctx, camera, view, world, danger);
   if (plan) drawPlan(ctx, camera, view, world, plan, !road);

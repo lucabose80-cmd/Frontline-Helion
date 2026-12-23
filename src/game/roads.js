@@ -1,4 +1,4 @@
-import { ROAD_COST } from './balance.js';
+import { ROAD_COST, ROAD_SECONDS_PER_TILE } from './balance.js';
 import { lodesOf, LODE_SIZE } from './lodes.js';
 import { flood } from './paths.js';
 import { deltaY, MAX_PLOT, ownHomeIndex, SEGMENT, TERRAIN_TYPES, wrapY } from './ring.js';
@@ -8,7 +8,9 @@ import { homePlot, isKnown, worldFor } from './sight.js';
 // was eine lückenlose Kette (nicht schräg) zum Rand der Hauptbasis hat, auch über Stationen.
 // Innen wird mit Weltnummern y × 64 + x gerechnet.
 
-const TILE_COSTS = TERRAIN_TYPES.map((type) => ROAD_COST[type]);
+/** Legierung je neuer Straßenkachel und Geländeart (Nummer wie in TERRAIN_TYPES). */
+export const roadTileCosts = (state) => TERRAIN_TYPES.map((type) => ROAD_COST[type]);
+export const roadSecondsPerTile = (state) => ROAD_SECONDS_PER_TILE;
 
 /** Weltnummern aller Straßenkacheln. */
 export function roadTiles(world, roads) {
@@ -18,6 +20,13 @@ export function roadTiles(world, roads) {
     for (const tile of tiles) out.push(top + tile);
   }
   return out;
+}
+
+/** Weltnummer einer im Segment gezählten Kachel { seg, tile } und zurück. */
+export const worldTile = (world, { seg, tile }) => world.segmentIds.indexOf(seg) * SEGMENT.h * world.w + tile;
+export function segmentTile(world, i) {
+  const size = SEGMENT.h * world.w;
+  return { seg: world.segmentIds[Math.floor(i / size)], tile: i % size };
 }
 
 /** roads um die Weltnummern add ergänzt bzw. um remove verkleinert. */
@@ -67,20 +76,35 @@ function ringAround(world, rect) {
   return out;
 }
 
-const networks = new WeakMap();
+/** Unterbrechungen, die zur Rechenzeit des Stands wirken (raiders.js). */
+export const activeCuts = (state) => (state.cuts ?? []).filter((cut) => !cut.fixed && cut.until > state.simTime);
+
+const caches = new WeakMap();
+
+/** Zwischenspeicher zu genau diesen Straßen, Stationen und Außenposten. */
+function cacheOf(state) {
+  let byStations = caches.get(state.roads);
+  if (!byStations) caches.set(state.roads, (byStations = new WeakMap()));
+  let cache = byStations.get(state.stations);
+  if (!cache || cache.outposts !== state.outposts) {
+    byStations.set(state.stations, (cache = { outposts: state.outposts, networks: new Map(), groups: null }));
+  }
+  return cache;
+}
 
 /**
  * Was am Netz der Hauptbasis hängt: { tiles (Weltnummern), stations (ids), previous }.
- * previous führt von jeder Kachel zurück zur Basis (für Transporter und Trupps).
+ * previous führt von jeder Kachel zurück zur Basis (für Transporter und Trupps). Über die
+ * Kacheln cuts geht es nicht weiter.
  */
-export function network(state) {
-  let byStations = networks.get(state.roads);
-  if (!byStations) networks.set(state.roads, (byStations = new WeakMap()));
-  const known = byStations.get(state.stations);
-  if (known && known.outposts === state.outposts) return known;
-  let found;
+function network(state, cuts = []) {
+  const { networks } = cacheOf(state);
+  const key = cuts.join();
+  let found = networks.get(key);
+  if (found) return found;
   const world = worldFor(state.seed);
   const road = new Set(roadTiles(world, state.roads));
+  for (const i of cuts) road.delete(i);
   const previous = new Map();
   const stations = new Set();
   const queue = [];
@@ -101,17 +125,68 @@ export function network(state) {
       for (const j of edge) enter(j, i);
     }
   }
-  byStations.set(state.stations, (found = { tiles: new Set(previous.keys()), stations, previous, outposts: state.outposts }));
+  if (networks.size >= 16) networks.clear();
+  networks.set(key, (found = { tiles: new Set(previous.keys()), stations, previous }));
   return found;
 }
 
-export const isConnected = (state, station) => network(state).stations.has(station.id);
-
-/** Der Straßenweg von der Basis zur Station als [{ x, y }] (y fortlaufend), leer ohne Verbindung. */
-export function roadRoute(state, station) {
+/** Das Netz ohne die gerade unterbrochenen Kacheln. */
+function openNetwork(state) {
   const world = worldFor(state.seed);
-  const { previous } = network(state);
-  const edge = ringAround(world, stationRect(station));
+  return network(state, activeCuts(state).filter((c) => c.kind === 'road').map((c) => worldTile(world, c)));
+}
+
+/** Liegt eine Straße bis zur Basis, auch wenn sie gerade unterbrochen ist? */
+export const isLinked = (state, target) => network(state).stations.has(target.id);
+
+/** Kommt gerade etwas durch? Eine getroffene Station ruht selbst, lässt andere aber durch. */
+export const isConnected = (state, target) =>
+  openNetwork(state).stations.has(target.id) && !activeCuts(state).some((c) => c.kind === 'station' && c.id === target.id);
+
+/**
+ * Zusammenhängende Straßenstücke mit allem, was daran hängt: Map von Weltnummer (Straße) und von
+ * "id" (Station, Außenposten) auf { home, outposts (ids) }. Die Hauptbasis verbindet Stücke nicht.
+ */
+export function roadGroups(state) {
+  const cache = cacheOf(state);
+  if (cache.groups) return cache.groups;
+  const world = worldFor(state.seed);
+  const road = new Set(roadTiles(world, state.roads));
+  const atHome = ringAround(world, homePlot(state, world));
+  const edges = targets(state).map((s) => ({ s, edge: ringAround(world, stationRect(s)) }));
+  const groups = new Map();
+  const collect = (starts, group) => {
+    const queue = [];
+    const enter = (i) => {
+      if (!road.has(i) || groups.has(i)) return;
+      groups.set(i, group);
+      queue.push(i);
+    };
+    starts.forEach(enter);
+    for (let n = 0; n < queue.length; n++) {
+      if (atHome.has(queue[n])) group.home = true;
+      neighbours(world, queue[n]).forEach(enter);
+      for (const { s, edge } of edges) {
+        if (groups.has(`id${s.id}`) || !edge.has(queue[n])) continue;
+        groups.set(`id${s.id}`, group);
+        if (s.buildings) group.outposts.push(s.id);
+        edge.forEach(enter);
+      }
+    }
+  };
+  for (const i of road) if (!groups.has(i)) collect([i], { home: false, outposts: [] });
+  for (const { s } of edges) {
+    if (!groups.has(`id${s.id}`)) groups.set(`id${s.id}`, { home: false, outposts: s.buildings ? [s.id] : [] });
+  }
+  return (cache.groups = groups);
+}
+
+/** Straßenkacheln von der Basis zum Ziel, leer ohne Straße. Ist sie unterbrochen, der Weg über die Lücke. */
+export function roadWay(state, target) {
+  const world = worldFor(state.seed);
+  const open = openNetwork(state);
+  const { previous } = open.stations.has(target.id) ? open : network(state);
+  const edge = ringAround(world, stationRect(target));
   // Die zuerst erreichte Kachel am Rand ist die mit dem kürzesten Weg (Reihenfolge der Suche).
   let at = null;
   for (const i of previous.keys()) {
@@ -122,7 +197,7 @@ export function roadRoute(state, station) {
   }
   const tiles = [];
   for (; at !== null; at = previous.get(at)) tiles.unshift(at);
-  return tilePoints(world, tiles);
+  return tiles;
 }
 
 /** Weltnummern als Kachelmitten, y fortlaufend gezählt. */
@@ -136,8 +211,8 @@ export function tilePoints(world, tiles) {
   });
 }
 
-/** Wo keine Straße liegen darf: Ungesehenes, Baufelder, Ziele, Fundstellen. */
-function blockedFor(state, world) {
+/** Wo draußen nichts gebaut werden darf: Ungesehenes, Baufelder, Ziele, Fundstellen, Straßentürme. */
+export function blockedFor(state, world) {
   const closed = new Set(rectTiles(world, homePlot(state, world)));
   const add = (rect) => rectTiles(world, rect).forEach((i) => closed.add(i));
   const own = ownHomeIndex(state.seed);
@@ -147,6 +222,8 @@ function blockedFor(state, world) {
   for (const site of world.sites) if (site.kind !== 'spot') add({ x: site.x, y: site.y, w: 2, h: 2 });
   for (const lode of lodesOf(world, state.seed)) add(stationRect(lode));
   for (const outpost of state.outposts ?? []) add(stationRect(outpost));
+  for (const tower of state.roadTowers ?? []) closed.add(worldTile(world, tower));
+  for (const work of state.works ?? []) if (work.kind === 'tower') closed.add(worldTile(world, work));
   return (i) => closed.has(i) || !isKnown(state, world, i % world.w, Math.floor(i / world.w));
 }
 
@@ -159,9 +236,9 @@ export function planRoad(state, station, points = []) {
   const { w, terrain } = world;
   const blocked = blockedFor(state, world);
   const built = new Set(roadTiles(world, state.roads));
-  const costs = TILE_COSTS;
+  const costs = roadTileCosts(state);
   // Vorhandene Straße kostet nichts Neues, zählt für die Wegwahl aber 1.
-  const map = { ...world, terrain: Uint8Array.from(terrain, (t, i) => (built.has(i) ? TILE_COSTS.length : t)) };
+  const map = { ...world, terrain: Uint8Array.from(terrain, (t, i) => (built.has(i) ? costs.length : t)) };
   const options = { costs: [...costs, 1], blocked };
   const own = network(state);
   // Gesucht wird von den Bauwerken selbst aus, so zählt auch die erste Kachel daneben. Ihre
@@ -208,8 +285,10 @@ export function insertPoint(world, from, points, to, point) {
   return { index: at, points: [...points.slice(0, at), point, ...points.slice(at)] };
 }
 
-export function roadCost(world, tiles) {
-  return { alloy: tiles.reduce((sum, i) => sum + TILE_COSTS[world.terrain[i]], 0) };
+export function roadCost(state, tiles) {
+  const costs = roadTileCosts(state);
+  const { terrain } = worldFor(state.seed);
+  return { alloy: tiles.reduce((sum, i) => sum + costs[terrain[i]], 0) };
 }
 
 /** Das Stück Straße um die Kachel bis zur nächsten Kreuzung, sonst leer. */

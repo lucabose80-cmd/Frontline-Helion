@@ -122,6 +122,17 @@ const MIGRATIONS = {
   // Außenposten.
   7: (save) => ({ ...save, v: 8, outposts: [], supply: {} }),
   8: settle,
+  // Überfälle und Straßentürme. Die Ruhe beginnt mit dem ersten Öffnen (tick).
+  9: (save) => ({
+    ...save,
+    v: 10,
+    roadTowers: [],
+    raids: {},
+    cuts: [],
+    raidPeace: null,
+    raidNews: null,
+    notice: { ...save.notice, raids: true },
+  }),
 };
 
 export function serialize(state) {
@@ -146,6 +157,12 @@ function isValid(save) {
     Array.isArray(save.stations) &&
     Array.isArray(save.works) &&
     save.works.every((w) => Number.isFinite(w.buildEnd) && Number.isFinite(w.start)) &&
+    Array.isArray(save.roadTowers) &&
+    save.roadTowers.every((t) => Number.isInteger(t.seg) && Number.isInteger(t.tile)) &&
+    Array.isArray(save.cuts) &&
+    save.cuts.every((c) => Number.isFinite(c.at) && Number.isFinite(c.until)) &&
+    typeof save.raids === 'object' &&
+    save.raids !== null &&
     typeof save.roads === 'object' &&
     save.roads !== null &&
     typeof save.found === 'object' &&

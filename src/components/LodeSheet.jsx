@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isConnected, roadStretch } from '../game/roads.js';
+import { activeCuts, isConnected, isLinked, roadStretch, worldTile } from '../game/roads.js';
 import { lodeByKey } from '../game/lodes.js';
 import { worldFor } from '../game/sight.js';
 import {
@@ -27,6 +27,7 @@ import {
 import { lacking } from '../game/resources.js';
 import { teamMs } from '../game/people.js';
 import { costText, formatCountdown, formatDuration } from './format.js';
+import { CutRow } from './Raids.jsx';
 import { Sheet } from './Sheet.jsx';
 
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
@@ -85,11 +86,13 @@ function Empty({ state, lode, act }) {
   );
 }
 
-function Station({ state, station, lode, now, act, onRoad }) {
+function Station({ state, setState, station, lode, now, act, onRoad }) {
   const [leaving, setLeaving] = useState(false);
   const build = workFor(state, 'station', station.id);
   const road = workFor(state, 'road', station.id);
   const connected = isConnected(state, station);
+  const linked = isLinked(state, station);
+  const cuts = linked && !connected ? activeCuts(state).filter((c) => c.kind === 'road' || (c.kind === 'station' && c.id === station.id)) : [];
   const cancel = (work) => () => act((s) => cancelWork(s, work.id, Date.now()));
   const blocker = stationUpgradeBlocker(state, station);
   const cost = stationUpgradeCost(state, station);
@@ -99,10 +102,14 @@ function Station({ state, station, lode, now, act, onRoad }) {
     if (state.res[resource] >= outerCap(state)) status = 'Lager voll.';
     else if (state.res.energy <= 0) status = 'Steht: Energie fehlt.';
     else status = 'Läuft, Transporter bringen die Fracht heim.';
-  } else if (connected) status = 'Die Straße liegt schon.';
+  } else if (linked && !connected) status = 'Nach einem Überfall unterbrochen, sie liefert gerade nichts.';
+  else if (connected) status = 'Die Straße liegt schon.';
   return (
     <>
       <p data-testid="status">{status}</p>
+      {cuts.slice(0, 2).map((cut) => (
+        <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
+      ))}
       {station.lvl > 0 && (
         <>
           <p className="fact">
@@ -118,7 +125,7 @@ function Station({ state, station, lode, now, act, onRoad }) {
       )}
       {build && <Job work={build} now={now} label={station.lvl ? 'Ausbau' : 'Station'} onCancel={cancel(build)} />}
       {road && <Job work={road} now={now} label="Straße" onCancel={cancel(road)} />}
-      {!connected && !road && (
+      {!linked && !road && (
         <button type="button" className="wide" onClick={() => onRoad(station.id)}>
           Straße ziehen
         </button>
@@ -159,7 +166,7 @@ export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad }) {
     <Sheet open={Boolean(lode)} onClose={onClose} title={title}>
       {lode &&
         (station ? (
-          <Station key={station.id} state={state} station={station} lode={lode} now={now} act={act} onRoad={onRoad} />
+          <Station key={station.id} state={state} setState={setState} station={station} lode={lode} now={now} act={act} onRoad={onRoad} />
         ) : (
           <Empty state={state} lode={lode} act={act} />
         ))}
@@ -168,12 +175,19 @@ export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad }) {
 }
 
 /** Sheet zu einem angetippten Straßenstück. at: { x, y } oder null. */
-export function RoadSheet({ at, state, setState, onClose }) {
-  const tiles = at ? roadStretch(state, at.x, at.y).length : 0;
+export function RoadSheet({ at, state, setState, now, onClose }) {
+  const stretch = at ? roadStretch(state, at.x, at.y) : [];
+  const tiles = stretch.length;
+  const world = worldFor(state.seed);
+  const here = new Set(stretch);
+  const cuts = activeCuts(state).filter((c) => c.kind === 'road' && here.has(worldTile(world, c)));
   return (
     <Sheet open={tiles > 0} onClose={onClose} title="Straße">
       {tiles > 0 && (
         <>
+          {cuts.slice(0, 2).map((cut) => (
+            <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
+          ))}
           <p>
             Dieses Stück ist {tiles} {tiles === 1 ? 'Kachel' : 'Kacheln'} lang. Reißt du es ab, ist alles dahinter von der
             Basis getrennt.

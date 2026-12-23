@@ -29,6 +29,8 @@ function colony(seed, lvl = 3) {
   state.base.buildings[0].lvl = lvl;
   state.known = revealRect({}, world, { x: 0, y: 0, w: world.w, h: world.h });
   Object.assign(state.res, { alloy: 1e5, energy: 1000, food: 1e6, water: 1e6 });
+  // Überfälle prüft raiders.test.js.
+  state.raidPeace = 1e12;
   // 16 Leute je Trupp bauen in der normalen Zeit.
   state.people.staff = 16 * crewSlots(state);
   return state;

@@ -163,6 +163,56 @@ const ART = {
     set('#ff5a5a', 16, 3);
   },
 
+  // Straßenturm: Sockel aus Beton, Drehkranz und Doppelrohr, darüber ein Suchlicht.
+  roadtower({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 27, 13, 4);
+    poly('#55637d', [[4, 27], [8, 18], [24, 18], [28, 27], [25, 30], [7, 30]]);
+    poly('#8595ad', [[6, 25], [9, 18], [23, 18], [26, 25]]);
+    rect('#c3cfdf', 9, 18, 14, 1);
+    rect('#3f4d68', 11, 12, 10, 7);
+    oval('#6f86a3', 16, 12, 7, 5);
+    oval('#c3d4e8', 14, 10, 4, 2.5);
+    for (const x of [11, 18]) {
+      rect('#8595ad', x, 1, 3, 11);
+      rect('#dbe4f0', x, 1, 1, 11);
+      rect('#ffb454', x, 1, 3, 2);
+    }
+    outline();
+    rect('#4fe3ff', 13, 13, 6, 2);
+    rect('#e8fbff', 13, 13, 2, 1);
+    for (const x of [9, 15, 21]) rect('#ffe45c', x, 26, 2, 2);
+    set('#ff5a5a', 16, 7);
+  },
+
+  // Krater in einer Straße: aufgeworfene Platten um ein dunkles Loch mit Glut.
+  crater({ set, rect, oval, poly, outline }) {
+    oval('#3a3440', 16, 17, 14, 11);
+    oval('#5a5260', 15, 15, 12, 8);
+    oval('#1b1720', 16, 17, 9, 6.5);
+    oval('#0c0a10', 17, 18, 6.5, 4.5);
+    poly('#b7c2d4', [[2, 12], [8, 7], [10, 12], [5, 16]]);
+    poly('#7f8aa0', [[23, 7], [30, 11], [27, 16], [22, 12]]);
+    poly('#b7c2d4', [[6, 25], [13, 24], [11, 29], [7, 29]]);
+    poly('#7f8aa0', [[21, 25], [27, 21], [29, 26], [24, 29]]);
+    outline();
+    for (const [x, y] of [[13, 16], [19, 19], [16, 21], [21, 15]]) rect('#ff7a1a', x, y, 2, 1);
+    for (const [x, y] of [[14, 16], [19, 20]]) set('#ffe45c', x, y);
+  },
+
+  // Zeichen für beschädigt und wird repariert, für weit weg und den Ring.
+  flame({ rect, poly, outline }) {
+    poly('#ff5a2a', [[16, 1], [21, 9], [25, 7], [28, 18], [24, 28], [8, 28], [4, 18], [8, 9], [12, 13]]);
+    poly('#ffb02e', [[16, 11], [21, 18], [22, 24], [19, 28], [12, 28], [10, 22], [13, 18]]);
+    rect('#fff0a0', 14, 22, 4, 6);
+    outline();
+  },
+  wrench({ rect, poly, outline }) {
+    poly('#c3cfdf', [[4, 5], [9, 2], [9, 8], [13, 12], [19, 12], [30, 24], [25, 30], [13, 18], [8, 16], [3, 11]]);
+    poly('#ffffff', [[13, 12], [16, 12], [28, 24], [26, 25]]);
+    rect('#55637d', 24, 24, 3, 3);
+    outline();
+  },
+
   // Trümmer einer abgeschossenen Sonde mit Glut und Rauch.
   debris({ set, rect, oval, poly, outline }) {
     oval(SHADOW, 16, 24, 13, 6);
@@ -454,6 +504,90 @@ const ICONS = {
       '.............kk.',
       '................',
       '................',
+      '................',
+    ],
+  },
+  roadtower: {
+    colors: { l: '#dbe4f0', m: '#8595ad', d: '#55637d', o: '#ffb454', c: '#4fe3ff', y: '#ffe45c' },
+    rows: [
+      '................',
+      '....kkk..kkk....',
+      '....kok..kok....',
+      '....klk..klk....',
+      '....klk..klk....',
+      '....klkkkklk....',
+      '...kklmllmmkk...',
+      '...kmllllmmmk...',
+      '...kmmccccmmk...',
+      '...kdmmmmmmdk...',
+      '..kkkkkkkkkkkk..',
+      '.kllllllllllllk.',
+      'kmmmmmmmmmmmmmmk',
+      'kddyyddyyddyyddk',
+      '.kkkkkkkkkkkkkk.',
+      '................',
+    ],
+  },
+  crater: {
+    colors: { l: '#b7c2d4', m: '#7f8aa0', s: '#5a5260', d: '#1b1720', o: '#ff7a1a', y: '#ffe45c' },
+    rows: [
+      '................',
+      '..kkk......kkk..',
+      '.kllkkkkkkkkmmk.',
+      '.klkssssssssksk.',
+      '..ksssssssssssk.',
+      '.ksssddddddsssk.',
+      '.kssdddoddddssk.',
+      '.kssddddddddssk.',
+      '.kssdddddyodssk.',
+      '.kssdoddddddssk.',
+      '.ksssddddddsssk.',
+      '..kssssssssssk..',
+      '.klkksssssskkmk.',
+      '.kllkkkkkkkkmmk.',
+      '..kkk......kkk..',
+      '................',
+    ],
+  },
+  flame: {
+    colors: { r: '#ff5a2a', o: '#ffb02e', y: '#fff0a0' },
+    rows: [
+      '.......kk.......',
+      '......krrk......',
+      '......krrk......',
+      '.....krrrrk.k...',
+      '..kk.krrrrkkrk..',
+      '..krkrrrrrrrrk..',
+      '..krrrrorrrrrk..',
+      '.krrrroorrrrrrk.',
+      '.krrrrooorrrrrk.',
+      '.krrroooooorrrk.',
+      '.krrrooyyoorrrk.',
+      '.krrrooyyooorrk.',
+      '..krroyyyyorrk..',
+      '..kkroyyyyorkk..',
+      '....kkkkkkkk....',
+      '................',
+    ],
+  },
+  wrench: {
+    colors: { l: '#ffffff', m: '#c3cfdf', d: '#55637d' },
+    rows: [
+      '................',
+      '...kkk..........',
+      '..kmmk..........',
+      '.kkkmmk.........',
+      '.kmkmmk.........',
+      '.kmmmmmk........',
+      '.kkmmmllk.......',
+      '...kkmmllk......',
+      '.....kmmllk.....',
+      '......kmmllk....',
+      '.......kmmllk...',
+      '........kmmmmk..',
+      '.........kmddmk.',
+      '..........kmmmk.',
+      '...........kkk..',
       '................',
     ],
   },
