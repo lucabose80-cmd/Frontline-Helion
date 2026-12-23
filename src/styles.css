@@ -382,13 +382,6 @@ button:disabled {
   image-rendering: pixelated;
 }
 
-/* Alle Bilder stehen auf derselben Grundlinie. */
-.card__art {
-  display: grid;
-  place-items: end center;
-  block-size: 3rem;
-}
-
 .building-head {
   display: flex;
   margin-block-end: 0.5rem;
@@ -398,25 +391,6 @@ button:disabled {
 
 .sheet .building-head p {
   margin: 0;
-}
-
-.card:disabled .card__art {
-  opacity: 0.4;
-}
-
-.build-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--gap);
-}
-
-.card--tall {
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  font-size: 0.75rem;
-  text-align: center;
 }
 
 .list {
@@ -430,13 +404,6 @@ button:disabled {
 
 .sheet .wide + .muted {
   margin-block-start: 0.5rem;
-}
-
-/* Kleine Handys (iPhone SE): neun Bau-Karten ohne Scrollen. */
-@media (max-height: 600px) {
-  .build-grid .card__art {
-    zoom: 0.75;
-  }
 }
 
 .queue-row {
@@ -624,54 +591,185 @@ button[aria-pressed='true']:not(.tab) {
   flex: 1;
 }
 
-/* Baumenü */
-.sheet:has(.menu) { max-block-size: 92dvh; padding-block-start: 0.75rem; }
-.sheet:has(.menu) .sheet__head { margin-block-end: 0.5rem; }
-.menu { display: grid; gap: 0.75rem; }
-.menu__left { display: grid; gap: var(--gap); align-content: start; }
-.menu__tabs { display: flex; gap: var(--gap); }
-.menu__tabs button { flex: 1; min-inline-size: 0; font-size: 0.875rem; }
-.menu__stack { display: grid; }
-.menu__stack > * { grid-area: 1 / 1; min-inline-size: 0; }
-.about--hidden { visibility: hidden; }
-.menu__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-content: start; }
-.pick { -webkit-tap-highlight-color: transparent; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.2rem; padding: 0.35rem 0.2rem; font-size: 0.75rem; hyphens: auto; text-align: center; min-inline-size: 0; }
-.pick__art { display: grid; place-items: end center; block-size: 3rem; }
-.pick small, .pick__cost { display: inline-flex; align-items: center; gap: 0.25rem; }
-.pick .pick__poor { color: #ff8a7a; }
-.pick--off .pick__art { opacity: 0.35; }
-.pick--off .pick__name { color: var(--muted); }
-.pick > .merge-mark { position: absolute; inset: 4px 4px auto auto; }
-.pick--off .merge-mark { opacity: 0.5; }
-button.pick[aria-pressed='true'] { background: #1b2a42; box-shadow: inset 0 0 0 1px var(--accent); }
-.menu--b .menu__cards { grid-template-columns: 1fr; gap: 0.25rem; }
-.pick--row { display: grid; grid-template-columns: 3rem 1fr auto; align-items: center; justify-items: start; gap: 0.5rem; min-block-size: 3rem; padding: 0.15rem 0.5rem; text-align: start; font-size: 0.875rem; }
-.pick--row .pick__art { place-items: center; block-size: 2.5rem; inline-size: 3rem; }
-.pick--row .building-icon { max-block-size: 2.5rem; object-fit: contain; }
-.pick--row .pick__name small { display: block; }
-.pick--row .pick__cost { flex-direction: column; align-items: flex-end; }
-.about { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font-size: 0.875rem; }
-.sheet .about p { margin: 0; }
-.about header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 0.5rem; }
-.rates { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; font-variant-numeric: tabular-nums; }
-.rates span { display: inline-flex; align-items: center; gap: 0.3rem; }
-.rates__in { color: #a8f09c; }
-.combine { display: flex; align-items: center; gap: 0.6rem; }
-.combine:not(.combine--none) { padding: 0.3rem 0.5rem; border: 1px solid #6b6230; border-radius: 4px; color: #ffe45c; line-height: 1.25; }
-.combine__row, .combine__part { display: inline-flex; align-items: center; gap: 0.3rem; flex: none; }
-.combine .building-icon { max-block-size: 2rem; max-inline-size: 3.5rem; object-fit: contain; }
-.about__go { margin-block-start: auto; border-color: var(--accent); }
-.about__go:disabled { border-color: var(--line); }
+/* Baumenü: Karten und Infofeld, am Handy untereinander, am PC nebeneinander */
+.sheet:has(.build-menu) {
+  max-block-size: 92vh;
+  max-block-size: 92dvh;
+  padding-block-start: 0.75rem;
+}
+.sheet:has(.build-menu) .sheet__head {
+  margin-block-end: 0.5rem;
+}
+.build-menu,
+.build-menu__pick {
+  display: grid;
+  gap: var(--gap);
+  align-content: start;
+}
+.build-menu__groups {
+  display: flex;
+  gap: var(--gap);
+}
+.build-menu__groups button {
+  flex: 1 1 auto;
+  padding-inline: 0.25rem;
+  font-size: 0.8125rem;
+}
+.build-menu__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+  align-content: start;
+}
+/* Alles liegt in derselben Zelle, die größte Fassung bestimmt die Höhe. */
+.stack {
+  display: grid;
+}
+.stack > * {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+.stack > [data-shown='false'] {
+  visibility: hidden;
+}
+.pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-inline-size: 0;
+  padding: 0.35rem 0.2rem;
+  font-size: 0.75rem;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+button.pick[aria-pressed='true'] {
+  background: #1b2a42;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* Alle Bilder stehen auf derselben Grundlinie. */
+.pick__art {
+  display: grid;
+  place-items: end center;
+  block-size: 3rem;
+}
+.pick__cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.pick__cost--poor {
+  color: #ff8a7a;
+}
+.pick--off {
+  color: var(--muted);
+}
+.pick--off .pick__art {
+  opacity: 0.35;
+}
+.merge-mark {
+  position: absolute;
+  inset: 4px 4px auto auto;
+}
+.pick--off .merge-mark {
+  opacity: 0.5;
+}
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 0.875rem;
+}
+.about header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.5rem;
+}
+.sheet .about p {
+  margin: 0;
+}
+.rates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.rates span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.rates__in {
+  color: #a8f09c;
+}
+.combine {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #6b6230;
+  border-radius: 4px;
+  color: #ffe45c;
+  line-height: 1.25;
+}
+.combine__row {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+}
+.combine .building-icon {
+  max-inline-size: 3.5rem;
+  max-block-size: 2rem;
+  object-fit: contain;
+}
+.about__go {
+  margin-block-start: auto;
+}
+.about__go:not(:disabled) {
+  border-color: var(--accent);
+}
+/* Kleine Handys (iPhone SE): alles ohne Scrollen. */
 @media (max-height: 600px) {
-  .sheet:has(.menu) { --target: 2.5rem; padding-block: 0.5rem; }
-  .menu { gap: 0.4rem; }
-  .menu .menu__left, .menu .menu__cards { gap: 0.4rem; }
-  .menu .pick { font-size: 0.6875rem; padding-block: 0.2rem; gap: 0.1rem; hyphens: manual; }
-  .menu .pick__art { zoom: 0.6; }
-  .about { font-size: 0.8125rem; gap: 0.2rem; padding: 0.4rem 0.6rem; }
-  .about__go { font-size: 0.875rem; }
+  .sheet:has(.build-menu) {
+    --target: 2.5rem;
+    --gap: 0.4rem;
+    padding-block: 0.5rem;
+  }
+  .build-menu__groups button {
+    font-size: 0.6875rem;
+  }
+  .pick {
+    gap: 0.1rem;
+    padding-block: 0.2rem;
+    font-size: 0.6875rem;
+  }
+  .pick__art {
+    zoom: 0.6;
+  }
+  .combine {
+    gap: 0.4rem;
+    padding-inline: 0.35rem;
+  }
+  .about {
+    gap: 0.2rem;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.8125rem;
+  }
 }
 @media (min-width: 900px) {
-  .sheet:has(.menu) { inline-size: 46rem; }
-  .menu { grid-template-columns: 1.15fr 1fr; }
+  .sheet:has(.build-menu) {
+    inline-size: 46rem;
+  }
+  .build-menu {
+    grid-template-columns: 1.15fr 1fr;
+  }
 }

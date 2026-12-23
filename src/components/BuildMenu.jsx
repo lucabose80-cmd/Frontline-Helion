@@ -1,37 +1,71 @@
 import { useRef, useState } from 'react';
-import { BOOST_FACTOR, CHARGE_CAP, BOOST_MIN, COOLING, DEPOT_CAP, TURRET_RANGE } from '../game/balance.js';
+import { CHARGE_CAP, COOLING, DEPOT_CAP, QUEUE_SLOTS } from '../game/balance.js';
 import {
-  buildableIn, buildBlocker, buildCost, buildSeconds, coreLevel, countLimit, countOf, findAnchor, isLarge, marchTo, unlockLevel,
+  buildableIn,
+  buildBlocker,
+  buildCost,
+  buildSeconds,
+  coreLevel,
+  countLimit,
+  countOf,
+  findAnchor,
+  isLarge,
+  marchTo,
+  unlockLevel,
 } from '../game/build.js';
-import { BUILDINGS, buildingName, roleOf } from '../game/buildings.js';
 import { recipeAt, recipeOf } from '../game/buildInfo.js';
-import { coolingPartners, nominalOutput, nominalUse } from '../game/economy.js';
+import { BUILDINGS, buildingName, MAX_LEVEL, roleOf } from '../game/buildings.js';
+import { cooling, coolingPartners, nominalOutput, nominalUse } from '../game/economy.js';
 import { HOME, placeById } from '../game/places.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatDuration } from './format.js';
 import { PixelIcon } from './PixelIcon.jsx';
 
-const GROUPS = { supply: 'Versorgung', industry: 'Industrie', military: 'Militär', special: 'Besonderes' };
-const GROUND = { ground: 'Boden', rock: 'Fels', water: 'Wasser' };
-
-const WHAT = {
-  habitat: ['Platz für mehr Leute.', 'Mehr Wohnplätze: Hier ziehen neue Leute ein, die bauen helfen.'],
-  hydro: ['Macht Nahrung aus Wasser.', 'Macht Nahrung aus Wasser und Energie.'],
-  recycler: ['Gewinnt Wasser.', 'Gewinnt laufend Wasser für Hydrokultur und Leute.'],
-  pump: ['Schmelzen daneben schaffen mehr.', 'Kühlt Schmelzen direkt daneben. Sie machen dann mehr Legierung aus demselben Kristall.'],
-  drill: ['Fördert Kristall.', 'Fördert Kristall für die Schmelze. Auf einer Kristallader die Hälfte mehr.'],
-  smelter: ['Macht Legierung aus Kristall.', 'Macht aus Kristall Legierung, das Material für jeden Bau.'],
-  reactor: ['Liefert Energie.', 'Liefert Energie für alle anderen Gebäude.'],
-  fabricator: ['Reiht Ausbauten ein.', 'Warteschlange: Der nächste Ausbau startet von selbst, auch wenn du weg bist.'],
-  coil: ['Sammelt Energie für einen Schub.', `Sammelt überschüssige Energie. Gezündet läuft alles ${BOOST_MIN[1]} min lang ${BOOST_FACTOR}-fach.`],
-  depot: ['Mehr Platz im Lager.', 'Mehr Lagerplatz für alle Rohstoffe.'],
-  turret: ['Schützt den Außenposten.', `Deckt alles im Umkreis von ${TURRET_RANGE} Kacheln.`],
-  guard: ['Wachen für den Außenposten.', 'Wachen verteidigen den Außenposten.'],
+const GROUPS = { supply: 'Versorgung', industry: 'Industrie', defense: 'Verteidigung', army: 'Armee' };
+/** Was in einem Reiter steht, solange es dafür noch keine Gebäude gibt. */
+const COMING = {
+  defense: 'Türme und Mauern für die Basis kommen in einer späteren Version. Geschütztürme gibt es schon in Außenposten.',
+  army: 'Kaserne und Truppen kommen in einer späteren Version.',
 };
+const TERRAIN = { ground: 'Boden', rock: 'Fels', water: 'Wasser' };
 
-const HOW = { arcology: '4 im Quadrat', megasmelter: '2 nebeneinander', plasmaplant: 'direkt nebeneinander' };
+const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
+const percent = (share) => `${Math.round(share * 100)} %`;
+const terrainName = (id) => TERRAIN[BUILDINGS[id].terrain[0]];
 
-const rate = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+/** Gibt es mit einem höheren Kern (draußen: Leitstand) mehr davon? */
+const limitGrows = (id, base) =>
+  countLimit(id, { ...base, buildings: [{ type: 'core', lvl: MAX_LEVEL }] }) > countLimit(id, base);
+
+/** Alles, was eine Karte und ihr Infofeld über den Bau an dieser Stelle wissen müssen. */
+function offerOf(state, base, tile, place, id) {
+  const terrain = base.tiles[tile.y * base.w + tile.x].t;
+  const fitsTerrain = BUILDINGS[id].terrain.includes(terrain);
+  let blocker = buildBlocker(state, id, tile.x, tile.y, place);
+  if (!fitsTerrain && blocker !== 'locked') blocker = 'terrain';
+  const cost = buildCost(id, 0);
+  const rearrange = blocker === 'space' && isLarge(id);
+  const leader = place === HOME ? 'Kern' : 'Leitstand';
+  // Kurz auf der Karte, ganz auf dem Knopf. Für Geld und Trupps reicht der Knopf.
+  const [short, reason] = {
+    locked: [`ab Kern ${unlockLevel(id)}`, `Ab Kern ${unlockLevel(id)}. Baue zuerst den Kommandokern aus.`],
+    limit: ['alle gebaut', limitGrows(id, base) ? `Mehr davon gibt es mit höherem ${leader}.` : 'Mehr davon gibt es nicht.'],
+    terrain: [`auf ${terrainName(id)}`, `Steht nur auf ${terrainName(id)}. Tippe dort eine Kachel an.`],
+    space: ['kein Platz', 'Passt hier nicht. Wähle eine freiere Stelle.'],
+    busy: [null, 'Alle Bautrupps sind beschäftigt.'],
+    cost: [null, `Es fehlen ${formatAmount(Math.ceil(cost - state.res.alloy))} Legierung.`],
+  }[blocker] ?? [null, null];
+  return {
+    cost,
+    poor: state.res.alloy < cost,
+    short,
+    reason,
+    rearrange,
+    ready: blocker === null || rearrange,
+    // Wo es nach einem Tipp stünde. Große Gebäude setzt man erst danach.
+    anchor: fitsTerrain && !isLarge(id) ? findAnchor(base, id, tile.x, tile.y) : null,
+  };
+}
 
 function MergeMark() {
   return (
@@ -42,140 +76,252 @@ function MergeMark() {
   );
 }
 
-function Rates({ type, base, only }) {
-  const fake = { type, lvl: 1, x: -9, y: -9 };
-  const out = type === 'drill' ? { id: 'crystal', perHour: BUILDINGS.drill.rate } : nominalOutput(fake, base);
-  const use = only === 'out' ? [] : nominalUse(fake);
-  const extra = { depot: `+${DEPOT_CAP[1]} Lagerplatz`, coil: `fasst ${CHARGE_CAP[1]} Energie`, pump: `+${Math.round(COOLING[1] * 100)} % Legierung`, fabricator: '1 Platz' }[type];
-  if (!out && !use.length && !extra) return null;
+/** Erzeugung und Verbrauch auf Stufe 1, an der Stelle samt Kristallader und Kühlung. */
+function Rates({ id, base, anchor }) {
+  const def = BUILDINGS[id];
+  const out = def.out && {
+    id: def.out,
+    perHour: anchor ? nominalOutput({ type: id, lvl: 1, ...anchor }, base).perHour : def.rate * def.factor[1],
+  };
+  const use = nominalUse({ type: id, lvl: 1 });
+  const extra = {
+    depot: `+${DEPOT_CAP[1]} Lagerplatz`,
+    coil: `Fasst ${CHARGE_CAP[1]} Energie`,
+    fabricator: `${QUEUE_SLOTS[1]} Platz in der Warteschlange`,
+  }[id];
+  if (extra) return <p>{extra}</p>;
+  if (!out && !use.length) return null;
   return (
     <p className="rates">
-      {out && <span className={`resource--${out.id} rates__in`}><PixelIcon id={out.id} />+{rate(out.perHour)}</span>}
-      {use.map(({ id, perHour }) => (
-        <span key={id} className={`resource--${id}`}><PixelIcon id={id} />−{rate(perHour)}</span>
+      {out && (
+        <span className={`resource--${out.id} rates__in`}>
+          <PixelIcon id={out.id} />+{rate(out.perHour)}
+        </span>
+      )}
+      {use.map((entry) => (
+        <span key={entry.id} className={`resource--${entry.id}`}>
+          <PixelIcon id={entry.id} />−{rate(entry.perHour)}
+        </span>
       ))}
-      {(out || use.length > 0) && <small>je Stunde</small>}
-      {extra && <span>{extra}</span>}
+      <small>je Stunde</small>
     </p>
   );
 }
 
-function Combine({ type, base, tile, accent }) {
-  const recipe = recipeOf(type);
-  if (!recipe) return <p className="combine combine--none"><small>Lässt sich nicht verschmelzen.</small></p>;
-  const { of } = BUILDINGS[recipe];
-  const anchor = isLarge(type) ? null : findAnchor(base, type, tile.x, tile.y);
-  const at = anchor && recipeAt(base, type, anchor.x, anchor.y);
-  const unlock = unlockLevel(recipe);
+/** Kühlung ist der einzige Bonus durch Nachbarn. */
+function Neighbours({ id, base, anchor }) {
+  if (id === 'pump') {
+    const count = anchor ? coolingPartners(base, id, anchor.x, anchor.y).length : 0;
+    const where = count ? `Kühlt hier ${count === 1 ? '1 Schmelze' : `${count} Schmelzen`}` : 'Schmelze daneben';
+    return (
+      <p>
+        <small>
+          {where}: +{percent(COOLING[1])} Legierung
+        </small>
+      </p>
+    );
+  }
+  if (roleOf(id) !== 'smelter') return null;
+  const cooled = anchor ? cooling(base, { type: id, ...anchor }) : 0;
+  return (
+    <p>
+      <small>
+        {cooled ? 'Hier gekühlt' : 'Neben Kühlpumpe'}: +{percent(cooled || COOLING[1])} Legierung
+      </small>
+    </p>
+  );
+}
+
+function Combine({ id, base, anchor, accent }) {
+  const recipe = recipeOf(id);
+  if (!recipe) {
+    return (
+      <p>
+        <small>Lässt sich nicht verschmelzen.</small>
+      </p>
+    );
+  }
+  const { of, how } = BUILDINGS[recipe];
+  const here = anchor && recipeAt(base, id, anchor.x, anchor.y);
+  let hint = `${how}, gleiche Stufe`;
+  if (here?.have === here?.need && here) hint = 'Hier sind dann alle Teile beisammen!';
+  else if (here?.have > 1) hint = `Hier stehen dann ${here.have} von ${here.need} richtig.`;
   return (
     <div className="combine">
       <span className="combine__row" aria-hidden="true">
         {Object.entries(of).map(([part, n], i) => (
-          <span key={part} className="combine__part">{i > 0 && '+ '}{n > 1 && `${n} ×`}<BuildingIcon type={part} accent={accent} /></span>
+          <span key={part} className="combine__row">
+            {i > 0 && '+'}
+            {n > 1 && `${n} ×`}
+            <BuildingIcon type={part} accent={accent} />
+          </span>
         ))}
-        <span>→</span>
+        →
         <BuildingIcon type={recipe} accent={accent} />
       </span>
       <span>
-        <strong>Kombi: {buildingName(recipe)}</strong>{coreLevel(base) < unlock && <small> ab Kern {unlock}</small>}
+        <strong>Kombi: {buildingName(recipe)}</strong>
+        {coreLevel(base) < unlockLevel(recipe) && <small className="nowrap"> ab Kern {unlockLevel(recipe)}</small>}
         <br />
-        <small>{at && at.have > 1 ? (at.have === at.need ? 'Hier wird das Rezept voll!' : `Hier stehen dann ${at.have} von ${at.need} richtig.`) : `${HOW[recipe]}, gleiche Stufe`}</small>
+        <small>{hint}</small>
       </span>
     </div>
   );
 }
 
-export function BuildMenu({ state, tile, accent, onBuild, onMove, variant }) {
+function Card({ id, offer, accent, chosen, onChoose, onBuild }) {
+  const pointer = useRef(null);
+  const { w, h } = BUILDINGS[id];
+  const { cost, poor, short, reason, ready } = offer;
+  const recipe = recipeOf(id);
+  const label = [
+    buildingName(id),
+    `${w} × ${h} Kacheln`,
+    `${cost} Legierung`,
+    ready ? null : reason,
+    recipe && `lässt sich zu ${buildingName(recipe)} verschmelzen`,
+  ];
+  return (
+    <button
+      type="button"
+      className={short ? 'pick pick--off' : 'pick'}
+      aria-label={label.filter(Boolean).join(', ')}
+      // Nicht "disabled": Auch Gesperrtes soll sich ansehen lassen.
+      aria-disabled={!ready}
+      aria-pressed={chosen}
+      onPointerDown={(e) => {
+        pointer.current = e.pointerType;
+      }}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && onChoose()}
+      onFocus={(e) => e.currentTarget.matches(':focus-visible') && onChoose()}
+      onClick={(e) => {
+        onChoose();
+        // Mit Maus (drüberfahren) und Tastatur (Fokus) sind die Infos schon zu sehen,
+        // mit dem Finger erst nach dem Tipp: Dort baut nur der Knopf.
+        if (ready && (e.detail === 0 || pointer.current === 'mouse')) onBuild();
+      }}
+    >
+      <span className="pick__art">
+        <BuildingIcon type={id} accent={accent} />
+      </span>
+      {recipe && <MergeMark />}
+      <span>{BUILDINGS[id].shy ?? buildingName(id)}</span>
+      {short ? (
+        <small>{short}</small>
+      ) : (
+        <small className={poor ? 'pick__cost pick__cost--poor' : 'pick__cost'}>
+          <PixelIcon id="alloy" size={12} />
+          {formatAmount(cost)}
+        </small>
+      )}
+    </button>
+  );
+}
+
+function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
+  const { w, h } = BUILDINGS[id];
+  const { cost, reason, rearrange, ready, anchor } = offer;
+  const seconds = marchTo(state, place) + buildSeconds(0);
+  return (
+    <section className="about" aria-label={`Über ${buildingName(id)}`} data-shown={chosen} inert={!chosen}>
+      <header>
+        <h2>{buildingName(id)}</h2>
+        <small>
+          {w} × {h} · {countOf(base, id)} von {countLimit(id, base)} gebaut
+        </small>
+      </header>
+      <p>{BUILDINGS[id].what}</p>
+      <Rates id={id} base={base} anchor={anchor} />
+      <Neighbours id={id} base={base} anchor={anchor} />
+      {place === HOME && <Combine id={id} base={base} anchor={anchor} accent={accent} />}
+      <button type="button" className="wide about__go" disabled={!ready} onClick={onBuild}>
+        {!ready && reason}
+        {rearrange && 'Kein Platz, erst umbauen'}
+        {ready &&
+          !rearrange &&
+          `${isLarge(id) ? 'Platz wählen' : 'Bauen'} · ${formatAmount(cost)} Legierung · ${formatDuration(seconds)}`}
+      </button>
+    </section>
+  );
+}
+
+/**
+ * Baumenü einer freien Kachel: Karten nach Gruppen, dazu ein Infofeld zum gewählten Gebäude.
+ * Alle Gruppen und Infofelder liegen übereinander, damit das Sheet beim Wechseln nie die Höhe ändert.
+ */
+export function BuildMenu({ state, tile, accent, onBuild, onMove }) {
   const place = tile.place ?? HOME;
   const base = placeById(state, place);
   const terrain = base.tiles[tile.y * base.w + tile.x].t;
-  const right = (id) => BUILDINGS[id].terrain.includes(terrain);
-  const all = buildableIn(place);
-  const choices = terrain === 'ground' ? all : all.filter(right);
-  const info = Object.fromEntries(choices.map((id) => {
-    const blocker = right(id) ? buildBlocker(state, id, tile.x, tile.y, place) : coreLevel(base) < unlockLevel(id) ? 'locked' : 'terrain';
-    const cost = buildCost(id, 0);
-    const rearrange = blocker === 'space' && isLarge(id);
-    const lack = Math.ceil(cost - state.res.alloy);
-    const short = { locked: `ab Kern ${unlockLevel(id)}`, limit: 'alle gebaut', terrain: `auf ${GROUND[BUILDINGS[id].terrain[0]]}`, space: 'kein Platz' }[blocker];
-    const why = {
-      locked: `Ab Kern ${unlockLevel(id)}. Baue zuerst den Kommandokern aus.`,
-      limit: 'Höchstzahl erreicht. Mehr gibt es mit einem höheren Kern.',
-      terrain: `Steht nur auf ${GROUND[BUILDINGS[id].terrain[0]]}. Tippe dort eine Kachel an.`,
-      space: rearrange ? 'Kein Platz, erst umbauen.' : 'Passt hier nicht, wähle eine freiere Stelle.',
-      busy: 'Alle Bautrupps sind beschäftigt.',
-      cost: `Es fehlen ${formatAmount(lack)} Legierung.`,
-    }[blocker];
-    return [id, { blocker, cost, short, why, rearrange, off: blocker !== null && !rearrange, poor: state.res.alloy < cost }];
-  }));
-  const groups = Object.keys(GROUPS).filter((g) => choices.some((id) => BUILDINGS[id].group === g));
-  const [group, setGroup] = useState(groups[0]);
-  const ofGroup = (g) => choices.filter((id) => BUILDINGS[id].group === g);
-  const first = (g) => ofGroup(g).find((id) => !info[id].off) ?? ofGroup(g)[0];
-  const [pick, setPick] = useState(() => first(groups[0]));
-  const pointer = useRef('mouse');
-  const go = (id) => (info[id].rearrange ? onMove() : !info[id].off && onBuild(id));
-  const seconds = marchTo(state, place) + buildSeconds(0);
-
-  const card = (id) => {
-    const { cost, short, off, poor } = info[id];
-    const list = variant === 'b';
-    return (
-      <button key={id} type="button" data-build={id} aria-disabled={off} aria-pressed={pick === id}
-        className={`pick ${list ? 'pick--row' : ''} ${off ? 'pick--off' : ''}`}
-        onPointerDown={(e) => { pointer.current = e.pointerType; }}
-        onPointerEnter={(e) => e.pointerType === 'mouse' && setPick(id)}
-        onFocus={(e) => e.target.matches(':focus-visible') && setPick(id)}
-        onClick={() => { setPick(id); if (pointer.current === 'mouse') go(id); }}>
-        <span className="pick__art"><BuildingIcon type={id} accent={accent} /></span>
-        {!list && recipeOf(id) && <MergeMark />}
-        <span className="pick__name">{buildingName(id)}{list && <small>{WHAT[id][0]}</small>}</span>
-        <span className="pick__cost">
-          {short ? <small>{short}</small> : <small className={`resource--alloy ${poor ? 'pick__poor' : ''}`}><PixelIcon id="alloy" size={12} />{cost}</small>}
-          {list && recipeOf(id) && <MergeMark />}
-        </span>
-      </button>
-    );
+  // Auf Boden steht auch, was es nur auf Fels oder Wasser gibt, sonst erführe man davon nie.
+  const choices = buildableIn(place).filter((id) => terrain === 'ground' || BUILDINGS[id].terrain.includes(terrain));
+  const offers = Object.fromEntries(choices.map((id) => [id, offerOf(state, base, tile, place, id)]));
+  const inGroup = (group) => choices.filter((id) => BUILDINGS[id].group === group);
+  const filled = Object.keys(GROUPS).filter((group) => inGroup(group).length > 0);
+  // Gibt es nur eine Gruppe (Fels, Wasser, Außenposten), braucht es keine Reiter, sonst stehen immer alle da.
+  const groups = filled.length > 1 ? Object.keys(GROUPS) : filled;
+  const firstOf = (group) => {
+    const ids = inGroup(group);
+    return ids.find((id) => offers[id].ready) ?? ids.find((id) => !offers[id].short) ?? ids[0] ?? null;
   };
-
-  const details = (id) => {
-    const { w, h } = BUILDINGS[id];
-    const { cost, why, off, rearrange } = info[id];
-    const cooled = id === 'smelter' || id === 'pump' ? (right(id) && !isLarge(id) ? (() => { const a = findAnchor(base, id, tile.x, tile.y); return a ? coolingPartners(base, id, a.x, a.y).length : 0; })() : 0) : 0;
-    return (
-      <section key={id} className={`about ${pick === id ? '' : 'about--hidden'}`} aria-hidden={pick !== id} inert={pick !== id}>
-        <header>
-          <h2>{buildingName(id)}</h2>
-          <small>{w} × {h} · {countOf(base, id)} von {countLimit(id, base)} gebaut</small>
-        </header>
-        <p>{WHAT[id][1]}</p>
-        <Rates type={id} base={base} />
-        {roleOf(id) === 'smelter' && <p><small>{cooled ? 'Hier gekühlt' : 'Neben Kühlpumpe'}: +15 % Legierung</small></p>}
-        {place === HOME && <Combine type={id} base={base} tile={tile} accent={accent} />}
-        <button type="button" className="wide about__go" disabled={off} onClick={() => go(id)}>
-          {off ? why : rearrange ? 'Platz schaffen' : <>{isLarge(id) ? 'Platz wählen' : 'Bauen'} · {formatAmount(cost)} Legierung · {formatDuration(seconds)}</>}
-        </button>
-      </section>
-    );
-  };
+  const [shown, setShown] = useState(groups[0]);
+  const [chosen, setChosen] = useState(() => firstOf(groups[0]));
+  const build = (id) => (offers[id].rearrange ? onMove() : onBuild(id));
 
   return (
-    <div className={`menu menu--${variant}`}>
-      <div className="menu__left">
+    <div className="build-menu">
+      <div className="build-menu__pick">
         {groups.length > 1 && (
-          <div className="menu__tabs">
-            {groups.map((g) => (
-              <button key={g} type="button" aria-pressed={g === group} onClick={() => { setGroup(g); setPick(first(g)); }}>{GROUPS[g]}</button>
+          <div className="build-menu__groups">
+            {groups.map((group) => (
+              <button
+                key={group}
+                type="button"
+                aria-pressed={group === shown}
+                onClick={() => {
+                  setShown(group);
+                  setChosen(firstOf(group));
+                }}
+              >
+                {GROUPS[group]}
+              </button>
             ))}
           </div>
         )}
-        <div className="menu__stack">
-          {groups.map((g) => (
-            <div key={g} className={`menu__cards ${g === group ? '' : 'about--hidden'}`} inert={g !== group}>{ofGroup(g).map(card)}</div>
+        <div className="stack">
+          {groups.map((group) => (
+            <div key={group} className="build-menu__cards" data-shown={group === shown} inert={group !== shown}>
+              {inGroup(group).map((id) => (
+                <Card
+                  key={id}
+                  id={id}
+                  offer={offers[id]}
+                  accent={accent}
+                  chosen={id === chosen}
+                  onChoose={() => setChosen(id)}
+                  onBuild={() => build(id)}
+                />
+              ))}
+            </div>
           ))}
         </div>
       </div>
-      <div className="menu__stack menu__about">{choices.map(details)}</div>
+      <div className="stack">
+        {chosen === null && <p className="about muted">{COMING[shown]}</p>}
+        {choices.map((id) => (
+          <About
+            key={id}
+            id={id}
+            state={state}
+            base={base}
+            place={place}
+            offer={offers[id]}
+            accent={accent}
+            chosen={id === chosen}
+            onBuild={() => build(id)}
+          />
+        ))}
+      </div>
     </div>
   );
 }

@@ -9,11 +9,8 @@ import {
   QUEUE_SLOTS,
 } from '../game/balance.js';
 import {
-  buildableIn,
   marchTo,
   maxLevel,
-  buildBlocker,
-  buildCost,
   buildingAt,
   cancelBuild,
   coreLevel,
@@ -45,10 +42,10 @@ import {
   streakBonus,
 } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
+import { BuildMenu } from './BuildMenu.jsx';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { costText, formatAmount, formatCountdown, formatDuration } from './format.js';
 import { lacking } from '../game/resources.js';
-import { BuildMenu } from './BuildMenu.jsx';
 import { Sheet } from './Sheet.jsx';
 import { statusText } from './status.js';
 import { HOME, placeById } from '../game/places.js';
@@ -56,18 +53,10 @@ import { OUTPOST_USE, LOW, TURRET_RANGE } from '../game/balance.js';
 import { OutpostInfo } from './Outposts.jsx';
 import { leaveOutpost } from '../game/outposts.js';
 
-const TERRAIN = {
-  ground: { name: 'Boden', hint: '' },
-  rock: { name: 'Fels', hint: 'Hier hält nur ein Kristallbohrer.' },
-  crystal: { name: 'Kristallader', hint: 'Hier hält nur ein Kristallbohrer. Er fördert hier die Hälfte mehr.' },
-  water: { name: 'Kühlwasser', hint: 'Hier steht nur die Kühlpumpe. Sie kühlt Nanoschmelzen direkt daneben.' },
-  ruin: { name: 'Ruine', hint: 'Das Räumen kommt in einer späteren Version.' },
-};
+const TERRAIN = { ground: 'Boden', rock: 'Fels', crystal: 'Kristallader', water: 'Wasser', ruin: 'Ruine' };
 
 const NAMES = Object.fromEntries(RESOURCES.map(({ id, name }) => [id, name]));
 
-/** Fehlende Beträge aufrunden, sonst steht dort 0. */
-const missing = (state, cost) => formatAmount(Math.ceil(cost - state.res.alloy));
 const short = (state, cost) => costText(lacking(state.res, cost));
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
 const percent = (share) => `${Math.round(share * 100)} %`;
@@ -325,11 +314,14 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
   const place = tile?.place ?? HOME;
   const base = placeById(state, place) ?? state.base;
   const building = tile && buildingAt(base, tile.x, tile.y);
+  const terrain = tile && base.tiles[tile.y * base.w + tile.x].t;
   const title = !tile
     ? ''
     : building
       ? buildingName(building.type)
-      : base.tiles[tile.y * base.w + tile.x].t === 'ruin' ? TERRAIN.ruin.name : `Bauen auf ${TERRAIN[base.tiles[tile.y * base.w + tile.x].t].name}`;
+      : terrain === 'ruin'
+        ? TERRAIN.ruin
+        : `Bauen auf ${TERRAIN[terrain]}`;
 
   function act(change) {
     setState(change);
@@ -338,10 +330,10 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
 
   return (
     <Sheet open={tile !== null} onClose={onClose} title={title}>
-      {tile && !building && (
+      {tile && !building && terrain === 'ruin' && <p className="muted">Das Räumen kommt in einer späteren Version.</p>}
+      {tile && !building && terrain !== 'ruin' && (
         <BuildMenu
-          key={`${tile.place}-${tile.x}-${tile.y}`}
-          variant={new URLSearchParams(location.search).get('menu') ?? 'a'}
+          key={`${place}:${tile.x},${tile.y}`}
           state={state}
           tile={tile}
           accent={accent}
