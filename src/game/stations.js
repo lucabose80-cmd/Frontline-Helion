@@ -21,7 +21,8 @@ import { lodeByKey } from './lodes.js';
 import { tilePath } from './paths.js';
 import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
-import { changeRoads, isLinked, planRoad, roadCost, roadSecondsPerTile, roadStretch, roadTarget } from './roads.js';
+import { changeRoads, isLinked, planRoad, roadCost, roadLegs, roadSecondsPerTile, roadStretch, roadTarget, stationRect } from './roads.js';
+import { deltaY } from './ring.js';
 import { homePlot, isKnown, worldFor } from './sight.js';
 
 // Stationen auf den Fundstellen und Bauaufträge im freien Land:
@@ -154,27 +155,60 @@ export function leaveStation(state, id, now = state.lastTick) {
   return { ...free, stations: free.stations.filter((s) => s.id !== id), res: charge(free.res, leaveRefund(free, station), -1) };
 }
 
-/** Was die Straße kostet und dauert: { plan, cost, seconds, blocker }. blocker: 'path', 'connected', 'pending', 'busy', 'cost'. */
-export function roadOffer(state, stationId, points) {
+/** Name eines Straßenziels; Außenposten sind nummeriert, sobald es mehrere gibt. null ist die Basis. */
+export function targetName(state, id) {
+  if (id === null) return 'Basis';
+  const post = state.outposts.findIndex((o) => o.id === id);
+  if (post >= 0) return state.outposts.length > 1 ? `Außenposten ${post + 1}` : 'Außenposten';
+  return STATION_KINDS[lodeOf(state, roadTarget(state, id)).kind].name;
+}
+
+/**
+ * Wohin ein angebundener Außenposten eine Straße weiterführen kann, Unverbundenes zuerst, dann nach
+ * Entfernung: [{ id, linked }]. Zu Verbundenem entsteht ein zweiter Weg.
+ */
+export function relayTargets(state, post) {
+  if (!isLinked(state, post)) return [];
+  const world = worldFor(state.seed);
+  const middle = (target) => {
+    const { x, y, w, h } = stationRect(target);
+    return { x: x + w / 2, y: y + h / 2 };
+  };
+  const at = middle(post);
+  const far = (target) => Math.hypot(middle(target).x - at.x, deltaY(world, at.y, middle(target).y));
+  const before = roadLegs(state, post).at(-1).from;
+  return [...state.stations, ...state.outposts]
+    .filter((t) => t.id !== post.id && t.id !== before && !workFor(state, 'road', t.id))
+    .filter((t) => roadLegs(state, t).at(-1)?.from !== post.id)
+    .map((t) => ({ id: t.id, linked: isLinked(state, t), far: far(t) }))
+    .sort((a, b) => a.linked - b.linked || a.far - b.far || a.id - b.id)
+    .map(({ id, linked }) => ({ id, linked }));
+}
+
+/**
+ * Was die Straße kostet und dauert: { plan, cost, seconds, blocker }. blocker: 'path', 'connected',
+ * 'pending', 'busy', 'cost'. from: Außenposten, von dem sie ausgehen soll.
+ */
+export function roadOffer(state, stationId, points, from = null) {
   const world = worldFor(state.seed);
   const station = roadTarget(state, stationId);
-  const plan = station && planRoad(state, station, points);
+  const plan = station && planRoad(state, station, points, from);
   if (!plan) return { plan: null, cost: { alloy: 0 }, seconds: 0, blocker: 'path' };
   const cost = roadCost(state, plan.fresh);
   const first = plan.fresh[0] ?? plan.tiles[0];
   const march = marchSeconds(state, first % world.w, Math.floor(first / world.w));
   const seconds = march + teamMs(state, plan.fresh.length * roadSecondsPerTile(state)) / 1000;
   let blocker = null;
-  if (isLinked(state, station) || !plan.fresh.length) blocker = 'connected';
+  if ((from === null && isLinked(state, station)) || !plan.fresh.length) blocker = 'connected';
   else if (workFor(state, 'road', stationId)) blocker = 'pending';
   else if (roadNeedsCrew(state) && crewBusy(state)) blocker = 'busy';
   else if (!canPay(state.res, cost)) blocker = 'cost';
   return { plan, cost, seconds, march, blocker };
 }
 
-export function startRoad(state, stationId, points, now) {
+export function startRoad(state, stationId, points, now, from = null) {
   const world = worldFor(state.seed);
-  const { plan, cost, blocker } = roadOffer(state, stationId, points);
+  const { plan, cost, blocker } = roadOffer(state, stationId, points, from);
   if (blocker) return state;
   const first = plan.fresh[0];
   const work = { kind: 'road', station: stationId, tiles: plan.fresh, paid: cost };

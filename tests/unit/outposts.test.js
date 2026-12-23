@@ -10,11 +10,11 @@ import {
   startFounding,
   supplyOf,
 } from '../../src/game/outposts.js';
-import { isConnected } from '../../src/game/roads.js';
+import { behind, isConnected, neighbours, roadLegs, roadWay, segmentTile } from '../../src/game/roads.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { revealRect, worldFor } from '../../src/game/sight.js';
 import { createState, SAVE_VERSION } from '../../src/game/state.js';
-import { startRoad, stationLimit } from '../../src/game/stations.js';
+import { relayTargets, startRoad, stationLimit } from '../../src/game/stations.js';
 import { finishBuild, shiftTime, tick } from '../../src/game/time.js';
 
 const HOUR = 3600000;
@@ -154,5 +154,62 @@ describe('Aufgeben und Spielstand', () => {
     const old = { ...createState(1, 0), v: 7 };
     delete old.supply;
     expect(parseSave(serialize(old))).toMatchObject({ v: SAVE_VERSION, outposts: [], supply: {} });
+  });
+});
+
+/** Basis › Posten 1 › Posten 2, die zweite Straße geht vom ersten Posten aus. */
+function chain(seed = 1) {
+  let state = colony(seed, 7);
+  for (let n = 0; n < 2; n++) {
+    const { x, y } = spot(state);
+    state = finishBuild(startFounding(state, x, y, 0), 0);
+    Object.assign(state.res, { alloy: 1e5, titan: 600, energy: 4000, food: 4000 });
+  }
+  const [near, far] = state.outposts;
+  state = finishBuild(startRoad(state, near.id, [], 0), 0);
+  return finishBuild(startRoad(state, far.id, [], 0, near.id), 0);
+}
+
+const cutAt = (state, tile) => ({
+  ...state,
+  cuts: [{ key: 'x', kind: 'road', ...segmentTile(worldFor(state.seed), tile), at: 0, by: 'dev', until: state.simTime + 20 * 60000 }],
+});
+
+describe('Versorgungskette', () => {
+  it.each([1, 2, 3])('führt von der Basis über Posten 1 zu Posten 2 (Seed %i)', (seed) => {
+    const state = chain(seed);
+    const [near, far] = state.outposts;
+    const legs = roadLegs(state, far);
+    expect(legs.map((l) => [l.from, l.to])).toEqual([
+      [null, near.id],
+      [near.id, far.id],
+    ]);
+    expect(legs.flatMap((l) => l.tiles)).toEqual(roadWay(state, far));
+    const world = worldFor(seed);
+    for (const { tiles } of legs) {
+      for (let n = 1; n < tiles.length; n++) expect(neighbours(world, tiles[n])).toContain(tiles[n - 1]);
+    }
+    expect(behind(state, near)).toEqual([far.id]);
+    expect(behind(state, far)).toEqual([]);
+    expect(relayTargets(state, near)).toEqual([]);
+  });
+
+  it('eine Lücke vorn trifft alles dahinter, eine hinten nur das Ende', () => {
+    const state = chain();
+    const [near, far] = state.outposts;
+    const [first, second] = roadLegs(state, far);
+    const front = cutAt(state, first.tiles[1]);
+    expect([near, far].map((o) => isConnected(front, o))).toEqual([false, false]);
+    const later = tick(front, 10 * 60000);
+    expect(supplyOf(later, near)).toBeLessThan(100);
+    expect(supplyOf(later, far)).toBeLessThan(100);
+    const back = cutAt(state, second.tiles[0]);
+    expect([near, far].map((o) => isConnected(back, o))).toEqual([true, false]);
+  });
+
+  it('ohne den Posten in der Mitte ist die Kette unterbrochen', () => {
+    const state = chain();
+    const [near, far] = state.outposts;
+    expect(isConnected(leaveOutpost(state, near.id, () => ({})), far)).toBe(false);
   });
 });
