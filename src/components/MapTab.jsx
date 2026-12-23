@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { mainAction } from '../game/mainAction.js';
+import { outpostBlocker, startOutpost } from '../game/outposts.js';
 import { buildingAt, moveBuilding, queueSlots, secondsLeft } from '../game/build.js';
 import { BUILDINGS, buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
@@ -16,7 +17,9 @@ import {
   isBoosting,
 } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
-import { CrewSheet } from './CrewSheet.jsx';
+import { CrewSheet, jobTarget } from './CrewSheet.jsx';
+import { PlaceSheet } from './PlaceSheet.jsx';
+import { useOverlay } from './useOverlay.js';
 import { formatAmount, formatCountdown } from './format.js';
 import { PixelIcon } from './PixelIcon.jsx';
 import { SiteSheet } from './SiteSheet.jsx';
@@ -59,11 +62,11 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
   // Mit mehreren Trupps oder einer Warteschlange gibt es mehr zu sehen als eine Baustelle.
   const sheet = slots > 1 || places > 0;
   const next = jobs[0];
-  const building = next && state.base.buildings.find((b) => b.id === next.id);
-  const left = building && formatCountdown(secondsLeft(building, now));
+  const target = next && jobTarget(state, next, now);
+  const left = target && formatCountdown(target.seconds);
 
   let title;
-  let detail = building ? `Trupps ${jobs.length}/${slots} · nächster in ${left}` : slots > 1 ? `Trupps 0/${slots}` : 'Trupp frei';
+  let detail = target ? `Trupps ${jobs.length}/${slots} · nächster in ${left}` : slots > 1 ? `Trupps 0/${slots}` : 'Trupp frei';
   if (action.type === 'ignite') {
     title = 'Spule zünden';
   } else if (action.type === 'collect') {
@@ -72,7 +75,7 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
     title = slots > 1 ? 'Bautrupp frei' : 'Bautrupp frei: Kachel antippen';
     if (slots === 1) detail = '';
   } else if (slots === 1) {
-    title = `${buildingName(building.type)}: noch ${left}`;
+    title = `${target.name}: noch ${left}`;
     detail = places ? `Warteschlange ${state.queue.length}/${places}` : '';
   } else title = 'Bautrupps ansehen';
   if (isBoosting(state)) detail = `Zündung: noch ${formatCountdown(boostSeconds(state, now))}`;
@@ -82,11 +85,11 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
       type="button"
       className="main-action"
       data-testid="main-action"
-      disabled={action.type === 'crew' && !sheet && !building}
+      disabled={action.type === 'crew' && !sheet && !target}
       onClick={() => {
         if (action.type === 'ignite') onIgnite();
         else if (action.type === 'collect') onCollect();
-        else onCrew(sheet, building);
+        else onCrew(sheet, next);
       }}
     >
       <span>{title}</span>
@@ -95,7 +98,7 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
   );
 }
 
-export function MapTab({ state, setState, now, mapRef, world, homes, home, showFps, devMode, figures, onView }) {
+export function MapTab({ state, setState, now, mapRef, world, homes, home, showFps, devMode, figures, onView, convoyNodes }) {
   const [tile, setTile] = useState(null);
   const [tileOpen, setTileOpen] = useState(false);
   const [site, setSite] = useState(null);
@@ -104,6 +107,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const [focus, setFocus] = useState(null);
   const layout = useLayoutMode(state, setState);
   const { mode } = layout;
+  const [placeKey, setPlaceKey] = useState(null);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const overlay = useOverlay(world, state, convoyNodes);
 
   const stalled = new Set(
     [...buildingStatuses(state)]
@@ -113,14 +119,28 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
 
   function selectTile(next) {
     if (mode) return layout.tap(next);
+    overlay.close();
     setTile(next);
     setTileOpen(true);
     return undefined;
   }
 
-  function jumpTo(building) {
-    const { w, h } = BUILDINGS[building.type];
+  function openPlace(key) {
+    setPlaceKey(key);
+    setPlaceOpen(true);
+  }
+
+  /** Zu einem Auftrag springen: ins Gebäude oder zum Ort draußen. */
+  function jumpTo(job) {
     setPanel(null);
+    if (job.kind === 'outpost') {
+      const { node } = state.outposts.find((o) => o.id === job.id);
+      overlay.centre(node);
+      setTimeout(() => openPlace(node));
+      return;
+    }
+    const building = state.base.buildings.find((b) => b.id === job.id);
+    const { w, h } = BUILDINGS[building.type];
     setFocus({ x: building.x + w / 2, y: building.y + h / 2 });
     // Erst nach dem Schließen öffnen, sonst überlagern sich die Sheets.
     setTimeout(() => selectTile({ x: building.x, y: building.y }));
@@ -149,10 +169,16 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         focus={focus}
         onTile={selectTile}
         onSite={(next) => {
-          if (mode) return;
-          setSite(next);
-          setSiteOpen(true);
+          if (mode || overlay.shown) return;
+          if (next.kind === 'spot' || next.kind === 'cross') openPlace(next.key);
+          else {
+            setSite(next);
+            setSiteOpen(true);
+          }
         }}
+        convoyNodes={convoyNodes}
+        lines={overlay.shown?.lines}
+        fit={overlay.fit}
         showFps={showFps}
         devMode={devMode}
         state={state}
@@ -181,6 +207,30 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             </button>
           </div>
         </div>
+      ) : overlay.shown ? (
+        <div className="map__edit">
+          <p className="map__hint" role="status">
+            {overlay.shown.hint}
+          </p>
+          <div className="map__row">
+            {overlay.shown.confirm && (
+              <button
+                type="button"
+                className="main-action"
+                disabled={outpostBlocker(state, world, 'barrier', overlay.shown.key) !== null}
+                onClick={() => {
+                  setState((s) => startOutpost(s, world, 'barrier', overlay.shown.key, Date.now()));
+                  overlay.close();
+                }}
+              >
+                Sperre bauen
+              </button>
+            )}
+            <button type="button" className={overlay.shown.confirm ? '' : 'main-action'} onClick={overlay.close}>
+              {overlay.shown.confirm ? 'Abbrechen' : 'Schließen'}
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="map__row">
           <MainButton
@@ -188,7 +238,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             now={now}
             onCollect={() => setState(collect)}
             onIgnite={() => setState(ignite)}
-            onCrew={(sheet, building) => (sheet ? setPanel('crew') : jumpTo(building))}
+            onCrew={(sheet, job) => (sheet ? setPanel('crew') : jumpTo(job))}
           />
           <button type="button" className="map__icon" aria-label="Lager" title="Lager" onClick={() => setPanel('store')}>
             <PixelIcon id="store" size={24} />
@@ -219,8 +269,29 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         home={home}
         site={siteOpen ? site : null}
         now={now}
+        state={state}
         onView={onView}
+        onRoute={(target, name) => {
+          setSiteOpen(false);
+          overlay.showRoute(target.x, target.y, name);
+        }}
         onClose={() => setSiteOpen(false)}
+      />
+      <PlaceSheet
+        world={world}
+        state={state}
+        setState={setState}
+        now={now}
+        placeKey={placeOpen ? placeKey : null}
+        onPreview={(key) => {
+          setPlaceOpen(false);
+          overlay.showBarrier(key);
+        }}
+        onRoute={(place, name) => {
+          setPlaceOpen(false);
+          overlay.showRoute(place.x, place.y, name);
+        }}
+        onClose={() => setPlaceOpen(false)}
       />
     </section>
   );

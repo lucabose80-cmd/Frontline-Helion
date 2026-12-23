@@ -1,7 +1,8 @@
 import { aiBaseAt } from '../game/ai.js';
 import { buildingName } from '../game/buildings.js';
 import { wrapY } from '../game/ring.js';
-import { distanceTo, TRAVEL_SECONDS_PER_TILE } from '../game/routes.js';
+import { startNodes } from '../game/outposts.js';
+import { distanceTo, pathToPoint, TRAVEL_SECONDS_PER_TILE } from '../game/routes.js';
 import { formatCountdown, formatTravel } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
@@ -11,6 +12,7 @@ export const SITE_INFO = {
   wreck: { name: 'Wrack', text: 'Ein abgestürzter Frachter mit Resten seiner Ladung.', stage: 4 },
   position: { name: 'Stellung', text: 'Ein befestigter Punkt, den man halten kann.', stage: 6 },
   spot: { name: 'Baupunkt', text: 'Fester Untergrund für einen Außenposten.', stage: null },
+  cross: { name: 'Kreuzung', text: 'Hier treffen sich Straßen.', stage: null },
   boss: { name: 'Boss', text: 'Ein riesiges Wesen, das diesen Sektor beherrscht.', stage: 4 },
   ai: { name: 'KI-Basis', text: 'Vom Computer geführt, kein echter Spieler.', stage: null },
 };
@@ -44,9 +46,11 @@ function AiDetails({ layout, now }) {
 }
 
 /** Sheet zu einem Ziel oder einer fremden Basis: nur ansehen. */
-export function SiteSheet({ world, home, site, now, onView, onClose }) {
+export function SiteSheet({ world, home, site, now, state, onView, onRoute, onClose }) {
   const info = site && SITE_INFO[site.kind];
   const tiles = site && distanceTo(world, home.node, site.x, site.y);
+  // Ein fertiger Außenposten ist ein zweiter Startpunkt.
+  const fromOutpost = site && pathToPoint(world, startNodes(state, world), site.x, site.y).length;
   return (
     <Sheet open={site !== null} onClose={onClose} title={info?.name ?? ''}>
       {site && (
@@ -55,6 +59,15 @@ export function SiteSheet({ world, home, site, now, onView, onClose }) {
           <p>
             Entfernung: <strong>{tiles} Kacheln</strong>, Reisezeit {formatTravel(tiles * TRAVEL_SECONDS_PER_TILE)}
           </p>
+          {fromOutpost < tiles && (
+            <p>
+              Vom Außenposten: <strong>{fromOutpost} Kacheln</strong>, Reisezeit{' '}
+              {formatTravel(fromOutpost * TRAVEL_SECONDS_PER_TILE)}
+            </p>
+          )}
+          <button type="button" className="wide" onClick={() => onRoute(site, info.name)}>
+            Weg zeigen
+          </button>
           {site.kind === 'ai' && (
             <>
               <AiDetails layout={site.home.ai} now={now} />
@@ -64,7 +77,6 @@ export function SiteSheet({ world, home, site, now, onView, onClose }) {
             </>
           )}
           {info.stage && <p className="muted">Kommt in Etappe {info.stage}</p>}
-          {site.kind === 'spot' && <p className="muted">Außenposten kommen mit dem nächsten Stand.</p>}
         </>
       )}
     </Sheet>

@@ -31,6 +31,8 @@ import { mergeBuildings, mergeOptions, splitBuilding } from '../../src/game/merg
 import { createRng } from '../../src/game/rng.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
+import { openPlaces, outpostBlocker, removeOutpost, startOutpost } from '../../src/game/outposts.js';
+import { createWorld, SOLO_SEGMENTS } from '../../src/game/ring.js';
 
 const MINUTE = 60000;
 export const DAY = 1440 * MINUTE;
@@ -224,10 +226,34 @@ function choose(state, bot, rng) {
   return all.sort((a, b) => a.lvl - b.lvl || (a.type === 'core') - (b.type === 'core') || rank(a) - rank(b))[0];
 }
 
+const worlds = new Map();
+function worldOf(seed) {
+  if (!worlds.has(seed)) worlds.set(seed, createWorld(seed, SOLO_SEGMENTS));
+  return worlds.get(seed);
+}
+
+/** Ein Bauwerk draußen, sobald Höchstzahl und Reichweite es erlauben. Der Chaot wählt zufällig und reißt ab. */
+function buildOutside(state, bot, rng, now) {
+  const world = worldOf(state.seed);
+  if (bot.random && rng.int(40) === 0 && state.outposts.length) {
+    return removeOutpost(state, state.outposts[rng.int(state.outposts.length)].id);
+  }
+  if (bot.random && rng.int(4)) return state;
+  const barriers = state.outposts.filter((o) => o.kind === 'barrier').length;
+  const kind = (bot.random ? rng.int(2) : state.outposts.length > barriers && !barriers) ? 'barrier' : 'outpost';
+  const open = openPlaces(state, world).filter((p) => outpostBlocker(state, world, kind, p.key) === null);
+  if (!open.length) return state;
+  return startOutpost(state, world, kind, open[bot.random ? rng.int(open.length) : 0].key, now);
+}
+
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
   let { state: next, merges } = mergeAll(collect(state), bot, rng);
   let started = 0;
+  // Draußen zuerst, sonst sind die Trupps immer in der Basis. Kostet es zu viel, wartet der Bot nicht darauf.
+  const outside = next.outposts.length < 3 ? buildOutside(next, bot, rng, now) : next;
+  if (outside !== next) started++;
+  next = outside;
   while (!crewBusy(next)) {
     // Kein Platz für ein großes Gebäude: umräumen.
     for (const big of ['depot', 'fabricator']) {
@@ -327,6 +353,7 @@ export function play(name, seed, days) {
   }, 0);
   result.merged = state.base.buildings.filter((b) => b.parts).map((b) => BUILDINGS[b.type].name);
   result.cooled = state.base.buildings.filter((b) => cooling(state.base, b) > 0).length;
+  result.outside = state.outposts.length;
   result.state = state;
   return result;
 }

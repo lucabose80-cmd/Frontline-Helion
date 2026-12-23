@@ -13,6 +13,8 @@ const MIGRATIONS = {
   },
   // Fabrikator und Spule.
   2: (save) => ({ ...save, v: 3, queue: [], charge: 0, boostUntil: 0 }),
+  // Außenposten und Sperren.
+  3: (save) => ({ ...save, v: 4, outposts: [] }),
 };
 
 export function serialize(state) {
@@ -27,6 +29,8 @@ function isValid(save) {
     Number.isFinite(save.simTime) &&
     PENDING.every((id) => Number.isFinite(save.pending?.[id])) &&
     Array.isArray(save.queue) &&
+    Array.isArray(save.outposts) &&
+    save.outposts.every((o) => typeof o.node === 'string' && typeof o.kind === 'string') &&
     Number.isFinite(save.charge) &&
     Number.isFinite(save.boostUntil) &&
     typeof res === 'object' &&
