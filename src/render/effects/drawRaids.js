@@ -1,12 +1,17 @@
+import { dimOf, stageAt } from '../../game/condition.js';
 import { outpostsOf } from '../../game/places.js';
+import { repairWork } from '../../game/repairs.js';
+import { isConnected } from '../../game/roads.js';
+import { supplyOf } from '../../game/outposts.js';
 import { towerArt } from '../towerArt.js';
-import { towerSpot } from '../../game/towers.js';
+import { towerSpot, towerSupply } from '../../game/towers.js';
 import { worldToScreen } from '../camera.js';
 import { figureSprite } from '../figures/sprites.js';
 import { badge } from '../badge.js';
 import { drawSite } from '../siteArt.js';
-import { damageAt, repairTeam } from './damage.js';
-import { raiderPoint, raidersAt, scarsAt } from './raids.js';
+import { drawBolt } from '../decay.js';
+import { damageAt, repairTeams } from './damage.js';
+import { raiderPoint, raidersAt } from './raids.js';
 
 // Überfälle, Schäden und Reparatur auf der Karte. Harte Pixel, keine weichen Verläufe.
 
@@ -22,16 +27,19 @@ const placeAt = ({ camera, view, world }, x, y, reach = 60) => {
   return at.x < -reach || at.y < -reach || at.x > view.width + reach || at.y > view.height + reach ? null : at;
 };
 
+/** Schaden und Unterversorgung eines Straßenturms. */
+export const towerLook = (state, tower) => ({ stage: stageAt(state, `tower:${tower.id}`), dim: dimOf(towerSupply(state, tower)), seed: tower.id });
+
 /** Straßentürme, auch die im Bau (halb durchsichtig mit Balken). */
 export function drawTowers(ctx, scene) {
   const { state, camera, now, look } = scene;
   const width = camera.tile * TOWER_WIDTH;
-  const scars = scarsAt(state, now);
   for (const tower of state.roadTowers) {
     const { x, y } = towerSpot(state, tower);
     const at = placeAt(scene, x + 0.5, y + 0.5);
     if (!at) continue;
-    drawSite(ctx, towerArt(look, tower), at.x, at.y - camera.tile * TOWER_UP, width, 12, scars.get(tower.id));
+    drawSite(ctx, towerArt(look, tower), at.x, at.y - camera.tile * TOWER_UP, width, 12, towerLook(state, tower));
+    if (camera.tile >= 12) drawBolt(ctx, at.x - width * 0.45, at.y - width * 0.55, dimOf(towerSupply(state, tower)));
     if (tower.lvl > 1 && camera.tile >= 12) badge(ctx, at.x + width * 0.45, at.y - width * 0.55, String(tower.lvl), '#4fe3ff');
   }
   for (const work of state.works) {
@@ -85,70 +93,33 @@ export function drawTowerGhost(ctx, scene, ghost) {
   ctx.strokeRect(at.x - size / 2, at.y - size / 2, size, size);
 }
 
-/** Risse und Ruß über einem Gebäude, für jedes gleich. cover: Anteil, der noch kaputt ist. */
-export function drawCracks(ctx, at, width, height, cover) {
-  const unit = Math.max(1, Math.round(width / 48));
-  const [left, top] = [at.x - width / 2, at.y - height / 2];
-  ctx.fillStyle = `rgb(6 8 14 / ${0.2 + 0.3 * cover})`;
-  ctx.fillRect(left + width * 0.06, top + height * 0.08, width * 0.88, height * 0.84);
-  // Zwei gezackte Risse, die mit der Reparatur kürzer werden.
-  for (const [sx, sy, lean] of [[0.3, 0.15, 1], [0.72, 0.3, -1]]) {
-    let [x, y] = [left + width * sx, top + height * sy];
-    const length = Math.round((height * 0.55 * cover) / (2 * unit));
-    for (let i = 0; i < length; i++) {
-      ctx.fillStyle = i % 5 === 2 ? '#ff7a1a' : LINE;
-      ctx.fillRect(Math.round(x), Math.round(y), 2 * unit, 2 * unit);
-      x += (((i * 7) % 3) - 1 + lean * 0.4) * unit;
-      y += 2 * unit;
-    }
-  }
-}
-
-/** Schäden am Boden, unter allem Beweglichen. */
-export function drawDamage(ctx, scene) {
-  const { state, camera, now } = scene;
-  for (const { cut, x, y, phase, progress } of damageAt(state, now)) {
-    const at = placeAt(scene, x, y);
-    if (!at) continue;
-    if (cut.kind === 'road') {
-      if (phase === 'scar') {
-        // Frisch geflickt: hellere Platte.
-        if (camera.tile < FAR) continue;
-        const size = Math.round(camera.tile * 0.6);
-        ctx.fillStyle = '#7d8aa3';
-        ctx.fillRect(at.x - size / 2, at.y - size / 2, size, size);
-        ctx.fillStyle = '#c3cfdf';
-        ctx.fillRect(at.x - size / 2, at.y - size / 2, size, Math.max(1, size / 8));
-      } else drawSite(ctx, 'crater', at.x, at.y, camera.tile * (1.7 - 0.7 * progress), 10);
-    } else if (cut.kind === 'station' && phase === 'damaged') {
-      drawCracks(ctx, at, camera.tile * 3, camera.tile * 3, 1 - progress * 0.8);
-    }
-  }
-}
-
-/** Eckige Rauchwolken, die in Stufen aufsteigen. */
-export function smoke(ctx, x, y, unit, frame) {
-  for (let i = 0; i < 6; i++) {
+/** Eckige Rauchwolken, die in Stufen aufsteigen. Bei schwerem Schaden dichter und mit Flammen. */
+export function smoke(ctx, x, y, unit, frame, heavy = true) {
+  for (let i = 0; i < 6; i += heavy ? 1 : 2) {
     const age = (frame + i * 7) % 42;
     const size = unit * (2 + Math.floor(age / 12));
     const drift = Math.floor(age / 6) * unit * (i % 2 ? 0.7 : 0.3);
     ctx.fillStyle = age < 10 ? '#55505c' : age < 26 ? '#7b8499' : '#9aa3b588';
     ctx.fillRect(Math.round(x + drift - size / 2 + (i % 3) * unit), Math.round(y - Math.floor(age / 2) * unit), size, size);
   }
-  ctx.fillStyle = frame % 8 < 4 ? '#ff7a1a' : '#ffe45c';
-  ctx.fillRect(x - unit, y, 2 * unit, 2 * unit);
+  if (!heavy) return;
+  const lick = frame % 8 < 4 ? 1 : 0;
+  for (const [color, dx, dy, w, h] of [['#d8401a', -3, -3, 6, 4], ['#ff7a1a', -2, -5 - lick, 3, 6], ['#ffe45c', -1, -2, 2, 3]]) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x + dx * unit), Math.round(y + dy * unit), w * unit, h * unit);
+  }
 }
 
 const SIZE = 22; // px, Zeichen für Schäden
 
-/** Flamme (kaputt) oder Schraubenschlüssel (wird geflickt), mit blinkendem Rahmen. */
-export function drawMark(ctx, x, y, repairing, frame, count = 1) {
+/** Flamme (kaputt), Schraubenschlüssel (Trupp kommt) oder Blitz (schlecht versorgt), mit blinkendem Rahmen. */
+export function drawMark(ctx, x, y, icon, frame, count = 1) {
   const half = SIZE / 2;
   ctx.fillStyle = frame % 10 < 5 ? '#ff5a5a' : '#ffffff';
   ctx.fillRect(x - half - 2, y - half - 2, SIZE + 4, SIZE + 4);
   ctx.fillStyle = '#141a2a';
   ctx.fillRect(x - half, y - half, SIZE, SIZE);
-  drawSite(ctx, repairing ? 'wrench' : 'flame', x, y, 16, 16);
+  drawSite(ctx, icon, x, y, 16, 16);
   if (count < 2) return;
   ctx.fillStyle = LINE;
   ctx.fillRect(x + half - 6, y - half - 6, 13, 13);
@@ -159,40 +130,60 @@ export function drawMark(ctx, x, y, repairing, frame, count = 1) {
   ctx.fillText(String(count), x + half + 0.5, y - half + 1);
 }
 
-const atWork = (state, cut, now) =>
-  repairTeam(state, cut, now)?.pose === 'build' || state.works.some((w) => w.kind === 'repair' && w.cut === cut.key);
+/** Zeichen vom Dringendsten zum Harmlosesten. */
+export const MARKS = ['flame', 'wrench', 'bolt'];
 
-/** Alle Schadenszeichen mit ihrer Stelle, für Karte (weit) und Ring. */
-export const marksAt = (state, now) =>
-  damageAt(state, now)
-    .filter(({ phase }) => phase === 'damaged')
-    .map(({ cut, x, y }) => ({ x, y, at: cut.at, repairing: atWork(state, cut, now) }));
+/** Alle Zeichen draußen mit ihrer Stelle, für Karte (weit) und Ring: [{ x, y, icon }]. */
+export function marksAt(state) {
+  const damaged = damageAt(state)
+    .filter(({ kind, stage }) => kind !== 'base' && stage > 1)
+    .map(({ key, x, y }) => ({ x, y, icon: repairWork(state, key) ? 'wrench' : 'flame' }));
+  const dark = outpostsOf(state)
+    .filter((o) => dimOf(supplyOf(state, o)) === 2)
+    .map((o) => ({ x: o.x + o.w / 2, y: o.y + o.h / 2, icon: 'bolt' }));
+  const cut = state.stations
+    .filter((s) => s.lvl > 0 && !isConnected(state, s))
+    .map((s) => ({ x: s.x + 1.5, y: s.y + 1.5, icon: 'bolt' }));
+  return [...damaged, ...dark, ...cut];
+}
 
-/** Rauch und Glut, oder weit weg das Zeichen. */
-export function damageMovers({ state, camera, now }) {
+const MARK_SIZE = 32; // so nah (Pixel) werden Zeichen zusammengelegt
+const SMOKES = 8; // so viele Rauchsäulen zugleich
+/** So weit über der Mitte steigt der Rauch auf, in Kacheln. */
+const RISE = { road: 0, station: 0.8, tower: 0.5 };
+
+/** Rauch und Flammen, oder weit weg das Zeichen. */
+export function damageMovers({ state, camera }) {
   if (camera.tile < FAR) {
-    return marksAt(state, now).map((mark) => ({
-      ...mark,
-      paint: (ctx, at, _, frame) => drawMark(ctx, at.x, at.y, mark.repairing, frame),
-    }));
+    // Liegen Zeichen übereinander, bleibt das dringendste mit einer Zahl.
+    const marks = [];
+    for (const mark of marksAt(state).sort((a, b) => MARKS.indexOf(a.icon) - MARKS.indexOf(b.icon))) {
+      const same = marks.find((m) => Math.max(Math.abs(m.x - mark.x), Math.abs(m.y - mark.y)) * camera.tile < MARK_SIZE);
+      if (same) same.count++;
+      else marks.push({ ...mark, count: 1 });
+    }
+    return marks.map((mark) => ({ ...mark, paint: (ctx, at, _, frame) => drawMark(ctx, at.x, at.y, mark.icon, frame, mark.count) }));
   }
-  return damageAt(state, now)
-    .filter(({ phase }) => phase !== 'scar')
-    .slice(-6)
-    .map(({ cut, x, y }) => {
-      const post = cut.kind === 'outpost' && outpostsOf(state).find((o) => o.id === cut.id).buildings[0];
-      const spot = post ? { x: x - 4 + post.x + 1, y: y - 4 + post.y + 0.6 } : { x, y: y - (cut.kind === 'station' ? 0.8 : 0) };
-      return { ...spot, paint: (ctx, at, { tile }, frame) => smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 12)), frame) };
-    });
+  // Bauwerke vor Straßen, auf der Straße raucht nur alle paar Kacheln eine.
+  const smoking = [];
+  const rank = ({ kind, stage }) => (kind === 'road' ? 0 : 4) + stage;
+  for (const spot of damageAt(state).filter(({ stage }) => stage > 1).sort((a, b) => rank(b) - rank(a))) {
+    if (smoking.length === SMOKES) break;
+    if (spot.kind === 'road' && smoking.some((s) => s.kind === 'road' && Math.hypot(s.x - spot.x, s.y - spot.y) < 4)) continue;
+    smoking.push(spot);
+  }
+  return smoking.map(({ x, y, kind, stage }) => ({
+    x,
+    y: y - (RISE[kind] ?? 0.3),
+    paint: (ctx, at, { tile }, frame) => smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 14)), frame, stage === 3),
+  }));
 }
 
 /** Die zwei Leute, die flicken. Sind Streuner nah, gehen sie in Deckung. */
 export function repairMovers({ state, camera, now, faction }) {
   if (camera.tile < FAR) return [];
   const raiders = raidersAt(state, now).map((group) => raiderPoint(group));
-  return state.cuts.slice(-4).flatMap((cut) => {
-    const team = repairTeam(state, cut, now);
-    if (!team) return [];
+  return repairTeams(state, now).flatMap(({ team }) => {
     const danger = raiders.some((r) => Math.hypot(r.x - team.x, r.y - team.y) <= 6);
     return [
       {

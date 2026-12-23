@@ -1,5 +1,5 @@
 import { towerSpot } from '../game/towers.js';
-import { drawMark, marksAt } from './effects/drawRaids.js';
+import { drawMark, MARKS, marksAt } from './effects/drawRaids.js';
 import { raiderPoint, raidersAt } from './effects/raids.js';
 import { probeAt } from '../game/probes.js';
 import { inSight, isKnown } from '../game/sight.js';
@@ -46,18 +46,15 @@ export function ringPick(geometry, world, px, py) {
 
 const MERGE = 20; // px, näher liegende Zeichen werden eins
 
-/** Schadenszeichen auf dem Ring: [{ px, py, x, y, count, repairing }]. */
-export function ringMarks(geometry, world, state, now) {
+/** Schadenszeichen auf dem Ring: [{ px, py, x, y, count, icon }]. */
+export function ringMarks(geometry, world, state) {
   const marks = [];
-  // Das älteste zuerst, damit beim Zusammenlegen nichts springt.
-  for (const mark of marksAt(state, now).sort((a, b) => a.at - b.at)) {
+  // Das Dringendste zuerst, sein Zeichen gilt für alle in der Nähe.
+  for (const mark of marksAt(state).sort((a, b) => MARKS.indexOf(a.icon) - MARKS.indexOf(b.icon))) {
     const p = ringPoint(geometry, world, mark.x, mark.y);
     const same = marks.find((m) => Math.hypot(m.px - p.x, m.py - p.y) < MERGE);
     if (!same) marks.push({ ...mark, px: p.x, py: p.y, count: 1 });
-    else {
-      same.count++;
-      same.repairing &&= mark.repairing;
-    }
+    else same.count++;
   }
   return marks;
 }
@@ -209,5 +206,5 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
     ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
   }
   const frame = Math.floor(time / 100);
-  for (const { px, py, count, repairing } of ringMarks(geometry, world, state, now)) drawMark(ctx, px, py, repairing, frame, count);
+  for (const { px, py, count, icon } of ringMarks(geometry, world, state)) drawMark(ctx, px, py, icon, frame, count);
 }

@@ -9,8 +9,9 @@ import { jobSeconds } from './buildings.js';
 import { outpostRect, raiseOutpost } from './outposts.js';
 import { mapBuildings, outpostsOf } from './places.js';
 import { pave } from './paving.js';
+import { finishRepair, healStep } from './repairs.js';
 import { advanceProbes, shiftProbes } from './probes.js';
-import { fixCut, raidStep, shiftRaids, skipRaids } from './raiders.js';
+import { raidStep, shiftRaids, skipRaids } from './raiders.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
 
@@ -44,7 +45,7 @@ function finishWork(draft, id) {
         : draft.roadTowers.map((t) => (t.id === work.tower ? { ...t, lvl: t.lvl + 1 } : t));
     draft.known = reveal(draft.known, world, { x: Math.floor(work.x), y: Math.floor(work.y), w: 1, h: 1, r: TOWER_SIGHT });
   } else if (work.kind === 'repair') {
-    fixCut(draft, work.cut, work.buildEnd);
+    finishRepair(draft, work.target, work.buildEnd);
   } else if (work.kind === 'pave') {
     draft.paved = pave(draft, work.tiles, work.lvl);
   } else if (work.kind === 'road') {
@@ -74,6 +75,7 @@ export function step(draft) {
   draft.simTime += STEP_MS;
   finishJobs(draft, draft.simTime);
   raidStep(draft);
+  healStep(draft);
   produce(draft);
 }
 

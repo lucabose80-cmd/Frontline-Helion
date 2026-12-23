@@ -43,6 +43,7 @@ import {
 import { RESOURCES } from '../game/resources.js';
 import { BuildMenu } from './BuildMenu.jsx';
 import { BuildingIcon } from './BuildingIcon.jsx';
+import { Condition } from './Condition.jsx';
 import { costText, formatAmount, formatCountdown, formatDuration } from './format.js';
 import { lacking } from '../game/resources.js';
 import { Sheet } from './Sheet.jsx';
@@ -220,7 +221,7 @@ function Merge({ state, building, onMerge }) {
   );
 }
 
-function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onWay, onLeave, onDuty }) {
+function BuildingDetails({ state, setState, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onWay, onLeave, onDuty }) {
   const base = placeById(state, place);
   const home = place === HOME;
   const working = building.lvl > 0;
@@ -229,6 +230,7 @@ function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCan
   const info = (
     <>
       {status && <p data-testid="status">{status}</p>}
+      <Condition id={`${home ? 'base' : 'post'}:${building.id}`} state={state} setState={setState} now={now} />
       {lines.map(({ label, text }) => (
         <p key={label} className="fact">
           <span>{label}</span> <span>{text}</span>
@@ -367,6 +369,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
       {building && (
         <BuildingDetails
           state={state}
+          setState={setState}
           place={place}
           building={building}
           onRoad={onRoad}

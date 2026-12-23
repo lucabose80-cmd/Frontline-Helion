@@ -1,5 +1,6 @@
-import { CUT_MS, RAID_SECONDS_PER_TILE } from '../../game/balance.js';
+import { RAID_SECONDS_PER_TILE } from '../../game/balance.js';
 import { knownWay, raidOutlook, raidPlan, raidsActive } from '../../game/raiders.js';
+import { outpostsOf } from '../../game/places.js';
 import { tilePoints } from '../../game/roads.js';
 import { pointAlong } from '../../game/route.js';
 import { deltaY } from '../../game/ring.js';
@@ -73,14 +74,14 @@ export const replayMs = (state, entry) =>
 
 /** Wer je Wegkachel schoss, mit demselben Objekt für denselben Verteidiger. */
 function shootersOf(entry) {
-  const guns = entry.guns.map((rects) => ({ supply: 1, rects }));
+  const guns = entry.guns.map((rects, n) => ({ supply: 1, rects, wear: entry.wear.guns[n] }));
   return entry.fire.map((here) => here.map((n) => guns[n]));
 }
 
 /** Ein vergangener Überfall, elapsed ms nach Beginn des Abspielens, wie ein Eintrag von raidersAt. */
 export function replayAt(state, entry, elapsed) {
   const from = Math.min(replayFrom(state, entry), replayEnd(entry));
-  return groupAt(state, entry, { ...entry, shooters: shootersOf(entry) }, from * REPLAY_TILE + Math.max(0, elapsed - REPLAY_START), REPLAY_TILE);
+  return groupAt(state, entry, { ...entry, ...entry.wear, shooters: shootersOf(entry) }, from * REPLAY_TILE + Math.max(0, elapsed - REPLAY_START), REPLAY_TILE);
 }
 
 export const raiderPoint = ({ points, walked }, behind = 0) => pointAlong(points, Math.max(0, walked - behind));
@@ -96,7 +97,7 @@ function justThrough(state, now) {
     .filter((entry) => !entry.holds && now >= entry.at && now - entry.at < BITE_MS)
     .map((entry) => {
       const end = (entry.tiles.length - 1) * RAID_SECONDS_PER_TILE * 1000;
-      return groupAt(state, entry, { ...entry, shooters: shootersOf(entry) }, end + now - entry.at, RAID_SECONDS_PER_TILE * 1000);
+      return groupAt(state, entry, { ...entry, ...entry.wear, shooters: shootersOf(entry) }, end + now - entry.at, RAID_SECONDS_PER_TILE * 1000);
     });
 }
 
@@ -121,27 +122,35 @@ export function engaged({ outlook, step }) {
   return [...seen.values()].map((e) => ({ ...e, firing: e.to === step }));
 }
 
-const WEAR_TILES = 6; // Wegkacheln unter Beschuss bis zum vollen Schaden
-/** Kampfspuren eines Turms, 0 bis 1. Hält die Abwehr, bleiben es Kratzer. */
-const wearOf = (tiles, holds) => Math.min(holds ? 0.5 : 1, tiles / WEAR_TILES);
-export const wearNow = ({ outlook }, { from, to }) => wearOf(to - from + 1, outlook.holds);
+const WEAR_TILES = 6; // Wegkacheln unter Beschuss, bis der ganze Schaden da ist
 
-/** Kampfspuren der Straßentürme nach vergangenen Überfällen, bis sie ausgebessert sind: Map von id auf 0 bis 1. */
-export function scarsAt(state, now) {
-  const scars = new Map();
-  const world = worldFor(state.seed);
-  for (const entry of state.raidLog) {
-    const age = (now - entry.at) / CUT_MS;
-    if (age < 0 || age >= 1) continue;
-    entry.guns.forEach((rects, n) => {
-      if (rects.length > 1) return;
-      const tower = towerOn(state, world, rects[0]);
-      if (!tower) return;
-      const tiles = entry.fire.slice(0, entry.holds ? entry.fallsAt + 1 : undefined).filter((here) => here.includes(n)).length;
-      scars.set(tower.id, Math.max(scars.get(tower.id) ?? 0, wearOf(tiles, entry.holds) * (1 - age)));
-    });
+/** Zustand eines Turms mitten im Kampf, zwischen vorher und nachher. */
+export function gunCondition(group, { gun, from, to }) {
+  const [before, after] = gun.wear;
+  const share = group.fading !== null || group.over >= 0 ? 1 : Math.min(1, (to - from + 1) / WEAR_TILES);
+  return before + (after - before) * share;
+}
+
+/** Geschützturm im Außenposten auf dieser Kachel, sonst null. */
+export function turretOn(state, world, { x, y }) {
+  for (const post of outpostsOf(state)) {
+    const found = post.buildings.find((b) => b.type === 'turret' && post.x + b.x === x && deltaY(world, post.y + b.y, y) === 0);
+    if (found) return found;
   }
-  return scars;
+  return null;
+}
+
+/** Der Stand, wie er vor einem abgespielten Überfall war: Der Schaden entsteht vor den Augen. */
+export function beforeRaid(state, entry) {
+  const world = worldFor(state.seed);
+  const wear = { ...state.wear, [entry.wear.key]: entry.wear.hit[0] };
+  entry.guns.forEach((rects, n) => {
+    if (!entry.wear.guns[n]) return;
+    const tower = towerOn(state, world, rects[0]);
+    const turret = tower ? null : turretOn(state, world, rects[0]);
+    if (tower ?? turret) wear[tower ? `tower:${tower.id}` : `post:${turret.id}`] = entry.wear.guns[n][0];
+  });
+  return { ...state, cuts: [], raidLog: [], wear };
 }
 
 /** Der Straßenturm auf dieser Kachel, falls er noch steht. */

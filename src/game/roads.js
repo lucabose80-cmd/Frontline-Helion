@@ -45,6 +45,11 @@ export function roadLevel(state, i) {
 
 /** Wie lange Unterbrechung, Heilen und Reparatur auf dieser Stufe dauern, 1 = wie auf Stufe 1. */
 export const roadRepairTime = (state, lvl) => ROAD_REPAIR[lvl - 1];
+/** Dasselbe für einen Schlüssel aus condition.js. Nur Straßen haben ein eigenes Tempo. */
+export function paceOf(state, key) {
+  const [kind, seg, tile] = key.split(':');
+  return kind === 'road' ? roadRepairTime(state, roadLevel(state, worldTile(worldFor(state.seed), { seg: Number(seg), tile: Number(tile) }))) : 1;
+}
 
 /** roads um die Weltnummern add ergänzt bzw. um remove verkleinert. */
 export function changeRoads(world, roads, add = [], remove = []) {
@@ -163,6 +168,9 @@ function openNetwork(state) {
 
 /** Straßenkacheln (Weltnummern), die gerade mit der Basis verbunden sind. */
 export const openTiles = (state) => openNetwork(state).tiles;
+
+/** Dasselbe, auch über Unterbrechungen hinweg. */
+export const linkedTiles = (state) => network(state).tiles;
 
 /** Liegt eine Straße bis zur Basis, auch wenn sie gerade unterbrochen ist? */
 export const isLinked = (state, target) => network(state).stations.has(target.id);

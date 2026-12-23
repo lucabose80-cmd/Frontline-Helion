@@ -873,37 +873,44 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await expectGoodLayout(page);
   await shot('turm-setzen');
   await page.getByRole('button', { name: 'Hier bauen' }).click();
-  await dev('Bau sofort fertig', 'Straße beschädigen');
+  await dev('Bau sofort fertig', 'Straße beschädigen', 'Straße beschädigen');
   await expect.poll(async () => (await read()).roadTowers.length).toBe(1);
 
   // Der Ring zeigt den Schaden, ein Tipp darauf führt hin.
   const ring = page.getByRole('navigation').getByRole('button', { name: /Ring/ });
-  await expect(ring).toHaveAccessibleName(/unterbrochen/);
+  await expect(ring).toHaveAccessibleName(/Schäden/);
   await ring.click();
   await shot('ring-schaden');
   await page.getByRole('navigation').getByRole('button', { name: 'Karte' }).click();
 
   await shield.click();
+  await expect(sheet.getByTestId('condition')).toContainText('Schwer beschädigt, leistet 60 %');
+  await expectGoodLayout(page);
   await sheet.getByRole('button', { name: /Trupp schicken/ }).click();
   await expect(sheet).toContainText('Ein Trupp ist unterwegs');
   await expectGoodLayout(page);
   await shot('trupp');
   await sheet.getByRole('button', { name: 'Schließen' }).click();
   await dev('Bau sofort fertig');
-  await expect(ring).not.toHaveAccessibleName(/unterbrochen/);
+  await expect(ring).not.toHaveAccessibleName(/Schäden/);
 
-  // Turm antippen und ausbauen.
+  // Turm antippen und ausbauen, dabei sind alle Schäden zu sehen.
+  await dev('Alles beschädigen', 'Versorgung 30 %');
   const [tower] = (await read()).roadTowers;
   const index = tower.seg * 120 * 64 + tower.tile;
   const at = await page.evaluate(([x, y]) => window.__karte.show(x, y), [(index % 64) + 0.5, Math.floor(index / 64) + 0.5]);
   await page.mouse.click(at.x, at.y);
   const towerSheet = page.getByRole('dialog', { name: 'Straßenturm' });
   await expect(towerSheet).toContainText('Stufe 2 (Stärke 7)');
+  await expect(towerSheet.getByTestId('condition')).toContainText('Angeschlagen, leistet 90 %');
   await expectGoodLayout(page);
   await shot('turm');
   await towerSheet.getByRole('button', { name: /Stufe 2/ }).click();
   await dev('Bau sofort fertig');
   await expect.poll(async () => (await read()).roadTowers[0].lvl).toBe(2);
+
+  await dev('Alles reparieren');
+  await expect.poll(async () => Object.keys((await read()).wear).length).toBe(0);
 
   // Warnung vorher, danach der Rückblick zum Abspielen.
   await dev('Überfall in 25 min');
@@ -952,6 +959,29 @@ test('Aussehen je Stufe: Test-Modus schaltet weiter, weit weg bleiben die Bilder
   });
   // Gezeichnet wird erst im nächsten Bild.
   await expect.poll(colors).toBeGreaterThan(4);
+});
+
+test('Straße ausbauen: Stufe 2 über das Sheet, danach ein anderes Bild', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
+  await dev(page, 'Versorgungskette', '+1000 je Ressource');
+  await expect.poll(async () => Object.keys((await read()).roads).length).toBeGreaterThan(0);
+  const road = page.getByRole('dialog', { name: 'Straße' });
+  const open = async () => {
+    const at = await page.evaluate(() => window.__karte.toRoad(24));
+    await page.mouse.click(at.x, at.y);
+  };
+  await open();
+  await expect(road.getByTestId('status')).toContainText('Stufe 1 von 3');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('strasse-ausbauen.png') });
+  await road.getByRole('button', { name: /Ausbauen auf Stufe 2/ }).click();
+  await expect(road.getByText('Ausbau auf Stufe 2:')).toBeVisible();
+  await road.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Bau sofort fertig');
+  await open();
+  await expect(road.getByTestId('status')).toContainText('Stufe 2 von 3');
+  await expectGoodLayout(page);
 });
 
 test('Versorgungskette: vom Außenposten aus weiterbauen, Versorgungsweg zeigen', async ({ page }, testInfo) => {
