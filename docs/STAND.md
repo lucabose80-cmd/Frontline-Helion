@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.5 · Sonden mit Weg** (K2a2, Teil 1 von 2). Der Stand wird erst nach Teil 2 gespielt und abgenommen.
+**Version 0.6.6 · Sonden und Kriegsnebel** (K2a2). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -53,11 +53,14 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Eigene Ebene für alles Bewegliche draußen (Sonden, Patrouillen, Schüsse, Trümmer), 10 Bilder/s | `src/render/movers.js`, `MoverLayer.jsx` |
 | Ziele (Nest, Wrack, Ruinenstadt, Stellung, Boss) als Pixelbilder: groß 32 × 32 nah, eigene 16 × 16 weit weg und im Ring | `src/render/siteArt.js` |
 | Nebel des Krieges über Unerforschtem: dunkler Schleier in drei Tönen mit 4 Pixeln je Kachel, treibende Schlieren, unregelmäßiger Rand (höchstens etwa 2 Kacheln); neu gemalt wird nur, wo sich etwas ändert | `src/render/fog.js` |
-| Ring-Tab mit demselben Schleier und den Sonden | `drawRing.js`, `RingTab.jsx` |
+| Ring-Tab mit denselben drei Stufen und den Sonden | `drawRing.js`, `RingTab.jsx` |
+| Außer Sicht gedämpft (Entwurf A), KI-Basen im zuletzt gesehenen Stand, ohne Figuren und Patrouillen | `src/render/dim.js`, `sight.js`, `SiteSheet.jsx` |
+| Meldung nach einem Abschuss mit Sprung zur Stelle | `MapTab.jsx` |
 | Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort am Ziel, Sonde unverwundbar, Schussfelder zeigen, Alles in Sicht, Segment andocken | `DevPanel.jsx` |
 
 ## Regeln draußen
 
+- Sicht hat drei Stufen: in Sicht (live), gesehen (gedämpft, letzter Stand), unerforscht. Sicht geben das Baufeld (10 Kacheln) und jede Sonde (6). Allein `sight.js` entscheidet darüber.
 - Ein Sektor heißt `segment:0..5`. Ob eine Kachel je gesehen wurde, steht in `known` (7.680 Bits je Segment als Base64).
 - Sonden: eine, ab Kern 4 zwei, ab Kern 7 drei, ohne Bautrupp. 3 s je Kachel, Reichweite 60 Kacheln je Befehl, je Kernstufe über 1 dazu 15. Start 40 Energie plus 2 je Kachel; nicht geflogene Kacheln gibt es beim Umlenken, Anhalten und Zurückrufen zurück, ein neuer Weg in der Luft kostet keinen Start.
 - Eine Sonde bleibt am Ziel stehen und kehrt 8 h nach dem letzten Befehl heim. Zurückrufen ist ein Heimflug, auf dem sie getroffen werden kann.
@@ -135,7 +138,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. K2a2 Teil 2: drei Nebelstufen (in Sicht, gesehen, unerforscht), auch im Ring-Tab. Danach spielt der Inhaber den ganzen Stand.
+1. Der Inhaber spielt 0.6.6: Macht das Steuern Spaß? Verliert man zu oft oder zu selten eine Sonde? Ist das gesehene Land gut zu erkennen?
 2. Zum Nachstellen nach dem Spielen: Tempo (3 s), Haltbarkeit (6), Sichtweite (6), Reichweite (60).
 3. Erst nach der Abnahme: K2b Stationen und Versorgungswege.
 
@@ -148,6 +151,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.6 (2026-12-23): K2a2 Teil 2: drei Nebelstufen (in Sicht, gesehen, unerforscht), auch im Ring-Tab.
 - 0.6.5 (2026-12-23): K2a2 Teil 1: Sonden fliegen selbst gesteckte Wege und können abgeschossen werden, Patrouillen der Kreaturen.
 - 0.6.4 (2026-12-23): Pixelbilder für die Ziele auf der Karte.
 - 0.6.3 (2026-12-23): Nebel als dunkler Schleier im Pixelstil.

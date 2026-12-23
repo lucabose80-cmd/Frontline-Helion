@@ -248,6 +248,12 @@ test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({
   const at = await page.evaluate(() => window.__karte.showAi(8));
   await press(page, testInfo.project.use, at);
   const sheet = page.getByRole('dialog', { name: 'KI-Basis' });
+  // Außer Sicht steht nur der Stand von damals da, ohne Countdown.
+  await expect(sheet).toContainText('Zuletzt gesehen vor');
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Alles in Sicht');
+  await press(page, testInfo.project.use, at);
   await expect(sheet).toContainText('Baut gerade');
   await expect(sheet).toContainText('Kommandokern Stufe');
   await expectGoodLayout(page);

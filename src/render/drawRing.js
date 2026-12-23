@@ -1,6 +1,7 @@
 import { probeAt } from '../game/probes.js';
 import { isKnown } from '../game/sight.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
+import { dimImage } from './dim.js';
 import { drawDrift, drawSymbol, segmentImages } from './drawWorld.js';
 import { FOG_PIXELS, fogImage } from './fog.js';
 import { drawSite } from './siteArt.js';
@@ -35,7 +36,7 @@ export function ringPick(geometry, world, px, py) {
   return { x, y: wrapY(world, (angle / (Math.PI * 2)) * world.h) };
 }
 
-export function drawRing(ctx, { world, homes, base, view, geometry, state, time = 0, now }) {
+export function drawRing(ctx, { world, homes, base, view, geometry, state, time = 0, now, allSight }) {
   const { centre, inner, outer, offset } = geometry;
   ctx.fillStyle = '#04060b';
   ctx.fillRect(0, 0, view.width, view.height);
@@ -91,6 +92,14 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
       width,
     );
   });
+
+  // Außer Sicht gedämpft, wie auf der Karte.
+  if (!allSight) {
+    const dim = dimImage(state, world, now);
+    strips(ctx, (y) => {
+      ctx.drawImage(dim, 0, y, dim.width, STRIP, inner, -width / 2, outer - inner, width);
+    });
+  }
 
   // Derselbe Schleier wie auf der Karte, erst für sich, damit die Schlieren nur auf ihm liegen.
   veil ??= document.createElement('canvas');

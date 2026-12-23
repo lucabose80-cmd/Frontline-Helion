@@ -64,7 +64,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const accent = FACTIONS[figures.faction].accent;
   const movers = useRef(null);
   const courses = state.probes.map((probe) => course(probe, now));
-  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, danger, follow, onUnfollow, onRouteDrag };
+  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, danger, follow, onUnfollow, onRouteDrag, allSight };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -164,7 +164,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   useEffect(() => track(), [follow, track]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, lines, plan, danger, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, lines, plan, danger, allSight, redraw]);
 
   useEffect(
     () => () => {
