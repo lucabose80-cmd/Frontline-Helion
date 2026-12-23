@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CHARGE_CAP, COOLING, DEPOT_CAP, QUEUE_SLOTS } from '../game/balance.js';
+import { COOLING, DEPOT_CAP, QUEUE_SLOTS } from '../game/balance.js';
 import {
   buildableIn,
   buildBlocker,
@@ -16,9 +16,11 @@ import {
 import { recipeAt, recipeOf } from '../game/buildInfo.js';
 import { BUILDINGS, buildingName, MAX_LEVEL, roleOf } from '../game/buildings.js';
 import { cooling, coolingPartners, nominalOutput, nominalUse } from '../game/economy.js';
+import { roomsOf, teamMs } from '../game/people.js';
 import { HOME, placeById } from '../game/places.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatDuration } from './format.js';
+import { HUNGRY_NOTE } from './PeopleSheet.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
 
 const GROUPS = { supply: 'Versorgung', industry: 'Industrie', defense: 'Verteidigung', army: 'Armee' };
@@ -85,8 +87,8 @@ function Rates({ id, base, anchor }) {
   };
   const use = nominalUse({ type: id, lvl: 1 });
   const extra = {
+    habitat: `+${roomsOf({ type: 'habitat', lvl: 1 })} Wohnplätze`,
     depot: `+${DEPOT_CAP[1]} Lagerplatz`,
-    coil: `Fasst ${CHARGE_CAP[1]} Energie`,
     fabricator: `${QUEUE_SLOTS[1]} Platz in der Warteschlange`,
   }[id];
   if (extra) return <p>{extra}</p>;
@@ -221,7 +223,7 @@ function Card({ id, offer, accent, chosen, onChoose, onBuild }) {
 function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
   const { w, h } = BUILDINGS[id];
   const { cost, reason, rearrange, ready, anchor } = offer;
-  const seconds = marchTo(state, place) + buildSeconds(0);
+  const seconds = marchTo(state, place) + teamMs(state, buildSeconds(0)) / 1000;
   return (
     <section className="about" aria-label={`Über ${buildingName(id)}`} data-shown={chosen} inert={!chosen}>
       <header>
@@ -271,6 +273,7 @@ export function BuildMenu({ state, tile, accent, onBuild, onMove }) {
   return (
     <div className="build-menu">
       <div className="build-menu__pick">
+        {state.people.hungry && <p className="build-menu__note">{HUNGRY_NOTE}</p>}
         {groups.length > 1 && (
           <div className="build-menu__groups">
             {groups.map((group) => (

@@ -1,8 +1,27 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.9';
+export const APP_VERSION = '0.6.11';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.11',
+    date: '2026-12-23',
+    changes: [
+      'Neues Baumenü mit vier Reitern: Versorgung, Industrie, Verteidigung und Armee. In den letzten beiden kommen die Gebäude für die Basis später',
+      'Vor dem Bau siehst du, was ein Gebäude macht, was es erzeugt und verbraucht und wie lange der Bau dauert: am PC beim Drüberfahren, am Handy beim Antippen. Dort baut erst der Knopf',
+      'Ein gelbes Zeichen zeigt, was sich verschmelzen lässt, und das Menü sagt, wie viele Teile an der Stelle schon richtig stehen',
+    ],
+  },
+  {
+    version: '0.6.10',
+    date: '2026-12-23',
+    changes: [
+      'Gebaut wird jetzt nur noch von den Leuten deiner Basis: Sie laufen zur Baustelle, gehen für Stationen, Straßen und Außenposten hinaus und fehlen so lange zu Hause',
+      'Wohntürme bringen Wohnplätze, alle 10 Minuten zieht jemand ein. Mehr Leute bauen schneller, essen und trinken aber auch mehr',
+      'Neuer Knopf "Leute" neben dem Lager. Fehlt Nahrung oder Wasser, zieht niemand zu und Bauen dauert länger. Es geht aber niemand weg',
+      'Im Außenposten stehen Wachen',
+    ],
+  },
   {
     version: '0.6.9',
     date: '2026-12-23',

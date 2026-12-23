@@ -391,10 +391,40 @@ test('Kern 7 hat drei Bautrupps mit eigenem Sheet', async ({ page }, testInfo) =
   await page.getByRole('dialog').getByRole('button', { name: /Wohnturm/ }).click();
   await page.getByTestId('main-action').click();
   const sheet = page.getByRole('dialog', { name: 'Bautrupps' });
-  await expect(sheet).toContainText('Trupp 2: frei');
+  await expect(sheet).toContainText(/Trupp 2: \d+ Leute, frei/);
   await expectGoodLayout(page);
-  await sheet.getByRole('button', { name: /Trupp 1: Wohnturm/ }).click();
+  await sheet.getByRole('button', { name: /Trupp 1: .*Wohnturm/ }).click();
   await expect(page.getByRole('dialog', { name: 'Wohnturm' })).toBeVisible();
+});
+
+test('Leute: Knopf, Sheet, Zuzug und Hunger', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await dev(page, 'Kern +1 Stufe', 'Lager füllen');
+  const button = page.getByRole('button', { name: /^Leute/ });
+  await expect(button).toHaveText('6');
+  await button.click();
+  const sheet = page.getByRole('dialog', { name: 'Leute' });
+  await expect(sheet.getByTestId('people')).toHaveText('6 / 8');
+  await expect(sheet).toContainText('Der Nächste zieht in');
+  await expect(sheet).toContainText('6 Leute im Trupp: Bauen dauert 60\u00a0% länger');
+  await expectGoodLayout(page);
+  expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('leute.png') });
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+
+  await dev(page, 'Wohnplätze füllen');
+  await expect(button).toHaveText('8');
+  // Der Kern liefert für 13 Leute nicht genug.
+  await dev(page, '+5 Leute', 'Nahrung leer', '1 Stunde weg');
+  await expect(button).toHaveText('13 !');
+  await expectGoodLayout(page);
+  await button.click();
+  await expect(sheet).toContainText('Nahrung fehlt: Niemand zieht zu.');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await tapTile(page, testInfo.project.use, 3, 6);
+  await expect(page.getByRole('dialog')).toContainText('Deine Leute hungern');
+  expect(await noScroll(page.getByRole('dialog'))).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('hunger-bauen.png') });
 });
 
 test('Ressource antippen zeigt Herkunft und Verbrauch', async ({ page }) => {
@@ -686,11 +716,13 @@ test('Außenposten: ansehen, Turm bauen, Straße ziehen, Ring', async ({ page },
 
   // "Meine Basis" springt der Reihe nach durch Basis und Außenposten.
   const toPost = async () => {
-    const [{ x }] = await read();
+    const [{ y }] = await read();
     for (let i = 0; i < 2; i++) {
       await page.getByRole('button', { name: 'Meine Basis' }).click();
       const camera = await page.evaluate(() => window.__karte.camera());
-      if (Math.abs(camera.x - x - 4) < 1) return;
+      // Nach y fragen: Am Kartenrand steht die Kamera in x neben der Mitte des Postens.
+      const off = (((camera.y - y - 4) % 600) + 600) % 600;
+      if (Math.min(off, 600 - off) < 2) return;
     }
     throw new Error('Außenposten nicht erreicht');
   };
@@ -710,8 +742,14 @@ test('Außenposten: ansehen, Turm bauen, Straße ziehen, Ring', async ({ page },
 
   // Auf einer freien Bodenkachel einen Turm setzen.
   await toPost();
-  const free = post.tiles.findIndex((t, i) => t.t === 'ground' && (i % 8 < 3 || i % 8 > 4));
-  const tile = await screen(free % 8, Math.floor(free / 8));
+  // Nicht unter den Knöpfen der Karte: Das Gelände ist zufällig, der Bildschirm klein.
+  const free = post.tiles.map((t, i) => ({ ...t, i })).filter(({ t, i }) => t === 'ground' && (i % 8 < 3 || i % 8 > 4));
+  let tile;
+  for (const { i } of free) {
+    tile = await screen(i % 8, Math.floor(i / 8));
+    const open = ({ x, y }) => document.elementFromPoint(x, y)?.dataset.testid === 'world-map';
+    if (await page.evaluate(open, tile)) break;
+  }
   await page.mouse.click(tile.x, tile.y);
   const menu = page.getByRole('dialog');
   await menu.getByRole('button', { name: /Geschützturm/ }).click();

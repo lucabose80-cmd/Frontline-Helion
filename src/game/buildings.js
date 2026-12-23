@@ -1,4 +1,5 @@
 import { HIGH, LOW } from './balance.js';
+import { teamMs } from './people.js';
 
 export const MAX_LEVEL = 10;
 
@@ -15,7 +16,7 @@ export const BUILD_SECONDS = [30, 90, 240, 600, 1500, 3600, 7200, 14400, 21600, 
 export const BUILDINGS = {
   core: { group: 'special', name: 'Kommandokern', letter: 'K', w: 2, h: 2, terrain: ['ground'], unique: true, cost: 60 },
   habitat: {
-    what: 'Mehr Wohnplätze: Hier ziehen neue Leute ein, die bauen helfen.',
+    what: 'Hier ziehen neue Leute ein. Mehr Leute bauen schneller, essen aber auch mit.',
     group: 'supply', name: 'Wohnturm', letter: 'W', w: 1, h: 1, terrain: ['ground'], cost: 20, max: 2,
   },
   hydro: {
@@ -37,7 +38,7 @@ export const BUILDINGS = {
     out: 'crystal', rate: 30, use: { energy: 8 }, factor: HIGH,
   },
   smelter: {
-    what: 'Macht aus Kristall Legierung, das Material für jeden Bau.',
+    what: 'Macht aus Kristall Legierung für jeden Bau.',
     group: 'industry',
     name: 'Nanoschmelze', letter: 'N', w: 2, h: 2, terrain: ['ground'], cost: 40, max: 1,
     out: 'alloy', rate: 30, use: { crystal: 60, energy: 40 }, factor: HIGH,
@@ -84,7 +85,7 @@ export const BUILDINGS = {
     how: '4 im Quadrat',
     recipe: '4 Wohntürme im Quadrat werden zur Arkologie',
     action: 'Zur Arkologie verschmelzen',
-    bonus: 'Dachgärten: Ihre Bewohner essen ein Viertel weniger, sobald das Personal kommt.',
+    bonus: 'Dachgärten: Ihre Bewohner essen ein Viertel weniger.',
   },
   megasmelter: {
     group: 'industry', name: 'Großschmelze', letter: 'G', w: 4, h: 2, terrain: ['ground'],
@@ -113,6 +114,8 @@ export function mergeSeconds(lvl) {
 
 /** Ganze Dauer des laufenden Auftrags an einem Gebäude, draußen samt Anmarsch des Trupps (march). */
 export function jobSeconds(building) {
+  // buildMs hält die beim Start festgelegte Dauer (Truppgröße, Anmarsch).
+  if (building.buildMs) return building.buildMs / 1000;
   return (building.march ?? 0) + (building.merging ? mergeSeconds(building.lvl) : buildSeconds(building.lvl));
 }
 
@@ -136,7 +139,7 @@ export function buildSeconds(lvl) {
 
 /** Wann ein Ausbau fertig ist, der bei time beginnt. Immer hierüber abfragen. */
 export function upgradeEnd(state, building, time) {
-  return time + buildSeconds(building.lvl) * 1000;
+  return time + teamMs(state, buildSeconds(building.lvl));
 }
 
 /** Die Gebäude, die man selbst setzen kann. Der Kommandokern steht von Anfang an. */

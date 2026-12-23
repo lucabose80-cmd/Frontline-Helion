@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.9 · Außenposten** (K2c). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.11 · Neues Baumenü**, dazu Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -42,7 +42,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Kühlpumpe auf Wasser: berührende Schmelzen (auch schräg) gewinnen mehr Legierung, Partner leuchten auf der Karte | `economy.js` (`cooling`), `TileSheet.jsx`, `drawBase.js` |
 | Fabrikator: Warteschlange für Ausbauten, läuft auch bei Abwesenheit, Nummer am Gebäude, Liste im Trupp-Sheet | `build.js` (`enqueue`), `crews.js` (`startQueued`), `time.js`, `CrewSheet.jsx` |
 | Überladungsspule: lädt mit Energie, die nicht ins Lager passt, von Hand zünden (Sheet oder Haupt-Knopf) | `economy.js` (`ignite`), `mainAction.js`, `MapTab.jsx` |
-| Gesperrte Gebäude sind im Bau-Sheet sichtbar ("ab Kern 3") | `build.js` (`unlockLevel`) |
+| Baumenü: vier Reiter, Karten, Infofeld mit Wirkung, Verbrauch, Bauzeit, Kombi und Grund einer Sperre | `BuildMenu.jsx`, `src/game/buildInfo.js`, `buildings.js` (`what`, `how`, `group`) |
 | Test-Modus: Spule voll laden, Zündung beenden, Reihe leeren | `DevPanel.jsx` |
 | Verschmelzen: Arkologie, Großschmelze, Plasmakraftwerk, mit Rahmen auf der Karte, Knopf und Rezept im Gebäude-Sheet, Trennen | `src/game/merge.js`, `buildings.js`, `drawBase.js` (`drawMergeFrame`), `TileSheet.jsx` |
 | Test-Modus: Teile eines Rezepts hinstellen (ein Knopf je Rezept) | `DevPanel.jsx`, `devRecipes.js` |
@@ -62,9 +62,23 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Die Leute des Bautrupps laufen aus dem Baufeld hinaus, arbeiten draußen und kommen dort wieder herein (nur Anzeige, `crowd.js`); Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
 | Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
+| Leute: Wohnplätze, Zuzug, Essen und Trinken, Truppgröße und Bauzeit; Knopf und Sheet "Leute" | `src/game/people.js`, `src/components/PeopleSheet.jsx` |
+| Es gibt nur Bewohner als Figuren: Sie werden zum Bautrupp, gehen hinaus und kommen zurück; Wachen im Außenposten | `figures/crowd.js` (`figureShares`, `assignCrews`), `movers.js` |
+| Test-Modus: +5 Leute, Wohnplätze füllen, Nahrung leer | `DevPanel.jsx` |
 | Test-Modus: Außenposten sofort, entfernen, Versorgung 25 % | `DevPanel.jsx` |
 | Test-Modus: Fundstellen aufdecken, Draußen abreißen, 12 Stunden weg ("Bau sofort fertig" gilt auch draußen) | `DevPanel.jsx` |
 | Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort am Ziel, Sonde unverwundbar, Schussfelder zeigen, Alles in Sicht, Segment andocken | `DevPanel.jsx` |
+
+## Regeln für die Leute
+
+- `people = { staff, arrivalMs, hungry }`. Wohnplätze: Kern 1 sechs, je Kernstufe zwei mehr, dazu `HABITAT_ROOM` je Wohnturm. Eine Arkologie zählt vier Türme. Im Ausbau gilt die alte Stufe.
+- Alle Leute bauen. Truppgröße = Leute durch Zahl der Trupps, mindestens 2. Sie bestimmt die Bauzeit (`TEAM_TIME`): 2 Leute doppelt so lang, 16 normal, 40 gut halb so lang. Gilt für alles zu Hause und draußen, nicht für den Anmarsch.
+- Bauzeiten immer über `teamMs` (bzw. `upgradeEnd`). Die Dauer steht beim Start fest (`buildMs` am Gebäude), aus der Warteschlange beim Nachrücken.
+- Je Kopf und Stunde 4 Nahrung und 2 Wasser, in der Arkologie ein Viertel weniger Nahrung. Erst die Basis, dann die Außenposten.
+- Alle 10 min zieht jemand ein, solange Platz ist und niemand hungert, auch offline. Bei Hunger oder Durst dauern neue Bauten 1,5-mal so lang (zusammen höchstens 2,5-mal). Niemand geht weg oder stirbt.
+- Figuren: so viele wie Leute, höchstens 24. Je Baustelle 3, ab 16 Leuten je Trupp 4, ab 28 fünf. Wer draußen zu sehen ist, fehlt zu Hause. Je Außenposten stehen 2 Wachen, die Zahl der Leute sinkt dadurch nicht.
+- Spielstand Version 9 (`people`, `buildMs`). Beim Übernehmen sind alle Wohnplätze belegt, laufende Aufträge behalten ihr Ende.
+- Bot-Playtest 14 Tage, Seeds 1 und 2, mit Außenposten: Hunger in höchstens 1 % der Besuche, Kernstufe höchstens eine neben 0.6.9.
 
 ## Regeln für Außenposten
 
@@ -74,13 +88,13 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Abwehr = Summe aus (3 + 2 × Stufe) je Turm und Wachstube, mal Versorgung. Sie wirkt erst mit den Überfällen (K2d).
 - Je Außenposten eine Station mehr. Sicht 8. Aufgeben: halbe Gründungskosten zurück, laufende Bauten voll.
 - Orte: Hauptbasis (id 0) und Außenposten sind gleich aufgebaut (`places.js`). Wirtschaft, Lager, Verschmelzen, Warteschlange und Kühlung kennen nur die Hauptbasis.
-- Spielstand Version 8 (`outposts`, `supply`).
+- Seit Spielstand Version 8 (`outposts`, `supply`).
 - Bot-Playtest 14 Tage: Die Stufen zu Hause liegen ähnlich, mit Außenposten ist der Kern teils eine Stufe später. Die investierte Legierung zu Hause liegt bei einigen Bots 20 bis 30 % niedriger (Gründung plus Ansparen). Preise nach dem Test mit dem Inhaber prüfen.
-- Noch offen: eigene Wachen als Figuren im Posten (heute sieht man nur die Bautrupps aus der Basis), schwere Waffen (K2f).
+- Noch offen: schwere Waffen (K2f).
 
 ## Regeln für Stationen und Straßen
 
-- Station: 200 Legierung, 5 min plus Anmarsch (1 s je Kachel, 5 bis 90 s), belegt einen Bautrupp. Eine ab Kern 3, zwei ab Kern 5 (je Außenposten später eine mehr), höchstens ein Heliumsammler.
+- Station: 200 Legierung, 5 min plus Anmarsch (1 s je Kachel, 10 bis 90 s, davon 6 s zum Rand des Baufelds), belegt einen Bautrupp. Eine ab Kern 3, zwei ab Kern 5 (je Außenposten später eine mehr), höchstens ein Heliumsammler.
 - Ausbau bis Stufe 5, höchstens halbe Kernstufe (aufgerundet). Grundkosten 80 Legierung. Ertrag je Stunde auf Stufe 1: Titan 3 (reich 6), Helium 4, mal `HIGH[Stufe]`. Verbrauch 8 Energie mal `LOW[Stufe]` aus dem Hauptlager, nach der Basis.
 - Ohne Straße liefert sie nichts. Verbunden ist, was eine lückenlose Kette (nicht schräg) zur Hauptbasis hat, auch über eine andere Station.
 - Straße: je Kachel Boden 4, Fels und Kristall 8, Wasser 16 Legierung, 1 s je Kachel plus Anmarsch. Nur über gesehenes Land, nicht durch Baufelder, Ziele oder Fundstellen. Abbrechen gibt alles zurück, Abreißen und Aufgeben die Hälfte.
@@ -109,7 +123,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Gerechnet wird in Schritten von 10 s: Kern und Reaktoren, dann Recycler und Bohrer, Hydrokultur, Schmelze. Fehlt Energie, laufen alle Verbraucher anteilig.
 - Bezahlt wird nur aus dem Lager. Die Lagergrenze gilt für Lager plus Ausgang. Ein Gebäude mit vollem Lager steht und verbraucht nichts.
 - Der Kommandokern liefert immer etwas Nahrung, Wasser, Energie und Legierung, damit es keine Sackgasse gibt.
-- Nahrung und Wasser werden erst mit dem Personal gebraucht.
+- Nahrung und Wasser verbrauchen die Leute (siehe oben).
 - Kühlung: nur die stärkste berührende Pumpe zählt, der Verbrauch bleibt gleich.
 - Warteschlange: nur Ausbauten, nur wenn alle Trupps belegt sind, bezahlt beim Einreihen, Herausnehmen gibt alles zurück. Sie läuft auch nach dem 8-Stunden-Deckel weiter.
 - Zündung: Bohrer, Schmelze, Recycler und Hydrokultur arbeiten dreifach und verbrauchen dreifach Rohstoffe, die Energie bleibt einfach. Nie automatisch.
@@ -125,7 +139,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Dauer eines laufenden Auftrags immer über `jobSeconds`.
 - Teile zählen für die Höchstzahl weiter (`countOf`). Kosten, Erzeugung und Verbrauch sind die Summe der Teile, die Bauzeit ist die eines Gebäudes.
 - Großschmelze: je volle Stunde ohne Stocken +5 % bis +10 % (`streakMs`). Plasmakraftwerk: zwei Ladungen, Zünden verbraucht eine.
-- Die Wirkung der Arkologie (weniger Nahrung) kommt mit dem Personal in Z2. Dort beim Verschmelzen auch die Besetzung zusammenzählen und beim Trennen verteilen.
+- Kommt mit Z2b eine Besetzung dazu, sie beim Verschmelzen zusammenzählen und beim Trennen verteilen.
 - Das Feld `parts` hält die Teile fest. Spielstand-Version bleibt 3.
 - Namen über `buildingName`, Ausbaukosten über `upgradeCost`, Ausbauende über `upgradeEnd`, Platzprüfung nur über `fits` (offen für die Fraktionen).
 
@@ -136,6 +150,13 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Der Bautrupp rennt (4 Grafik-Pixel je Schritt) zu einer neuen Baustelle, sonst wäre er bei 30 s Bauzeit erst gegen Ende dort.
 - Sie sind nicht antippbar. Nicht gezeichnet wird unter 14 px Kachelgröße, außer Sicht, bei offenem Sheet und im Hintergrund. Nach 2 Minuten ohne Berührung halbe Rate, bei "Bewegung reduzieren" stehen sie still.
 - Bis zur Fraktionswahl (Etappe 4) ist man Aurora.
+
+## Regeln fürs Baumenü
+
+- Reiter sind Versorgung, Industrie, Verteidigung, Armee (`group`), höchstens 9 Karten je Reiter. Leere Reiter sagen, was später kommt (`COMING`). Gibt es nur eine Gruppe (Fels, Wasser, Außenposten), entfallen die Reiter.
+- Maus und Tastatur: Drüberfahren oder Fokus zeigt die Infos, Klick auf die Karte baut. Finger: Antippen zeigt die Infos, nur der Knopf baut.
+- Das Sheet ändert beim Wechseln nie die Höhe, sonst rutschen die Karten unter der Maus weg. Alle Fassungen liegen dafür übereinander (`.stack`).
+- Jedes neue baubare Gebäude braucht `what` und einen Reiter, jedes Rezept `how` (Test).
 
 ## Bauregeln
 
@@ -171,7 +192,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.9: Lohnt sich ein Außenposten, passen Preis und Aufbau?
+1. Der Inhaber spielt 0.6.10 und 0.6.11: Findet man sich im Baumenü zurecht? Laufen die eigenen Leute los, lohnt sich ein Wohnturm spürbar?
 2. Erst nach der Abnahme: K2d Überfälle und Abwehr.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -183,6 +204,8 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.11 (2026-12-23): Neues Baumenü mit Reitern, Infofeld und Kombi-Hinweis.
+- 0.6.10 (2026-12-23): Z2a, die Leute der Basis bauen selbst, Wohnplätze, Zuzug, Essen und Trinken.
 - 0.6.9 (2026-12-23): K2c, Außenposten gründen, bauen und versorgen.
 - 0.6.8 (2026-12-23): Straßenziehen vereinfacht, Bautrupps laufen aus der Basis hinaus und zurück.
 - 0.6.7 (2026-12-23): K2b, Fundstellen, Stationen, selbst gezogene Straßen, Transporter, Nachtbetrieb, Fernsonde.

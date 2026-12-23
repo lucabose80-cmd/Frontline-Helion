@@ -14,6 +14,8 @@ import {
   upgradeBlocker,
 } from '../../src/game/build.js';
 import { BUILD_SECONDS } from '../../src/game/buildings.js';
+import { crewSlots } from '../../src/game/crews.js';
+import { teamMs } from '../../src/game/people.js';
 import { canIgnite, ignite, nominalOutput, stored } from '../../src/game/economy.js';
 import { mainAction } from '../../src/game/mainAction.js';
 import { parseSave } from '../../src/game/save.js';
@@ -33,6 +35,9 @@ function colony(core, ...list) {
     state.base.buildings.push({ id: state.base.nextId++, type, x, y, lvl, buildEnd: null, crew: null });
   }
   state.res.alloy = 100000;
+  // 16 Leute je Trupp bauen in der normalen Zeit.
+  Object.assign(state.res, { food: 1e6, water: 1e6 });
+  state.people.staff = 16 * crewSlots(state);
   return state;
 }
 
@@ -102,9 +107,11 @@ describe('Warteschlange', () => {
     const end = BUILD_SECONDS[3] * 1000;
     const after = tick(state, end);
     expect([byId(after, 3), byId(after, 4)].map((b) => [b.buildEnd, b.crew])).toEqual([
-      [end + BUILD_SECONDS[1] * 1000, 0],
-      [end + BUILD_SECONDS[1] * 1000, 1],
+      // Ab jetzt teilen sich die Leute auf zwei Trupps auf.
+      [end + teamMs(after, BUILD_SECONDS[1]), 0],
+      [end + teamMs(after, BUILD_SECONDS[1]), 1],
     ]);
+    expect(teamMs(after, BUILD_SECONDS[1])).toBeGreaterThan(BUILD_SECONDS[1] * 1000);
     expect(state.queue).toEqual([3, 4]);
   });
 

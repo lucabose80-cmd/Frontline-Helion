@@ -1,4 +1,3 @@
-import { ROAD_SECONDS_PER_TILE } from '../game/balance.js';
 import { lodesOf } from '../game/lodes.js';
 import { TERRAIN_TYPES } from '../game/ring.js';
 import { isConnected, neighbours, rectTiles, roadTiles, stationRect } from '../game/roads.js';
@@ -15,7 +14,9 @@ const HINT = 12;
 
 /** Kacheln einer laufenden Straße, die zur Zeit now schon liegen. */
 export function builtSoFar(work, now) {
-  const done = Math.floor(((now - work.start) / 1000 - work.march) / ROAD_SECONDS_PER_TILE);
+  // Wie schnell es geht, hängt vom Trupp ab.
+  const begin = work.start + work.march * 1000;
+  const done = Math.floor(((now - begin) / (work.buildEnd - begin)) * work.tiles.length);
   return work.tiles.slice(0, Math.max(0, Math.min(work.tiles.length, done)));
 }
 

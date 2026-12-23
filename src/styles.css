@@ -324,7 +324,22 @@ small {
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: 3.5rem;
+  align-content: center;
+  gap: 0.125rem;
+  inline-size: 2.75rem;
+}
+
+.map__row .map__icon {
+  padding-inline: 0;
+}
+
+.map__icon small {
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.map__icon--alert {
+  color: var(--dev);
 }
 
 button:disabled {
@@ -605,6 +620,11 @@ button[aria-pressed='true']:not(.tab) {
   display: grid;
   gap: var(--gap);
   align-content: start;
+}
+.sheet .build-menu__note {
+  margin: 0;
+  color: #ff8a7a;
+  font-size: 0.8125rem;
 }
 .build-menu__groups {
   display: flex;

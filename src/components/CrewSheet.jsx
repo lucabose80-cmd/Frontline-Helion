@@ -2,6 +2,7 @@ import { CREW_CORE } from '../game/balance.js';
 import { dequeue, queueSlots, secondsLeft, unlockLevel, upgradeCost } from '../game/build.js';
 import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
+import { teamSize } from '../game/people.js';
 import { lodeOf, STATION_KINDS } from '../game/stations.js';
 import { findBuilding } from '../game/places.js';
 import { costText, formatCountdown } from './format.js';
@@ -61,6 +62,7 @@ function Queue({ state, setState }) {
 export function CrewSheet({ open, onClose, state, setState, now, onJump }) {
   const jobs = crewJobs(state);
   const slots = crewSlots(state);
+  const team = `${teamSize(state)} Leute`;
   return (
     <Sheet open={open} onClose={onClose} title="Bautrupps">
       {open && (
@@ -73,9 +75,9 @@ export function CrewSheet({ open, onClose, state, setState, now, onJump }) {
                 <button type="button" key={level} disabled={!target} onClick={() => onJump(job)}>
                   Trupp {crew + 1}:{' '}
                   {target
-                    ? `${target.name}, noch ${formatCountdown(target.seconds)}`
+                    ? `${team} · ${target.name}, noch ${formatCountdown(target.seconds)}`
                     : crew < slots
-                      ? 'frei'
+                      ? `${team}, frei`
                       : `ab Kern ${level}`}
                 </button>
               );

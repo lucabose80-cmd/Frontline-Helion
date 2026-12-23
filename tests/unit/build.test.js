@@ -27,6 +27,9 @@ function flat() {
   state.base.tiles = state.base.tiles.map(() => ({ t: 'ground' }));
   state.res.alloy = 1e6;
   state.res.titan = 1e6;
+  Object.assign(state.res, { food: 1e6, water: 1e6 });
+  // 16 Leute je Trupp bauen in der normalen Zeit.
+  state.people.staff = 16;
   return state;
 }
 

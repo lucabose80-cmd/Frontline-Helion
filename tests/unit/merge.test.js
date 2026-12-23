@@ -9,6 +9,7 @@ import {
   startUpgrade,
 } from '../../src/game/build.js';
 import { BUILDINGS, RECIPES } from '../../src/game/buildings.js';
+import { crewSlots } from '../../src/game/crews.js';
 import { capacity, coilCapacity, cooling, ignite, resourceFlow } from '../../src/game/economy.js';
 import { mergeBlocker, mergeBuildings, mergeHints, mergeOptions, splitBuilding } from '../../src/game/merge.js';
 import { parseSave, serialize } from '../../src/game/save.js';
@@ -27,6 +28,9 @@ function colony(core, ...list) {
     state.base.buildings.push({ id: state.base.nextId++, type, x, y, lvl, buildEnd: null, crew: null });
   }
   state.res.alloy = 2000;
+  // 16 Leute je Trupp bauen in der normalen Zeit.
+  Object.assign(state.res, { food: 1e6, water: 1e6 });
+  state.people.staff = 16 * crewSlots(state);
   return state;
 }
 

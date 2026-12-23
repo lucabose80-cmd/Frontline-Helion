@@ -1,5 +1,7 @@
 import { PENDING, START_RESOURCES } from './balance.js';
-import { BUILDINGS } from './buildings.js';
+import { BUILDINGS, jobSeconds } from './buildings.js';
+import { housing } from './people.js';
+import { mapBuildings } from './places.js';
 import { startQueued } from './crews.js';
 import { charge } from './resources.js';
 import { buildCost } from './build.js';
@@ -87,6 +89,20 @@ function supplyLines(save) {
   return next;
 }
 
+/**
+ * Die Leute bauen selbst: Alle Wohnplätze sind belegt. Laufende Aufträge behalten ihr Ende, ihre
+ * Dauer ist die alte.
+ */
+function settle(save) {
+  const timed = mapBuildings(save, (b) => (b.buildEnd === null ? b : { ...b, buildMs: jobSeconds(b) * 1000 }));
+  return {
+    ...timed,
+    v: 9,
+    people: { staff: housing(save.base), arrivalMs: 0, hungry: false },
+    notice: { ...save.notice, people: true },
+  };
+}
+
 // Schritte von einer Spielstand-Version zur nächsten.
 const MIGRATIONS = {
   // Wirtschaft: Startvorräte auffüllen, Ausgang und Rechenzeit anlegen, Trupp-Nummern vergeben.
@@ -105,6 +121,7 @@ const MIGRATIONS = {
   6: supplyLines,
   // Außenposten.
   7: (save) => ({ ...save, v: 8, outposts: [], supply: {} }),
+  8: settle,
 };
 
 export function serialize(state) {
@@ -118,6 +135,9 @@ function isValid(save) {
     Number.isFinite(save.lastTick) &&
     Number.isFinite(save.simTime) &&
     PENDING.every((id) => Number.isFinite(save.pending?.[id])) &&
+    Number.isFinite(save.people?.staff) &&
+    Number.isFinite(save.people.arrivalMs) &&
+    typeof save.people.hungry === 'boolean' &&
     Array.isArray(save.queue) &&
     Array.isArray(save.outposts) &&
     save.outposts.every((o) => Array.isArray(o.tiles) && o.tiles.length === o.w * o.h && o.buildings?.every((b) => b.type in BUILDINGS)) &&

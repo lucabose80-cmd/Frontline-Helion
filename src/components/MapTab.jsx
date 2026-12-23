@@ -50,6 +50,7 @@ import { formatAmount, formatCountdown } from './format.js';
 import { PixelIcon } from './PixelIcon.jsx';
 import { SiteSheet } from './SiteSheet.jsx';
 import { isStalled } from './status.js';
+import { PeopleSheet } from './PeopleSheet.jsx';
 import { StoreSheet } from './StoreSheet.jsx';
 import { TileSheet } from './TileSheet.jsx';
 import { useLayoutMode } from './useLayoutMode.js';
@@ -201,7 +202,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const [tileOpen, setTileOpen] = useState(false);
   const [site, setSite] = useState(null);
   const [siteOpen, setSiteOpen] = useState(false);
-  const [panel, setPanel] = useState(null); // 'store' | 'crew'
+  const [panel, setPanel] = useState(null); // 'store' | 'crew' | 'people'
   const [focus, setFocus] = useState(null);
   const layout = useLayoutMode(state, setState);
   const { mode } = layout;
@@ -509,6 +510,16 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           <button type="button" className="map__icon" aria-label="Lager" title="Lager" onClick={() => setPanel('store')}>
             <PixelIcon id="store" size={24} />
           </button>
+          <button
+            type="button"
+            className={`map__icon${state.people.hungry ? ' map__icon--alert' : ''}`}
+            aria-label={`Leute: ${state.people.staff}${state.people.hungry ? ', sie hungern' : ''}`}
+            title="Leute"
+            onClick={() => setPanel('people')}
+          >
+            <PixelIcon id="people" size={24} />
+            <small>{state.people.staff}{state.people.hungry && ' !'}</small>
+          </button>
         </div>
       )}
       <TileSheet
@@ -524,6 +535,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onRoad={planRoad}
       />
       <StoreSheet open={panel === 'store'} onClose={() => setPanel(null)} state={state} setState={setState} />
+      <PeopleSheet open={panel === 'people'} onClose={() => setPanel(null)} state={state} now={now} />
       <CrewSheet
         open={panel === 'crew'}
         onClose={() => setPanel(null)}
@@ -598,7 +610,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       )}
       {state.notice && (
         <button type="button" className="map__notice" onClick={() => setState((s) => ({ ...s, notice: null }))}>
-          Neu: Sonden fliegen den Weg, den du antippst. Außer Sicht bleibt alles auf dem letzten Stand.
+          {state.notice.people && 'Neu: Deine Leute bauen jetzt selbst und essen mit. '}
+          {state.notice.refund !== undefined &&
+            'Neu: Sonden fliegen den Weg, den du antippst. Außer Sicht bleibt alles auf dem letzten Stand.'}
           {state.notice.energy > 0 && ` Deine Sektorsonde ist zurück, ${formatAmount(state.notice.energy)} Energie erstattet.`}
           {state.notice.refund > 0 &&
             ` Außenposten und Sperren sind abgebaut, du hast ${formatAmount(state.notice.refund)} Legierung zurück.`}{' '}
