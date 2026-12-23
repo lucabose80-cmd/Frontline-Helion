@@ -9,6 +9,8 @@ import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
 import { outerCap } from '../game/stations.js';
 import { placeRecipe } from './devRecipes.js';
+import { foundBlocker, outpostCore, outpostCost, outpostLimit, startFounding } from '../game/outposts.js';
+import { distance, homePlot } from '../game/sight.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending, startKnown } from '../game/state.js';
 import { finishBuild, shiftTime, tick } from '../game/time.js';
@@ -33,9 +35,33 @@ function revealLodes(state, world, now) {
   return tick({ ...state, known }, now);
 }
 
+/**
+ * Kern mindestens 5, Lager voll, die nächste passende Stelle aufdecken und dort sofort gründen.
+ */
+function foundNow(state, world, now) {
+  let next = state;
+  while (coreLevel(next.base) < outpostCore(next)) next = raiseCore(next);
+  if (next.outposts.length >= outpostLimit(next)) return next;
+  const cost = outpostCost(next);
+  next = { ...next, res: { ...next.res, alloy: next.res.alloy + cost.alloy, titan: next.res.titan + cost.titan } };
+  const home = homePlot(next, world);
+  const spots = [];
+  for (let y = 0; y < world.h; y += 2) for (let x = 0; x + 8 <= world.w; x += 2) spots.push({ x, y });
+  spots.sort((a, b) => distance(world, home, a) - distance(world, home, b));
+  const known = next.known;
+  for (const { x, y } of spots) {
+    const seen = { ...next, known: revealRect(known, world, { x, y, w: 8, h: 8 }) };
+    // Beschäftigte Trupps stören im Test-Modus nicht.
+    const blocker = foundBlocker(seen, x, y);
+    if (blocker === 'busy') return state;
+    if (blocker === null) return finishBuild(startFounding(seen, x, y, now), now);
+  }
+  return state;
+}
+
 /** Stationen, Straßen und Aufträge draußen ohne Rückgabe entfernen. */
 function clearOutside(state) {
-  const next = { ...state, stations: [], works: [], roads: {} };
+  const next = { ...state, stations: [], works: [], roads: {}, outposts: [], supply: {} };
   startQueued(next, next.lastTick);
   return next;
 }
@@ -119,6 +145,15 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => revealLodes(s, world, Date.now()))}>
           Fundstellen aufdecken
+        </button>
+        <button type="button" onClick={() => setState((s) => foundNow(s, world, Date.now()))}>
+          Außenposten sofort
+        </button>
+        <button type="button" onClick={() => setState((s) => ({ ...s, outposts: [], supply: {}, works: s.works.filter((w) => w.kind !== 'found') }))}>
+          Außenposten entfernen
+        </button>
+        <button type="button" onClick={() => setState((s) => ({ ...s, supply: Object.fromEntries(s.outposts.map((o) => [o.id, 25])) }))}>
+          Versorgung 25 %
         </button>
         <button type="button" onClick={() => setState(clearOutside)}>
           Draußen abreißen

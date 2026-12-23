@@ -1,6 +1,7 @@
 import { coreLevel } from '../../game/build.js';
 import { BUILDINGS, jobSeconds } from '../../game/buildings.js';
 import { crewJobs, crewSlots } from '../../game/crews.js';
+import { outsideJobs } from '../../game/outposts.js';
 import { createRng } from '../../game/rng.js';
 import { buildGraph, findPath, nodeXY, workSpots } from './walk.js';
 
@@ -18,8 +19,9 @@ const CHEER = 10; // Schritte Jubel nach dem Fertigwerden
 /** Laufende Bauaufträge mit ihrer Trupp-Nummer. */
 export function buildSites(state, now = state.lastTick) {
   // Baustellen draußen auf der Karte haben keine Figuren in der Basis.
-  return crewJobs(state).filter((job) => job.kind === 'building').map((job) => {
-    const building = state.base.buildings.find((x) => x.id === job.id);
+  const own = new Map(state.base.buildings.map((b) => [b.id, b]));
+  return crewJobs(state).filter((job) => job.kind === 'building' && own.has(job.id)).map((job) => {
+    const building = own.get(job.id);
     // KI-Basen bringen ihre eigene Auftragsdauer mit.
     const total = building.buildMs ?? jobSeconds(building) * 1000;
     const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
@@ -28,7 +30,7 @@ export function buildSites(state, now = state.lastTick) {
 }
 
 /** Trupps, die gerade draußen auf der Karte bauen. */
-const awayCrews = (state) => (state.works ?? []).map((w) => w.crew).filter((crew) => crew !== null);
+const awayCrews = (state) => outsideJobs(state).map((w) => w.crew).filter((crew) => crew !== null);
 
 /** Ändert sich genau dann, wenn Wege und Rollen neu bestimmt werden müssen. */
 export function sceneKey(state) {

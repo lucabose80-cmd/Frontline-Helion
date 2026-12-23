@@ -54,6 +54,11 @@ import { StoreSheet } from './StoreSheet.jsx';
 import { TileSheet } from './TileSheet.jsx';
 import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
+import { FoundBar, GroundSheet } from './Outposts.jsx';
+import { foundBlocker, outpostAnchor, outpostCore } from '../game/outposts.js';
+import { findBuilding, HOME, placeOf, placeById } from '../game/places.js';
+import { coreLevel } from '../game/build.js';
+import { isKnown } from '../game/sight.js';
 
 const NAMES = Object.fromEntries(RESOURCES.map(({ id, name }) => [id, name]));
 
@@ -197,6 +202,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const [farProbe, setFarProbe] = useState(false);
   const [lodeKey, setLodeKey] = useState(null);
   const [roadAt, setRoadAt] = useState(null);
+  const [ground, setGround] = useState(null);
+  const [founding, setFounding] = useState(null); // linke obere Ecke { x, y }
   const planner = useRouteMode((target, points) => {
     if (target?.road !== undefined) return points.slice(0, ROAD_MAX_POINTS);
     const probe = state.probes.find((p) => p.id === target);
@@ -213,6 +220,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const plan = route && (offer ? roadSummary(world, offer, state.res, route.points) : planSummary(state, world, now, route, farProbe));
   // Test-Modus: alle Schussfelder zeigen.
   const danger = devView.fields ? dangerFields({ ...state, known: devView.all, seen: devView.homes }, world, now) : (plan?.danger ?? []);
+  const foundOk = founding && foundBlocker(state, founding.x, founding.y) === null;
   // Von hier aus zählen Entfernungen und Wege.
   const plot = { ...home.origin, w: state.base.w, h: state.base.h };
   const overlay = useOverlay(world, plot);
@@ -224,6 +232,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   );
 
   function selectTile(next) {
+    if (founding) return undefined;
     if (mode) return layout.tap(next);
     overlay.close();
     setTile(next);
@@ -236,14 +245,18 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     setPanel(null);
     if (job.kind === 'work') {
       const work = state.works.find((w) => w.id === job.id);
+      if (work.kind === 'found') return onView({ x: work.x + 4, y: work.y + 4, tile: 24 });
       const station = state.stations.find((s) => s.id === work.station);
       return station && openLode(station.lode);
     }
-    const building = state.base.buildings.find((b) => b.id === job.id);
+    const building = findBuilding(state, job.id);
+    const at = placeOf(state, job.id);
+    const post = at === HOME ? null : placeById(state, at);
     const { w, h } = BUILDINGS[building.type];
-    setFocus({ x: building.x + w / 2, y: building.y + h / 2 });
+    const offset = post ? { x: post.x - home.origin.x, y: deltaY(world, home.origin.y, post.y) } : { x: 0, y: 0 };
+    setFocus({ x: offset.x + building.x + w / 2, y: offset.y + building.y + h / 2 });
     // Erst nach dem Schließen öffnen, sonst überlagern sich die Sheets.
-    setTimeout(() => selectTile({ x: building.x, y: building.y }));
+    setTimeout(() => selectTile({ x: building.x, y: building.y, place: at }));
   }
 
   /** Auf die Fundstelle springen und ihr Sheet öffnen. */
@@ -261,6 +274,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
 
   function planRoad(stationId) {
     setLodeKey(null);
+    setTileOpen(false);
     setFollow(null);
     planner.open({ road: stationId });
   }
@@ -276,6 +290,13 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     if (titan && !own) openLode(titan.key);
     else if (own) openLode(own.lode);
     else setTimeout(() => planRouteFrom());
+  }
+
+  /** Tipp auf freies Land: Sobald es Außenposten gibt, erst fragen. */
+  function tapGround(point) {
+    if (mode || overlay.shown) return;
+    if (coreLevel(state.base) < outpostCore(state) || !isKnown(state, world, point.x, point.y)) planRouteFrom(point);
+    else setGround(point);
   }
 
   /** Planen: für eine neue Sonde, sonst für die erste in der Luft. */
@@ -330,7 +351,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         now={now}
         selected={tileOpen ? tile : null}
         stalled={stalled}
-        extras={mapExtras(state, tileOpen ? tile : null, layout.ghost)}
+        extras={mapExtras(state, tileOpen && !tile?.place ? tile : null, layout.ghost?.place ? null : layout.ghost)}
         ghost={layout.ghost}
         onGhost={layout.aim}
         focus={focus}
@@ -340,7 +361,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           setSite(next);
           setSiteOpen(true);
         }}
-        onGround={planRouteFrom}
+        onGround={tapGround}
+        founding={founding && { ...founding, ok: foundOk }}
+        onFounding={(point) => setFounding(outpostAnchor(world, point))}
         onProbe={(id) => !mode && !overlay.shown && setProbeId(id)}
         plan={plan?.points}
         road={plan?.road}
@@ -359,7 +382,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         state={state}
         figures={figures}
       />
-      {plan ? (
+      {founding ? (
+        <FoundBar state={state} setState={setState} at={founding} onClose={() => setFounding(null)} />
+      ) : plan ? (
         <div className="map__edit">
           <p className="map__hint" role="status">
             {plan.hint}
@@ -447,7 +472,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onClose={() => setTileOpen(false)}
         onTitan={findTitan}
         onPlace={(type, at) => layout.place(type, at)}
-        onMove={(building) => layout.rearrange(building)}
+        onMove={(building, at) => layout.rearrange(building, at)}
+        onRoad={planRoad}
       />
       <StoreSheet open={panel === 'store'} onClose={() => setPanel(null)} state={state} setState={setState} />
       <CrewSheet
@@ -479,6 +505,19 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         now={now}
         onClose={() => setLodeKey(null)}
         onRoad={planRoad}
+      />
+      <GroundSheet
+        at={ground}
+        state={state}
+        onClose={() => setGround(null)}
+        onProbe={(point) => {
+          setGround(null);
+          setTimeout(() => planRouteFrom(point));
+        }}
+        onFound={(point) => {
+          setGround(null);
+          setFounding(outpostAnchor(world, point));
+        }}
       />
       <RoadSheet at={roadAt} state={state} setState={setState} onClose={() => setRoadAt(null)} />
       <ProbeSheet

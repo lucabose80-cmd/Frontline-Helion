@@ -154,6 +154,10 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
     const p = ringPoint(geometry, world, origin.x + base.w / 2, origin.y + base.h / 2);
     drawSymbol(ctx, p.x, p.y, own ? { letter: 'K', color: '#4fe3ff' } : { letter: '', color }, own ? 10 : 6);
   }
+  for (const outpost of state.outposts) {
+    const p = ringPoint(geometry, world, outpost.x + outpost.w / 2, outpost.y + outpost.h / 2);
+    drawSymbol(ctx, p.x, p.y, { letter: 'A', color: '#7ddc6f' }, 8);
+  }
   for (const probe of state.probes) {
     const at = probeAt(probe, now);
     const p = ringPoint(geometry, world, at.x, at.y);

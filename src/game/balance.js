@@ -107,3 +107,29 @@ export const LOSS_MS = 24 * HOUR_MS;
 export const SHOOT_RANGE = { position: 5, boss: 5, ai: 4, patrol: 4 };
 /** Sekunden je Kachel, die eine Patrouille der Kreaturen braucht. */
 export const PATROL_SECONDS_PER_TILE = 45;
+
+// Außenposten: kleine Verteidigungsanlagen in neutralen Sektoren.
+
+/** Kernstufe, ab der es einen, zwei, drei Außenposten gibt. */
+export const OUTPOST_CORE = [5, 7, 9];
+/** Höchste Stufe des Leitstands je Zahl der freigeschalteten Außenposten. */
+export const COMMAND_MAX = [3, 3, 4, 5];
+/** Gründungskosten für den ersten, zweiten, dritten. */
+export const OUTPOST_COST = [
+  { alloy: 2500, titan: 150 },
+  { alloy: 5000, titan: 300 },
+  { alloy: 9000, titan: 600 },
+];
+export const OUTPOST_SIZE = 8;
+export const OUTPOST_SECONDS = 600;
+export const OUTPOST_MIN_GROUND = 40;
+/** Abstand zu Zielen, Fundstellen und Fremdem in Kacheln. */
+export const OUTPOST_GAP = 2;
+export const OUTPOST_SIGHT = 8;
+/** Verbrauch je Stunde auf Stufe 1, aus dem Hauptlager. */
+export const OUTPOST_USE = { turret: { energy: 6 }, guard: { food: 10 } };
+/** Versorgung in Prozent: so weit sinkt sie, so schnell steigt und fällt sie je Stunde. */
+export const SUPPLY_MIN = 25;
+export const SUPPLY_UP = 60;
+export const SUPPLY_DOWN = 15;
+export const TURRET_RANGE = 6;

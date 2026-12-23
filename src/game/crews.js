@@ -1,5 +1,6 @@
 import { CREW_CORE } from './balance.js';
 import { upgradeEnd } from './buildings.js';
+import { allBuildings } from './places.js';
 
 // Bautrupps: Jeder laufende Auftrag speichert seine Trupp-Nummer (crew 0 bis 2).
 
@@ -10,7 +11,7 @@ export function crewSlots(state) {
 
 /** Alle laufenden Aufträge, zu Hause ('building') und draußen ('work'), der früheste zuerst. */
 export function crewJobs(state) {
-  return state.base.buildings
+  return allBuildings(state)
     .filter((b) => b.buildEnd !== null)
     .map((b) => ({ kind: 'building', id: b.id, crew: b.crew ?? 0, end: b.buildEnd }))
     .concat((state.works ?? []).map((w) => ({ kind: 'work', id: w.id, crew: w.crew, end: w.buildEnd })))

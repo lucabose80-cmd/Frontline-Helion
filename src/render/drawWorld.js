@@ -7,6 +7,8 @@ import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawDim } from './dim.js';
 import { drawSite } from './siteArt.js';
 import { drawHints, drawRoads, drawSites } from './drawOuter.js';
+import { drawFloor, drawFoundings } from './drawOutposts.js';
+import { isConnected } from '../game/roads.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -147,7 +149,7 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, stalled, ghost, now, extras }) {
+function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, stalled, ghost, now, extras, floor = false }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
   const { tile } = camera;
@@ -158,6 +160,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
       drawTerrain(ctx, base.tiles[y * base.w + x].t, x * tile, y * tile, tile, origin.x + x + origin.y + y);
     }
   }
+  if (floor) drawFloor(ctx, base, tile);
   for (const building of base.buildings) {
     if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id), extras);
     else {
@@ -327,7 +330,7 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road, founding }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
@@ -358,7 +361,26 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawFog(ctx, world, camera, view, state.known, time);
   drawHints(ctx, outer);
   const own = homes.find((h) => h.own);
-  drawPlot(ctx, camera, view, world, base, own.origin, { color: accent, name: 'Deine Basis', selected, stalled, ghost, now, extras });
+  drawPlot(ctx, camera, view, world, base, own.origin, {
+    color: accent,
+    name: 'Deine Basis',
+    selected: selected && !selected.place ? selected : null,
+    stalled,
+    ghost: ghost && !ghost.place ? ghost : null,
+    now,
+    extras,
+  });
+  for (const outpost of state.outposts) {
+    drawPlot(ctx, camera, view, world, outpost, outpost, {
+      color: accent,
+      name: isConnected(state, outpost) ? 'Außenposten' : 'Außenposten: abgeschnitten',
+      selected: selected?.place === outpost.id ? selected : null,
+      ghost: ghost?.place === outpost.id ? ghost : null,
+      now,
+      floor: true,
+    });
+  }
+  drawFoundings(ctx, { state, world, camera, view, now, ghost: founding });
   for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);
   drawCourses(ctx, camera, view, world, courses);
   drawDanger(ctx, camera, view, world, danger);

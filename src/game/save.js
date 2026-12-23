@@ -103,6 +103,8 @@ const MIGRATIONS = {
   4: darken,
   5: survey,
   6: supplyLines,
+  // Außenposten.
+  7: (save) => ({ ...save, v: 8, outposts: [], supply: {} }),
 };
 
 export function serialize(state) {
@@ -118,6 +120,9 @@ function isValid(save) {
     PENDING.every((id) => Number.isFinite(save.pending?.[id])) &&
     Array.isArray(save.queue) &&
     Array.isArray(save.outposts) &&
+    save.outposts.every((o) => Array.isArray(o.tiles) && o.tiles.length === o.w * o.h && o.buildings?.every((b) => b.type in BUILDINGS)) &&
+    typeof save.supply === 'object' &&
+    save.supply !== null &&
     Array.isArray(save.stations) &&
     Array.isArray(save.works) &&
     save.works.every((w) => Number.isFinite(w.buildEnd) && Number.isFinite(w.start)) &&

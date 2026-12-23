@@ -71,7 +71,7 @@ export const FigureLayer = forwardRef(function FigureLayer(
     if (!live.current.crowd) return;
     syncCrowd(live.current.crowd, state);
     paint();
-  }, [state.base.buildings, state.works, paint]);
+  }, [state.base.buildings, state.works, state.outposts, paint]);
 
   useEffect(() => paint(), [faction, paint]);
   useEffect(() => place(), [view, plot, place]);
