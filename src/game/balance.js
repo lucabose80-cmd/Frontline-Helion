@@ -52,7 +52,24 @@ export const BOOST_FACTOR = 3;
 export const STREAK_BONUS = 0.05;
 export const STREAK_STEPS = 2;
 
-// Sonden decken die dunkle Karte auf. Kosten (Energie) und Dauer wachsen mit jedem erkundeten Sektor.
-export const PROBE_COST = 80;
-export const PROBE_SECONDS = 120;
-export const PROBE_MAX_SECONDS = 3600;
+// Sonden fliegen selbst gesteckte Wege und decken auf, was sie dabei sehen.
+export const PROBE_CORE = [1, 4, 7]; // Kernstufe, ab der es 1, 2, 3 Sonden gibt
+export const PROBE_START_COST = 40;
+export const PROBE_TILE_COST = 2;
+export const PROBE_SECONDS_PER_TILE = 3;
+export const PROBE_RANGE = 60; // Kacheln je Befehl
+export const PROBE_RANGE_PER_CORE = 15;
+export const PROBE_MAX_POINTS = 8;
+export const PROBE_SIGHT = 6;
+export const BASE_SIGHT = 10;
+/** So viele Kacheln unter Beschuss bringen eine Sonde herunter. */
+export const PROBE_ENDURANCE = 6;
+export const PROBE_REBUILD_MS = 10 * 60000;
+/** So lange nach dem letzten Befehl kehrt eine stehende Sonde heim. */
+export const PROBE_RETURN_MS = 8 * HOUR_MS;
+/** So lange bleibt die Absturzstelle markiert. */
+export const LOSS_MS = 24 * HOUR_MS;
+/** Schussweiten in Kacheln. */
+export const SHOOT_RANGE = { position: 5, boss: 5, ai: 4, patrol: 4 };
+/** Sekunden je Kachel, die eine Patrouille der Kreaturen braucht. */
+export const PATROL_SECONDS_PER_TILE = 45;

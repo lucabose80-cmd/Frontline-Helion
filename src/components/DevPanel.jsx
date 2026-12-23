@@ -3,10 +3,12 @@ import { coreLevel, dequeue, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
 import { activeCoil, capacity, coilCapacity } from '../game/economy.js';
-import { allSectors, homeSector } from '../game/explore.js';
+import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
+import { routeTiles } from '../game/probes.js';
+import { aiHomes, revealRect } from '../game/sight.js';
 import { placeRecipe } from './devRecipes.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
-import { createPending } from '../game/state.js';
+import { createPending, startKnown } from '../game/state.js';
 import { finishBuild, shiftTime, tick } from '../game/time.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { ChipSheet } from './Sheet.jsx';
@@ -42,7 +44,18 @@ function fillCoil(state) {
 }
 
 function probeArrives(state, now) {
-  return state.probe ? tick({ ...state, probe: { ...state.probe, end: now } }, now) : state;
+  const probes = state.probes.map((p) => ({ ...p, start: Math.min(p.start, now - routeTiles(p.points) * PROBE_SECONDS_PER_TILE * 1000) }));
+  return tick({ ...state, probes }, now);
+}
+
+function revealAll(state, world) {
+  const known = revealRect(state.known, world, { x: 0, y: 0, w: world.w, h: world.h });
+  const seen = Object.fromEntries(aiHomes(state.seed).map((i) => [i, state.lastTick]));
+  return { ...state, known, seen };
+}
+
+function darkAgain(state) {
+  return { ...state, known: startKnown(state.seed), seen: {}, probes: [], probeReady: [], probeLosses: [] };
 }
 
 /** Alle Einträge herausnehmen, mit Rückgabe. */
@@ -58,7 +71,7 @@ function prepare(state, type) {
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
-export function DevPanel({ world, setState, showFps, docked, onDock, onFps, onRandomSpot, figureSettings, onDemo }) {
+export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onRandomSpot, figureSettings, onDemo }) {
   const { figures, setFaction, toggleFrozen, toggleMany } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
@@ -98,14 +111,23 @@ export function DevPanel({ world, setState, showFps, docked, onDock, onFps, onRa
         <button type="button" onClick={() => setState(clearQueue)}>
           Reihe leeren
         </button>
-        <button type="button" onClick={() => setState((s) => ({ ...s, explored: allSectors(world), probe: null }))}>
+        <button type="button" onClick={() => setState((s) => revealAll(s, world))}>
           Alles aufdecken
         </button>
-        <button type="button" onClick={() => setState((s) => ({ ...s, explored: [homeSector(s.seed)], probe: null }))}>
+        <button type="button" onClick={() => setState(darkAgain)}>
           Karte wieder dunkel
         </button>
         <button type="button" onClick={() => setState((s) => probeArrives(s, Date.now()))}>
-          Sonde sofort da
+          Sonde sofort am Ziel
+        </button>
+        <button type="button" aria-pressed={Boolean(state.immortal)} onClick={() => setState((s) => ({ ...s, immortal: !s.immortal }))}>
+          Sonde unverwundbar
+        </button>
+        <button type="button" aria-pressed={devView.fields} onClick={() => onDevView('fields')}>
+          Schussfelder zeigen
+        </button>
+        <button type="button" aria-pressed={devView.sight} onClick={() => onDevView('sight')}>
+          Alles in Sicht
         </button>
         <button type="button" aria-pressed={docked} onClick={onDock}>
           {docked ? 'Segment abdocken' : 'Segment andocken'}

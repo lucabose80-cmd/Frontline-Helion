@@ -56,6 +56,38 @@ function grid(size) {
 }
 
 const ART = {
+  // Sonde: flacher Flugkörper mit leuchtendem Auge und zwei Positionslichtern.
+  probe({ set, rect, oval, poly, outline }) {
+    poly('#6f86a3', [[2, 14], [10, 12], [10, 21], [4, 22]]);
+    poly('#6f86a3', [[30, 14], [22, 12], [22, 21], [28, 22]]);
+    oval('#8ba3bd', 16, 16, 10, 8);
+    oval('#c3d4e8', 15, 14, 8, 5);
+    rect('#55637d', 9, 19, 14, 2);
+    rect('#55637d', 15, 4, 2, 5);
+    outline();
+    oval(LINE, 16, 16, 5, 4);
+    oval('#4fe3ff', 16, 16, 3.5, 2.8);
+    rect('#e8fbff', 14, 14, 2, 2);
+    for (const x of [3, 27]) rect('#ffe45c', x, 15, 2, 2);
+    set('#ff5a5a', 15, 3);
+    set('#ff5a5a', 16, 3);
+  },
+
+  // Trümmer einer abgeschossenen Sonde mit Glut und Rauch.
+  debris({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 24, 13, 6);
+    poly('#6f86a3', [[4, 22], [12, 18], [13, 25], [7, 26]]);
+    poly('#8ba3bd', [[15, 17], [24, 20], [21, 27], [14, 24]]);
+    poly('#c3d4e8', [[15, 17], [24, 20], [20, 21]]);
+    rect('#55637d', 24, 25, 5, 3);
+    rect('#55637d', 9, 14, 3, 3);
+    outline();
+    poly('#ff7a1a', [[13, 22], [15, 16], [17, 20], [19, 18], [19, 24]]);
+    rect('#ffe45c', 15, 20, 2, 3);
+    for (const [x, y, r] of [[17, 12, 2], [19, 8, 2.5], [22, 4, 2]]) oval('#7b8499', x, y, r, r);
+    set('#4fe3ff', 7, 23);
+  },
+
   // Schwarmnest: Chitinhügel mit glühendem Schlund, Stacheln und Eiern.
   nest({ set, rect, oval, poly, outline }) {
     oval(SHADOW, 17, 25, 14, 6);
@@ -209,6 +241,48 @@ const ART = {
 
 // Kleine Fassung, Zeichen für Zeichen. "." ist frei, "k" die Kontur.
 const ICONS = {
+  probe: {
+    colors: { l: '#c3d4e8', m: '#8ba3bd', d: '#6f86a3', c: '#4fe3ff', y: '#ffe45c', r: '#ff5a5a' },
+    rows: [
+      '................',
+      '.......rr.......',
+      '.......kk.......',
+      '.....kkkkkk.....',
+      '....kllllllk....',
+      '.kkkllllllllkkk.',
+      'kdddllkkkklldddk',
+      'kyddmkccccmkddyk',
+      'kdddmkccccmkdddk',
+      'kdddmmkkkkmmdddk',
+      '.kkkmmmmmmmmkkk.',
+      '....kddddddk....',
+      '.....kkkkkk.....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  debris: {
+    colors: { l: '#c3d4e8', m: '#8ba3bd', d: '#55637d', o: '#ff7a1a', y: '#ffe45c', s: '#7b8499' },
+    rows: [
+      '...........ss...',
+      '..........ssss..',
+      '.........ss.....',
+      '.....kk.ss......',
+      '....kddk........',
+      '.....kko.kkk....',
+      '....kkoookllk...',
+      '...kmmoyokmlk...',
+      '..kmmkyyokmmmk..',
+      '.kmmkkkkkkkmmk..',
+      'kddk.......kkkkk',
+      '.kk.........kddk',
+      '.............kk.',
+      '................',
+      '................',
+      '................',
+    ],
+  },
   nest: {
     colors: { s: '#a53a63', h: '#e0668a', d: '#6d2449', g: '#ffd27a', r: '#ff4d6d', e: '#c9e86a', w: '#ffc2d0' },
     rows: [

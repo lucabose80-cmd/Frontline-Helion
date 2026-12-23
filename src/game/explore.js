@@ -1,8 +1,6 @@
-import { PROBE_COST, PROBE_MAX_SECONDS, PROBE_SECONDS } from './balance.js';
 import { createSegment, ownHomeIndex, SECTOR, SEGMENT, SOLO_SEGMENTS, wrapY } from './ring.js';
 
-// Die dunkle Karte: Ein Sektor heißt "segment:0..5" (Zeile × 2 + Spalte im Segment).
-// Sonden decken einen Nachbarsektor nach dem anderen auf.
+// Sektoren heißen "segment:0..5" (Zeile × 2 + Spalte im Segment). Was man sieht, entscheidet sight.js.
 
 /** Die vier Heimatsektoren eines Segments, in der Reihenfolge der Heimatplätze. */
 const HOME_SECTORS = [0, 1, 2, 5];
@@ -49,47 +47,4 @@ export function neighbourSectors(world, id) {
     sectorOf(world, x, y - SECTOR.h),
     sectorOf(world, x, y + SECTOR.h),
   ];
-}
-
-export function isExplored(state, id) {
-  return state.explored.includes(id);
-}
-
-export function probeCost(state) {
-  return PROBE_COST * state.explored.length;
-}
-
-export function probeSeconds(state) {
-  return Math.min(PROBE_MAX_SECONDS, PROBE_SECONDS * state.explored.length);
-}
-
-/** Warum keine Sonde starten kann: 'known', 'far', 'busy', 'cost' oder null. */
-export function probeBlocker(state, world, sector) {
-  if (isExplored(state, sector)) return 'known';
-  if (!neighbourSectors(world, sector).some((id) => isExplored(state, id))) return 'far';
-  if (state.probe) return 'busy';
-  if (state.res.energy < probeCost(state)) return 'cost';
-  return null;
-}
-
-export function startProbe(state, world, sector, now) {
-  if (probeBlocker(state, world, sector)) return state;
-  return {
-    ...state,
-    res: { ...state.res, energy: state.res.energy - probeCost(state) },
-    probe: { sector, start: now, end: now + probeSeconds(state) * 1000 },
-  };
-}
-
-/** Sonde zurückrufen: volle Rückgabe. */
-export function cancelProbe(state) {
-  if (!state.probe) return state;
-  return { ...state, res: { ...state.res, energy: state.res.energy + probeCost(state) }, probe: null };
-}
-
-/** Kommt die Sonde bis time an, ist ihr Sektor erkundet. Verändert nur draft selbst. */
-export function finishProbe(draft, time) {
-  if (!draft.probe || draft.probe.end > time) return;
-  if (!draft.explored.includes(draft.probe.sector)) draft.explored = [...draft.explored, draft.probe.sector];
-  draft.probe = null;
 }

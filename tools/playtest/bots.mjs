@@ -31,8 +31,19 @@ import { mergeBuildings, mergeOptions, splitBuilding } from '../../src/game/merg
 import { createRng } from '../../src/game/rng.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
-import { cancelProbe, neighbourSectors, probeBlocker, startProbe } from '../../src/game/explore.js';
-import { createWorld, SOLO_SEGMENTS } from '../../src/game/ring.js';
+import {
+  dangerFields,
+  freeProbes,
+  homeCentre,
+  orderRoute,
+  probeBlocker,
+  recallProbe,
+  routeDanger,
+  routeTiles,
+  startProbe,
+} from '../../src/game/probes.js';
+import { pathLength } from '../../src/game/route.js';
+import { isKnown, worldFor } from '../../src/game/sight.js';
 
 const MINUTE = 60000;
 export const DAY = 1440 * MINUTE;
@@ -227,29 +238,66 @@ function choose(state, bot, rng) {
   return all.sort((a, b) => a.lvl - b.lvl || (a.type === 'core') - (b.type === 'core') || rank(a) - rank(b))[0];
 }
 
-const worlds = new Map();
-function worldOf(seed) {
-  if (!worlds.has(seed)) worlds.set(seed, createWorld(seed, SOLO_SEGMENTS));
-  return worlds.get(seed);
+/** So viele unbekannte Kacheln liegen am Weg (grob abgetastet). */
+function unknownAlong(state, world, points) {
+  let count = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const steps = Math.ceil(pathLength([a, b]) / 4);
+    for (let n = 1; n <= steps; n++) {
+      const x = a.x + ((b.x - a.x) * n) / steps;
+      const y = a.y + ((b.y - a.y) * n) / steps;
+      for (const side of [-4, 0, 4]) if (x + side >= 0 && x + side < world.w && !isKnown(state, world, x + side, y)) count++;
+    }
+  }
+  return count;
 }
 
-/** Eine Sonde in den ersten erreichbaren Nachbarsektor. Der Chaot wählt zufällig und ruft zurück. */
+/**
+ * Sonden: Stehende holt der Bot heim. Der Bauer probiert ein paar Wege und nimmt den mit dem meisten
+ * Neuland, ohne bekannte Schussfelder. Der Chaot fliegt blind.
+ */
 function explore(state, bot, rng, now) {
-  const world = worldOf(state.seed);
-  if (bot.random && state.probe && rng.int(20) === 0) return cancelProbe(state);
-  if (state.probe || (bot.random && rng.int(4))) return state;
-  const open = [...new Set(state.explored.flatMap((id) => neighbourSectors(world, id)))].filter(
-    (id) => probeBlocker(state, world, id) === null,
-  );
-  if (!open.length) return state;
-  return startProbe(state, world, open[bot.random ? rng.int(open.length) : 0], now);
+  const world = worldFor(state.seed);
+  let next = state;
+  for (const probe of state.probes) {
+    const done = (now - probe.start) / 3000 >= pathLength(probe.points);
+    if (done && !probe.returning) next = recallProbe(next, world, probe.id, now);
+  }
+  let sent = 0;
+  while (freeProbes(next, now) && (!bot.random || !rng.int(4))) {
+    const home = homeCentre(next, world);
+    const danger = dangerFields(next, world, now);
+    let best = null;
+    for (let n = 0; n < (bot.random ? 1 : 12); n++) {
+      const taps = [1, 2].map(() => ({ x: 1 + rng.int(62), y: home.y - 60 + rng.int(121) }));
+      const points = orderRoute(next, world, home, taps);
+      if (!bot.random && routeDanger(world, points, danger)) continue;
+      const route = points.slice(1);
+      if (probeBlocker(next, world, route, now)) continue;
+      const gain = bot.random ? 1 : unknownAlong(next, world, points) / (40 + 2 * routeTiles(points));
+      if (gain > (best?.gain ?? 0)) best = { route, gain };
+    }
+    if (!best) break;
+    next = startProbe(next, world, best.route, now);
+    sent++;
+  }
+  return { state: next, sent };
+}
+
+/** Anteil gesehener Kacheln der Welt. */
+export function knownShare(state) {
+  const bytes = Object.values(state.known).flatMap((text) => [...atob(text)]);
+  const bits = bytes.reduce((sum, c) => sum + c.charCodeAt(0).toString(2).replaceAll('0', '').length, 0);
+  return bits / (worldFor(state.seed).w * worldFor(state.seed).h);
 }
 
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
   let { state: next, merges } = mergeAll(collect(state), bot, rng, now);
   let started = 0;
-  next = explore(next, bot, rng, now);
+  const explored = explore(next, bot, rng, now);
+  next = explored.state;
   while (!crewBusy(next)) {
     // Kein Platz für ein großes Gebäude: umräumen.
     for (const big of ['depot', 'fabricator']) {
@@ -274,7 +322,7 @@ function act(state, bot, rng, now) {
     if (lit !== next) boosts = 1;
     next = lit;
   }
-  return { state: next, started, boosts, merges };
+  return { state: next, started, boosts, merges, sent: explored.sent };
 }
 
 function check(state) {
@@ -292,8 +340,9 @@ export function play(name, seed, days) {
   const bot = BOTS[name];
   const rng = createRng(seed);
   let state = createState(seed, 0);
-  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sectorDay: {} };
+  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0 };
   let lastBuild = 0;
+  let seenLoss = -1;
 
   for (let day = 0; day < days; day++) {
     const visits = day === 0 ? [[0, 20], ...bot.visits] : bot.visits;
@@ -303,7 +352,9 @@ export function play(name, seed, days) {
         // Die Abwesenheit ist ein einziges großes tick, so wird auch der Offline-Weg geprüft.
         const waiting = state.queue;
         state = tick(state, now);
-        for (const n of [2, 4, 8]) if (state.explored.length >= n) result.sectorDay[n] ??= (now / DAY + 1).toFixed(1);
+        // Verluste zählen: jeder neue Absturz seit dem letzten Blick.
+        result.lost += state.probeLosses.filter((l) => l.at > seenLoss).length;
+        seenLoss = Math.max(seenLoss, ...state.probeLosses.map((l) => l.at));
         // Starts aus der Warteschlange zählen auch als Bauen, sonst sieht es nach Stillstand aus.
         for (const id of waiting.filter((other) => !state.queue.includes(other))) {
           const b = state.base.buildings.find((other) => other.id === id);
@@ -323,6 +374,7 @@ export function play(name, seed, days) {
         const acted = act(state, bot, rng, now);
         state = acted.state;
         result.boosts += acted.boosts;
+        result.sent += acted.sent;
         result.merges += acted.merges;
         if (acted.started) {
           result.gap = Math.max(result.gap, now - lastBuild);
@@ -350,7 +402,7 @@ export function play(name, seed, days) {
   }, 0);
   result.merged = state.base.buildings.filter((b) => b.parts).map((b) => BUILDINGS[b.type].name);
   result.cooled = state.base.buildings.filter((b) => cooling(state.base, b) > 0).length;
-  result.explored = state.explored.length;
+  result.known = knownShare(state);
   result.state = state;
   return result;
 }

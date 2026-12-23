@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import { PROBE_RETURN_MS } from '../../src/game/balance.js';
+import { patrolAt, patrolOf, neutralSectors } from '../../src/game/patrols.js';
+import {
+  dangerFields,
+  freeProbes,
+  haltProbe,
+  homeCentre,
+  probeAt,
+  probeBlocker,
+  probeFate,
+  probeHits,
+  recallProbe,
+  redirectProbe,
+  routeDanger,
+  startProbe,
+} from '../../src/game/probes.js';
+import { createWorld, SOLO_SEGMENTS } from '../../src/game/ring.js';
+import { planRoute, pathLength } from '../../src/game/route.js';
+import { parseSave, serialize } from '../../src/game/save.js';
+import { aiHomes, inSight, isKnown, lastSeen, revealRect, worldFor } from '../../src/game/sight.js';
+import { createState } from '../../src/game/state.js';
+import { shiftTime, tick } from '../../src/game/time.js';
+import saved from './fixtures/save-0.6.3.json';
+
+const HOUR = 3600000;
+
+// immortal: ohne Beschuss, damit Flug und Sicht allein geprüft werden.
+function colony(seed = 1, energy = 400, immortal = true) {
+  const state = { ...createState(seed, 0), immortal };
+  state.res.energy = energy;
+  return { state, world: worldFor(seed), home: homeCentre(state, worldFor(seed)) };
+}
+/** Nach links oder rechts, wo Platz ist, um dx und dy von der Basis weg. */
+const beside = (home, dx, dy) => ({ x: home.x < 32 ? home.x + dx : home.x - dx, y: home.y + dy });
+
+/** Eine Stellung und die Stelle daneben, an der eine Sonde unter Beschuss steht. */
+function atPosition(seed = 1) {
+  const { state, world, home } = colony(seed, 100000, false);
+  const site = world.sites.find((s) => s.kind === 'position');
+  return { state: { ...state, base: { ...state.base, buildings: [{ ...state.base.buildings[0], lvl: 10 }] } }, world, home, site };
+}
+
+describe('Sonde fliegt ihren Weg', () => {
+  it('kostet Start und Kacheln und deckt hinter sich auf', () => {
+    const { state, world, home } = colony();
+    const target = beside(home, 0, 30);
+    const flying = startProbe(state, world, [target], 0);
+    expect(flying.res.energy).toBe(400 - 40 - 2 * 30);
+    expect(isKnown(flying, world, target.x, target.y)).toBe(false);
+    const half = tick(flying, 45000);
+    expect(isKnown(half, world, home.x, home.y + 20)).toBe(true);
+    expect(isKnown(half, world, target.x, target.y)).toBe(false);
+    const there = tick(flying, 90000);
+    expect(isKnown(there, world, target.x, target.y)).toBe(true);
+    expect(inSight(there, world, target.x, target.y, 90000)).toBe(true);
+  });
+
+  it('nennt jeden Ablehnungsgrund', () => {
+    const { state, world, home } = colony();
+    const near = [beside(home, 4, 4)];
+    expect(probeBlocker(state, world, [], 0)).toBe('points');
+    expect(probeBlocker(state, world, Array(9).fill(near[0]), 0)).toBe('points');
+    expect(probeBlocker(state, world, [beside(home, 0, 100)], 0)).toBe('range');
+    expect(probeBlocker(colony(1, 10).state, world, near, 0)).toBe('cost');
+    const flying = startProbe(state, world, near, 0);
+    expect(probeBlocker(flying, world, near, 0)).toBe('none');
+    expect(startProbe(flying, world, near, 0)).toBe(flying);
+    expect(probeBlocker({ ...state, probeReady: [5000] }, world, near, 0)).toBe('rebuild');
+  });
+
+  it('gibt beim Zurückrufen und Umlenken die nicht geflogenen Kacheln zurück', () => {
+    const { state, world, home } = colony();
+    const flying = tick(startProbe(state, world, [beside(home, 0, 30)], 0), 30000);
+    // 10 von 30 Kacheln geflogen.
+    const back = recallProbe(flying, world, 1, 30000);
+    expect(back.res.energy).toBeCloseTo(flying.res.energy + 40, 5);
+    expect(tick(back, 60000).probes).toEqual([]);
+    const turned = redirectProbe(flying, world, 1, [beside(home, 0, 10)], 30000);
+    expect(turned.res.energy).toBeCloseTo(flying.res.energy + 40, 5);
+    const halted = haltProbe(flying, world, 1, 30000);
+    expect(probeAt(halted.probes[0], HOUR)).toEqual(probeAt(flying.probes[0], 30000));
+  });
+
+  it('bleibt stehen und kehrt nach 8 Stunden heim', () => {
+    const { state, world, home } = colony();
+    const flying = startProbe(state, world, [beside(home, 0, 30)], 0);
+    expect(tick(flying, PROBE_RETURN_MS - 1000).probes[0].returning).toBe(false);
+    expect(tick(flying, PROBE_RETURN_MS + 30000).probes[0].returning).toBe(true);
+    expect(tick(flying, PROBE_RETURN_MS + 90000).probes).toEqual([]);
+  });
+
+  it('nimmt den kurzen Weg über y = 0 und bleibt an beiden Rändern in der Welt', () => {
+    const { world } = colony();
+    const route = planRoute(world, [{ x: 2, y: 5 }, { x: -9, y: world.h - 5 }, { x: 99, y: world.h - 5 }]);
+    expect(route[1]).toEqual({ x: 0.25, y: -5 });
+    expect(route[2]).toEqual({ x: 63.75, y: -5 });
+    expect(pathLength(planRoute(world, [{ x: 2, y: 2 }, { x: 2, y: 80 }], 30))).toBe(30);
+  });
+});
+
+describe('Abschuss', () => {
+  it('genau 6 Kacheln unter Beschuss reichen, 5 nicht', () => {
+    const { state, world, site } = atPosition();
+    const probe = { id: 1, start: 0, hits: 0, done: 0, tiles: 0, returning: true };
+    // Neben der Stellung hin und zurück, alles in Schussweite: up Kacheln hin, down wieder zurück.
+    const at = (dy) => ({ x: site.x + 1, y: site.y + 1 + dy });
+    const under = (up, down, hits = 0) => ({ ...probe, hits, points: [at(0), at(up), at(up - down)] });
+    const five = probeFate(state, world, under(3, 2));
+    expect([five.how, five.hitSteps.length]).toEqual(['home', 5]);
+    expect(probeFate(state, world, under(3, 3)).how).toBe('shot');
+    expect(probeFate(state, world, under(3, 2, 1)).how).toBe('shot');
+  });
+
+  it('markiert die Stelle 24 h und braucht 10 min Ersatz', () => {
+    const { state, world, site } = atPosition();
+    const flying = startProbe(state, world, [{ x: site.x + 1, y: site.y + 1 }], 0);
+    expect(flying).not.toBe(state);
+    const gone = tick(flying, 20 * 60000);
+    expect(gone.probes).toEqual([]);
+    expect(gone.probeLosses).toHaveLength(1);
+    const { at } = gone.probeLosses[0];
+    expect(tick(flying, at).probeReady).toEqual([at + 600000]);
+    expect(freeProbes(tick(flying, at), at)).toBe(2);
+    expect(freeProbes(gone, 20 * 60000)).toBe(3);
+    expect(tick(gone, at + 24 * HOUR).probeLosses).toEqual([]);
+  });
+
+  it('behält Treffer beim Umlenken mitten im Flug', () => {
+    const { state, world, site } = atPosition();
+    const flying = startProbe(state, world, [{ x: site.x + 1, y: site.y + 1 }], 0);
+    const fate = probeFate(flying, world, flying.probes[0]);
+    const time = fate.hitSteps[1] * 3000;
+    expect(probeHits(flying, world, flying.probes[0], time)).toBe(2);
+    const turned = redirectProbe(tick(flying, time), world, 1, [homeCentre(flying, world)], time);
+    expect(turned.probes[0].hits).toBe(2);
+  });
+
+  it('rechnet online wie offline, auch mit Abschuss und mit 8-h-Ende', () => {
+    for (const seed of [1, 2, 3]) {
+      const { state, world, home, site } = atPosition(seed);
+      for (const target of [{ x: site.x + 1, y: site.y + 1 }, beside(home, 8, 25)]) {
+        const flying = startProbe(state, world, [target], 0);
+        let online = flying;
+        for (let s = 1; s <= 300; s++) online = tick(online, s * 1000);
+        for (const at of [PROBE_RETURN_MS - 1000, PROBE_RETURN_MS + 10000, 9 * HOUR]) online = tick(online, at);
+        const offline = tick(flying, 9 * HOUR);
+        for (const key of ['known', 'seen', 'probes', 'probeLosses', 'probeReady']) expect(online[key]).toEqual(offline[key]);
+      }
+    }
+  });
+
+  it('zählt bekannte Schussfelder am Weg', () => {
+    const { state, world, site, home } = atPosition();
+    const way = planRoute(world, [home, { x: site.x + 1, y: site.y + 1 }]);
+    expect(dangerFields(state, world, 0).some((f) => f.by === 'position')).toBe(false);
+    const known = { ...state, known: revealRect(state.known, world, { x: site.x, y: site.y, w: 2, h: 2 }) };
+    const fields = dangerFields(known, world, 0).filter((f) => f.x === site.x + 1 && f.y === site.y + 1);
+    expect(routeDanger(world, way, fields)).toBe(1);
+  });
+
+  it('hat Patrouillen, die auf zwei Läufen gleich sind und in ihrer Gegend bleiben', () => {
+    const { world } = colony();
+    const again = createWorld(1, SOLO_SEGMENTS);
+    for (const sector of neutralSectors(world)) {
+      const patrol = patrolOf(world, sector);
+      expect(patrol.length).toBeGreaterThan(10);
+      expect(patrolOf(again, sector)).toEqual(patrol);
+      expect(patrolAt(patrol, 123456789)).toEqual(patrolAt(patrolOf(again, sector), 123456789));
+    }
+  });
+});
+
+describe('Zuletzt gesehen und Spielstand', () => {
+  it('merkt sich, wann eine KI-Basis zuletzt in Sicht war', () => {
+    const { state, world } = colony(1, 100000);
+    const strong = { ...state, base: { ...state.base, buildings: [{ ...state.base.buildings[0], lvl: 10 }] } };
+    const i = aiHomes(state.seed)[0];
+    const plot = world.homes[i];
+    const flying = startProbe(strong, world, [{ x: plot.x + 16, y: plot.y + 20 }], 0);
+    expect(flying).not.toBe(strong);
+    expect(lastSeen(flying, i)).toBeNull();
+    const there = tick(flying, 20 * 60000);
+    expect(lastSeen(there, i)).toBeGreaterThan(0);
+    // Nach dem Rückruf bleibt der Zeitpunkt stehen.
+    const gone = tick(recallProbe(there, world, 1, 20 * 60000), HOUR);
+    const later = tick(gone, 2 * HOUR);
+    expect(lastSeen(later, i)).toBe(lastSeen(gone, i));
+    expect(lastSeen(later, i)).toBeLessThan(30 * 60000);
+  });
+
+  it('verschiebt Sonden und Gesehenes beim Vorspulen', () => {
+    const { state, world, home } = colony();
+    const flying = startProbe(state, world, [beside(home, 0, 30)], 1000);
+    const later = shiftTime(flying, HOUR, 1000);
+    expect(later.probes[0].start).toBe(1000 - HOUR);
+    expect(isKnown(later, world, home.x, home.y + 30)).toBe(true);
+    const back = tick({ ...flying, lastTick: HOUR, simTime: HOUR }, 0);
+    expect(back.probes[0].start).toBe(1000 - HOUR);
+  });
+
+  it('wird mitten im Flug gespeichert und bleibt klein, auch mit ganzer Karte', () => {
+    const { state, world, home } = colony();
+    const flying = tick(startProbe(state, world, [beside(home, 0, 30)], 0), 30000);
+    expect(parseSave(serialize(flying))).toEqual(flying);
+    const all = { ...flying, known: revealRect({}, world, { x: 0, y: 0, w: world.w, h: world.h }) };
+    expect(serialize(all).length).toBeLessThan(40000);
+    expect(isKnown(parseSave(serialize(all)), world, 63, 599)).toBe(true);
+    expect(isKnown(all, world, 64, 0)).toBe(false);
+  });
+
+  it('übernimmt einen Stand aus 0.6.3 mit laufender Sektorsonde', () => {
+    const loaded = parseSave(JSON.stringify(saved));
+    const world = worldFor(saved.seed);
+    expect(loaded.v).toBe(6);
+    expect(loaded.explored).toBeUndefined();
+    expect(loaded.probe).toBeUndefined();
+    expect(loaded.res.energy).toBeCloseTo(saved.res.energy + 160, 5);
+    expect(loaded.notice).toEqual({ refund: 0, energy: 160 });
+    for (const id of saved.explored) {
+      const [segment, index] = id.split(':').map(Number);
+      expect(isKnown(loaded, world, (index % 2) * 32, segment * 120 + Math.floor(index / 2) * 40)).toBe(true);
+    }
+  });
+});

@@ -1,8 +1,7 @@
 import { aiBaseAt } from '../game/ai.js';
-import { neighbourSectors, sectorOf, sectorRect } from '../game/explore.js';
-import { formatCountdown } from '../components/format.js';
+import { isKnown } from '../game/sight.js';
 import { BUILDINGS } from '../game/buildings.js';
-import { deltaY, SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
+import { SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawSite } from './siteArt.js';
@@ -252,11 +251,8 @@ export function drawDrift(ctx, camera, view, time) {
 
 let haze = null;
 
-/**
- * Nebel über Unerforschtem. Angrenzende Sektoren tragen ein kleines Fragezeichen.
- * fading: { explored (der alte Stand), alpha }, solange sich Nebel auflöst.
- */
-function drawFog(ctx, world, camera, view, explored, fading, time) {
+/** Nebel über Unerforschtem. */
+function drawFog(ctx, world, camera, view, known, time) {
   haze ??= newCanvas(1, 1);
   const width = Math.ceil(view.width);
   const height = Math.ceil(view.height);
@@ -264,41 +260,50 @@ function drawFog(ctx, world, camera, view, explored, fading, time) {
   const layer = haze.getContext('2d');
   layer.clearRect(0, 0, view.width, view.height);
   layer.imageSmoothingEnabled = false;
-  drawFogImage(layer, world, fogImage(world, explored), camera, view);
-  if (fading) {
-    layer.globalAlpha = fading.alpha;
-    drawFogImage(layer, world, fogImage(world, fading.explored), camera, view);
-    layer.globalAlpha = 1;
-  }
+  drawFogImage(layer, world, fogImage(world, known), camera, view);
   drawDrift(layer, camera, view, time);
   ctx.drawImage(haze, 0, 0, width, height);
-  const next = new Set(explored.flatMap((id) => neighbourSectors(world, id)).filter((id) => !explored.includes(id)));
-  for (const id of next) {
-    const rect = sectorRect(world, id);
-    const at = worldToScreen(camera, view, world, rect.x + rect.w / 2, rect.y + rect.h / 2);
-    ctx.beginPath();
-    ctx.arc(at.x, at.y, 13, 0, Math.PI * 2);
-    ctx.fillStyle = '#04060b99';
-    ctx.fill();
-    label(ctx, '?', at.x, at.y + 0.5, '#8fa3bd');
-  }
 }
 
-/** Die Sonde fliegt als Punkt von der Basis zur Mitte ihres Sektors. */
-function drawProbe(ctx, camera, view, world, probe, from, now) {
-  const rect = sectorRect(world, probe.sector);
-  const to = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
-  const share = Math.min(1, Math.max(0, (now - probe.start) / (probe.end - probe.start)));
-  const x = from.x + (to.x - from.x) * share;
-  const y = from.y + deltaY(world, from.y, to.y) * share;
-  const at = worldToScreen(camera, view, world, x, y);
-  ctx.fillStyle = `${ACCENT}55`;
-  ctx.beginPath();
-  ctx.arc(at.x, at.y, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e8fbff';
-  ctx.fillRect(at.x - 3, at.y - 3, 6, 6);
-  label(ctx, `Sonde ${formatCountdown((probe.end - now) / 1000)}`, at.x, at.y + 18, '#e8fbff');
+/** Bekannte Schussfelder als rote, gestrichelte Kreise oder Rahmen. */
+function drawDanger(ctx, camera, view, world, fields) {
+  ctx.strokeStyle = '#ff5a5a';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  for (const { x, y, w, h, r } of fields) {
+    const at = worldToScreen(camera, view, world, x + w / 2, y + h / 2);
+    const [width, height, radius] = [w * camera.tile, h * camera.tile, r * camera.tile];
+    ctx.beginPath();
+    ctx.roundRect(at.x - width / 2 - radius, at.y - height / 2 - radius, width + 2 * radius, height + 2 * radius, radius);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+/** Wege der Sonden: was noch vor ihnen liegt, gestrichelt. */
+function drawCourses(ctx, camera, view, world, courses) {
+  ctx.setLineDash([6, 5]);
+  for (const points of courses) drawLine(ctx, camera, view, world, points, `${ACCENT}99`);
+  ctx.setLineDash([]);
+}
+
+export const HANDLE = 9;
+
+/** Der geplante Weg mit nummerierten Punkten. */
+function drawPlan(ctx, camera, view, world, points) {
+  drawLine(ctx, camera, view, world, points, ACCENT);
+  points.slice(1).forEach((p, i) => {
+    const at = worldToScreen(camera, view, world, p.x, p.y);
+    ctx.fillStyle = SPACE;
+    ctx.fillRect(at.x - HANDLE - 2, at.y - HANDLE - 2, 2 * HANDLE + 4, 2 * HANDLE + 4);
+    ctx.fillStyle = ACCENT;
+    ctx.fillRect(at.x - HANDLE, at.y - HANDLE, 2 * HANDLE, 2 * HANDLE);
+    ctx.fillStyle = SPACE;
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), at.x, at.y + 1);
+  });
 }
 
 export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS) {
@@ -320,40 +325,31 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, explored, fading, time = 0, probe, lines = [] }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [] }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
   drawGround(ctx, world, camera, view, snap);
-  drawFog(ctx, world, camera, view, explored, fading, time);
   for (const home of homes) {
-    if (!explored.includes(home.sector)) continue;
-    drawPlot(
-      ctx,
-      camera,
-      view,
-      world,
-      home.own ? base : aiBaseAt(home.ai, now).base,
-      home.origin,
-      home.own
-        ? { color: accent, name: 'Deine Basis', selected, stalled, ghost, now, extras }
-        : { color: home.color, name: 'KI-Basis', now },
-    );
+    if (home.own || state.seen[home.index] === undefined) continue;
+    drawPlot(ctx, camera, view, world, aiBaseAt(home.ai, now).base, home.origin, { color: home.color, name: 'KI-Basis', now });
   }
-  for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);
   const visible = (x, y) => {
     const at = worldToScreen(camera, view, world, x, y);
     return at.x < -40 || at.y < -40 || at.x > view.width + 40 || at.y > view.height + 40 ? null : at;
   };
   for (const site of world.sites) {
     // Baupunkte aus 0.6.0 werden nicht mehr gezeigt.
-    if (!SITE_KINDS.includes(site.kind) || !explored.includes(sectorOf(world, site.x, site.y))) continue;
+    if (!SITE_KINDS.includes(site.kind) || !isKnown(state, world, site.x + 1, site.y + 1)) continue;
     const at = visible(site.x + 1, site.y + 1);
     // Zwei Kacheln breit wie das Ziel selbst, weit weg ein Mindestmaß.
     if (at) drawSite(ctx, site.kind, at.x, at.y, camera.tile * 2);
   }
+  drawFog(ctx, world, camera, view, state.known, time);
   const own = homes.find((h) => h.own);
-  if (probe && own) {
-    drawProbe(ctx, camera, view, world, probe, { x: own.origin.x + base.w / 2, y: own.origin.y + base.h / 2 }, now);
-  }
+  drawPlot(ctx, camera, view, world, base, own.origin, { color: accent, name: 'Deine Basis', selected, stalled, ghost, now, extras });
+  for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);
+  drawCourses(ctx, camera, view, world, courses);
+  drawDanger(ctx, camera, view, world, danger);
+  if (plan) drawPlan(ctx, camera, view, world, plan);
 }
