@@ -235,6 +235,8 @@ function guards(scene) {
 const CARGO = { titan: '#cfe0f5', helium: '#ff7ad9' };
 const SUPPLY = '#7ddc6f';
 const TRUCK_SPEED = 1.5; // Kacheln je Sekunde
+const TRUCK_SIZE = 1.5; // größer als maßstäblich, damit man Fracht und Richtung sieht
+const TRUCK_GAP = 9; // Kacheln je Transporter
 const routes = new WeakMap();
 
 /**
@@ -289,12 +291,12 @@ function halt(ctx, p, tile) {
   ctx.fillRect(p.x - unit, p.y - 5 * unit, 2 * unit, unit);
 }
 
-/** Transporter pendeln auf jeder Teilstrecke, einer je 15 Kacheln: hin mit Nachschub, zurück mit Fracht. */
+/** Transporter pendeln auf jeder Teilstrecke, einer je TRUCK_GAP Kacheln: hin mit Nachschub, zurück mit Fracht. */
 function trucks({ state, world, camera, now, faction }) {
   if (camera.tile < 6) return [];
   return supplyLegs(state, world).flatMap(({ to, points, out, cargo, gap, waits }) => {
     const length = Math.max(1, pathLength(points));
-    const count = Math.max(1, Math.floor(length / 15));
+    const count = Math.max(1, Math.round(length / TRUCK_GAP));
     return Array.from({ length: count }, (_, n) => {
       const phase = ((now / 1000) * TRUCK_SPEED + (n * 2 * length) / count + to * 7) % (2 * length);
       let home = phase > length;
@@ -302,17 +304,17 @@ function trucks({ state, world, camera, now, faction }) {
       if (waits) {
         // Ohne Nachschub von vorn stehen sie leer am Umschlagplatz.
         home = false;
-        d = Math.min(length, n * 0.8);
+        d = Math.min(length, n * 1.2);
       } else if (gap >= 0) {
         // Vor der Lücke stauen sie sich von beiden Seiten.
         home = n % 2 === 1 && gap + 1 < length;
-        d = home ? Math.min(length, gap + 1 + n * 0.4) : Math.max(0, gap - 1 - n * 0.4);
+        d = home ? Math.min(length, gap + 1 + n * 0.6) : Math.max(0, gap - 1 - n * 0.6);
       }
       const load = home ? (cargo[n % cargo.length] ?? null) : out && !waits ? SUPPLY : null;
       return {
         ...pointAlong(points, d),
         paint(ctx, p, { tile }) {
-          drawTruck(ctx, faction, p, tile, load);
+          drawTruck(ctx, faction, p, tile * TRUCK_SIZE, load);
           if ((waits || gap >= 0) && n < 2) halt(ctx, p, tile);
         },
       };
@@ -336,7 +338,7 @@ function depots({ state, world, camera }) {
     .map(({ post, points, out, cargo, waits }) => ({
       ...depotSpot(world, post, points[0]),
       paint(ctx, p, { tile }) {
-        const u = tile / 16;
+        const u = (tile / 16) * 1.5;
         const crate = (color, x, y) => {
           ctx.fillStyle = '#04060b';
           ctx.fillRect(p.x + x * u, p.y + y * u, 6 * u, 6 * u);
@@ -346,8 +348,8 @@ function depots({ state, world, camera }) {
           ctx.fillRect(p.x + (x + 1) * u, p.y + (y + 2.5) * u, 4 * u, u);
         };
         // Unterbrochen: Die Vorräte sind weg, nur leere graue Kisten stehen da.
-        const colors = [...(out ? [SUPPLY, SUPPLY] : []), ...cargo];
-        colors.slice(0, 3).forEach((color, n) => crate(waits ? '#5a6478' : color, [-7, 0, -4][n], [0, 0, -6][n]));
+        const colors = [...(out ? [SUPPLY] : []), ...cargo];
+        [0, 1, 2].map((n) => colors[n % colors.length]).forEach((color, n) => crate(waits ? '#5a6478' : color, [-7, 0, -4][n], [0, 0, -6][n]));
       },
     }));
 }

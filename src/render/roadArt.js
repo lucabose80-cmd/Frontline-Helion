@@ -165,8 +165,8 @@ export function drawTruck(ctx, look, p, tile, cargo) {
     box('#ff9a2e', -2, -3, 4, 4);
   }
   if (cargo) {
-    box(LINE, -3, 2, 6, 4);
-    box(cargo, -2, 3, 4, 2);
+    box(LINE, -4, 0, 8, 7);
+    box(cargo, -3, 1, 6, 5);
   }
 }
 
