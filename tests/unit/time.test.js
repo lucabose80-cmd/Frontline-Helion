@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { startBuild } from '../../src/game/build.js';
 import { createState } from '../../src/game/state.js';
+import { BUILD_SECONDS } from '../../src/game/buildings.js';
+import { teamMs } from '../../src/game/people.js';
 import { shiftTime, tick } from '../../src/game/time.js';
 
 const HOUR = 3600000;
@@ -45,8 +47,10 @@ describe('Zeit', () => {
     const state = startBuild(createState(1, 100 * HOUR), 'habitat', 3, 6, 100 * HOUR);
     const back = tick(state, HOUR);
     expect(back.res).toEqual(state.res);
-    expect(back.base.buildings[1].buildEnd).toBe(HOUR + 30000);
-    expect(tick(back, HOUR + 30000).base.buildings[1].lvl).toBe(1);
+    expect(back.base.buildings[1].buildEnd).toBe(HOUR + teamMs(state, BUILD_SECONDS[0]));
+    // Der verlängerte Bau wird nicht auf die alte Zeit gekürzt.
+    expect(teamMs(state, BUILD_SECONDS[0])).toBe(48000);
+    expect(tick(back, HOUR + 48000).base.buildings[1].lvl).toBe(1);
   });
 
   it('verändert den übergebenen Stand nicht', () => {

@@ -25,6 +25,7 @@ import {
   workFor,
 } from '../game/stations.js';
 import { lacking } from '../game/resources.js';
+import { teamMs } from '../game/people.js';
 import { costText, formatCountdown, formatDuration } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
@@ -78,7 +79,7 @@ function Empty({ state, lode, act }) {
       <p className="muted">Danach braucht sie eine Straße zur Basis.</p>
       {note && <p className="muted">{note}</p>}
       <button type="button" className="wide" disabled={blocker !== null} onClick={() => act((s) => startStation(s, lode.key, Date.now()))}>
-        Station bauen · {costText(cost)} · <span className="nowrap">{formatDuration(stationSeconds({ lvl: 0 }))}</span>
+        Station bauen · {costText(cost)} · <span className="nowrap">{formatDuration(teamMs(state, stationSeconds({ lvl: 0 })) / 1000)}</span>
       </button>
     </>
   );
@@ -126,7 +127,7 @@ function Station({ state, station, lode, now, act, onRoad }) {
         <>
           {blocker === 'cost' && <p className="muted">Es fehlen {costText(lacking(state.res, cost))}.</p>}
           <button type="button" className="wide" disabled={blocker !== null} onClick={() => act((s) => upgradeStation(s, station.id, Date.now()))}>
-            Stufe {station.lvl + 1} · {costText(cost)} · <span className="nowrap">{formatDuration(stationSeconds(station))}</span>
+            Stufe {station.lvl + 1} · {costText(cost)} · <span className="nowrap">{formatDuration(teamMs(state, stationSeconds(station)) / 1000)}</span>
           </button>
         </>
       )}

@@ -52,6 +52,9 @@ import { Sheet } from './Sheet.jsx';
 import { statusText } from './status.js';
 import { HOME, placeById } from '../game/places.js';
 import { OUTPOST_USE, LOW, TURRET_RANGE } from '../game/balance.js';
+import { housing, roomsOf, sizeFactor, teamMs } from '../game/people.js';
+import { crewSlots } from '../game/crews.js';
+import { HUNGRY_NOTE } from './PeopleSheet.jsx';
 import { OutpostInfo } from './Outposts.jsx';
 import { leaveOutpost } from '../game/outposts.js';
 
@@ -89,6 +92,7 @@ function BuildMenu({ state, tile, accent, onBuild, onMove }) {
             : 'An dieser Stelle steht noch keine Schmelze daneben.'}
         </p>
       )}
+      {state.people.hungry && <p className="muted">{HUNGRY_NOTE}</p>}
       {blockers.includes('busy') && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
       <div className="build-grid">
         {choices.map((id, i) => {
@@ -146,6 +150,7 @@ function figuresOf(base, building) {
   nominalUse(building).forEach(({ id, perHour }, i) => {
     lines.push(line(`Braucht ${NAMES[id]}`, perHour, next && nominalUse(next)[i].perHour, ' je Stunde'));
   });
+  if (roomsOf(building) > 0) lines.push(line('Wohnplätze', roomsOf(building), next && roomsOf(next), ''));
   const table = {
     core: ['Lagerplatz', CORE_CAP, ''],
     depot: ['Lagerplatz', DEPOT_CAP, ''],
@@ -161,6 +166,17 @@ function figuresOf(base, building) {
   // Im Kraftwerk steht die Dauer schon auf dem Knopf, für die Zeile ist kein Platz.
   if (building.type === 'coil') lines.push(line('Zündung', BOOST_MIN[building.lvl], next && BOOST_MIN[next.lvl], ' min'));
   return lines;
+}
+
+/** Was der nächste Ausbau eines Wohngebäudes für die Bauzeit bringt, wenn alle eingezogen sind. */
+function roomEffect(state, building) {
+  const slots = crewSlots(state);
+  const factor = (rooms) => sizeFactor(Math.max(2, Math.floor(rooms / slots)));
+  const rooms = housing(state.base);
+  const more = building.lvl < MAX_LEVEL && !building.merging ? roomsOf(building, building.lvl + 1) - roomsOf(building) : 0;
+  const gain = Math.round((1 - factor(rooms + more) / factor(rooms)) * 100);
+  if (gain < 1) return 'Hier wohnen deine Leute. Je mehr es sind, desto schneller bauen sie.';
+  return `Sind nach dem Ausbau alle eingezogen, dauert der nächste Bau ${gain} % kürzer.`;
 }
 
 /** Was nur Kühlung, Spule und Warteschlange zu sagen haben. */
@@ -242,7 +258,7 @@ function Merge({ state, building, onMerge }) {
           disabled={mergeBlocker(state, option) !== null}
           onClick={() => onMerge(option)}
         >
-          {BUILDINGS[option.type].action} · <span className="nowrap">{formatDuration(mergeSeconds(option.lvl))}</span>
+          {BUILDINGS[option.type].action} · <span className="nowrap">{formatDuration(teamMs(state, mergeSeconds(option.lvl)) / 1000)}</span>
         </button>
       </div>
     );
@@ -285,7 +301,7 @@ function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCan
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
       {building.type === 'command' && <OutpostInfo state={state} outpost={base} onRoad={onRoad} onLeave={onLeave} />}
       {building.type === 'turret' && <p className="muted">Deckt alles im Umkreis von {TURRET_RANGE} Kacheln. Überfälle kommen in einer späteren Version.</p>}
-      {building.type === 'habitat' && <p className="muted">Wohnplätze zählen, sobald das Personal kommt.</p>}
+      {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}
       <Special state={state} building={building} now={now} onIgnite={onIgnite} />
     </>
   );

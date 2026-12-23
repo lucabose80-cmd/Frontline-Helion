@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { startUpgrade, upgradeBlocker, upgradeCost } from '../../src/game/build.js';
+import { crewSlots } from '../../src/game/crews.js';
 import { lodesOf } from '../../src/game/lodes.js';
 import { createWorld, MAX_PLOT, ownHomeIndex, SOLO_SEGMENTS, TERRAIN_TYPES } from '../../src/game/ring.js';
 import { insertPoint, isConnected, planRoad, rectTiles, roadStretch } from '../../src/game/roads.js';
@@ -27,7 +28,9 @@ function colony(seed, lvl = 3) {
   const world = worldFor(seed);
   state.base.buildings[0].lvl = lvl;
   state.known = revealRect({}, world, { x: 0, y: 0, w: world.w, h: world.h });
-  Object.assign(state.res, { alloy: 1e5, energy: 1000 });
+  Object.assign(state.res, { alloy: 1e5, energy: 1000, food: 1e6, water: 1e6 });
+  // 16 Leute je Trupp bauen in der normalen Zeit.
+  state.people.staff = 16 * crewSlots(state);
   return state;
 }
 

@@ -5,6 +5,7 @@ import { crewBusy, freeCrew, startQueued } from './crews.js';
 import { commandLimit, outpostRect } from './outposts.js';
 import { findBuilding, HOME, placeById, placeOf, withBuildings } from './places.js';
 import { marchSeconds } from './stations.js';
+import { teamMs } from './people.js';
 
 // Bauregeln. Die Uhrzeit (now, in ms) kommt immer von außen.
 
@@ -206,14 +207,15 @@ export function startBuildAt(state, type, x, y, now, placeId = HOME) {
 }
 
 /** Felder eines neuen Auftrags: draußen kommt der Anmarsch dazu. */
-function order(state, placeId, now, seconds) {
+function order(state, placeId, now, workMs) {
   const march = marchTo(state, placeId);
-  return { buildEnd: now + (march + seconds) * 1000, crew: freeCrew(state), ...(march ? { march } : {}) };
+  const buildMs = march * 1000 + workMs;
+  return { buildEnd: now + buildMs, buildMs, crew: freeCrew(state), ...(march ? { march } : {}) };
 }
 
 function placeBuilding(state, type, anchor, now, placeId) {
   const id = state.base.nextId;
-  const building = { id, type, x: anchor.x, y: anchor.y, lvl: 0, ...order(state, placeId, now, buildSeconds(0)) };
+  const building = { id, type, x: anchor.x, y: anchor.y, lvl: 0, ...order(state, placeId, now, teamMs(state, buildSeconds(0))) };
   const paid = pay(state, { alloy: buildCost(type, 0) });
   const counted = { ...paid, base: { ...paid.base, nextId: id + 1 } };
   return withBuildings(counted, placeId, [...placeById(counted, placeId).buildings, building]);
@@ -223,7 +225,7 @@ export function startUpgrade(state, id, now) {
   const target = findBuilding(state, id);
   if (!target || upgradeBlocker(state, target)) return state;
   const placeId = placeOf(state, id);
-  const job = order(state, placeId, now, (upgradeEnd(state, target, now) - now) / 1000);
+  const job = order(state, placeId, now, upgradeEnd(state, target, now) - now);
   return withBuildings(
     pay(state, upgradeCost(state, target)),
     placeId,
@@ -261,7 +263,7 @@ export function cancelBuild(state, id, now = state.lastTick) {
   }
   const placeId = placeOf(state, id);
   const { buildings } = placeById(state, placeId);
-  const idle = ({ march, ...b }) => ({ ...b, buildEnd: null, crew: null });
+  const idle = ({ march, buildMs, ...b }) => ({ ...b, buildEnd: null, crew: null });
   const next = withBuildings(
     pay(state, upgradeCost(state, target), -1),
     placeId,

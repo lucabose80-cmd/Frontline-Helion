@@ -20,6 +20,7 @@ import { BUILD_SECONDS } from './buildings.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 import { lodeByKey } from './lodes.js';
 import { tilePath } from './paths.js';
+import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
 import { changeRoads, isConnected, planRoad, roadCost, roadStretch, roadTarget } from './roads.js';
 import { homePlot, isKnown, worldFor } from './sight.js';
@@ -96,7 +97,7 @@ export const stationSeconds = (station) => (station.lvl === 0 ? STATION_SECONDS 
 function addWork(state, work, x, y, seconds, now, needsCrew = true) {
   const march = marchSeconds(state, x, y);
   const crew = needsCrew ? freeCrew(state) : null;
-  const next = { ...work, id: state.outerId, start: now, march, buildEnd: now + (march + seconds) * 1000, crew };
+  const next = { ...work, id: state.outerId, start: now, march, buildEnd: now + march * 1000 + teamMs(state, seconds), crew };
   return { ...state, outerId: state.outerId + 1, works: [...state.works, next], res: charge(state.res, work.paid) };
 }
 
@@ -162,7 +163,7 @@ export function roadOffer(state, stationId, points) {
   const cost = roadCost(world, plan.fresh);
   const first = plan.fresh[0] ?? plan.tiles[0];
   const march = marchSeconds(state, first % world.w, Math.floor(first / world.w));
-  const seconds = march + plan.fresh.length * ROAD_SECONDS_PER_TILE;
+  const seconds = march + teamMs(state, plan.fresh.length * ROAD_SECONDS_PER_TILE) / 1000;
   let blocker = null;
   if (isConnected(state, station) || !plan.fresh.length) blocker = 'connected';
   else if (workFor(state, 'road', stationId)) blocker = 'pending';

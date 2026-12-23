@@ -21,7 +21,7 @@ import { lodesOf } from '../../src/game/lodes.js';
 import { isConnected, planRoad } from '../../src/game/roads.js';
 import { deltaY } from '../../src/game/ring.js';
 import { startRoad, startStation, stationBlocker, upgradeStation } from '../../src/game/stations.js';
-import { BUILD_SECONDS, BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf } from '../../src/game/buildings.js';
+import { BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf } from '../../src/game/buildings.js';
 import { crewBusy, crewJobs, crewSlots } from '../../src/game/crews.js';
 import {
   buildingStatuses,
@@ -47,6 +47,7 @@ import {
   routeTiles,
   startProbe,
 } from '../../src/game/probes.js';
+import { housing, teamSize, teamTime } from '../../src/game/people.js';
 import { pathLength } from '../../src/game/route.js';
 import { isKnown, worldFor } from '../../src/game/sight.js';
 import { defense, foundBlocker, outpostCost, outpostLimit, startFounding, supplyOf } from '../../src/game/outposts.js';
@@ -419,7 +420,7 @@ export function play(name, seed, days) {
   const bot = BOTS[name];
   const rng = createRng(seed);
   let state = createState(seed, 0);
-  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0 };
+  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, hungry: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0 };
   let lastBuild = 0;
   let seenLoss = -1;
 
@@ -437,13 +438,14 @@ export function play(name, seed, days) {
         // Starts aus der Warteschlange zählen auch als Bauen, sonst sieht es nach Stillstand aus.
         for (const id of waiting.filter((other) => !state.queue.includes(other))) {
           const b = state.base.buildings.find((other) => other.id === id);
-          const started = b.buildEnd === null ? now : b.buildEnd - BUILD_SECONDS[b.lvl] * 1000;
+          const started = b.buildEnd === null ? now : b.buildEnd - b.buildMs;
           result.gap = Math.max(result.gap, started - lastBuild);
           lastBuild = Math.max(lastBuild, started);
           result.queued++;
         }
         if (minute === start) {
           result.visits++;
+          if (state.people.hungry) result.hungry++;
           const statuses = [...buildingStatuses(state).values()];
           if (statuses.some((s) => s === 'energy' || s === 'water' || s === 'crystal')) result.short++;
           if (isFull(state, 'alloy')) result.full++;
@@ -469,7 +471,7 @@ export function play(name, seed, days) {
     if ([1, 2, 3, 5, 7, 10, 14, 21, 28].includes(day + 1)) {
       const levels = state.base.buildings.map((b) => b.lvl);
       const average = levels.reduce((a, b) => a + b, 0) / levels.length;
-      result.rows.push(`T${day + 1}: Kern ${levels[0]}, ${levels.length} Geb., ø ${average.toFixed(1)}`);
+      result.rows.push(`T${day + 1}: Kern ${levels[0]}, ${levels.length} Geb., ø ${average.toFixed(1)}, ${state.people.staff}/${housing(state.base)} Leute, je Trupp ${teamSize(state)} (× ${teamTime(state).toFixed(2)})`);
     }
   }
   if (!maxed(state)) result.gap = Math.max(result.gap, days * DAY - lastBuild);

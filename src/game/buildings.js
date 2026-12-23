@@ -1,4 +1,5 @@
 import { HIGH, LOW } from './balance.js';
+import { teamMs } from './people.js';
 
 export const MAX_LEVEL = 10;
 
@@ -54,7 +55,7 @@ group: 'industry',
     of: { habitat: 4 },
     recipe: '4 Wohntürme im Quadrat werden zur Arkologie',
     action: 'Zur Arkologie verschmelzen',
-    bonus: 'Dachgärten: Ihre Bewohner essen ein Viertel weniger, sobald das Personal kommt.',
+    bonus: 'Dachgärten: Ihre Bewohner essen ein Viertel weniger.',
   },
   megasmelter: {
     group: 'industry', name: 'Großschmelze', letter: 'G', w: 4, h: 2, terrain: ['ground'],
@@ -81,6 +82,8 @@ export function mergeSeconds(lvl) {
 
 /** Ganze Dauer des laufenden Auftrags an einem Gebäude, draußen samt Anmarsch des Trupps (march). */
 export function jobSeconds(building) {
+  // buildMs hält die beim Start festgelegte Dauer (Truppgröße, Anmarsch).
+  if (building.buildMs) return building.buildMs / 1000;
   return (building.march ?? 0) + (building.merging ? mergeSeconds(building.lvl) : buildSeconds(building.lvl));
 }
 
@@ -104,7 +107,7 @@ export function buildSeconds(lvl) {
 
 /** Wann ein Ausbau fertig ist, der bei time beginnt. Immer hierüber abfragen. */
 export function upgradeEnd(state, building, time) {
-  return time + buildSeconds(building.lvl) * 1000;
+  return time + teamMs(state, buildSeconds(building.lvl));
 }
 
 /** Die Gebäude, die man selbst setzen kann. Der Kommandokern steht von Anfang an. */

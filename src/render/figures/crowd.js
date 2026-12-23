@@ -1,24 +1,35 @@
-import { coreLevel } from '../../game/build.js';
 import { BUILDINGS, jobSeconds } from '../../game/buildings.js';
-import { crewJobs, crewSlots } from '../../game/crews.js';
+import { crewJobs } from '../../game/crews.js';
 import { outsideJobs } from '../../game/outposts.js';
+import { residents, teamSize } from '../../game/people.js';
+import { outpostsOf } from '../../game/places.js';
 import { createRng } from '../../game/rng.js';
 import { buildGraph, findPath, nodeXY, workSpots } from './walk.js';
 
 // Figuren zeigen nur: Sie lesen den Spielstand und ändern ihn nie. Nichts wird gespeichert.
+// Es gibt nur Bewohner. Beginnt ein Auftrag, werden die nächsten freien zum Bautrupp (role 'crew'),
+// danach sind sie wieder Bewohner. Wer draußen arbeitet, fehlt so lange zu Hause.
 // Ein Schritt = 1/10 s. Eine Figur geht je Schritt 1 Grafik-Pixel (16 je Kachel),
 // der Bautrupp auf dem Weg zu einer neuen Baustelle rennt.
 
 export const STEPS_PER_TILE = 16;
 export const MAX_FIGURES = 24;
-export const CREW_SIZE = 3;
+/** So viele Figuren bewachen einen Außenposten. */
+export const GUARDS = 2;
 /** Grafik-Pixel je Schritt beim Rennen: Auch kurze Bauzeiten (30 s) sollen zu sehen sein. */
 const RUN = 4;
 const CHEER = 10; // Schritte Jubel nach dem Fertigwerden
-/** So lange braucht ein Trupp höchstens bis zum Rand, bevor er draußen weiterläuft (ms). */
-export const EXIT_MS = 3000;
+/** Der Anfang des Anmarschs gehört dem Weg zum Rand des Baufelds (ms). */
+export const GATHER_MS = 6000;
 const EXIT_RUN = 6; // Grafik-Pixel je Schritt
-export const exitDelay = (work) => Math.min(EXIT_MS, work.march * 500);
+export const exitDelay = (work) => Math.min(GATHER_MS, work.march * 600);
+
+/** Figuren an einer Baustelle, je nach Größe des Trupps. */
+export function figuresPerSite(size) {
+  if (size >= 28) return 5;
+  if (size >= 16) return 4;
+  return Math.min(3, size);
+}
 
 /** Laufende Bauaufträge mit ihrer Trupp-Nummer. */
 export function buildSites(state, now = state.lastTick) {
@@ -33,8 +44,34 @@ export function buildSites(state, now = state.lastTick) {
   });
 }
 
-/** Trupps, die gerade draußen auf der Karte bauen. */
-const awayCrews = (state) => outsideJobs(state).map((w) => w.crew).filter((crew) => crew !== null);
+/** Aufträge draußen, für die ein Trupp unterwegs ist. */
+const awayJobs = (state) => outsideJobs(state).filter((w) => w.crew !== null);
+
+/**
+ * Wer ist wo? So viele Figuren wie Leute, höchstens limit:
+ * { total, guards (in Außenposten), crews (Map Trupp -> Figuren), idle (laufen in der Basis herum) }.
+ * Reichen sie nicht, bekommt jede Baustelle eine und die älteste zuerst mehr.
+ */
+export function figureShares(state, limit = MAX_FIGURES) {
+  // Über 24 geht es nur im Test-Modus, dann ohne Rücksicht auf die Zahl der Leute.
+  const total = limit > MAX_FIGURES ? limit : Math.min(residents(state), limit);
+  const guards = Math.min(GUARDS * outpostsOf(state).length, Math.max(0, total - 2));
+  const jobs = [
+    ...buildSites(state).map(({ building, crew }) => ({ crew, start: building.buildEnd - jobSeconds(building) * 1000 })),
+    ...awayJobs(state),
+  ].sort((a, b) => a.start - b.start || a.crew - b.crew);
+  const full = figuresPerSite(teamSize(state));
+  const crews = new Map(jobs.map(({ crew }) => [crew, 0]));
+  let idle = total - guards;
+  for (const upTo of [1, full]) {
+    for (const { crew } of jobs) {
+      const more = Math.min(idle, upTo - crews.get(crew));
+      crews.set(crew, crews.get(crew) + more);
+      idle -= more;
+    }
+  }
+  return { total, guards, crews, idle };
+}
 
 /** Ecke am Baufeld, die dem Ziel eines Auftrags draußen am nächsten liegt. */
 function exitNode(crowd, point) {
@@ -48,7 +85,8 @@ function exitNode(crowd, point) {
 /** Ändert sich genau dann, wenn Wege und Rollen neu bestimmt werden müssen. */
 export function sceneKey(state) {
   const own = state.base.buildings.map((b) => `${b.id}:${b.x},${b.y},${b.lvl},${b.buildEnd !== null ? 1 : 0}`).join(';');
-  return `${own}/${awayCrews(state).join()}`;
+  const away = awayJobs(state).map((w) => `${w.crew}:${w.key}`);
+  return `${own}/${away.join()}/${residents(state)}/${outpostsOf(state).length}`;
 }
 
 const pick = (crowd, list) => list[crowd.rng.int(list.length)];
@@ -64,13 +102,13 @@ function walkTo(crowd, figure, target) {
   figure.path = findPath(crowd.graph, figure.node, target);
 }
 
-function newFigure(crowd, role, slot, crew = 0) {
+function newFigure(crowd) {
   const node = pick(crowd, crowd.graph.reachable);
   return {
     id: crowd.nextId++,
-    role,
-    slot,
-    crew,
+    role: 'resident',
+    slot: 0,
+    crew: 0,
     node,
     target: node,
     path: [],
@@ -87,15 +125,31 @@ function newFigure(crowd, role, slot, crew = 0) {
   };
 }
 
-/** Wie viele Bewohner neben dem Bautrupp unterwegs sind. */
-function residentCount(base, limit, crews) {
-  const wanted = limit > MAX_FIGURES ? limit : 4 + 2 * coreLevel(base);
-  return Math.max(0, Math.min(wanted, limit) - crews * CREW_SIZE);
-}
-
 function crewSpot(crowd, figure, site) {
   const spots = workSpots(site.building, crowd.graph);
   return spots.length ? spots[figure.slot % spots.length] : figure.node;
+}
+
+/** Macht für jeden Auftrag die nächsten freien Bewohner zum Trupp und entlässt fertige Trupps. */
+function assignCrews(crowd, shares, jobs) {
+  const here = crowd.figures.filter((f) => f.leaving === null);
+  const release = (f) => Object.assign(f, { role: 'resident', slot: 0 });
+  for (const f of here) if (f.role === 'crew' && !jobs.some((job) => job.crew === f.crew)) release(f);
+  for (const { crew, at } of jobs) {
+    const team = here.filter((f) => f.role === 'crew' && f.crew === crew);
+    const size = shares.crews.get(crew);
+    team.splice(size).forEach(release);
+    const distance = (f) => {
+      const p = nodeXY(crowd.graph, f.node);
+      return Math.abs(p.x - at.x) + Math.abs(p.y - at.y);
+    };
+    // Wer noch auf dem Heimweg ist, kommt zuletzt dran.
+    const free = here
+      .filter((f) => f.role === 'resident')
+      .sort((a, b) => a.hidden - b.hidden || distance(a) - distance(b) || a.id - b.id);
+    for (const f of free.slice(0, size - team.length)) team.push(Object.assign(f, { role: 'crew', crew }));
+    team.forEach((f, slot) => Object.assign(f, { slot }));
+  }
 }
 
 /** Netz, Zahl und Aufträge an den Spielstand anpassen. Vorhandene Figuren bleiben. */
@@ -123,57 +177,67 @@ export function syncCrowd(crowd, state, { now = Infinity, exits = {} } = {}) {
   }
   crowd.sites = sites;
 
-  // Je Trupp eigene Figuren, damit niemand zwischen Baustellen springt.
-  // Kleine Basen (KI) zeigen nur einen Trupp.
-  const crews = Math.min(crewSlots(state), Math.max(1, Math.floor(crowd.limit / (2 * CREW_SIZE))));
-  const outside = new Set(awayCrews(state));
-  // Neu draußen: Die Leute laufen sichtbar zum Rand, statt zu verschwinden.
-  for (const work of outsideJobs(state)) {
-    if (work.crew === null || !exits[work.key] || crowd.away.get(work.crew)?.id === work.key) continue;
+  const shares = figureShares(state, crowd.limit);
+  const away = awayJobs(state);
+  // Neu draußen: Die Leute laufen erst sichtbar zum Rand.
+  const starting = [];
+  for (const work of away) {
+    if (!exits[work.key] || crowd.away.get(work.crew)?.id === work.key) continue;
     const node = exitNode(crowd, exits[work.key]);
-    crowd.away.set(work.crew, { id: work.key, node, march: work.march, buildEnd: work.buildEnd });
-    const gone = work.start + exitDelay(work);
-    if (now >= gone) continue;
-    for (const f of crowd.figures) {
-      if (f.role !== 'crew' || f.crew !== work.crew || f.hidden) continue;
-      Object.assign(f, { leaving: gone, site: null, working: false, running: true, wait: 0, cheer: 0 });
-      walkTo(crowd, f, node);
-    }
+    // Wer einen Außenposten gegründet hat, bleibt zum Teil als Wache dort.
+    const home = Math.max(0, shares.crews.get(work.crew) - (work.kind === 'found' ? GUARDS : 0));
+    crowd.away.set(work.crew, { id: work.key, node, march: work.march, buildEnd: work.buildEnd, home });
+    if (now < work.start + exitDelay(work)) starting.push({ work, node });
   }
+  // Wer sonst draußen ist, fehlt zu Hause.
+  let wanted = shares.total - shares.guards;
+  for (const { crew } of away) if (!starting.some(({ work }) => work.crew === crew)) wanted -= shares.crews.get(crew);
+
+  const isHere = (f) => f.leaving === null;
+  let count = crowd.figures.filter(isHere).length;
   // Wieder frei: Sie kommen dort herein, wo sie hinausgegangen sind.
-  const back = new Map();
   for (const [crew, gone] of crowd.away) {
-    if (outside.has(crew)) continue;
+    if (away.some((w) => w.crew === crew)) continue;
     crowd.away.delete(crew);
-    // Abgebrochene (noch nicht fällige) sind sofort wieder da.
-    if (now >= gone.buildEnd) back.set(crew, gone);
-  }
-  crowd.figures = crowd.figures.filter(
-    (f) => f.role !== 'crew' || (f.crew < crews && (outside.has(f.crew) ? f.leaving !== null : f.leaving === null)),
-  );
-  for (let crew = 0; crew < crews; crew++) {
-    if (outside.has(crew)) continue;
-    const have = crowd.figures.filter((f) => f.role === 'crew' && f.crew === crew).length;
-    for (let slot = have; slot < CREW_SIZE; slot++) {
-      const figure = newFigure(crowd, 'crew', slot, crew);
-      const home = back.get(crew);
-      if (home) {
-        const showAt = home.buildEnd + home.march * 1000 + slot * 300;
-        if (showAt > now) Object.assign(figure, { showAt, hidden: true, node: home.node, target: home.node });
+    // Abgebrochene (noch nicht fällige) sind sofort wieder da, auch wer gerade erst losläuft.
+    if (now < gone.buildEnd) {
+      for (const f of crowd.figures) {
+        if (f.leaving === null || f.crew !== crew) continue;
+        f.leaving = null;
+        count++;
       }
+      continue;
+    }
+    for (let slot = 0; slot < gone.home && count < wanted; slot++, count++) {
+      const figure = newFigure(crowd);
+      const showAt = gone.buildEnd + gone.march * 1000 + slot * 300;
+      if (showAt > now) Object.assign(figure, { showAt, hidden: true, node: gone.node, target: gone.node });
       crowd.figures.push(figure);
     }
   }
-
-  const residents = crowd.figures.filter((f) => f.role === 'resident');
-  const wanted = residentCount(state.base, crowd.limit, crews);
-  while (residents.length < wanted) {
-    const figure = newFigure(crowd, 'resident', 0);
-    crowd.figures.push(figure);
-    residents.push(figure);
+  for (; count < wanted; count++) crowd.figures.push(newFigure(crowd));
+  if (count > wanted) {
+    // Zuerst gehen die, die gerade nichts bauen, und davon die neuesten.
+    const extra = crowd.figures.filter(isHere).reverse().sort((a, b) => (a.role === 'crew') - (b.role === 'crew'));
+    const gone = new Set(extra.slice(0, count - wanted));
+    crowd.figures = crowd.figures.filter((f) => !gone.has(f));
   }
-  const gone = new Set(residents.slice(wanted));
-  crowd.figures = crowd.figures.filter((f) => !gone.has(f));
+
+  assignCrews(crowd, shares, [
+    ...sites.map(({ crew, building }) => {
+      const { w, h } = BUILDINGS[building.type];
+      return { crew, at: { x: building.x + w / 2, y: building.y + h / 2 } };
+    }),
+    ...starting.map(({ work, node }) => ({ crew: work.crew, at: nodeXY(crowd.graph, node) })),
+  ]);
+  for (const { work, node } of starting) {
+    const leaving = work.start + exitDelay(work);
+    for (const f of crowd.figures) {
+      if (f.role !== 'crew' || f.crew !== work.crew || f.leaving !== null) continue;
+      Object.assign(f, { leaving, hidden: false, showAt: 0, site: null, working: false, running: true, wait: 0, cheer: 0 });
+      walkTo(crowd, f, node);
+    }
+  }
 
   for (const figure of crowd.figures) {
     if (figure.leaving !== null) continue;
@@ -222,6 +286,7 @@ export function createCrowd(state, seed, limit = MAX_FIGURES, options) {
   crowd.graph = buildGraph(state.base);
   syncCrowd(crowd, state, options);
   for (const figure of crowd.figures) {
+    if (figure.leaving !== null) continue;
     if (figure.site !== null) {
       figure.node = figure.target;
       figure.path = [];
