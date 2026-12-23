@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.10 · Leute** (Z2a). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.11 · Neues Baumenü**, dazu Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -42,7 +42,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Kühlpumpe auf Wasser: berührende Schmelzen (auch schräg) gewinnen mehr Legierung, Partner leuchten auf der Karte | `economy.js` (`cooling`), `TileSheet.jsx`, `drawBase.js` |
 | Fabrikator: Warteschlange für Ausbauten, läuft auch bei Abwesenheit, Nummer am Gebäude, Liste im Trupp-Sheet | `build.js` (`enqueue`), `crews.js` (`startQueued`), `time.js`, `CrewSheet.jsx` |
 | Überladungsspule: lädt mit Energie, die nicht ins Lager passt, von Hand zünden (Sheet oder Haupt-Knopf) | `economy.js` (`ignite`), `mainAction.js`, `MapTab.jsx` |
-| Gesperrte Gebäude sind im Bau-Sheet sichtbar ("ab Kern 3") | `build.js` (`unlockLevel`) |
+| Baumenü: vier Reiter, Karten, Infofeld mit Wirkung, Verbrauch, Bauzeit, Kombi und Grund einer Sperre | `BuildMenu.jsx`, `src/game/buildInfo.js`, `buildings.js` (`what`, `how`, `group`) |
 | Test-Modus: Spule voll laden, Zündung beenden, Reihe leeren | `DevPanel.jsx` |
 | Verschmelzen: Arkologie, Großschmelze, Plasmakraftwerk, mit Rahmen auf der Karte, Knopf und Rezept im Gebäude-Sheet, Trennen | `src/game/merge.js`, `buildings.js`, `drawBase.js` (`drawMergeFrame`), `TileSheet.jsx` |
 | Test-Modus: Teile eines Rezepts hinstellen (ein Knopf je Rezept) | `DevPanel.jsx`, `devRecipes.js` |
@@ -151,6 +151,13 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Sie sind nicht antippbar. Nicht gezeichnet wird unter 14 px Kachelgröße, außer Sicht, bei offenem Sheet und im Hintergrund. Nach 2 Minuten ohne Berührung halbe Rate, bei "Bewegung reduzieren" stehen sie still.
 - Bis zur Fraktionswahl (Etappe 4) ist man Aurora.
 
+## Regeln fürs Baumenü
+
+- Reiter sind Versorgung, Industrie, Verteidigung, Armee (`group`), höchstens 9 Karten je Reiter. Leere Reiter sagen, was später kommt (`COMING`). Gibt es nur eine Gruppe (Fels, Wasser, Außenposten), entfallen die Reiter.
+- Maus und Tastatur: Drüberfahren oder Fokus zeigt die Infos, Klick auf die Karte baut. Finger: Antippen zeigt die Infos, nur der Knopf baut.
+- Das Sheet ändert beim Wechseln nie die Höhe, sonst rutschen die Karten unter der Maus weg. Alle Fassungen liegen dafür übereinander (`.stack`).
+- Jedes neue baubare Gebäude braucht `what` und einen Reiter, jedes Rezept `how` (Test).
+
 ## Bauregeln
 
 - Alle Gebäude einer Kachelfläche müssen auf erlaubtem Gelände stehen: der Kristallbohrer nur auf Fels oder Kristallader, alle anderen nur auf Boden. Wasser und Ruinen sind unbebaubar.
@@ -185,7 +192,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10: Laufen die eigenen Leute los, lohnt sich ein Wohnturm spürbar?
+1. Der Inhaber spielt 0.6.10 und 0.6.11: Findet man sich im Baumenü zurecht? Laufen die eigenen Leute los, lohnt sich ein Wohnturm spürbar?
 2. Erst nach der Abnahme: K2d Überfälle und Abwehr.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -197,6 +204,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.11 (2026-12-23): Neues Baumenü mit Reitern, Infofeld und Kombi-Hinweis; Absturz beim Aufbruch nach draußen behoben.
 - 0.6.10 (2026-12-23): Z2a, die Leute der Basis bauen selbst, Wohnplätze, Zuzug, Essen und Trinken.
 - 0.6.9 (2026-12-23): K2c, Außenposten gründen, bauen und versorgen.
 - 0.6.8 (2026-12-23): Straßenziehen vereinfacht, Bautrupps laufen aus der Basis hinaus und zurück.

@@ -16,7 +16,7 @@ import {
   syncCrowd,
 } from '../../src/render/figures/crowd.js';
 import { FACTIONS, figureRows, FIGURE_H, FIGURE_W, POSES } from '../../src/render/figures/sprites.js';
-import { buildGraph, findPath, workSpots } from '../../src/render/figures/walk.js';
+import { buildGraph, findPath, nodeXY, workSpots } from '../../src/render/figures/walk.js';
 
 const NOW = 1_000_000;
 const HOUR = 3600 * 1000;
@@ -275,5 +275,19 @@ describe('Trupp draußen', () => {
     syncCrowd(crowd, home, { now: 5000 });
     expect(crowd.figures).toHaveLength(all);
     expect(crowd.figures.every((f) => f.leaving === null && !f.hidden)).toBe(true);
+  });
+
+  it('stürzt nicht ab, wenn der Auftrag beginnt, während jemand mitten auf einer Kante am Ausgang steht', () => {
+    const home = { ...createState(1), works: [] };
+    for (let seed = 1; seed <= 40; seed++) {
+      const crowd = createCrowd(home, seed);
+      for (let i = 0; i < 3 + (seed % 5); i++) stepCrowd(crowd, 900);
+      const figure = crowd.figures.find((f) => f.off > 0) ?? crowd.figures[0];
+      const exits = { 9: nodeXY(crowd.graph, figure.node) };
+      syncCrowd(crowd, { ...home, works: [work] }, { now: 1000, exits });
+      syncCrowd(crowd, home, { now: 2000 });
+      for (let i = 0; i < 20; i++) stepCrowd(crowd, 2000);
+      expect(crowd.figures.every((f) => crowd.graph.open[f.node])).toBe(true);
+    }
   });
 });
