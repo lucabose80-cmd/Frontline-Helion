@@ -4,6 +4,8 @@ import { buildingName } from '../game/buildings.js';
 import { wrapY } from '../game/ring.js';
 import { tilePath, TRAVEL_SECONDS_PER_TILE } from '../game/paths.js';
 import { formatCountdown, formatDuration, formatTravel } from './format.js';
+import { raidPlan, raidsActive } from '../game/raiders.js';
+import { RaidLine } from './Raids.jsx';
 import { Sheet } from './Sheet.jsx';
 
 export const SITE_INFO = {
@@ -59,6 +61,7 @@ export function SiteSheet({ world, state, allSight, plot, site, now, onView, onR
       ? lastSeen(state, ai.index)
       : null;
   const info = site && SITE_INFO[site.kind];
+  const raid = site?.kind === 'nest' && raidsActive(state) ? raidPlan(state).find((r) => r.nest === site.key) : null;
   const tiles = site && tilePath(world, plot, site.x, site.y).length;
   return (
     <Sheet open={site !== null} onClose={onClose} title={info?.name ?? ''}>
@@ -68,6 +71,11 @@ export function SiteSheet({ world, state, allSight, plot, site, now, onView, onR
           <p>
             Entfernung: <strong>{tiles} Kacheln</strong>, Reisezeit {formatTravel(tiles * TRAVEL_SECONDS_PER_TILE)}
           </p>
+          {raid && (
+            <p className="raid">
+              <RaidLine state={state} raid={raid} now={now} />
+            </p>
+          )}
           {site.kind === 'ai' && <AiDetails layout={site.home.ai} now={now} seen={seen} />}
           {/* Nebeneinander, damit das Sheet auch auf kleinen Handys nicht scrollt. */}
           <div className={site.kind === 'ai' ? 'button-grid' : undefined}>

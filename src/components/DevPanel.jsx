@@ -9,9 +9,12 @@ import { routeTiles } from '../game/probes.js';
 import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
 import { outerCap } from '../game/stations.js';
+import { CUT_MS } from '../game/balance.js';
+import { raidCore, raidPlan, strike, walkMs } from '../game/raiders.js';
+import { roadTiles, roadWay, segmentTile } from '../game/roads.js';
 import { placeRecipe } from './devRecipes.js';
 import { foundBlocker, outpostCore, outpostCost, outpostLimit, startFounding } from '../game/outposts.js';
-import { distance, homePlot } from '../game/sight.js';
+import { distance, homePlot, worldFor } from '../game/sight.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending, startKnown } from '../game/state.js';
 import { finishBuild, shiftTime, tick } from '../game/time.js';
@@ -60,9 +63,39 @@ function foundNow(state, world, now) {
   return state;
 }
 
+/** Nächster Überfall kommt in höchstens 80 s an. Hebt dafür den Kern. */
+function raidNow(state) {
+  let next = { ...state, raidPeace: 0 };
+  while (coreLevel(next.base) < raidCore(next)) next = raiseCore(next);
+  const [raid] = raidPlan(next);
+  if (!raid) return next;
+  return { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 80000 - walkMs(raid) } };
+}
+
+/** Straße (Mitte des Wegs zur ersten angebundenen Stelle) oder Station treffen lassen. */
+function hit(state, kind) {
+  const world = worldFor(state.seed);
+  const next = { ...state };
+  if (kind === 'station') {
+    const station = state.stations.find((s) => s.lvl > 0);
+    if (station) strike(next, { kind, id: station.id }, state.simTime, 'dev');
+    return next;
+  }
+  const ways = [...state.stations, ...state.outposts].map((t) => roadWay(state, t)).filter((way) => way.length);
+  const way = ways[0] ?? roadTiles(world, state.roads);
+  if (way.length) strike(next, { kind, ...segmentTile(world, way[way.length >> 1]) }, state.simTime, 'dev');
+  return next;
+}
+
+/** Alle Unterbrechungen sind in 30 s behoben. */
+function repairSoon(state) {
+  const until = state.simTime + 30000;
+  return { ...state, cuts: state.cuts.map((c) => (c.until > until ? { ...c, until, at: until - CUT_MS } : c)) };
+}
+
 /** Stationen, Straßen und Aufträge draußen ohne Rückgabe entfernen. */
 function clearOutside(state) {
-  const next = { ...state, stations: [], works: [], roads: {}, outposts: [], supply: {} };
+  const next = { ...state, stations: [], works: [], roads: {}, outposts: [], supply: {}, roadTowers: [], cuts: [], raids: {}, raidNews: null };
   startQueued(next, next.lastTick);
   return next;
 }
@@ -150,11 +183,23 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => foundNow(s, world, Date.now()))}>
           Außenposten sofort
         </button>
-        <button type="button" onClick={() => setState((s) => ({ ...s, outposts: [], supply: {}, works: s.works.filter((w) => w.kind !== 'found') }))}>
+        <button type="button" onClick={() => setState((s) => ({ ...s, outposts: [], supply: {}, works: s.works.filter((w) => w.kind !== 'found'), cuts: s.cuts.filter((c) => c.kind !== 'outpost') }))}>
           Außenposten entfernen
         </button>
         <button type="button" onClick={() => setState((s) => ({ ...s, supply: Object.fromEntries(s.outposts.map((o) => [o.id, 25])) }))}>
           Versorgung 25 %
+        </button>
+        <button type="button" onClick={() => setState(raidNow)}>
+          Streuner jetzt
+        </button>
+        <button type="button" onClick={() => setState((s) => hit(s, 'road'))}>
+          Straße beschädigen
+        </button>
+        <button type="button" onClick={() => setState((s) => hit(s, 'station'))}>
+          Station beschädigen
+        </button>
+        <button type="button" onClick={() => setState(repairSoon)}>
+          Reparatur vorspulen
         </button>
         <button type="button" onClick={() => setState(clearOutside)}>
           Draußen abreißen

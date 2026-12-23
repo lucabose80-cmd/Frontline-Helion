@@ -17,7 +17,7 @@ import { outpostsOf } from './places.js';
 import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
 import { isNeutralSector, MAX_PLOT, ownHomeIndex, SECTOR, SEGMENT, TERRAIN_TYPES, wrapY } from './ring.js';
-import { rectTiles, roadTiles, stationRect } from './roads.js';
+import { rectTiles, roadTiles, stationRect, worldTile } from './roads.js';
 import { isKnown, worldFor } from './sight.js';
 import { marchSeconds } from './stations.js';
 
@@ -89,7 +89,8 @@ export function foundBlocker(state, x, y) {
   const built = [...outpostsOf(state), ...foundings(state)].map(outpostRect);
   if (built.some((other) => overlaps(world, rect, other, OUTPOST_GAP))) return 'taken';
   const inside = new Set(rectTiles(world, rect));
-  if (roadTiles(world, state.roads).some((i) => inside.has(i))) return 'taken';
+  const towers = [...state.roadTowers, ...state.works.filter((w) => w.kind === 'tower')].map((t) => worldTile(world, t));
+  if ([...roadTiles(world, state.roads), ...towers].some((i) => inside.has(i))) return 'taken';
   let ground = 0;
   for (let dy = 0; dy < rect.h; dy++) {
     for (let dx = 0; dx < rect.w; dx++) if (terrainAt(world, x + dx, y + dy) === 'ground') ground++;
@@ -175,11 +176,17 @@ export function outpostUse(state, outpost) {
 
 export const supplyOf = (state, outpost) => state.supply[outpost.id] ?? 100;
 
+/** Schussweite von Türmen und Wachen in Kacheln. */
+export const towerRange = (state) => TURRET_RANGE;
+
+/** Schaden eines Turms der Stufe lvl an Angreifern, die durch tiles gedeckte Kacheln laufen. */
+export const towerDamage = (state, lvl, tiles) => tiles * (3 + 2 * lvl);
+
 /** Abwehr: Stärke von Türmen und Wachen mal Versorgung. */
 export function defense(state, outpost) {
   const strength = outpost.buildings
     .filter((b) => (b.type === 'turret' || b.type === 'guard') && b.lvl > 0)
-    .reduce((sum, b) => sum + 3 + 2 * b.lvl, 0);
+    .reduce((sum, b) => sum + towerDamage(state, b.lvl, 1), 0);
   return Math.round((strength * supplyOf(state, outpost)) / 100);
 }
 
@@ -210,7 +217,7 @@ export function outsideJobs(state) {
 export function guarded(state, x, y) {
   const world = worldFor(state.seed);
   const rect = outpostRect({ x, y });
-  const near = (other) => overlaps(world, rect, other, TURRET_RANGE);
+  const near = (other) => overlaps(world, rect, other, towerRange(state));
   return {
     stations: state.stations.filter((s) => near(stationRect(s))).length,
     road: roadTiles(world, state.roads).filter((i) => near({ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 })).length,

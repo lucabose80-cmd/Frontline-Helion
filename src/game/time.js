@@ -1,4 +1,4 @@
-import { BOOST_MIN, HOUR_MS, NIGHT_HELIUM_PER_HOUR, NIGHT_MS, OFFLINE_CAP_MS, ROAD_SIGHT, STATION_SIGHT, STEP_MS, OUTPOST_SIGHT } from './balance.js';
+import { RAID_PEACE_MS, TOWER_SIGHT, BOOST_MIN, HOUR_MS, NIGHT_HELIUM_PER_HOUR, NIGHT_MS, OFFLINE_CAP_MS, ROAD_SIGHT, STATION_SIGHT, STEP_MS, OUTPOST_SIGHT } from './balance.js';
 import { lodesOf } from './lodes.js';
 import { changeRoads, rectTiles, stationRect } from './roads.js';
 import { markSeen, reveal, sightSources, worldFor } from './sight.js';
@@ -9,6 +9,7 @@ import { jobSeconds } from './buildings.js';
 import { outpostRect, raiseOutpost } from './outposts.js';
 import { mapBuildings, outpostsOf } from './places.js';
 import { advanceProbes, shiftProbes } from './probes.js';
+import { fixCut, raidStep, shiftRaids, skipRaids } from './raiders.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
 
@@ -35,6 +36,11 @@ function finishWork(draft, id) {
   } else if (work.kind === 'found') {
     raiseOutpost(draft, work);
     draft.known = reveal(draft.known, world, { ...outpostRect(work), r: OUTPOST_SIGHT });
+  } else if (work.kind === 'tower') {
+    draft.roadTowers = [...draft.roadTowers, { id: work.id, seg: work.seg, tile: work.tile }];
+    draft.known = reveal(draft.known, world, { x: Math.floor(work.x), y: Math.floor(work.y), w: 1, h: 1, r: TOWER_SIGHT });
+  } else if (work.kind === 'repair') {
+    fixCut(draft, work.cut, work.buildEnd);
   } else if (work.kind === 'road') {
     draft.roads = changeRoads(world, draft.roads, work.tiles);
     for (const i of work.tiles) {
@@ -61,6 +67,7 @@ function finishJobs(draft, time) {
 export function step(draft) {
   draft.simTime += STEP_MS;
   finishJobs(draft, draft.simTime);
+  raidStep(draft);
   produce(draft);
 }
 
@@ -79,11 +86,12 @@ const shiftWorks = (works, ms) => works.map((w) => ({ ...w, start: w.start + ms,
 /** Rechnet bis now weiter, höchstens 8 Stunden weit (mit Nachtbetrieb 12). Verändert den übergebenen Stand nie. */
 export function tick(state, now) {
   const draft = { ...state, res: { ...state.res }, pending: { ...state.pending } };
+  draft.raidPeace ??= now + RAID_PEACE_MS;
   if (now < draft.lastTick) {
     // Uhr zurückgestellt: kein Ertrag, Bauten und Zündung dauern höchstens ihre volle Zeit.
     const coil = coilOf(draft.base);
     // Sonden, Ersatz und "zuletzt gesehen" wandern mit der Uhr.
-    Object.assign(draft, shiftProbes(draft, now - draft.lastTick));
+    Object.assign(draft, shiftProbes(draft, now - draft.lastTick), shiftRaids(draft, now - draft.lastTick));
     draft.boostUntil =
       draft.boostUntil > draft.simTime ? Math.min(draft.boostUntil, now + BOOST_MIN[coil?.lvl ?? 0] * 60000) : 0;
     draft.simTime = draft.lastTick = now;
@@ -107,7 +115,10 @@ export function tick(state, now) {
     step(draft);
   }
   // Der Rest der Abwesenheit zählt nicht.
-  if (draft.simTime + STEP_MS <= now) draft.simTime = now;
+  if (draft.simTime + STEP_MS <= now) {
+    draft.simTime = now;
+    skipRaids(draft);
+  }
   // Damit die Anzeige sekundengenau ist.
   finishJobs(draft, now);
   advanceProbes(draft, now);
@@ -128,9 +139,10 @@ export function finishBuild(state, now) {
 
 /** Test-Modus: tut so, als wären ms Millisekunden vergangen. */
 export function shiftTime(state, ms, now) {
+  const shifted = { ...state, ...shiftRaids(state, -ms) };
   return tick(
     {
-      ...mapBuildings(state, (b) => (b.buildEnd === null ? b : { ...b, buildEnd: b.buildEnd - ms })),
+      ...mapBuildings(shifted, (b) => (b.buildEnd === null ? b : { ...b, buildEnd: b.buildEnd - ms })),
       simTime: state.simTime - ms,
       lastTick: state.lastTick - ms,
       boostUntil: state.boostUntil && state.boostUntil - ms,

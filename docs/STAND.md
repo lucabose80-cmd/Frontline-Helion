@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.11 · Neues Baumenü**, dazu Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.12 · Überfälle und Abwehr (K2d)**, dazu neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -62,6 +62,10 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Die Leute des Bautrupps laufen aus dem Baufeld hinaus, arbeiten draußen und kommen dort wieder herein (nur Anzeige, `crowd.js`); Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
 | Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
+| Überfälle der Streuner, Straßentürme, Streife, Unterbrechungen, "Trupp schicken" | `src/game/raiders.js`, `towers.js`, `roads.js` (`isLinked`, `isConnected`) |
+| Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
+| Streuner mit Kraftbalken, Feuer der Abwehr, Krater, Rauch, Risse, zwei Leute flicken, Transporter stauen sich; weit weg und im Ring Zeichen (antippen springt hin), Punkt am Ring-Tab | `src/render/effects/`, `towerArt.js`, `movers.js`, `drawRing.js` |
+| Test-Modus: Streuner jetzt, Straße oder Station beschädigen, Reparatur vorspulen ("Bau sofort fertig" gilt auch für Türme und Trupps) | `DevPanel.jsx` |
 | Leute: Wohnplätze, Zuzug, Essen und Trinken, Truppgröße und Bauzeit; Knopf und Sheet "Leute" | `src/game/people.js`, `src/components/PeopleSheet.jsx` |
 | Es gibt nur Bewohner als Figuren: Sie werden zum Bautrupp, gehen hinaus und kommen zurück; Wachen im Außenposten | `figures/crowd.js` (`figureShares`, `assignCrews`), `movers.js` |
 | Test-Modus: +5 Leute, Wohnplätze füllen, Nahrung leer | `DevPanel.jsx` |
@@ -85,12 +89,26 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Höchstens 3 (Kern 5, 7, 9), Kosten 2.500 / 5.000 / 9.000 Legierung und 150 / 300 / 600 Titan, 10 min plus Anmarsch. 8 × 8 Kacheln in einem neutralen Sektor, alles gesehen, mindestens 40 Kacheln Boden, Mitte frei, 2 Kacheln Abstand zu Zielen, Fundstellen, fremden Baufeldern und anderen Posten, keine Straße darunter.
 - Gebäude: Leitstand (Stufe höchstens 3, 4, 5 bei Kern 5, 7, 9), Geschütztürme (2, ab Leitstand 3 drei, ab 5 vier), eine Wachstube. Kein Gebäude über dem Leitstand. Gebaut mit den Trupps von zu Hause, mit Anmarsch. Keine Warteschlange.
 - Versorgung 25 bis 100 %: mit Straße und vollem Lager +60 Punkte je Stunde, sonst -15. Turm 6 Energie, Wachstube 10 Nahrung je Stunde mal `LOW[Stufe]`, nach Basis und Stationen.
-- Abwehr = Summe aus (3 + 2 × Stufe) je Turm und Wachstube, mal Versorgung. Sie wirkt erst mit den Überfällen (K2d).
+- Abwehr = Summe aus (3 + 2 × Stufe) je Turm und Wachstube, mal Versorgung. Gegen Überfälle zählt sie je gedeckter Wegkachel (siehe unten).
 - Je Außenposten eine Station mehr. Sicht 8. Aufgeben: halbe Gründungskosten zurück, laufende Bauten voll.
 - Orte: Hauptbasis (id 0) und Außenposten sind gleich aufgebaut (`places.js`). Wirtschaft, Lager, Verschmelzen, Warteschlange und Kühlung kennen nur die Hauptbasis.
 - Seit Spielstand Version 8 (`outposts`, `supply`).
 - Bot-Playtest 14 Tage: Die Stufen zu Hause liegen ähnlich, mit Außenposten ist der Kern teils eine Stufe später. Die investierte Legierung zu Hause liegt bei einigen Bots 20 bis 30 % niedriger (Gründung plus Ansparen). Preise nach dem Test mit dem Inhaber prüfen.
 - Noch offen: schwere Waffen (K2f).
+
+## Regeln für Überfälle
+
+- Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln, jedes alle 6 h, auf dem kürzesten Weg, 10 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
+- Stärke 10 × Kernstufe. Jeder Turm und jede Wachstube schadet (3 + 2 × Stufe) je Wegkachel im Schussfeld (Quadrat, `towerRange`), mal Versorgung. Reicht es, passiert nichts.
+- Sonst ist die Stelle 20 min unterbrochen: Was dahinter liegt, liefert nicht. Ein Außenposten verliert stattdessen 5 Punkte Versorgung. Nie wird etwas zerstört. Von selbst flicken es zwei Leute (nur Anzeige); ein geschickter Bautrupp ist mit der Ankunft fertig, ohne Kosten.
+- Verbunden: `isLinked` heißt, die Straße liegt; `isConnected` heißt, sie ist gerade frei.
+- Straßenturm: ab Kern 4, höchstens Kern minus 3, 150 Legierung und 20 Titan, 2 min plus Anmarsch, höchstens 2 Kacheln neben Straße oder Station, Sicht 6. Stufe des höchsten Leitstands, sonst 1. Abriss gibt die Hälfte zurück.
+- Versorgung des Turms: die des besten Außenpostens an seiner Straße, nur mit Stationen 100 %, ohne Verbindung zur Basis 25 %.
+- Wachen: "Posten" oder "Straße" (12 Kacheln der Straße, +4 je Stufe), wirkt nach 5 min.
+- Zeit und Herkunft zeigt die Übersicht nur, wenn man das Nest gesehen hat.
+- Werte für Türme, Überfälle und Straßen kommen aus Funktionen mit `state` (z. B. `towerCost`, `raidStrength`, `roadTileCosts`, `towerArt`), damit sie je Fraktion verschieden sein können. Heute gelten überall die Werte aus `balance.js`.
+- Seit Spielstand Version 10 (`roadTowers`, `raids`, `cuts`, `raidPeace`, `raidNews`).
+- Bot-Playtest 14 Tage: ganz ohne Abwehr sind höchstens 13 % der Zeit unterbrochen, mit Abwehr 4 bis 9 %. Der sorgfältige Bot wehrt etwa die Hälfte ab, weil die Stärke mit dem Kern schneller wächst als die Turmstufe. Nach dem Spielen prüfen.
 
 ## Regeln für Stationen und Straßen
 
@@ -103,7 +121,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Sicht: Station 5 Kacheln (Baustelle 1), Straße 2.
 - Aufträge draußen stehen in `works` (`kind` offen: später Außenposten, Türme, Mauern).
 - Spielstand Version 7 (`stations`, `works`, `roads`, `found`, `night`). Aus Version 6: ein laufender Kernausbau ab Stufe 5 wird ohne Titan fertig, ein eingereihter kommt mit seiner Legierung zurück.
-- Noch greift niemand Straßen an (K2d). Kein Mangel an Titan im Playtest: Die Lager laufen voll, später die Preise für Außenposten und Waffen anpassen.
+- Kein Mangel an Titan im Playtest: Die Lager laufen voll, später die Preise für Außenposten und Waffen anpassen.
 
 ## Regeln draußen
 
@@ -192,8 +210,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 und 0.6.11: Findet man sich im Baumenü zurecht? Laufen die eigenen Leute los, lohnt sich ein Wohnturm spürbar?
-2. Erst nach der Abnahme: K2d Überfälle und Abwehr.
+1. Der Inhaber spielt 0.6.10 bis 0.6.12: Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -204,6 +222,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.12 (2026-12-23): K2d, Überfälle, Straßentürme, Streife, Schäden und Reparatur auf Karte und Ring.
 - 0.6.11 (2026-12-23): Neues Baumenü mit Reitern, Infofeld und Kombi-Hinweis; Absturz beim Aufbruch nach draußen behoben.
 - 0.6.10 (2026-12-23): Z2a, die Leute der Basis bauen selbst, Wohnplätze, Zuzug, Essen und Trinken.
 - 0.6.9 (2026-12-23): K2c, Außenposten gründen, bauen und versorgen.

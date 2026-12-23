@@ -2,7 +2,7 @@ import { PENDING, START_RESOURCES, START_STAFF } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -47,6 +47,13 @@ export function createState(seed, now) {
     works: [],
     roads: {},
     outerId: 1,
+    // Straßentürme (towers.js). Überfälle (raiders.js): nächster Aufbruch je Nest, Unterbrechungen,
+    // Ruhe bis, Ergebnis seit dem letzten Blick.
+    roadTowers: [],
+    raids: {},
+    cuts: [],
+    raidPeace: 0,
+    raidNews: null,
     // Entdeckte Fundstellen, true = noch nicht gemeldet. Nachtbetrieb mit Helium.
     found: {},
     night: true,

@@ -55,11 +55,16 @@ import { StoreSheet } from './StoreSheet.jsx';
 import { TileSheet } from './TileSheet.jsx';
 import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
+import { raidAlert, raidNewsText, RaidSheet, TowerBar, TowerSheet } from './Raids.jsx';
+import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan } from '../game/raiders.js';
+import { towerCore, towerSpotBlocker } from '../game/towers.js';
 import { FoundBar, GroundSheet } from './Outposts.jsx';
-import { foundBlocker, outpostAnchor, outpostCore } from '../game/outposts.js';
+import { foundBlocker, outpostAnchor, outpostCore, towerRange } from '../game/outposts.js';
 import { findBuilding, HOME, placeOf, placeById } from '../game/places.js';
 import { coreLevel } from '../game/build.js';
 import { isKnown } from '../game/sight.js';
+
+const RAID_COLOR = '#ff5a5a';
 
 const NAMES = Object.fromEntries(RESOURCES.map(({ id, name }) => [id, name]));
 
@@ -213,6 +218,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const [roadAt, setRoadAt] = useState(null);
   const [ground, setGround] = useState(null);
   const [founding, setFounding] = useState(null); // linke obere Ecke { x, y }
+  const [placing, setPlacing] = useState(null); // Weltkachel des neuen Straßenturms
+  const [towerId, setTowerId] = useState(null);
   const [roadNote, setRoadNote] = useState(false);
   const planner = useRouteMode((target, points, previous) => {
     if (target?.road !== undefined) {
@@ -240,6 +247,19 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   // Von hier aus zählen Entfernungen und Wege.
   const plot = { ...home.origin, w: state.base.w, h: state.base.h };
   const overlay = useOverlay(world, plot);
+  const spot = placing === null ? null : { x: placing % world.w, y: Math.floor(placing / world.w) };
+  // Beim Turmsetzen: gesehene Wege der Streuner und alle festen Schussfelder.
+  const siege = useMemo(
+    () =>
+      placing === null
+        ? null
+        : {
+            lines: raidPlan(state).map((raid) => ({ points: tilePoints(world, knownWay(state, raid)), color: RAID_COLOR })).filter((l) => l.points.length > 1),
+            ranges: defenders(state).filter((d) => d.kind !== 'patrol').flatMap((d) => d.rects),
+          },
+    [placing === null, state.roads, state.stations, state.outposts, state.roadTowers, state.known],
+  );
+  const ranges = siege && [...siege.ranges, { ...spot, w: 1, h: 1, own: true }].map((rect) => ({ ...rect, r: towerRange(state), color: rect.own ? '#ffe45c' : '#4fe3ff' }));
 
   const stalled = new Set(
     [...buildingStatuses(state)]
@@ -248,7 +268,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   );
 
   function selectTile(next) {
-    if (founding) return undefined;
+    if (founding || placing !== null) return undefined;
     if (mode) return layout.tap(next);
     overlay.close();
     setTile(next);
@@ -261,6 +281,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     setPanel(null);
     if (job.kind === 'work') {
       const work = state.works.find((w) => w.id === job.id);
+      if (work.kind === 'tower' || work.kind === 'repair') return onView({ x: work.x, y: work.y, tile: 24 });
       if (work.kind === 'found') return onView({ x: work.x + 4, y: work.y + 4, tile: 24 });
       const station = state.stations.find((s) => s.id === work.station);
       if (station) return openLode(station.lode);
@@ -288,6 +309,36 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         : s,
     );
     setTimeout(() => setLodeKey(key));
+  }
+
+  const worldIndex = (point) =>
+    wrapY(world, Math.floor(point.y)) * world.w + Math.min(world.w - 1, Math.max(0, Math.floor(point.x)));
+
+  /** Turm setzen, vorgeschlagen wird die beste Stelle. */
+  function placeTower() {
+    const best = bestTowerSpot(state);
+    const at = best ?? worldIndex(state.stations[0] ?? { x: home.origin.x, y: home.origin.y });
+    setPanel(null);
+    setRoadAt(null);
+    setFollow(null);
+    overlay.close();
+    setPlacing(at);
+    const [x, y] = [at % world.w, Math.floor(at / world.w)];
+    overlay.fitTo([
+      { x: x - 9, y: y - 9 },
+      { x: x + 9, y: y + 9 },
+    ]);
+  }
+
+  /** Den gesehenen Teil eines Überfalls einzeichnen. */
+  function showRaid(raid) {
+    setPanel(null);
+    const { strength, power, holds } = raidOutlook(state, raid);
+    const way = tilePoints(world, knownWay(state, raid));
+    const text = `Stärke ${strength}, Abwehr ${power}: ${holds ? 'hält' : 'kommt durch'}.`;
+    // Nur das letzte Stück gesehen: Der Rest liegt im Dunkeln.
+    const hidden = way.length < raid.tiles.length ? ' Der Rest des Wegs ist unerforscht.' : '';
+    overlay.showLines(text + hidden, [{ points: way.length > 1 ? way : [way[0], way[0]], color: RAID_COLOR }]);
   }
 
   function planRoad(stationId) {
@@ -409,7 +460,24 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         }}
         onGround={tapGround}
         founding={founding && { ...founding, ok: foundOk }}
-        onFounding={(point) => setFounding(outpostAnchor(world, point))}
+        onFounding={(point) => (placing === null ? setFounding(outpostAnchor(world, point)) : setPlacing(worldIndex(point)))}
+        towerGhost={spot && { ...spot, ok: towerSpotBlocker(state, placing) === null }}
+        ranges={ranges ?? undefined}
+        onTower={(id) => !mode && !overlay.shown && setTowerId(id)}
+        defence={
+          coreLevel(state.base) >= towerCore(state) && (
+            <button
+              type="button"
+              className={raidAlert(state) ? 'map__icon--alert' : undefined}
+              aria-label={`Überfälle und Abwehr${raidAlert(state) ? ', braucht Aufmerksamkeit' : ''}`}
+              title="Überfälle und Abwehr"
+              disabled={Boolean(mode || route || founding || overlay.shown || placing !== null)}
+              onClick={() => setPanel('raids')}
+            >
+              <PixelIcon id="shield" size={24} />
+            </button>
+          )
+        }
         onProbe={(id) => !mode && !overlay.shown && setProbeId(id)}
         plan={plan?.points}
         road={plan?.road}
@@ -423,14 +491,16 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         follow={follow}
         onUnfollow={() => setFollow(null)}
         allSight={devView.sight}
-        lines={overlay.shown?.lines}
+        lines={siege?.lines ?? overlay.shown?.lines}
         fit={overlay.fit}
         showFps={showFps}
         devMode={devMode}
         state={state}
         figures={figures}
       />
-      {founding ? (
+      {placing !== null ? (
+        <TowerBar state={state} setState={setState} i={placing} onClose={() => setPlacing(null)} />
+      ) : founding ? (
         <FoundBar state={state} setState={setState} at={founding} onClose={() => setFounding(null)} />
       ) : plan ? (
         <div className="map__edit">
@@ -534,6 +604,16 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onMove={(building, at) => layout.rearrange(building, at)}
         onRoad={planRoad}
       />
+      <RaidSheet
+        open={panel === 'raids'}
+        onClose={() => setPanel(null)}
+        state={state}
+        setState={setState}
+        now={now}
+        onTower={placeTower}
+        onShow={showRaid}
+      />
+      <TowerSheet id={towerId} state={state} setState={setState} now={now} onClose={() => setTowerId(null)} />
       <StoreSheet open={panel === 'store'} onClose={() => setPanel(null)} state={state} setState={setState} />
       <PeopleSheet open={panel === 'people'} onClose={() => setPanel(null)} state={state} now={now} />
       <CrewSheet
@@ -579,7 +659,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           setFounding(outpostAnchor(world, point));
         }}
       />
-      <RoadSheet at={roadAt} state={state} setState={setState} onClose={() => setRoadAt(null)} />
+      <RoadSheet at={roadAt} state={state} setState={setState} now={now} onClose={() => setRoadAt(null)} />
       <ProbeSheet
         id={probeId}
         world={world}
@@ -597,7 +677,19 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           setFollow(id);
         }}
       />
-      {!state.notice && !lost && news && !route && (
+      {!state.notice && !lost && state.raidNews && !route && placing === null && !founding && (
+        <button
+          type="button"
+          className="map__notice"
+          onClick={() => {
+            setState((s) => ({ ...s, raidNews: null }));
+            setPanel('raids');
+          }}
+        >
+          {raidNewsText(state.raidNews)} <strong>Ansehen</strong>
+        </button>
+      )}
+      {!state.notice && !lost && !state.raidNews && news && !route && placing === null && (
         <button type="button" className="map__notice" onClick={() => openLode(news)}>
           {STATION_KINDS[lodeByKey(world, state.seed, news).kind].resource === 'titan' ? 'Titan' : 'Helium-3'} gefunden.{' '}
           <strong>Ansehen</strong>
@@ -610,6 +702,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       )}
       {state.notice && (
         <button type="button" className="map__notice" onClick={() => setState((s) => ({ ...s, notice: null }))}>
+          {state.notice.raids && 'Neu: Ab Kern 5 überfallen Streuner deine Straßen, frühestens in 24 Stunden. Stelle Türme auf (Knopf mit dem Schild). '}
           {state.notice.people && 'Neu: Deine Leute bauen jetzt selbst und essen mit. '}
           {state.notice.refund !== undefined &&
             'Neu: Sonden fliegen den Weg, den du antippst. Außer Sicht bleibt alles auf dem letzten Stand.'}

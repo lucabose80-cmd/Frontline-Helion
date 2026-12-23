@@ -18,7 +18,7 @@ import {
   upgradeCost,
 } from '../../src/game/build.js';
 import { lodesOf } from '../../src/game/lodes.js';
-import { isConnected, planRoad } from '../../src/game/roads.js';
+import { isConnected, isLinked, planRoad } from '../../src/game/roads.js';
 import { deltaY } from '../../src/game/ring.js';
 import { startRoad, startStation, stationBlocker, upgradeStation } from '../../src/game/stations.js';
 import { BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf } from '../../src/game/buildings.js';
@@ -51,6 +51,8 @@ import { housing, teamSize, teamTime } from '../../src/game/people.js';
 import { pathLength } from '../../src/game/route.js';
 import { isKnown, worldFor } from '../../src/game/sight.js';
 import { defense, foundBlocker, outpostCost, outpostLimit, startFounding, supplyOf } from '../../src/game/outposts.js';
+import { bestTowerSpot, raidOutlook, raidPlan, raidsActive, sendRepair } from '../../src/game/raiders.js';
+import { startTower, towerCount, towerLimit, towerSpots } from '../../src/game/towers.js';
 import { OUTPOST_BUILDABLE } from '../../src/game/buildings.js';
 
 const MINUTE = 60000;
@@ -309,7 +311,7 @@ function outside(state, bot, rng, now) {
   const home = homeCentre(state, world);
   const distance = (l) => Math.abs(l.x - home.x) + Math.abs(deltaY(world, home.y, l.y));
   for (const station of next.stations) {
-    if (!isConnected(next, station)) next = startRoad(next, station.id, [], now);
+    if (!isLinked(next, station)) next = startRoad(next, station.id, [], now);
   }
   const open = lodesOf(world, next.seed)
     .filter((l) => l.key in next.found && stationBlocker(next, l) === null)
@@ -354,7 +356,7 @@ function outposts(state, bot, rng, now) {
     else if (spot) save = !bot.random;
   }
   for (const outpost of next.outposts) {
-    if (!isConnected(next, outpost)) next = startRoad(next, outpost.id, [], now);
+    if (!isLinked(next, outpost)) next = startRoad(next, outpost.id, [], now);
     const post = () => next.outposts.find((o) => o.id === outpost.id);
     for (const type of OUTPOST_BUILDABLE) {
       const spot = post().tiles.map((_, i) => ({ x: i % 8, y: Math.floor(i / 8) })).find((c) => findAnchor(post(), type, c.x, c.y));
@@ -365,6 +367,21 @@ function outposts(state, bot, rng, now) {
   return { state: next, save };
 }
 
+/**
+ * Abwehr: Die vernünftigen Bots decken mit Straßentürmen die Wege, die noch durchkommen, und
+ * schicken einen Trupp zu Unterbrechungen. Der Chaot setzt Türme irgendwohin, der Sparer keine.
+ */
+function defend(state, bot, rng, now) {
+  let next = state;
+  if (bot.reserve || (bot.random && rng.int(4)) || towerCount(next) >= towerLimit(next)) return next;
+  const open = raidPlan(next).some((raid) => !raidOutlook(next, raid).holds);
+  const spots = bot.random ? towerSpots(next) : [];
+  const spot = bot.random ? spots[rng.int(spots.length || 1)] : open ? bestTowerSpot(next) : null;
+  if (spot !== null && spot !== undefined) next = startTower(next, spot, now);
+  for (const cut of bot.random ? [] : next.cuts) next = sendRepair(next, cut.key, now);
+  return next;
+}
+
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
   let { state: next, merges } = mergeAll(collect(state), bot, rng, now);
@@ -373,6 +390,7 @@ function act(state, bot, rng, now) {
   next = explored.state;
   const before = next.works.length;
   next = outside(next, bot, rng, now);
+  next = defend(next, bot, rng, now);
   started += next.works.length - before;
   const posts = outposts(next, bot, rng, now);
   if (posts.state !== next) started++;
@@ -420,7 +438,7 @@ export function play(name, seed, days) {
   const bot = BOTS[name];
   const rng = createRng(seed);
   let state = createState(seed, 0);
-  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, hungry: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0 };
+  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, hungry: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0, raidsWon: 0, raidsLost: 0, raidTime: 0, cutTime: 0 };
   let lastBuild = 0;
   let seenLoss = -1;
 
@@ -431,7 +449,20 @@ export function play(name, seed, days) {
         const now = day * DAY + minute * MINUTE;
         // Die Abwesenheit ist ein einziges großes tick, so wird auch der Offline-Weg geprüft.
         const waiting = state.queue;
+        const last = state.simTime;
+        const under = raidsActive(state) && state.stations.length > 0;
         state = tick(state, now);
+        // Gezählt wird, was die Wirtschaft rechnet, höchstens 12 Stunden je Abwesenheit.
+        if (under) result.raidTime += Math.min(state.simTime - last, 12 * 60 * MINUTE);
+        if (state.raidNews) {
+          result.raidsWon += state.raidNews.won;
+          result.raidsLost += state.raidNews.lost;
+          state = { ...state, raidNews: null };
+        }
+        for (const cut of state.cuts) {
+          const from = Math.max(cut.at, last);
+          result.cutTime += Math.max(0, Math.min(cut.until, now) - from);
+        }
         // Verluste zählen: jeder neue Absturz seit dem letzten Blick.
         result.lost += state.probeLosses.filter((l) => l.at > seenLoss).length;
         seenLoss = Math.max(seenLoss, ...state.probeLosses.map((l) => l.at));

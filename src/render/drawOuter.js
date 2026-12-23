@@ -1,6 +1,6 @@
 import { lodesOf } from '../game/lodes.js';
 import { TERRAIN_TYPES } from '../game/ring.js';
-import { isConnected, neighbours, rectTiles, roadTiles, stationRect } from '../game/roads.js';
+import { isConnected, isLinked, neighbours, rectTiles, roadTiles, stationRect } from '../game/roads.js';
 import { homePlot, isKnown } from '../game/sight.js';
 import { lodeOf, STATION_KINDS, workFor } from '../game/stations.js';
 import { worldToScreen } from './camera.js';
@@ -158,7 +158,7 @@ export function drawSites(ctx, { state, world, camera, view, now, time }) {
       ctx.fillRect(at.x - half + 1, at.y + half + 1, (2 * half - 2) * share, 4);
     }
     // Ohne Straße liefert sie nichts: deutlich sichtbar.
-    if (station.lvl > 0 && !isConnected(state, station)) badge(ctx, at.x + half * 0.7, at.y - half * 0.7, '!', '#ff5a5a');
+    if (station.lvl > 0 && !isConnected(state, station)) badge(ctx, at.x + half * 0.7, at.y - half * 0.7, '!', isLinked(state, station) ? '#ffb454' : '#ff5a5a');
     else if (station.lvl > 1 && tile >= 12) badge(ctx, at.x + half * 0.7, at.y - half * 0.7, String(station.lvl), '#4fe3ff');
   }
 }

@@ -2,6 +2,7 @@ import { BUILDINGS, jobSeconds } from '../../game/buildings.js';
 import { crewJobs } from '../../game/crews.js';
 import { outsideJobs } from '../../game/outposts.js';
 import { residents, teamSize } from '../../game/people.js';
+import { repairersAway } from '../effects/damage.js';
 import { outpostsOf } from '../../game/places.js';
 import { createRng } from '../../game/rng.js';
 import { buildGraph, findPath, nodeXY, workSpots } from './walk.js';
@@ -196,7 +197,7 @@ export function syncCrowd(crowd, state, { now = Infinity, exits = {} } = {}) {
     if (now < work.start + exitDelay(work)) starting.push({ work, node });
   }
   // Wer sonst draußen ist, fehlt zu Hause.
-  let wanted = shares.total - shares.guards;
+  let wanted = shares.total - shares.guards - repairersAway(state, now);
   for (const { crew } of away) if (!starting.some(({ work }) => work.crew === crew)) wanted -= shares.crews.get(crew);
 
   const isHere = (f) => f.leaving === null;
