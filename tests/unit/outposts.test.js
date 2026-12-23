@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBlocker, cancelBuild, startBuild, startUpgrade, upgradeBlocker, upgradeCost } from '../../src/game/build.js';
-import { crewBusy } from '../../src/game/crews.js';
+import { crewBusy, crewSlots } from '../../src/game/crews.js';
 import {
   defense,
   foundBlocker,
@@ -13,7 +13,7 @@ import {
 import { isConnected } from '../../src/game/roads.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { revealRect, worldFor } from '../../src/game/sight.js';
-import { createState } from '../../src/game/state.js';
+import { createState, SAVE_VERSION } from '../../src/game/state.js';
 import { startRoad, stationLimit } from '../../src/game/stations.js';
 import { finishBuild, shiftTime, tick } from '../../src/game/time.js';
 
@@ -25,7 +25,8 @@ function colony(seed = 1, lvl = 5) {
   const world = worldFor(seed);
   state.base.buildings[0].lvl = lvl;
   state.known = revealRect({}, world, { x: 0, y: 0, w: world.w, h: world.h });
-  Object.assign(state.res, { alloy: 1e5, titan: 500, energy: 4000, food: 4000 });
+  Object.assign(state.res, { alloy: 1e5, titan: 500, energy: 4000, food: 4000, water: 4000 });
+  state.people.staff = 16 * crewSlots(state);
   return state;
 }
 
@@ -152,6 +153,6 @@ describe('Aufgeben und Spielstand', () => {
     expect(parseSave(serialize(state)).outposts).toEqual(state.outposts);
     const old = { ...createState(1, 0), v: 7 };
     delete old.supply;
-    expect(parseSave(serialize(old))).toMatchObject({ v: 8, outposts: [], supply: {} });
+    expect(parseSave(serialize(old))).toMatchObject({ v: SAVE_VERSION, outposts: [], supply: {} });
   });
 });

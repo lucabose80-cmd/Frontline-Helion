@@ -3,6 +3,7 @@ import { buildingAt, coreLevel, restoreParts, unlockLevel } from './build.js';
 import { BUILDINGS, mergeSeconds, RECIPES } from './buildings.js';
 import { crewBusy, freeCrew } from './crews.js';
 import { coilOf } from './economy.js';
+import { teamMs } from './people.js';
 
 // Gebäude verschmelzen: Füllen die verlangten Teile ein Rechteck der Zielgröße genau aus, kann man sie
 // zu einem Gebäude machen. Kostenlos, ein Bautrupp braucht dafür etwas Zeit. Trennen geht sofort.
@@ -77,8 +78,8 @@ export function mergeBuildings(state, type, ids, now) {
   const parts = base.buildings
     .filter((b) => option.ids.includes(b.id))
     .map((b) => ({ type: b.type, dx: b.x - x, dy: b.y - y }));
-  const buildEnd = now + mergeSeconds(lvl) * 1000;
-  const merged = { id: base.nextId, type, x, y, lvl, buildEnd, crew: freeCrew(state), parts, merging: true };
+  const buildMs = teamMs(state, mergeSeconds(lvl));
+  const merged = { id: base.nextId, type, x, y, lvl, buildEnd: now + buildMs, buildMs, crew: freeCrew(state), parts, merging: true };
   const buildings = [...base.buildings.filter((b) => !option.ids.includes(b.id)), merged];
   return { ...state, base: { ...base, nextId: base.nextId + 1, buildings } };
 }

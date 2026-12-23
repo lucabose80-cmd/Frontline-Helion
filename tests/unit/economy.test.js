@@ -29,8 +29,10 @@ describe('Produktion', () => {
     expect(after.pending.alloy).toBeCloseTo(40, 6);
     // 90 + 20 − 8 − 40
     expect(after.res.energy).toBeCloseTo(62, 6);
-    expect(after.res.food).toBeCloseTo(20, 6);
-    expect(after.res.water).toBeCloseTo(16, 6);
+    // Sechs Leute essen 24 und trinken 12, der Kern liefert 20 und 16.
+    expect(after.res.food).toBeCloseTo(0, 6);
+    expect(after.people.hungry).toBe(true);
+    expect(after.res.water).toBeCloseTo(16 - 12, 6);
   });
 
   it('gibt Bohrern auf der Kristallader die Hälfte mehr', () => {
@@ -45,7 +47,7 @@ describe('Produktion', () => {
     // Nur 20 je Stunde vom Kern, gebraucht werden 54.
     const after = tick(state, HOUR);
     expect(after.res.energy).toBeCloseTo(0, 6);
-    expect(after.res.water).toBeCloseTo(16 + 60 * (20 / 54), 4);
+    expect(after.res.water).toBeCloseTo(16 - 12 + 60 * (20 / 54), 4);
     expect(buildingStatus(after, after.base.buildings[1])).toBe('energy');
   });
 

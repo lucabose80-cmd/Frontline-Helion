@@ -10,7 +10,8 @@ import { builtSoFar } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { beastSprite, figureSprite } from './figures/sprites.js';
 import { drawSite } from './siteArt.js';
-import { exitDelay } from './figures/crowd.js';
+import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
+import { outpostsOf } from '../game/places.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert
 // [{ x, y, paint(ctx, at, camera, frame) }]; neue Arten kommen als Eintrag in KINDS dazu.
@@ -109,8 +110,11 @@ export function wayTo(state, world, work) {
   return way;
 }
 
-/** Drei Figuren hintereinander; weit weg ein heller Punkt. */
-function crewPainter(faction, pose) {
+/** Plätze der Figuren eines Trupps in Grafik-Pixeln, bis zu fünf. */
+const SPOTS = [[0, 4], [-8, 0], [8, 0], [-14, 6], [14, 6]];
+
+/** Die Leute eines Trupps dicht beieinander; weit weg ein heller Punkt. */
+function crewPainter(faction, pose, count) {
   return (ctx, at, { tile }, frame) => {
     if (tile < 14) {
       ctx.fillStyle = '#04060b';
@@ -120,11 +124,11 @@ function crewPainter(faction, pose) {
       return;
     }
     const scale = tile / 16;
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < Math.min(count, SPOTS.length); n++) {
       const step = (frame + n) >> 1;
       const name = pose === 'walk' ? (step % 2 ? 'walkA' : 'walkB') : (step >> 1) % 2 ? 'buildA' : 'buildB';
-      const sprite = figureSprite(faction, name, n === 2);
-      const [dx, dy] = [(n - 1) * 8 * scale, n === 1 ? 4 * scale : 0];
+      const sprite = figureSprite(faction, name, n % 2 === 0 && n > 0);
+      const [dx, dy] = SPOTS[n].map((v) => v * scale);
       ctx.drawImage(sprite, at.x + dx - (sprite.width * scale) / 2, at.y + dy - sprite.height * scale, sprite.width * scale, sprite.height * scale);
       if (name === 'buildB') {
         ctx.fillStyle = '#ffe45c';
@@ -141,18 +145,22 @@ const away = new Map();
 function crews({ state, world, now, faction }) {
   const out = [];
   const live = new Set();
+  const shares = figureShares(state).crews;
   for (const work of outsideJobs(state)) {
     if (work.crew === null) continue;
     const key = `${state.seed}/${work.key}`;
     live.add(key);
     const way = wayTo(state, world, work);
-    away.set(key, { seed: state.seed, way, march: work.march, buildEnd: work.buildEnd });
+    const count = shares.get(work.crew);
+    // Nach der Gründung bleiben die Wachen dort.
+    const home = Math.max(0, count - (work.kind === 'found' ? GUARDS : 0));
+    away.set(key, { seed: state.seed, way, march: work.march, buildEnd: work.buildEnd, count: home });
     // Erst wenn die Leute aus dem Baufeld sind, erscheinen sie draußen.
     const gone = exitDelay(work);
     if (now - work.start < gone) continue;
     const share = (now - work.start - gone) / (work.march * 1000 - gone);
     if (share < 1) {
-      out.push({ ...pointAlong(way, pathLength(way) * Math.max(0, share)), paint: crewPainter(faction, 'walk') });
+      out.push({ ...pointAlong(way, pathLength(way) * Math.max(0, share)), paint: crewPainter(faction, 'walk', count) });
       continue;
     }
     let at = way[way.length - 1];
@@ -161,16 +169,33 @@ function crews({ state, world, now, faction }) {
       at = { x: (tile % world.w) + 0.5, y: Math.floor(tile / world.w) + 0.5 };
     }
     const below = { road: 0.3, post: 1.2, found: 1, station: 2.3 }[work.kind];
-    out.push({ x: at.x, y: at.y + below, paint: crewPainter(faction, 'build') });
+    out.push({ x: at.x, y: at.y + below, paint: crewPainter(faction, 'build', count) });
   }
   for (const [key, gone] of away) {
     if (live.has(key)) continue;
     const share = (now - gone.buildEnd) / (gone.march * 1000);
     // Abgebrochene (noch nicht fällige) verschwinden sofort.
     if (gone.seed !== state.seed || share < 0 || share >= 1) away.delete(key);
-    else out.push({ ...pointAlong(gone.way, pathLength(gone.way) * (1 - share)), paint: crewPainter(faction, 'walk') });
+    else out.push({ ...pointAlong(gone.way, pathLength(gone.way) * (1 - share)), paint: crewPainter(faction, 'walk', gone.count) });
   }
   return out;
+}
+
+/** Wachen stehen vor dem Leitstand ihres Außenpostens. */
+function guards({ state, camera, faction }) {
+  if (camera.tile < 14) return [];
+  const { guards: count } = figureShares(state);
+  return outpostsOf(state)
+    .flatMap((post) => [2.4, 5.6].map((dx) => ({ x: post.x + dx, y: post.y + 5.6 })))
+    .slice(0, count)
+    .map((at, n) => ({
+      ...at,
+      paint(ctx, p, { tile }) {
+        const sprite = figureSprite(faction, 'stand', n % 2 === 1);
+        const scale = tile / 16;
+        ctx.drawImage(sprite, p.x - (sprite.width * scale) / 2, p.y - sprite.height * scale, sprite.width * scale, sprite.height * scale);
+      },
+    }));
 }
 
 const CARGO = { titan: '#cfe0f5', helium: '#ff7ad9' };
@@ -213,7 +238,7 @@ function trucks({ state, world, camera, now }) {
   });
 }
 
-const KINDS = [trucks, crews, patrols, losses, probes];
+const KINDS = [trucks, guards, crews, patrols, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {

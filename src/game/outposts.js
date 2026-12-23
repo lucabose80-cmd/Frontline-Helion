@@ -14,6 +14,7 @@ import { BUILDINGS, jobSeconds } from './buildings.js';
 import { lodesOf } from './lodes.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 import { outpostsOf } from './places.js';
+import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
 import { isNeutralSector, MAX_PLOT, ownHomeIndex, SECTOR, SEGMENT, TERRAIN_TYPES, wrapY } from './ring.js';
 import { rectTiles, roadTiles, stationRect } from './roads.js';
@@ -112,7 +113,7 @@ export function startFounding(state, x, y, now) {
     y,
     start: now,
     march,
-    buildEnd: now + (march + OUTPOST_SECONDS) * 1000,
+    buildEnd: now + march * 1000 + teamMs(state, OUTPOST_SECONDS),
     crew: freeCrew(state),
     paid,
   };

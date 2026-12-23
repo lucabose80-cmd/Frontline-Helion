@@ -9,6 +9,7 @@ import {
   buildSites,
   createCrowd,
   figurePosition,
+  figureShares,
   MAX_FIGURES,
   stepCrowd,
   STEPS_PER_TILE,
@@ -33,6 +34,8 @@ function crowded(seed) {
   }
   return state;
 }
+
+const withStaff = (state, staff) => ({ ...state, people: { ...state.people, staff } });
 
 /** Steht (px, py) in Grafik-Pixeln echt im Inneren eines Gebäudes oder mitten im Wasser? */
 function inside(state, { x, y }) {
@@ -103,11 +106,11 @@ describe('Figuren', () => {
     }
   });
 
-  it('richtet die Zahl nach dem Kern und deckelt bei 24, im Test-Modus 100', () => {
+  it('zeigt so viele Figuren wie Leute und deckelt bei 24, im Test-Modus 100', () => {
     const state = createState(5, NOW);
     expect(createCrowd(state, 5).figures).toHaveLength(6);
-    const top = { ...state, base: { ...state.base, buildings: [{ ...state.base.buildings[0], lvl: 10 }] } };
-    expect(createCrowd(top, 5).figures).toHaveLength(MAX_FIGURES);
+    expect(createCrowd(withStaff(state, 11), 5).figures).toHaveLength(11);
+    expect(createCrowd(withStaff(state, 60), 5).figures).toHaveLength(MAX_FIGURES);
     expect(createCrowd(state, 5, 100).figures).toHaveLength(100);
   });
 
@@ -137,6 +140,30 @@ describe('Figuren', () => {
     syncCrowd(crowd, finishBuild(state, NOW));
     expect(crew.every((f) => f.cheer > 0 && f.site === null)).toBe(true);
     expect(crowd.flash).not.toBeNull();
+    expect(crew.every((f) => f.role === 'resident')).toBe(true);
+  });
+
+  it('beim Start eines Auftrags entsteht keine neue Figur, die nächsten Bewohner gehen hin', () => {
+    const idle = withStaff(createState(5, NOW), 20);
+    const crowd = createCrowd(idle, 5);
+    run(crowd, 50);
+    const before = crowd.figures.map((f) => f.id).sort();
+    syncCrowd(crowd, startBuild(idle, 'habitat', 3, 6, NOW));
+    expect(crowd.figures.map((f) => f.id).sort()).toEqual(before);
+    // 20 Leute in einem Trupp: vier Figuren an der Baustelle.
+    expect(crowd.figures.filter((f) => f.role === 'crew')).toHaveLength(4);
+  });
+
+  it('teilt knappe Figuren auf: jede Baustelle mindestens eine, die älteste zuerst mehr', () => {
+    const state = createState(5, NOW);
+    state.base.buildings[0].lvl = 7;
+    const job = (id, start) => ({ id, crew: id, start, march: 10, buildEnd: start + 1e6, kind: 'found', x: 0, y: 0 });
+    const works = [job(0, 30), job(1, 10), job(2, 20)];
+    const { crews, idle } = figureShares({ ...withStaff(state, 9), works });
+    // Drei Leute je Trupp.
+    expect([crews.get(1), crews.get(2), crews.get(0), idle]).toEqual([3, 3, 3, 0]);
+    const few = figureShares({ ...withStaff(state, 4), works });
+    expect([few.crews.get(1), few.crews.get(2), few.crews.get(0), few.idle]).toEqual([2, 1, 1, 0]);
   });
 
   it('Trupp rennt: auch quer durch die Basis arbeiten nach 8 s alle drei', () => {
@@ -216,6 +243,7 @@ describe('Kampf-Vorführung', () => {
 describe('Trupp draußen', () => {
   const work = { id: 9, crew: 0, start: 1000, march: 10, buildEnd: 60000 };
   const crew = (crowd) => crowd.figures.filter((f) => f.role === 'crew' && f.crew === 0);
+  const hidden = (crowd) => crowd.figures.filter((f) => f.hidden);
 
   it('läuft zum Rand, verschwindet und kommt nach dem Heimweg dort wieder herein', () => {
     const home = { ...createState(1), works: [] };
@@ -223,15 +251,18 @@ describe('Trupp draußen', () => {
     const all = crowd.figures.length;
     const away = { ...home, works: [work] };
     syncCrowd(crowd, away, { now: 1000, exits: { 9: { x: 0, y: 0 } } });
-    expect(crew(crowd).map((f) => f.leaving)).toEqual([4000, 4000, 4000]);
+    expect(crew(crowd).map((f) => f.leaving)).toEqual([7000, 7000, 7000]);
+    expect(crowd.figures).toHaveLength(all);
     stepCrowd(crowd, 2000);
     expect(crowd.figures).toHaveLength(all);
-    stepCrowd(crowd, 4000);
-    expect(crew(crowd)).toHaveLength(0);
+    stepCrowd(crowd, 7000);
+    // Zu Hause fehlen genau die drei, die jetzt draußen zu sehen sind.
+    expect(crowd.figures).toHaveLength(all - 3);
+    expect(figureShares(away).crews.get(0)).toBe(3);
     syncCrowd(crowd, home, { now: 60000 });
-    expect(crew(crowd).every((f) => f.hidden)).toBe(true);
+    expect(hidden(crowd)).toHaveLength(3);
     stepCrowd(crowd, 71000);
-    expect(crew(crowd).some((f) => f.hidden)).toBe(false);
+    expect(hidden(crowd)).toHaveLength(0);
     expect(crowd.figures).toHaveLength(all);
   });
 
@@ -239,9 +270,10 @@ describe('Trupp draußen', () => {
     const home = { ...createState(1), works: [] };
     const crowd = createCrowd(home, 1);
     syncCrowd(crowd, { ...home, works: [work] }, { now: 1000, exits: { 9: { x: 0, y: 0 } } });
+    const all = crowd.figures.length;
     stepCrowd(crowd, 5000);
     syncCrowd(crowd, home, { now: 5000 });
-    expect(crew(crowd)).toHaveLength(3);
-    expect(crew(crowd).some((f) => f.hidden)).toBe(false);
+    expect(crowd.figures).toHaveLength(all);
+    expect(crowd.figures.every((f) => f.leaving === null && !f.hidden)).toBe(true);
   });
 });

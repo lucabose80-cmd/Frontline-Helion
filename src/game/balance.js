@@ -36,6 +36,26 @@ export const START_RESOURCES = {
   helium: 0,
 };
 
+// Die Leute der Basis (people.js): Sie bauen alle selbst, essen und trinken.
+
+/** Zusätzliche Wohnplätze eines Wohnturms je Stufe. */
+export const HABITAT_ROOM = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
+/** Wohnplätze (und Leute) mit Kern 1 ohne Wohntürme. */
+export const START_STAFF = 6;
+/** So viele Minuten dauert es, bis jemand in einen freien Platz zieht. */
+export const ARRIVAL_MIN_BASE = 10;
+/** [Leute je Trupp, Faktor auf die Bauzeit], dazwischen linear, darüber der letzte Wert. */
+export const TEAM_TIME = [[2, 2], [6, 1.6], [10, 1.3], [16, 1], [24, 0.8], [32, 0.65], [40, 0.55]];
+/** Bei Hunger oder Durst dauern neue Bauten so viel länger. */
+export const HUNGRY_TIME = 1.5;
+/** Truppgröße und Hunger zusammen verlängern höchstens so weit. */
+export const TIME_MAX = 2.5;
+/** Verbrauch je Kopf und Stunde. */
+export const FOOD_HEAD = 4;
+export const WATER_HEAD = 2;
+/** Bewohner einer Arkologie essen nur diesen Anteil. */
+export const ARCOLOGY_FOOD = 0.75;
+
 // Fundstellen, Stationen und Straßen draußen auf der Karte.
 
 /** Titan, das der Kommandokern zusätzlich kostet. Index = jetzige Stufe (Stufe 5 auf 6: 100). */
@@ -57,7 +77,7 @@ export const ROAD_COST = { ground: 4, ruin: 4, rock: 8, crystal: 8, water: 16 };
 export const ROAD_SECONDS_PER_TILE = 1;
 export const ROAD_MAX_POINTS = 8;
 /** Anmarsch des Bautrupps: etwa 1 s je Kachel. */
-export const MARCH_MIN = 5;
+export const MARCH_MIN = 10;
 export const MARCH_MAX = 90;
 export const STATION_SIGHT = 5;
 export const ROAD_SIGHT = 2;

@@ -42,9 +42,11 @@ export function startQueued(draft, time) {
     draft.queue = rest;
     draft.base = {
       ...draft.base,
-      buildings: draft.base.buildings.map((b) =>
-        b.id === first ? { ...b, buildEnd: upgradeEnd(draft, b, time), crew } : b,
-      ),
+      buildings: draft.base.buildings.map((b) => {
+        if (b.id !== first) return b;
+        const buildEnd = upgradeEnd(draft, b, time);
+        return { ...b, buildEnd, buildMs: buildEnd - time, crew };
+      }),
     };
   }
 }

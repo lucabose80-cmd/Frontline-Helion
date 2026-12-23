@@ -1,8 +1,8 @@
-import { PENDING, START_RESOURCES } from './balance.js';
+import { PENDING, START_RESOURCES, START_STAFF } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -24,6 +24,8 @@ export function createState(seed, now) {
     simTime: now,
     res: { ...START_RESOURCES },
     pending: createPending(),
+    // Die Leute der Basis (people.js).
+    people: { staff: START_STAFF, arrivalMs: 0, hungry: false },
     // Fabrikator: ids der eingereihten Ausbauten. Spule: Ladung und Ende der Zündung (Rechenzeit).
     queue: [],
     charge: 0,

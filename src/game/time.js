@@ -17,6 +17,7 @@ function finished({ merging, ...b }) {
   const done = { ...b, lvl: merging ? b.lvl : b.lvl + 1, buildEnd: null, crew: null };
   delete done.noTitan;
   delete done.march;
+  delete done.buildMs;
   // Erst jetzt zählt die Großschmelze ihren Serienbetrieb.
   if (merging && b.type === 'megasmelter') done.streakMs = 0;
   return done;
