@@ -2,13 +2,23 @@ import { APP_VERSION, CHANGELOG } from '../version.js';
 import { PixelIcon } from './PixelIcon.jsx';
 import { ChipSheet } from './Sheet.jsx';
 
-function MoreTab({ figures, onFigures }) {
+function MoreTab({ figures, onFigures, alarm }) {
   return (
     <>
       <p>Version {APP_VERSION}</p>
       <button type="button" className="chip" aria-pressed={figures} onClick={onFigures}>
         Figuren: {figures ? 'an' : 'aus'}
       </button>
+      {alarm.possible && (
+        <>
+          <button type="button" className="chip" aria-pressed={alarm.on} onClick={alarm.toggle}>
+            Meldung vor Überfällen: {alarm.on ? 'an' : 'aus'}
+          </button>
+          <p className="muted">
+            {alarm.blocked ? 'Dein Browser blockiert Benachrichtigungen für diese Seite.' : 'Kommt, solange das Spiel im Browser offen ist, auch im Hintergrund.'}
+          </p>
+        </>
+      )}
       <ChipSheet label="Neuigkeiten" title="Neuigkeiten">
         {CHANGELOG.map(({ version, date, changes }) => (
           <section key={version}>
@@ -27,13 +37,13 @@ function MoreTab({ figures, onFigures }) {
   );
 }
 
-export function TabContent({ tab, figures, onFigures }) {
+export function TabContent({ tab, figures, onFigures, alarm }) {
   return (
     <section className="tab-content" aria-labelledby="tab-title">
       <PixelIcon id={tab.id} size={64} />
       <h1 id="tab-title">{tab.name}</h1>
       {tab.id === 'more' ? (
-        <MoreTab figures={figures} onFigures={onFigures} />
+        <MoreTab figures={figures} onFigures={onFigures} alarm={alarm} />
       ) : (
         <>
           <p>{tab.hint}</p>

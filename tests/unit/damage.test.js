@@ -10,7 +10,8 @@ import { createState } from '../../src/game/state.js';
 import { startRoad, startStation } from '../../src/game/stations.js';
 import { ringGeometry, ringMarks } from '../../src/render/drawRing.js';
 import { damageAt, isDamaged, repairersAway, repairTeam } from '../../src/render/effects/damage.js';
-import { raiderPoint, raidersAt } from '../../src/render/effects/raids.js';
+import { tick } from '../../src/game/time.js';
+import { raiderPoint, raidersAt, replayAt, replayFrom, replayMs } from '../../src/render/effects/raids.js';
 import { figureShares } from '../../src/render/figures/crowd.js';
 
 /** Titanstation im Heimatsektor mit Straße, in der Mitte getroffen. */
@@ -71,6 +72,25 @@ describe('Schäden', () => {
     const tiny = ringGeometry({ width: 100, height: 100 }, world, 0);
     expect(ringMarks(tiny, world, state, 1000)).toMatchObject([{ count: 2, repairing: false }]);
     expect(ringMarks(tiny, world, state, CUT_MS + 10)).toEqual([]);
+  });
+});
+
+describe('Rückblick', () => {
+  it('spielt den ganzen Überfall in Sekunden ab und beginnt erst im bekannten Land', () => {
+    let state = damaged();
+    const [raid] = raidPlan(state);
+    state = tick({ ...state, cuts: [], raids: Object.fromEntries(raidPlan(state).map((r, i) => [r.nest, i ? 1e12 : 0])) }, 3600000);
+    const [entry] = state.raidLog;
+    expect(replayFrom(state, entry)).toBe(0);
+    expect(replayAt(state, entry, 0).walked).toBe(0);
+    const end = replayAt(state, entry, replayMs(state, entry));
+    expect(end.walked).toBe(raid.tiles.length - 1);
+    expect(end.over).toBeGreaterThan(0);
+    expect(replayMs(state, entry)).toBeLessThan(60000);
+    const world = worldFor(1);
+    const last = raid.tiles.at(-1);
+    const dark = { ...state, known: revealRect({}, world, { x: last % world.w, y: Math.floor(last / world.w), w: 1, h: 1 }) };
+    expect(replayAt(dark, entry, 0).walked).toBeGreaterThan(0);
   });
 });
 

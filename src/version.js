@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.12';
+export const APP_VERSION = '0.6.13';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.13',
+    date: '2026-12-23',
+    changes: [
+      'Rückblick: Überfälle, die du verpasst hast, spielst du auf der Karte noch einmal ab, mit Weg, Schüssen und Ausgang. Die letzten sechs bleiben unter dem Knopf mit dem Schild',
+      'Warnung: 30 Minuten vor jedem Überfall steht auf der Karte, wann er kommt und ob deine Abwehr reicht. Am PC geht unter "Mehr" auch eine Meldung im Browser',
+      'Straßentürme haben jetzt eine eigene Stufe und hängen nicht mehr am Leitstand. Tippe einen Turm an, um ihn auszubauen, höchstens bis zur halben Kernstufe. Deine Türme behalten die Stufe, die sie hatten',
+    ],
+  },
   {
     version: '0.6.12',
     date: '2026-12-23',

@@ -52,7 +52,7 @@ import { pathLength } from '../../src/game/route.js';
 import { isKnown, worldFor } from '../../src/game/sight.js';
 import { defense, foundBlocker, outpostCost, outpostLimit, startFounding, supplyOf } from '../../src/game/outposts.js';
 import { bestTowerSpot, raidOutlook, raidPlan, raidsActive, sendRepair } from '../../src/game/raiders.js';
-import { startTower, towerCount, towerLimit, towerSpots } from '../../src/game/towers.js';
+import { startTower, towerCount, towerLimit, towerSpots, upgradeTower } from '../../src/game/towers.js';
 import { OUTPOST_BUILDABLE } from '../../src/game/buildings.js';
 
 const MINUTE = 60000;
@@ -373,12 +373,17 @@ function outposts(state, bot, rng, now) {
  */
 function defend(state, bot, rng, now) {
   let next = state;
-  if (bot.reserve || (bot.random && rng.int(4)) || towerCount(next) >= towerLimit(next)) return next;
+  if (bot.reserve || (bot.random && rng.int(4))) return next;
+  for (const cut of bot.random ? [] : next.cuts) next = sendRepair(next, cut.key, now);
   const open = raidPlan(next).some((raid) => !raidOutlook(next, raid).holds);
+  if (towerCount(next) >= towerLimit(next)) {
+    // Kein Platz mehr für neue: den schwächsten ausbauen.
+    const weakest = next.roadTowers.reduce((a, b) => (b.lvl < a?.lvl ? b : a), next.roadTowers[0]);
+    return weakest && (open || bot.random) ? upgradeTower(next, weakest.id, now) : next;
+  }
   const spots = bot.random ? towerSpots(next) : [];
   const spot = bot.random ? spots[rng.int(spots.length || 1)] : open ? bestTowerSpot(next) : null;
   if (spot !== null && spot !== undefined) next = startTower(next, spot, now);
-  for (const cut of bot.random ? [] : next.cuts) next = sendRepair(next, cut.key, now);
   return next;
 }
 

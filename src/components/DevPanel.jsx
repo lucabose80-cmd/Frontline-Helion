@@ -69,7 +69,13 @@ function raidNow(state) {
   while (coreLevel(next.base) < raidCore(next)) next = raiseCore(next);
   const [raid] = raidPlan(next);
   if (!raid) return next;
-  return { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 80000 - walkMs(raid) } };
+  return { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 80000 - walkMs(raid) }, raidWarned: {} };
+}
+
+/** Alle Überfälle treffen in 25 Minuten ein: Die Warnung erscheint. */
+function warnNow(state) {
+  const next = raidNow(state);
+  return { ...next, raids: Object.fromEntries(raidPlan(next).map((raid) => [raid.nest, next.simTime + 25 * 60000 - walkMs(raid)])) };
 }
 
 /** Straße (Mitte des Wegs zur ersten angebundenen Stelle) oder Station treffen lassen. */
@@ -95,7 +101,7 @@ function repairSoon(state) {
 
 /** Stationen, Straßen und Aufträge draußen ohne Rückgabe entfernen. */
 function clearOutside(state) {
-  const next = { ...state, stations: [], works: [], roads: {}, outposts: [], supply: {}, roadTowers: [], cuts: [], raids: {}, raidNews: null };
+  const next = { ...state, stations: [], works: [], roads: {}, outposts: [], supply: {}, roadTowers: [], cuts: [], raids: {}, raidNews: null, raidLog: [], raidWarned: {} };
   startQueued(next, next.lastTick);
   return next;
 }
@@ -191,6 +197,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState(raidNow)}>
           Streuner jetzt
+        </button>
+        <button type="button" onClick={() => setState(warnNow)}>
+          Überfall in 25 min
         </button>
         <button type="button" onClick={() => setState((s) => hit(s, 'road'))}>
           Straße beschädigen
