@@ -501,6 +501,15 @@ test('Vier Wohntürme verschmelzen, ausbauen und trennen', async ({ page }, test
   await expectGoodLayout(page);
   expect(await noScroll(tower)).toBe(true);
   await tower.getByRole('button', { name: 'Zur Arkologie verschmelzen' }).click();
+  await expect.poll(() => tileOf(page, 'arcology')).toBeTruthy();
+  await tapTile(page, use, ...(await tileOf(page, 'arcology')));
+  const site = page.getByRole('dialog', { name: 'Arkologie' });
+  await expect(site).toContainText('Wird verschmolzen');
+  await expect(site.getByRole('button', { name: 'Verschmelzen abbrechen' })).toBeVisible();
+  await expectGoodLayout(page);
+  expect(await noScroll(site)).toBe(true);
+  await site.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Bau sofort fertig');
 
   await expect.poll(() => tileOf(page, 'arcology')).toBeTruthy();
   const at = await tileOf(page, 'arcology');
@@ -528,6 +537,7 @@ test('Plasmakraftwerk und Großschmelze passen ins Sheet', async ({ page }, test
     await expect.poll(() => tileOf(page, part)).toBeTruthy();
     await tapTile(page, use, ...(await tileOf(page, part)));
     await page.getByRole('dialog', { name: title }).getByRole('button', { name: action }).click();
+    await dev(page, 'Bau sofort fertig');
     await expect.poll(() => tileOf(page, type)).toBeTruthy();
     await tapTile(page, use, ...(await tileOf(page, type)));
     const sheet = page.getByRole('dialog', { name });

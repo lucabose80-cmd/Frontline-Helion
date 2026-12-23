@@ -69,6 +69,16 @@ group: 'industry',
   },
 };
 
+/** Verschmelzen dauert halb so lang wie der Ausbau, der die Teile auf ihre Stufe gebracht hat. */
+export function mergeSeconds(lvl) {
+  return BUILD_SECONDS[lvl - 1] / 2;
+}
+
+/** Ganze Dauer des laufenden Auftrags an einem Gebäude. */
+export function jobSeconds(building) {
+  return building.merging ? mergeSeconds(building.lvl) : buildSeconds(building.lvl);
+}
+
 /** Name eines Gebäudes. Immer hierüber abfragen (später je Fraktion verschieden). */
 export function buildingName(type) {
   return BUILDINGS[type].name;

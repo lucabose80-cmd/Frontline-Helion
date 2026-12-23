@@ -167,7 +167,7 @@ function gather(state, type) {
 }
 
 /** Verschmelzen, was geht. Der Chaot tut es zufällig und trennt auch wieder. */
-function mergeAll(state, bot, rng) {
+function mergeAll(state, bot, rng, now) {
   let next = state;
   let merges = 0;
   for (const type of RECIPES) {
@@ -175,8 +175,9 @@ function mergeAll(state, bot, rng) {
     if (!mergeOptions(next).some((o) => o.type === type && o.ready)) next = gather(next, type);
     const option = mergeOptions(next).find((o) => o.type === type && o.ready);
     if (!option) continue;
-    next = mergeBuildings(next, type, option.ids);
-    merges++;
+    const before = next;
+    next = mergeBuildings(next, type, option.ids, now);
+    if (next !== before) merges++;
   }
   if (bot.random && rng.int(20) === 0) {
     const whole = next.base.buildings.find((b) => b.parts);
@@ -226,7 +227,7 @@ function choose(state, bot, rng) {
 
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
-  let { state: next, merges } = mergeAll(collect(state), bot, rng);
+  let { state: next, merges } = mergeAll(collect(state), bot, rng, now);
   let started = 0;
   while (!crewBusy(next)) {
     // Kein Platz für ein großes Gebäude: umräumen.

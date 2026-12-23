@@ -114,7 +114,8 @@ export function activeCoil(base) {
 
 /** Wie viel Energie sie fasst. Eine Zündung verbraucht immer nur CHARGE_CAP[Stufe]. */
 export function coilCapacity(coil) {
-  return CHARGE_CAP[coil.lvl] * BUILDINGS[coil.type].charges;
+  // Während des Verschmelzens gilt noch die einfache Spule.
+  return CHARGE_CAP[coil.lvl] * (coil.merging ? 1 : BUILDINGS[coil.type].charges);
 }
 
 export function isBoosting(state) {

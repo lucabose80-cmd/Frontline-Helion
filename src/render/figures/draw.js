@@ -76,9 +76,9 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
   if (crowd.flash) {
     const { building, age } = crowd.flash;
     const { w, h } = BUILDINGS[building.type];
-    // Frisch verschmolzen: Die Teile schieben sich von außen zusammen.
+    // Beim Start des Verschmelzens: Die Teile schieben sich von außen zusammen.
     const apart = Math.max(0, 6 - age) * 2;
-    if (building.parts && apart) {
+    if (building.merging && apart) {
       ctx.globalAlpha = 0.85;
       for (const part of building.parts) {
         const size = BUILDINGS[part.type];

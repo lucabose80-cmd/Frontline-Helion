@@ -26,8 +26,8 @@ import {
   upgradeBlocker,
   upgradeCost,
 } from '../game/build.js';
-import { BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf, buildingName, upgradeEnd } from '../game/buildings.js';
-import { mergeBuildings, mergeOptions, splitBlocker, splitBuilding } from '../game/merge.js';
+import { BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf, buildingName, mergeSeconds, upgradeEnd } from '../game/buildings.js';
+import { mergeBlocker, mergeBuildings, mergeOptions, splitBlocker, splitBuilding } from '../game/merge.js';
 import {
   boostSeconds,
   buildingStatus,
@@ -117,7 +117,7 @@ function BuildMenu({ state, tile, accent, onBuild, onMove }) {
 
 /** Zeilen "jetzt → nach dem Ausbau" für Erzeugung, Verbrauch und Lagerplatz. */
 function figuresOf(base, building) {
-  const next = building.lvl < MAX_LEVEL ? { ...building, lvl: building.lvl + 1 } : null;
+  const next = building.lvl < MAX_LEVEL && !building.merging ? { ...building, lvl: building.lvl + 1 } : null;
   const line = (label, now, then, unit) => ({
     label,
     text: `${rate(now)}${then === null ? '' : ` → ${rate(then)}`}${unit}`,
@@ -219,8 +219,14 @@ function Merge({ state, building, onMerge }) {
     return (
       <div className="merge">
         <p>{BUILDINGS[option.type].bonus} Ausbauen geht dann in einem Zug.</p>
-        <button type="button" className="wide merge__go" onClick={() => onMerge(option)}>
-          {BUILDINGS[option.type].action}
+        {mergeBlocker(state, option) === 'crew' && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
+        <button
+          type="button"
+          className="wide merge__go"
+          disabled={mergeBlocker(state, option) !== null}
+          onClick={() => onMerge(option)}
+        >
+          {BUILDINGS[option.type].action} · <span className="nowrap">{formatDuration(mergeSeconds(option.lvl))}</span>
         </button>
       </div>
     );
@@ -268,12 +274,19 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
     return (
       <>
         <p>
-          {building.lvl === 0 ? 'Wird gebaut' : `Wird auf Stufe ${building.lvl + 1} ausgebaut`}: noch{' '}
+          {building.merging
+            ? 'Wird verschmolzen'
+            : building.lvl === 0
+              ? 'Wird gebaut'
+              : `Wird auf Stufe ${building.lvl + 1} ausgebaut`}
+          : noch{' '}
           <strong>{formatCountdown(secondsLeft(building, now))}</strong>
         </p>
         {info}
         <button type="button" className="wide" onClick={onCancel}>
-          {building.lvl === 0 ? 'Bau abbrechen' : 'Ausbau abbrechen'} (+{formatAmount(upgradeCost(state, building))} Legierung)
+          {building.merging
+            ? 'Verschmelzen abbrechen'
+            : `${building.lvl === 0 ? 'Bau' : 'Ausbau'} abbrechen (+${formatAmount(upgradeCost(state, building))} Legierung)`}
         </button>
       </>
     );
@@ -378,7 +391,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           onIgnite={() => act(ignite)}
           onQueue={() => act((s) => enqueue(s, building.id))}
           onUnqueue={() => act((s) => dequeue(s, building.id))}
-          onMerge={({ type, ids }) => act((s) => mergeBuildings(s, type, ids))}
+          onMerge={({ type, ids }) => act((s) => mergeBuildings(s, type, ids, Date.now()))}
           onSplit={() => act((s) => splitBuilding(s, building.id))}
           onMove={() => {
             onMove(building);

@@ -1,9 +1,17 @@
 import { BOOST_MIN, OFFLINE_CAP_MS, STEP_MS } from './balance.js';
 import { crewJobs, startQueued } from './crews.js';
 import { coilOf, produce } from './economy.js';
-import { buildSeconds } from './buildings.js';
+import { jobSeconds } from './buildings.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
+
+/** Ein Gebäude, dessen Auftrag fertig ist. Verschmelzen ändert die Stufe nicht. */
+function finished({ merging, ...b }) {
+  const done = { ...b, lvl: merging ? b.lvl : b.lvl + 1, buildEnd: null, crew: null };
+  // Erst jetzt zählt die Großschmelze ihren Serienbetrieb.
+  if (merging && b.type === 'megasmelter') done.streakMs = 0;
+  return done;
+}
 
 /**
  * Schließt alles ab, was bis time fertig ist, immer das Früheste zuerst. Aus der Warteschlange
@@ -15,9 +23,7 @@ function finishJobs(draft, time) {
     const { id, end } = job;
     draft.base = {
       ...draft.base,
-      buildings: draft.base.buildings.map((b) =>
-        b.id === id ? { ...b, lvl: b.lvl + 1, buildEnd: null, crew: null } : b,
-      ),
+      buildings: draft.base.buildings.map((b) => (b.id === id ? finished(b) : b)),
     };
     startQueued(draft, end);
   }
@@ -42,7 +48,7 @@ export function tick(state, now) {
     draft.base = {
       ...draft.base,
       buildings: draft.base.buildings.map((b) =>
-        b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + buildSeconds(b.lvl) * 1000) },
+        b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + jobSeconds(b) * 1000) },
       ),
     };
   }
