@@ -9,11 +9,11 @@ import {
   startUpgrade,
 } from '../../src/game/build.js';
 import { BUILDINGS, RECIPES } from '../../src/game/buildings.js';
-import { capacity, cooling, ignite, resourceFlow } from '../../src/game/economy.js';
-import { mergeBuildings, mergeHints, mergeOptions, splitBuilding } from '../../src/game/merge.js';
+import { capacity, coilCapacity, cooling, ignite, resourceFlow } from '../../src/game/economy.js';
+import { mergeBlocker, mergeBuildings, mergeHints, mergeOptions, splitBuilding } from '../../src/game/merge.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { createState } from '../../src/game/state.js';
-import { tick } from '../../src/game/time.js';
+import { finishBuild, tick } from '../../src/game/time.js';
 
 const HOUR = 3600000;
 
@@ -36,10 +36,12 @@ const towers = (lvl = 1) => [
   ['habitat', 0, 1, lvl],
   ['habitat', 1, 1, lvl],
 ];
-const merge = (state) => {
+const start = (state) => {
   const [option] = mergeOptions(state).filter((o) => o.ready);
-  return mergeBuildings(state, option.type, option.ids);
+  return mergeBuildings(state, option.type, option.ids, state.lastTick);
 };
+/** Verschmelzen und den Bautrupp sofort fertig werden lassen. */
+const merge = (state) => finishBuild(start(state), state.lastTick);
 const merged = (state) => state.base.buildings.find((b) => b.parts);
 const shape = (state) => state.base.buildings.map((b) => `${b.type} ${b.x},${b.y} ${b.lvl}`).sort();
 
@@ -68,7 +70,7 @@ describe('Rezepte finden', () => {
   it('lehnt falsche Stufe, Baustelle und Warteschlange ab', () => {
     const uneven = colony(3, ...towers().slice(1), ['habitat', 0, 0, 2]);
     expect(mergeOptions(uneven)[0]).toMatchObject({ ready: false, reason: 'level', lvl: 2 });
-    expect(mergeBuildings(uneven, 'arcology', mergeOptions(uneven)[0].ids)).toBe(uneven);
+    expect(mergeBuildings(uneven, 'arcology', mergeOptions(uneven)[0].ids, 0)).toBe(uneven);
 
     const building = startUpgrade(colony(3, ...towers()), 2, 0);
     expect(mergeOptions(building)[0]).toMatchObject({ ready: false, reason: 'busy' });
@@ -84,6 +86,41 @@ describe('Rezepte finden', () => {
     const state = colony(3, ...towers(), ['habitat', 2, 0], ['habitat', 2, 1]);
     expect(mergeOptions(state)).toHaveLength(2);
     expect(mergeHints(state)).toHaveLength(1);
+  });
+});
+
+describe('Bauzeit', () => {
+  it('braucht einen freien Bautrupp und halb so lang wie der letzte Ausbau', () => {
+    const state = colony(4, ...towers(3));
+    const busy = start(state);
+    expect(merged(busy)).toMatchObject({ merging: true, lvl: 3, crew: 0, buildEnd: 120000 });
+    expect(mergeHints(busy)).toEqual([]);
+    expect(splitBuilding(busy, merged(busy).id)).toBe(busy);
+    const done = tick(busy, 120000);
+    expect(merged(done)).toMatchObject({ lvl: 3, buildEnd: null, crew: null });
+    expect(merged(done).merging).toBeUndefined();
+
+    const full = startUpgrade(colony(3, ...towers(), ['habitat', 6, 0]), 6, 0);
+    const [option] = mergeOptions(full);
+    expect(mergeBlocker(full, option)).toBe('crew');
+    expect(mergeBuildings(full, option.type, option.ids, 0)).toBe(full);
+  });
+
+  it('Abbrechen stellt die Teile ohne Legierung wieder hin', () => {
+    const state = colony(3, ...towers(2));
+    const busy = start(state);
+    const back = cancelBuild(busy, merged(busy).id, 0);
+    expect(shape(back)).toEqual(shape(state));
+    expect(back.res).toEqual(state.res);
+  });
+
+  it('gibt Serienbetrieb und zweite Ladung erst, wenn es fertig ist', () => {
+    const smelting = start(colony(4, ['smelter', 0, 0, 4], ['smelter', 2, 0, 4]));
+    expect(merged(tick(smelting, 60000)).streakMs).toBeUndefined();
+    expect(merged(tick(smelting, 300000)).streakMs).toBeLessThanOrEqual(10000);
+    let plant = start(colony(4, ['reactor', 0, 0, 4], ['coil', 2, 0, 4]));
+    expect(coilCapacity(merged(plant))).toBe(CHARGE_CAP[4]);
+    expect(coilCapacity(merged(tick(plant, 300000)))).toBe(2 * CHARGE_CAP[4]);
   });
 });
 
@@ -136,7 +173,7 @@ describe('Verschmolzene Gebäude', () => {
   });
 
   it('rechnet online wie offline und lädt nach dem Speichern', () => {
-    const state = merge(colony(4, ['smelter', 0, 0], ['smelter', 2, 0], ['drill', 6, 0, 3], ['reactor', 0, 3, 4]));
+    const state = start(colony(4, ['smelter', 0, 0], ['smelter', 2, 0], ['drill', 6, 0, 3], ['reactor', 0, 3, 4]));
     let online = state;
     for (let now = 1000; now <= 3 * HOUR; now += 1000) online = tick(online, now);
     expect(tick(state, 3 * HOUR)).toEqual(online);

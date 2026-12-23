@@ -1,5 +1,5 @@
 import { COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
-import { BUILDABLE, BUILDINGS, buildSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
+import { BUILDABLE, BUILDINGS, buildSeconds, jobSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 
 // Bauregeln. Die Uhrzeit (now, in ms) kommt immer von außen.
@@ -204,13 +204,34 @@ export function startUpgrade(state, id, now) {
   );
 }
 
+/** base ohne das verschmolzene Gebäude, dafür wieder mit seinen Teilen an ihrem Platz. */
+export function restoreParts(base, building) {
+  const parts = building.parts.map(({ type, dx, dy }, i) => ({
+    id: base.nextId + i,
+    type,
+    x: building.x + dx,
+    y: building.y + dy,
+    lvl: building.lvl,
+    buildEnd: null,
+    crew: null,
+  }));
+  const others = base.buildings.filter((b) => b !== building);
+  return { ...base, nextId: base.nextId + parts.length, buildings: [...others, ...parts] };
+}
+
 /**
  * Bricht den Auftrag ab und gibt die Kosten voll zurück. Ein Neubau verschwindet,
- * ein Ausbau behält seine Stufe. Der nächste Eintrag der Warteschlange rückt bei now nach.
+ * ein Ausbau behält seine Stufe, beim Verschmelzen stehen wieder die Teile da. Der nächste Eintrag der Warteschlange rückt bei now nach.
  */
 export function cancelBuild(state, id, now = state.lastTick) {
   const target = state.base.buildings.find((b) => b.id === id);
   if (!target || target.buildEnd === null) return state;
+  // Verschmelzen ist kostenlos, also gibt es auch nichts zurück.
+  if (target.merging) {
+    const apart = { ...state, base: restoreParts(state.base, target) };
+    startQueued(apart, now);
+    return apart;
+  }
   const refunded = pay(state, -upgradeCost(state, target));
   const next = withBuildings(
     refunded,
@@ -224,7 +245,7 @@ export function cancelBuild(state, id, now = state.lastTick) {
 
 /** Restzeit in Sekunden, nie mehr als die volle Bauzeit (die Anzeige läuft bis zu 1 s nach). */
 export function secondsLeft(building, now) {
-  return Math.min(buildSeconds(building.lvl), (building.buildEnd - now) / 1000);
+  return Math.min(jobSeconds(building), (building.buildEnd - now) / 1000);
 }
 
 /** Warum nicht versetzt werden kann: 'unique', 'building', 'space' oder null. */

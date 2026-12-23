@@ -8,6 +8,7 @@ export const SEGMENT = { w: 64, h: 120 };
 export const SECTOR = { w: 32, h: 40 };
 /** Offline hat der Ring immer diese fünf Segmente. */
 export const SOLO_SEGMENTS = [0, 1, 2, 3, 4];
+const HOMES_PER_SEGMENT = 4;
 /** Größtes Baufeld: Hier liegen nie Ziele und nur die eigene Zufahrt. */
 export const MAX_PLOT = { x: 6, y: 6, w: 20, h: 28 };
 
@@ -138,7 +139,7 @@ function placeRoads(rng, terrain) {
     }
   }
   const link = (a, b, horizontalFirst) =>
-    edges.push({ a, b, length: paintRoad(terrain, nodes[a], nodes[b], horizontalFirst) });
+    edges.push({ a, b, across: horizontalFirst, length: paintRoad(terrain, nodes[a], nodes[b], horizontalFirst) });
   for (let row = 0; row < 3; row++) {
     const first = row * 6;
     for (let lane = 0; lane < 3; lane++) {
@@ -146,7 +147,7 @@ function placeRoads(rng, terrain) {
       if (row < 2) link(first + 3 + lane, first + 6 + lane, false);
       else {
         const end = { x: SEAM_X[lane], y: SEGMENT.h };
-        edges.push({ a: first + 3 + lane, next: lane, length: paintRoad(terrain, nodes[first + 3 + lane], end, false) });
+        edges.push({ a: first + 3 + lane, next: lane, across: false, length: paintRoad(terrain, nodes[first + 3 + lane], end, false) });
       }
     }
     link(first, first + 1, true);
@@ -242,7 +243,7 @@ export function createWorld(seed, segmentIds) {
     });
     for (const edge of segment.edges) {
       const b = edge.next === undefined ? `${segment.id}:${edge.b}` : `${next}:${edge.next}`;
-      edges.push({ a: `${segment.id}:${edge.a}`, b, length: edge.length });
+      edges.push({ a: `${segment.id}:${edge.a}`, b, length: edge.length, across: edge.across });
     }
     segment.sites.forEach((site, n) => {
       sites.push({ key: `${segment.id}:s${n}`, kind: site.kind, x: site.x, y: site.y + top });
@@ -254,6 +255,11 @@ export function createWorld(seed, segmentIds) {
 /** Der eigene Heimatplatz, solange offline gespielt wird. */
 export function homeIndex(seed, homeCount) {
   return (seed >>> 0) % homeCount;
+}
+
+/** Heimatplatz der eigenen Basis. Zählt nur die Startsegmente, damit ein neues Segment sie nicht verschiebt. */
+export function ownHomeIndex(seed) {
+  return homeIndex(seed, SOLO_SEGMENTS.length * HOMES_PER_SEGMENT);
 }
 
 export function wrapY(world, y) {

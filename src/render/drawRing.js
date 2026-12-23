@@ -1,5 +1,6 @@
+import { places } from '../game/outposts.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
-import { drawSymbol, segmentImages } from './drawWorld.js';
+import { BARRIER_COLOR, drawSymbol, segmentImages } from './drawWorld.js';
 
 // Der ganze Ring von oben: y läuft als Winkel um die Mitte, x = 0 liegt innen.
 const STRIP = 2; // Kacheln je Streifen
@@ -28,7 +29,7 @@ export function ringPick(geometry, world, px, py) {
   return { x, y: wrapY(world, (angle / (Math.PI * 2)) * world.h) };
 }
 
-export function drawRing(ctx, { world, homes, base, view, geometry }) {
+export function drawRing(ctx, { world, homes, base, view, geometry, outposts = [] }) {
   const { centre, inner, outer, offset } = geometry;
   ctx.fillStyle = '#04060b';
   ctx.fillRect(0, 0, view.width, view.height);
@@ -90,6 +91,15 @@ export function drawRing(ctx, { world, homes, base, view, geometry }) {
     if (site.kind !== 'boss') continue;
     const p = ringPoint(geometry, world, site.x + 1, site.y + 1);
     drawSymbol(ctx, p.x, p.y, { letter: '!', color: '#ff4040' }, 6);
+  }
+  for (const { node, kind } of outposts) {
+    const place = places(world).get(node);
+    if (!place) continue;
+    const p = ringPoint(geometry, world, place.x, place.y);
+    ctx.fillStyle = '#04060b';
+    ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
+    ctx.fillStyle = kind === 'barrier' ? BARRIER_COLOR : '#4fe3ff';
+    ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
   }
   for (const { origin, own, color } of homes) {
     const p = ringPoint(geometry, world, origin.x + base.w / 2, origin.y + base.h / 2);

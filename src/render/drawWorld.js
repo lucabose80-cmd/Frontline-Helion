@@ -1,6 +1,10 @@
 import { aiBaseAt } from '../game/ai.js';
+import { OUTPOST_SECONDS } from '../game/balance.js';
+import { places } from '../game/outposts.js';
+import { routePoints } from '../game/routes.js';
+import { ICONS } from '../components/PixelIcon.jsx';
 import { BUILDINGS } from '../game/buildings.js';
-import { SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
+import { deltaY, SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
@@ -185,6 +189,85 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
   drawName(ctx, name, rect, color);
 }
 
+export const BARRIER_COLOR = '#ffb13c';
+
+/** Halbe Kantenlänge eines Außenpostens am Bildschirm: wächst mit dem Zoom, nie unter 12 px. */
+export const outpostRadius = (tile) => Math.max(12, tile);
+
+/** Außenposten oder Sperre als Pixelbild im Kasten; im Bau gestrichelt mit Fortschrittsbalken. */
+export function drawOutpost(ctx, x, y, outpost, radius, color, now) {
+  const building = outpost.buildEnd !== null;
+  const tint = outpost.kind === 'barrier' ? BARRIER_COLOR : color;
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  ctx.strokeStyle = tint;
+  ctx.lineWidth = 2;
+  ctx.setLineDash(building ? [4, 3] : []);
+  ctx.strokeRect(x - radius, y - radius, radius * 2, radius * 2);
+  ctx.setLineDash([]);
+  const pixel = (radius * 1.6) / 8;
+  ctx.fillStyle = building ? `${tint}88` : tint;
+  (ICONS[outpost.kind] ?? ICONS.outpost).forEach((row, py) => {
+    for (let px = 0; px < 8; px++) {
+      if (row[px] === '#') ctx.fillRect(x + (px - 4) * pixel, y + (py - 4) * pixel, pixel + 0.3, pixel + 0.3);
+    }
+  });
+  if (building) {
+    const done = Math.min(1, Math.max(0, 1 - (outpost.buildEnd - now) / (OUTPOST_SECONDS * 1000)));
+    ctx.fillStyle = '#ffe45c';
+    ctx.fillRect(x - radius, y + radius + 2, radius * 2 * done, 3);
+  }
+}
+
+/** Freier Bauplatz in Reichweite: ein Ring mit Plus. */
+function drawOpen(ctx, x, y) {
+  ctx.beginPath();
+  ctx.arc(x, y, 9, 0, Math.PI * 2);
+  ctx.fillStyle = '#04060bcc';
+  ctx.fill();
+  ctx.strokeStyle = ACCENT;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = ACCENT;
+  ctx.fillRect(x - 4, y - 1, 8, 2);
+  ctx.fillRect(x - 1, y - 4, 2, 8);
+}
+
+/** Linienzug in Weltkacheln (y fortlaufend) am Bildschirm. */
+function drawLine(ctx, camera, view, world, points, color, dash) {
+  if (points.length < 2) return;
+  const { tile } = camera;
+  let { x, y } = worldToScreen(camera, view, world, points[0].x, points[0].y);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let i = 1; i < points.length; i++) {
+    x += (points[i].x - points[i - 1].x) * tile;
+    y += (points[i].y - points[i - 1].y) * tile;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#04060baa';
+  if (!dash) ctx.stroke();
+  ctx.setLineDash(dash ?? []);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/** Wege als Linienzüge: nodes (Knotenfolge), von der Kamera aus auf dem kürzesten Weg um den Ring. */
+export function linePoints(world, { nodes, from, to }) {
+  const points = routePoints(world, nodes);
+  if (to) {
+    const last = points.at(-1);
+    points.push({ x: to.x, y: last.y + deltaY(world, last.y, to.y) });
+  }
+  if (from) points.unshift({ x: from.x, y: points[0].y + deltaY(world, points[0].y, from.y) });
+  return points;
+}
+
 export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS) {
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -204,7 +287,7 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, outposts = [], open = [], lines = [], convoys = [] }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
@@ -222,9 +305,34 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
         : { color: home.color, name: 'KI-Basis', now },
     );
   }
+  for (const { nodes, from, to, color, dash } of lines) {
+    drawLine(ctx, camera, view, world, linePoints(world, { nodes, from, to }), color, dash);
+  }
+  const visible = (x, y) => {
+    const at = worldToScreen(camera, view, world, x, y);
+    return at.x < -40 || at.y < -40 || at.x > view.width + 40 || at.y > view.height + 40 ? null : at;
+  };
+  const taken = new Set(outposts.map((o) => o.node));
   for (const site of world.sites) {
-    const at = worldToScreen(camera, view, world, site.x + 1, site.y + 1);
-    if (at.x < -20 || at.y < -20 || at.x > view.width + 20 || at.y > view.height + 20) continue;
-    drawSymbol(ctx, at.x, at.y, SITE_STYLES[site.kind]);
+    const at = !taken.has(site.key) && visible(site.x + 1, site.y + 1);
+    if (at) drawSymbol(ctx, at.x, at.y, SITE_STYLES[site.kind]);
+  }
+  for (const place of open) {
+    const at = visible(place.x, place.y);
+    if (at) drawOpen(ctx, at.x, at.y);
+  }
+  for (const convoy of convoys) {
+    const at = visible(convoy.x, convoy.y);
+    if (!at) continue;
+    ctx.fillStyle = SPACE;
+    ctx.fillRect(at.x - 6, at.y - 6, 12, 12);
+    // Rot: fährt gerade durch eine Sperre, weil es keinen freien Weg gibt.
+    ctx.fillStyle = convoy.forced ? '#ff4040' : '#ff9ad5';
+    ctx.fillRect(at.x - 4, at.y - 4, 8, 8);
+  }
+  for (const outpost of outposts) {
+    const place = places(world).get(outpost.node);
+    const at = place && visible(place.x, place.y);
+    if (at) drawOutpost(ctx, at.x, at.y, outpost, outpostRadius(camera.tile), accent, now);
   }
 }

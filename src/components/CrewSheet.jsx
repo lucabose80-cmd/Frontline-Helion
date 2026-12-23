@@ -2,8 +2,19 @@ import { CREW_CORE } from '../game/balance.js';
 import { dequeue, queueSlots, secondsLeft, unlockLevel, upgradeCost } from '../game/build.js';
 import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
+import { outpostName, outpostSecondsLeft } from '../game/outposts.js';
 import { formatAmount, formatCountdown } from './format.js';
 import { Sheet } from './Sheet.jsx';
+
+/** Name und Restzeit eines laufenden Auftrags, in der Basis oder draußen. */
+export function jobTarget(state, job, now) {
+  if (job.kind === 'outpost') {
+    const outpost = state.outposts.find((o) => o.id === job.id);
+    return { name: outpostName(outpost.kind), seconds: outpostSecondsLeft(outpost, now) };
+  }
+  const building = state.base.buildings.find((b) => b.id === job.id);
+  return { name: buildingName(building.type), seconds: secondsLeft(building, now) };
+}
 
 /** Die eingereihten Ausbauten mit Knopf zum Herausnehmen. */
 function Queue({ state, setState }) {
@@ -53,12 +64,12 @@ export function CrewSheet({ open, onClose, state, setState, now, onJump }) {
           <div className="list">
             {CREW_CORE.map((level, crew) => {
               const job = jobs.find((j) => j.crew === crew);
-              const building = job && state.base.buildings.find((b) => b.id === job.id);
+              const target = job && jobTarget(state, job, now);
               return (
-                <button type="button" key={level} disabled={!building} onClick={() => onJump(building)}>
+                <button type="button" key={level} disabled={!target} onClick={() => onJump(job)}>
                   Trupp {crew + 1}:{' '}
-                  {building
-                    ? `${buildingName(building.type)}, noch ${formatCountdown(secondsLeft(building, now))}`
+                  {target
+                    ? `${target.name}, noch ${formatCountdown(target.seconds)}`
                     : crew < slots
                       ? 'frei'
                       : `ab Kern ${level}`}
