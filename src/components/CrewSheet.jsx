@@ -1,6 +1,6 @@
 import { CREW_CORE } from '../game/balance.js';
-import { buildCost, dequeue, queueSlots, secondsLeft, unlockLevel } from '../game/build.js';
-import { BUILDINGS } from '../game/buildings.js';
+import { dequeue, queueSlots, secondsLeft, unlockLevel, upgradeCost } from '../game/build.js';
+import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
 import { formatAmount, formatCountdown } from './format.js';
 import { Sheet } from './Sheet.jsx';
@@ -19,18 +19,20 @@ function Queue({ state, setState }) {
       )}
       <div className="list">
         {state.queue.map((id, i) => {
-          const { type, lvl } = state.base.buildings.find((b) => b.id === id);
+          const building = state.base.buildings.find((b) => b.id === id);
+          const { type, lvl } = building;
+          const cost = upgradeCost(state, building);
           return (
             <div key={id} className="queue-row">
               <span>
-                {i + 1}. {BUILDINGS[type].name} auf Stufe {lvl + 1}
+                {i + 1}. {buildingName(type)} auf Stufe {lvl + 1}
               </span>
               <button
                 type="button"
-                aria-label={`${BUILDINGS[type].name} herausnehmen, ${buildCost(type, lvl)} Legierung zurück`}
+                aria-label={`${buildingName(type)} herausnehmen, ${cost} Legierung zurück`}
                 onClick={() => setState((s) => dequeue(s, id))}
               >
-                Raus (+{formatAmount(buildCost(type, lvl))})
+                Raus (+{formatAmount(cost)})
               </button>
             </div>
           );
@@ -56,7 +58,7 @@ export function CrewSheet({ open, onClose, state, setState, now, onJump }) {
                 <button type="button" key={level} disabled={!building} onClick={() => onJump(building)}>
                   Trupp {crew + 1}:{' '}
                   {building
-                    ? `${BUILDINGS[building.type].name}, noch ${formatCountdown(secondsLeft(building, now))}`
+                    ? `${buildingName(building.type)}, noch ${formatCountdown(secondsLeft(building, now))}`
                     : crew < slots
                       ? 'frei'
                       : `ab Kern ${level}`}

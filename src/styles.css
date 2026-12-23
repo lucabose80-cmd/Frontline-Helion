@@ -560,3 +560,18 @@ button[aria-pressed='true']:not(.tab) {
     font-size: 1rem;
   }
 }
+
+/* Verschmelzen im Gebäude-Sheet */
+.merge {
+  color: #ffe45c;
+}
+.merge__go {
+  border-color: #ffe45c;
+}
+.sheet-row {
+  display: flex;
+  gap: 8px;
+}
+.sheet-row > * {
+  flex: 1;
+}

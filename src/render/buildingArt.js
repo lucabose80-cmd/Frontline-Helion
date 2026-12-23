@@ -17,6 +17,8 @@ const WINDOW = '#ffe9a0';
 
 /** Kern der Überladungsspule in Grafik-Pixeln. drawBase füllt ihn von unten mit der Ladung. */
 export const COIL_CORE = { x: 6, y: 6, w: 4, h: 19 };
+/** Wo welches Gebäude seine Ladung zeigt. Im Plasmakraftwerk steht die Spule rechts. */
+export const CHARGE_CORES = { coil: COIL_CORE, plasmaplant: { x: 37, y: 6, w: 4, h: 19 } };
 
 /** Sammelt Rechtecke [Farbe, x, y, Breite, Höhe]. */
 function brush(ops) {
@@ -156,6 +158,79 @@ const ART = {
       p(accent, x + 1, y + 1, w - 2, h - 2);
       p(WHITE, x + 1, y + 1, w - 2, 1);
     }
+  },
+
+  // Vier Wohntürme, mit Brücken verbunden, Dachgärten obenauf.
+  arcology({ p, box }, accent) {
+    for (const [x, y] of [[2, 0], [20, 0], [2, 16], [20, 16]]) {
+      box(x, y, 10, 15, 8, STEEL, LIGHT, '#3f4d68');
+      p('#2f8a5b', x + 2, y + 2, 6, 3);
+      p('#c4f59a', x + 3, y + 2, 1, 2);
+      p('#7ddc6f', x + 5, y + 3, 2, 1);
+      for (const wx of [x + 2, x + 4, x + 7]) p(WINDOW, wx, y + 9, 1, 3);
+    }
+    // Brücken und Atrium
+    for (const [x, y, w, h] of [[11, 5, 10, 4], [11, 21, 10, 4], [5, 14, 4, 3], [23, 14, 4, 3]]) {
+      p(LINE, x, y, w, h);
+      p(accent, x + 1, y + 1, w - 2, h - 2);
+    }
+    p(LINE, 12, 11, 8, 9);
+    p('#2f8a5b', 13, 12, 6, 7);
+    p('#c4f59a', 14, 13, 2, 2);
+    p('#7ddc6f', 16, 15, 2, 3);
+  },
+
+  // Zwei Öfen mit gemeinsamer Halle.
+  megasmelter({ p, box }) {
+    box(2, 9, 60, 22, 11, '#6e5a58', '#a58d86', '#453a42');
+    for (const x of [5, 13, 45, 53]) {
+      p(LINE, x, 1, 6, 14);
+      p('#8d7a78', x + 1, 2, 4, 12);
+      p('#c2aaa2', x + 1, 2, 1, 12);
+      p('#ff9a2e', x + 1, 2, 4, 2);
+      p('#ffe45c', x + 2, 2, 2, 1);
+    }
+    for (const x of [6, 46]) {
+      p(LINE, x, 20, 12, 10);
+      p('#b8321f', x + 1, 21, 10, 9);
+      p('#ff7a1a', x + 2, 23, 8, 7);
+      p('#ffe45c', x + 4, 26, 4, 4);
+    }
+    // Gemeinsames Förderband mit glühenden Barren
+    p(LINE, 19, 4, 26, 24);
+    p(STEEL, 20, 5, 24, 22);
+    p(LIGHT, 20, 5, 24, 1);
+    p(DEEP, 22, 12, 20, 9);
+    for (const x of [24, 31, 38]) {
+      p('#ff9a2e', x, 14, 4, 5);
+      p('#ffe45c', x, 14, 4, 2);
+    }
+    for (let x = 22; x < 42; x += 4) p(WINDOW, x, 24, 2, 2);
+  },
+
+  // Kuppel mit Plasma links, Spulenring rechts, dicke Leitung dazwischen.
+  plasmaplant({ p, box, disc }, accent) {
+    box(2, 4, 44, 27, 7);
+    disc(LINE, 17, 17, 13);
+    disc(LIGHT, 17, 16, 12);
+    disc(STEEL, 17, 17, 11);
+    disc(LINE, 17, 17, 8);
+    disc('#c98a12', 17, 17, 7);
+    disc('#ffe45c', 17, 17, 5);
+    disc(WHITE, 17, 17, 2.5);
+    p(LINE, 29, 14, 7, 6);
+    p(accent, 29, 15, 7, 4);
+    p(WHITE, 29, 15, 7, 1);
+    p(LINE, 35, 2, 8, 27);
+    p('#1a1230', 37, 6, 4, 19);
+    for (const y of [8, 14, 20]) {
+      for (const x of [34, 41]) {
+        p(LINE, x - 1, y - 1, 5, 5);
+        p('#d9803a', x, y, 3, 3);
+        p('#ffc27a', x, y, 3, 1);
+      }
+    }
+    p(accent, 37, 3, 4, 2);
   },
 
   // Kühlrippen auf einem Sockel, dickes oranges Rohr ins Wasser.

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { FACTIONS } from '../render/figures/sprites.js';
-import { CHARGE_CAP } from '../game/balance.js';
 import { mainAction } from '../game/mainAction.js';
-import { buildingAt, queueSlots, secondsLeft } from '../game/build.js';
-import { BUILDINGS } from '../game/buildings.js';
+import { buildingAt, moveBuilding, queueSlots, secondsLeft } from '../game/build.js';
+import { BUILDINGS, buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
+import { mergeHints } from '../game/merge.js';
 import {
   activeCoil,
   boostSeconds,
   buildingStatuses,
+  coilCapacity,
   collect,
   coolingPartners,
   ignite,
@@ -39,7 +40,14 @@ function mapExtras(state, tile, ghost) {
     if (hit) cooled = coolingPartners(base, hit.type, hit.x, hit.y);
     else if (base.tiles[tile.y * base.w + tile.x].t === 'water') cooled = coolingPartners(base, 'pump', tile.x, tile.y);
   }
-  return { queue: state.queue, charge: coil ? state.charge / CHARGE_CAP[coil.lvl] : 0, boost: isBoosting(state), cooled };
+  // Beim Versetzen zeigen die Rahmen schon, was die neue Stelle ergäbe.
+  let merges = mergeHints(state);
+  // Passt die Stelle nicht, gibt moveBuilding den Stand unverändert zurück.
+  if (ghost?.id !== undefined) {
+    merges = mergeHints({ ...state, base: moveBuilding(state, ghost.id, ghost.x, ghost.y).base });
+  }
+  const charge = coil ? state.charge / coilCapacity(coil) : 0;
+  return { queue: state.queue, charge, boost: isBoosting(state), cooled, merges };
 }
 
 /** Der zweizeilige Haupt-Knopf: oben die Aktion, unten klein die Trupps. */
@@ -64,7 +72,7 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
     title = slots > 1 ? 'Bautrupp frei' : 'Bautrupp frei: Kachel antippen';
     if (slots === 1) detail = '';
   } else if (slots === 1) {
-    title = `${BUILDINGS[building.type].name}: noch ${left}`;
+    title = `${buildingName(building.type)}: noch ${left}`;
     detail = places ? `Warteschlange ${state.queue.length}/${places}` : '';
   } else title = 'Bautrupps ansehen';
   if (isBoosting(state)) detail = `Zündung: noch ${formatCountdown(boostSeconds(state, now))}`;
@@ -118,7 +126,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     setTimeout(() => selectTile({ x: building.x, y: building.y }));
   }
 
-  const movingName = layout.selected && BUILDINGS[layout.selected.type].name;
+  const movingName = layout.selected && buildingName(layout.selected.type);
 
   return (
     <section className="map" aria-labelledby="tab-title">
@@ -154,7 +162,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         <div className="map__edit">
           <p className="map__hint" role="status">
             {mode.kind === 'place'
-              ? `${BUILDINGS[mode.type].name}: antippen oder ziehen`
+              ? `${buildingName(mode.type)}: antippen oder ziehen`
               : movingName
                 ? `${movingName}: neue Stelle antippen oder ziehen`
                 : 'Umbauen: Gebäude antippen'}

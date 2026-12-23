@@ -1,5 +1,5 @@
 import { COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
-import { BUILDABLE, BUILDINGS, buildSeconds, MAX_LEVEL } from './buildings.js';
+import { BUILDABLE, BUILDINGS, buildSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 
 // Bauregeln. Die Uhrzeit (now, in ms) kommt immer von außen.
@@ -75,8 +75,9 @@ export function countLimit(type, base) {
   return BUILDINGS[type].max * (1 + Math.floor(coreLevel(base) / 3));
 }
 
+/** Wie viele Gebäude dieses Typs stehen. Verschmolzene zählen mit ihren Teilen. */
 export function countOf(base, type) {
-  return base.buildings.filter((b) => b.type === type).length;
+  return base.buildings.reduce((n, b) => n + (b.type === type ? 1 : (BUILDINGS[b.type].of?.[type] ?? 0)), 0);
 }
 
 /** Kernstufe, ab der ein Typ gebaut werden kann. */
@@ -86,7 +87,14 @@ export function unlockLevel(type) {
 
 /** Legierung für den Schritt von Stufe lvl auf lvl + 1. */
 export function buildCost(type, lvl) {
-  return BUILDINGS[type].cost * COST[lvl];
+  const { cost, of } = BUILDINGS[type];
+  const base = of ? Object.entries(of).reduce((sum, [part, n]) => sum + n * BUILDINGS[part].cost, 0) : cost;
+  return base * COST[lvl];
+}
+
+/** Legierung für den nächsten Ausbau dieses Gebäudes. Immer hierüber abfragen. */
+export function upgradeCost(state, building) {
+  return buildCost(building.type, building.lvl);
 }
 
 /** Warum (x, y) nicht bebaut werden kann: 'type', 'locked', 'limit', 'space', 'busy', 'cost' oder null. */
@@ -110,7 +118,7 @@ export function upgradeBlocker(state, building) {
   // Kein Gebäude überholt den Kommandokern.
   if (building.type !== 'core' && building.lvl >= coreLevel(state.base)) return 'core';
   if (crewBusy(state)) return 'busy';
-  if (state.res.alloy < buildCost(building.type, building.lvl)) return 'cost';
+  if (state.res.alloy < upgradeCost(state, building)) return 'cost';
   return null;
 }
 
@@ -130,7 +138,7 @@ export function queueBlocker(state, building) {
   if (!slots) return 'none';
   if (!crewBusy(state)) return 'free';
   if (state.queue.length >= slots) return 'full';
-  if (state.res.alloy < buildCost(building.type, building.lvl)) return 'cost';
+  if (state.res.alloy < upgradeCost(state, building)) return 'cost';
   return null;
 }
 
@@ -138,14 +146,14 @@ export function queueBlocker(state, building) {
 export function enqueue(state, id) {
   const target = state.base.buildings.find((b) => b.id === id);
   if (!target || queueBlocker(state, target)) return state;
-  return { ...pay(state, buildCost(target.type, target.lvl)), queue: [...state.queue, id] };
+  return { ...pay(state, upgradeCost(state, target)), queue: [...state.queue, id] };
 }
 
 /** Aus der Warteschlange nehmen, die Kosten kommen zurück. */
 export function dequeue(state, id) {
   if (!state.queue.includes(id)) return state;
   const target = state.base.buildings.find((b) => b.id === id);
-  return { ...pay(state, -buildCost(target.type, target.lvl)), queue: state.queue.filter((other) => other !== id) };
+  return { ...pay(state, -upgradeCost(state, target)), queue: state.queue.filter((other) => other !== id) };
 }
 
 export { buildSeconds };
@@ -188,10 +196,10 @@ function placeBuilding(state, type, anchor, now) {
 export function startUpgrade(state, id, now) {
   const target = state.base.buildings.find((b) => b.id === id);
   if (!target || upgradeBlocker(state, target)) return state;
-  const buildEnd = now + buildSeconds(target.lvl) * 1000;
+  const buildEnd = upgradeEnd(state, target, now);
   const crew = freeCrew(state);
   return withBuildings(
-    pay(state, buildCost(target.type, target.lvl)),
+    pay(state, upgradeCost(state, target)),
     state.base.buildings.map((b) => (b === target ? { ...b, buildEnd, crew } : b)),
   );
 }
@@ -203,7 +211,7 @@ export function startUpgrade(state, id, now) {
 export function cancelBuild(state, id, now = state.lastTick) {
   const target = state.base.buildings.find((b) => b.id === id);
   if (!target || target.buildEnd === null) return state;
-  const refunded = pay(state, -buildCost(target.type, target.lvl));
+  const refunded = pay(state, -upgradeCost(state, target));
   const next = withBuildings(
     refunded,
     target.lvl === 0

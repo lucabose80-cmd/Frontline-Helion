@@ -39,14 +39,58 @@ group: 'industry',
   },
   pump: { group: 'supply', name: 'Kühlpumpe', letter: 'P', w: 1, h: 1, terrain: ['water'], cost: 25 },
   fabricator: { group: 'industry', name: 'Fabrikator', letter: 'A', w: 2, h: 3, terrain: ['ground'], cost: 60 },
-  coil: { group: 'industry', name: 'Überladungsspule', letter: 'U', w: 1, h: 2, terrain: ['ground'], cost: 40 },
+  coil: { group: 'industry', name: 'Überladungsspule', letter: 'U', w: 1, h: 2, terrain: ['ground'], cost: 40, charges: 1 },
   depot: { group: 'industry', name: 'Speicherdepot', letter: 'S', w: 2, h: 3, terrain: ['ground'], cost: 50 },
+
+  // Verschmolzene Gebäude. "of": aus welchen Teilen sie entstehen (Reihenfolge = Vorrang der Rezepte).
+  // Man baut sie nicht, Kosten sind die Summe der Teile, Erzeugung und Verbrauch auch.
+  arcology: {
+    group: 'supply', name: 'Arkologie', letter: 'Y', w: 2, h: 2, terrain: ['ground'],
+    of: { habitat: 4 },
+    recipe: '4 Wohntürme im Quadrat werden zur Arkologie',
+    action: 'Zur Arkologie verschmelzen',
+    bonus: 'Dachgärten: Ihre Bewohner essen ein Viertel weniger, sobald das Personal kommt.',
+  },
+  megasmelter: {
+    group: 'industry', name: 'Großschmelze', letter: 'G', w: 4, h: 2, terrain: ['ground'],
+    of: { smelter: 2 }, role: 'smelter',
+    out: 'alloy', rate: 60, use: { crystal: 120, energy: 80 }, factor: HIGH,
+    recipe: '2 Nanoschmelzen nebeneinander werden zur Großschmelze',
+    action: 'Zur Großschmelze verschmelzen',
+    bonus: 'Serienbetrieb: Läuft sie ohne Stocken, bringt sie je Stunde 5 % mehr, bis 10 %.',
+  },
+  plasmaplant: {
+    group: 'industry', name: 'Plasmakraftwerk', letter: 'Z', w: 3, h: 2, terrain: ['ground'],
+    of: { reactor: 1, coil: 1 }, role: 'reactor', charges: 2,
+    out: 'energy', rate: 90, use: {}, factor: HIGH,
+    recipe: 'Reaktor und Spule nebeneinander werden zum Plasmakraftwerk',
+    action: 'Zum Plasmakraftwerk verschmelzen',
+    bonus: 'Die Spule fasst zwei volle Ladungen.',
+  },
 };
+
+/** Name eines Gebäudes. Immer hierüber abfragen (später je Fraktion verschieden). */
+export function buildingName(type) {
+  return BUILDINGS[type].name;
+}
+
+/** Als was ein Gebäude in der Wirtschaft zählt: Die Großschmelze ist eine Schmelze. */
+export function roleOf(type) {
+  return BUILDINGS[type].role ?? type;
+}
+
+/** Die verschmolzenen Typen in der Reihenfolge der Rezepte. */
+export const RECIPES = Object.keys(BUILDINGS).filter((type) => BUILDINGS[type].of);
 
 /** Bauzeit in Sekunden für den Schritt von Stufe lvl auf lvl + 1. Immer hierüber abfragen. */
 export function buildSeconds(lvl) {
   return BUILD_SECONDS[lvl];
 }
 
+/** Wann ein Ausbau fertig ist, der bei time beginnt. Immer hierüber abfragen. */
+export function upgradeEnd(state, building, time) {
+  return time + buildSeconds(building.lvl) * 1000;
+}
+
 /** Die Gebäude, die man selbst setzen kann. Der Kommandokern steht von Anfang an. */
-export const BUILDABLE = Object.keys(BUILDINGS).filter((type) => !BUILDINGS[type].unique);
+export const BUILDABLE = Object.keys(BUILDINGS).filter((type) => !BUILDINGS[type].unique && !BUILDINGS[type].of);

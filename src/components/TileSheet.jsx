@@ -2,6 +2,7 @@ import {
   BOOST_FACTOR,
   BOOST_MIN,
   CHARGE_CAP,
+  STREAK_BONUS,
   COOLING,
   CORE_CAP,
   DEPOT_CAP,
@@ -11,8 +12,8 @@ import {
   buildBlocker,
   buildCost,
   buildingAt,
-  buildSeconds,
   cancelBuild,
+  coreLevel,
   dequeue,
   enqueue,
   isLarge,
@@ -23,18 +24,22 @@ import {
   startUpgrade,
   unlockLevel,
   upgradeBlocker,
+  upgradeCost,
 } from '../game/build.js';
-import { BUILDABLE, BUILDINGS, MAX_LEVEL } from '../game/buildings.js';
+import { BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf, buildingName, upgradeEnd } from '../game/buildings.js';
+import { mergeBuildings, mergeOptions, splitBlocker, splitBuilding } from '../game/merge.js';
 import {
   boostSeconds,
   buildingStatus,
   canIgnite,
+  coilCapacity,
   cooling,
   coolingPartners,
   ignite,
   isBoosting,
   nominalOutput,
   nominalUse,
+  streakBonus,
 } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
@@ -77,7 +82,8 @@ function BuildMenu({ state, tile, accent, onBuild, onMove }) {
       {blockers.includes('busy') && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
       <div className="build-grid">
         {choices.map((id, i) => {
-          const { name, w, h } = BUILDINGS[id];
+          const { w, h } = BUILDINGS[id];
+          const name = buildingName(id);
           const blocker = blockers[i];
           const cost = buildCost(id, 0);
           const rearrange = blocker === 'space' && isLarge(id);
@@ -129,12 +135,14 @@ function figuresOf(base, building) {
     depot: ['Lagerplatz', DEPOT_CAP, ''],
     fabricator: ['Plätze in der Warteschlange', QUEUE_SLOTS, ''],
     coil: ['Fasst Energie', CHARGE_CAP, ''],
+    plasmaplant: ['Fasst Energie', CHARGE_CAP.map((cap) => cap * BUILDINGS.plasmaplant.charges), ''],
     pump: ['Kühlt um', COOLING.map((share) => share * 100), ' %'],
   }[building.type];
   if (table) {
     const [label, values, unit] = table;
     lines.push(line(label, values[building.lvl], next && values[next.lvl], unit));
   }
+  // Im Kraftwerk steht die Dauer schon auf dem Knopf, für die Zeile ist kein Platz.
   if (building.type === 'coil') lines.push(line('Zündung', BOOST_MIN[building.lvl], next && BOOST_MIN[next.lvl], ' min'));
   return lines;
 }
@@ -152,9 +160,22 @@ function Special({ state, building, now, onIgnite }) {
       </p>
     );
   }
-  if (building.type === 'smelter' && cooling(base, building) > 0) {
-    return <p>Gekühlt: +{percent(cooling(base, building))} Legierung.</p>;
+  if (roleOf(building.type) === 'smelter' && building.lvl > 0) {
+    const cooled = cooling(base, building);
+    return (
+      <>
+        {cooled > 0 && <p>Gekühlt: +{percent(cooled)} Legierung.</p>}
+        {building.type === 'megasmelter' && (
+          <p>
+            {streakBonus(building) > 0
+              ? `Serienbetrieb: +${percent(streakBonus(building))} Legierung.`
+              : `Serienbetrieb: +${percent(STREAK_BONUS)} nach einer Stunde ohne Stocken.`}
+          </p>
+        )}
+      </>
+    );
   }
+  if (building.type === 'arcology') return <p className="muted">{BUILDINGS.arcology.bonus}</p>;
   if (building.type === 'fabricator') {
     return (
       <p className="muted">
@@ -163,8 +184,8 @@ function Special({ state, building, now, onIgnite }) {
       </p>
     );
   }
-  if (building.type === 'coil' && building.lvl > 0) {
-    const cap = CHARGE_CAP[building.lvl];
+  if (BUILDINGS[building.type].charges && building.lvl > 0) {
+    const cap = coilCapacity(building);
     const charge = Math.min(cap, state.charge);
     return (
       <>
@@ -190,7 +211,42 @@ function Special({ state, building, now, onIgnite }) {
   return null;
 }
 
-function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue }) {
+/** Verschmelzen anbieten, oder sagen, was dafür fehlt. So findet man die Rezepte ohne Anleitung. */
+function Merge({ state, building, onMerge }) {
+  const own = mergeOptions(state).filter((o) => o.ids.includes(building.id));
+  const option = own.find((o) => o.ready) ?? own.find((o) => o.reason === 'level') ?? own[0];
+  if (option?.ready) {
+    return (
+      <div className="merge">
+        <p>{BUILDINGS[option.type].bonus} Ausbauen geht dann in einem Zug.</p>
+        <button type="button" className="wide merge__go" onClick={() => onMerge(option)}>
+          {BUILDINGS[option.type].action}
+        </button>
+      </div>
+    );
+  }
+  if (option) {
+    const name = buildingName(option.type);
+    return (
+      <p className="merge">
+        {option.reason === 'level'
+          ? `${name}: Dafür alle auf Stufe ${option.lvl} bringen.`
+          : `${name}: Dafür müssen alle fertig sein und nicht in der Warteschlange stehen.`}
+      </p>
+    );
+  }
+  const type = RECIPES.find((id) => Object.hasOwn(BUILDINGS[id].of, building.type));
+  if (!type) return null;
+  const locked = coreLevel(state.base) < unlockLevel(type);
+  return (
+    <p className="muted">
+      {BUILDINGS[type].recipe}
+      {locked ? ` (ab Kern ${unlockLevel(type)})` : ''}.
+    </p>
+  );
+}
+
+function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit }) {
   const { base } = state;
   const working = building.lvl > 0;
   const status = working ? statusText(buildingStatus(state, building), building.type) : null;
@@ -217,13 +273,13 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
         </p>
         {info}
         <button type="button" className="wide" onClick={onCancel}>
-          {building.lvl === 0 ? 'Bau abbrechen' : 'Ausbau abbrechen'} (+{formatAmount(buildCost(building.type, building.lvl))} Legierung)
+          {building.lvl === 0 ? 'Bau abbrechen' : 'Ausbau abbrechen'} (+{formatAmount(upgradeCost(state, building))} Legierung)
         </button>
       </>
     );
   }
   const blocker = upgradeBlocker(state, building);
-  const cost = building.lvl < MAX_LEVEL ? buildCost(building.type, building.lvl) : 0;
+  const cost = building.lvl < MAX_LEVEL ? upgradeCost(state, building) : 0;
   // Sind alle Trupps belegt, übernimmt die Warteschlange.
   const queueing = blocker === 'busy' && queueSlots(base) > 0;
   const full = queueing && queueBlocker(state, building);
@@ -243,6 +299,7 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
         <BuildingIcon type={building.type} accent={accent} />
         <p>Stufe {building.lvl}</p>
       </div>
+      <Merge state={state} building={building} onMerge={onMerge} />
       {info}
       {notes[blocker] && <p className="muted">{notes[blocker]}</p>}
       {queueing && (
@@ -258,13 +315,20 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
       {!queueing && blocker !== 'max' && blocker !== 'queued' && (
         <button type="button" className="wide" disabled={blocker !== null} onClick={onUpgrade}>
           Auf Stufe {building.lvl + 1} ausbauen · {formatAmount(cost)} Legierung ·{' '}
-          <span className="nowrap">{formatDuration(buildSeconds(building.lvl))}</span>
+          <span className="nowrap">{formatDuration((upgradeEnd(state, building, now) - now) / 1000)}</span>
         </button>
       )}
       {!BUILDINGS[building.type].unique && (
-        <button type="button" className="wide" onClick={onMove}>
-          Versetzen
-        </button>
+        <div className="sheet-row">
+          <button type="button" className="wide" onClick={onMove}>
+            Versetzen
+          </button>
+          {splitBlocker(state, building) === null && (
+            <button type="button" className="wide" onClick={onSplit}>
+              Trennen
+            </button>
+          )}
+        </div>
       )}
     </>
   );
@@ -277,7 +341,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
   const title = !tile
     ? ''
     : building
-      ? BUILDINGS[building.type].name
+      ? buildingName(building.type)
       : TERRAIN[base.tiles[tile.y * base.w + tile.x].t].name;
 
   function act(change) {
@@ -314,6 +378,8 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           onIgnite={() => act(ignite)}
           onQueue={() => act((s) => enqueue(s, building.id))}
           onUnqueue={() => act((s) => dequeue(s, building.id))}
+          onMerge={({ type, ids }) => act((s) => mergeBuildings(s, type, ids))}
+          onSplit={() => act((s) => splitBuilding(s, building.id))}
           onMove={() => {
             onMove(building);
             onClose();

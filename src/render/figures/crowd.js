@@ -80,6 +80,13 @@ export function syncCrowd(crowd, state) {
   const key = sceneKey(state);
   if (key === crowd.key) return crowd;
   crowd.key = key;
+  // Frisch verschmolzen: Lichtblitz und Jubel wie beim fertigen Bau.
+  const known = crowd.base && new Set(crowd.base.buildings.map((b) => b.id));
+  const merged = known && state.base.buildings.find((b) => b.parts && !known.has(b.id));
+  if (merged) {
+    crowd.flash = { building: merged, age: 0 };
+    for (const f of crowd.figures) f.cheer = CHEER;
+  }
   crowd.base = state.base;
   crowd.graph = buildGraph(state.base);
   const sites = buildSites(state);

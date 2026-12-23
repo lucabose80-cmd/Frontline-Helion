@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.5.1';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.5.1',
+    date: '2026-12-23',
+    changes: [
+      'Gebäude verschmelzen: passende Nachbarn leuchten auf, ein Tipp macht daraus ein größeres',
+      '4 Wohntürme: Arkologie. 2 Nanoschmelzen nebeneinander: Großschmelze. Reaktor und Spule: Plasmakraftwerk',
+      'Ein verschmolzenes Gebäude wird in einem Zug ausgebaut und lässt sich jederzeit wieder trennen',
+    ],
+  },
   {
     version: '0.5.0',
     date: '2026-12-22',

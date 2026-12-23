@@ -11,8 +11,10 @@ import {
   LIMITED,
   PENDING,
   STEP_MS,
+  STREAK_BONUS,
+  STREAK_STEPS,
 } from './balance.js';
-import { BUILDINGS } from './buildings.js';
+import { BUILDINGS, roleOf } from './buildings.js';
 
 // Produktion und Lager. Gerechnet wird in festen Schritten von 10 s, online wie offline.
 
@@ -68,14 +70,16 @@ function siteBonus(base, building) {
 /** Berührt die 1 × 1 große Pumpe bei (px, py) das Rechteck, auch schräg? */
 const touches = (px, py, r) => px >= r.x - 1 && px <= r.x + r.w && py >= r.y - 1 && py <= r.y + r.h;
 
+const rectOf = (b) => ({ x: b.x, y: b.y, w: BUILDINGS[b.type].w, h: BUILDINGS[b.type].h });
+
 /** ids der Gebäude, die mit diesem Typ an (x, y) kühlen würden: Schmelzen zur Pumpe und umgekehrt. */
 export function coolingPartners(base, type, x, y) {
-  if (type !== 'pump' && type !== 'smelter') return [];
-  const own = { x, y, ...BUILDINGS[type] };
+  if (type !== 'pump' && roleOf(type) !== 'smelter') return [];
+  const own = rectOf({ type, x, y });
   return base.buildings
     .filter((b) =>
       type === 'pump'
-        ? b.type === 'smelter' && touches(x, y, { ...b, ...BUILDINGS.smelter })
+        ? roleOf(b.type) === 'smelter' && touches(x, y, rectOf(b))
         : b.type === 'pump' && touches(b.x, b.y, own),
     )
     .map((b) => b.id);
@@ -83,8 +87,8 @@ export function coolingPartners(base, type, x, y) {
 
 /** Zusätzlicher Legierungsanteil einer Schmelze durch die stärkste berührende Pumpe. */
 export function cooling(base, building) {
-  if (building.type !== 'smelter') return 0;
-  const rect = { ...building, ...BUILDINGS.smelter };
+  if (roleOf(building.type) !== 'smelter') return 0;
+  const rect = rectOf(building);
   let best = 0;
   for (const b of base.buildings) {
     if (b.type === 'pump' && touches(b.x, b.y, rect)) best = Math.max(best, COOLING[b.lvl]);
@@ -92,9 +96,25 @@ export function cooling(base, building) {
   return best;
 }
 
-/** Fertige Spule der Kolonie (im Ausbau zählt ihre alte Stufe), sonst undefined. */
+/** Zusätzlicher Ertragsanteil durch den Serienbetrieb der Großschmelze. */
+export function streakBonus(building) {
+  return Math.min(STREAK_STEPS, Math.floor((building.streakMs ?? 0) / HOUR_MS)) * STREAK_BONUS;
+}
+
+/** Die Spule der Kolonie, auch als Teil des Plasmakraftwerks, sonst undefined. */
+export function coilOf(base) {
+  return base.buildings.find((b) => BUILDINGS[b.type].charges);
+}
+
+/** Fertige Spule (im Ausbau zählt ihre alte Stufe), sonst undefined. */
 export function activeCoil(base) {
-  return base.buildings.find((b) => b.type === 'coil' && b.lvl > 0);
+  const coil = coilOf(base);
+  return coil?.lvl > 0 ? coil : undefined;
+}
+
+/** Wie viel Energie sie fasst. Eine Zündung verbraucht immer nur CHARGE_CAP[Stufe]. */
+export function coilCapacity(coil) {
+  return CHARGE_CAP[coil.lvl] * BUILDINGS[coil.type].charges;
 }
 
 export function isBoosting(state) {
@@ -103,7 +123,7 @@ export function isBoosting(state) {
 
 /** Restzeit der Zündung in Sekunden für die Anzeige, nie mehr als die volle Dauer. */
 export function boostSeconds(state, now) {
-  const coil = state.base.buildings.find((b) => b.type === 'coil');
+  const coil = coilOf(state.base);
   return Math.max(0, Math.min(BOOST_MIN[coil?.lvl ?? 0] * 60, (state.boostUntil - now) / 1000));
 }
 
@@ -112,11 +132,12 @@ export function canIgnite(state) {
   return Boolean(coil) && !isBoosting(state) && state.charge >= CHARGE_CAP[coil.lvl] - EPSILON;
 }
 
-/** Zündet die volle Spule. Gezählt wird in Rechenzeit, nie gegen die Uhr. */
+/** Zündet eine volle Ladung. Gezählt wird in Rechenzeit, nie gegen die Uhr. */
 export function ignite(state) {
   if (!canIgnite(state)) return state;
   const coil = activeCoil(state.base);
-  return { ...state, charge: 0, boostUntil: state.simTime + BOOST_MIN[coil.lvl] * 60000 };
+  const charge = Math.max(0, state.charge - CHARGE_CAP[coil.lvl]);
+  return { ...state, charge, boostUntil: state.simTime + BOOST_MIN[coil.lvl] * 60000 };
 }
 
 /**
@@ -134,8 +155,8 @@ export function produce(draft, report, ledger) {
   const supply = (id, type, amount) => {
     const added = put(draft, id, amount, cap);
     book(id, type, added);
-    if (id !== 'energy' || !coil || draft.charge >= CHARGE_CAP[coil.lvl]) return;
-    draft.charge = Math.min(CHARGE_CAP[coil.lvl], draft.charge + amount - added);
+    if (id !== 'energy' || !coil || draft.charge >= coilCapacity(coil)) return;
+    draft.charge = Math.min(coilCapacity(coil), draft.charge + amount - added);
   };
   for (const [id, perHour] of Object.entries(CORE_SUPPLY)) supply(id, 'core', perHour * HOURS);
 
@@ -147,7 +168,7 @@ export function produce(draft, report, ledger) {
     const full = isFull(draft, def.out);
     report?.set(building.id, full ? 'full' : 'running');
     const share = def.factor[building.lvl] * HOURS;
-    if (building.type === 'reactor') supply('energy', 'reactor', def.rate * share);
+    if (roleOf(building.type) === 'reactor') supply('energy', building.type, def.rate * share);
     else if (full) book(def.out, building.type, 0);
     else {
       working.push({ building, def, share });
@@ -163,9 +184,11 @@ export function produce(draft, report, ledger) {
   }
   if (power < 1 - EPSILON) for (const { building } of working) report?.set(building.id, 'energy');
 
-  const run = (type) => {
+  /** Großschmelzen, die diesen Schritt ohne Stocken durchliefen. */
+  const smooth = new Set();
+  const run = (role) => {
     for (const { building, def, share } of working) {
-      if (building.type !== type) continue;
+      if (roleOf(building.type) !== role) continue;
       // Die Zündung vervielfacht Ertrag und Rohstoffe, die Energie bleibt einfach.
       let amount = share * power * boost;
       for (const [input, perHour] of Object.entries(def.use)) {
@@ -174,12 +197,14 @@ export function produce(draft, report, ledger) {
         const have = stored(draft, input);
         const part = need > have ? have / need : 1;
         take(draft, input, need * part);
-        book(input, type, -need * part);
+        book(input, building.type, -need * part);
         amount *= part;
         if (part < 1 - EPSILON) report?.set(building.id, input);
       }
-      const out = def.rate * amount * siteBonus(base, building) * (1 + cooling(base, building));
-      book(def.out, type, put(draft, def.out, out, cap));
+      if (amount >= share * boost * (1 - EPSILON)) smooth.add(building.id);
+      const out =
+        def.rate * amount * siteBonus(base, building) * (1 + cooling(base, building)) * (1 + streakBonus(building));
+      book(def.out, building.type, put(draft, def.out, out, cap));
     }
   };
   // Verbindliche Reihenfolge: Recycler und Bohrer erzeugen, dann trinkt und schmilzt der Rest.
@@ -187,6 +212,16 @@ export function produce(draft, report, ledger) {
   run('drill');
   run('hydro');
   run('smelter');
+  countStreaks(draft, smooth);
+}
+
+/** Serienbetrieb fortschreiben. Ersetzt draft.base nur, wenn sich wirklich etwas ändert. */
+function countStreaks(draft, smooth) {
+  const { base } = draft;
+  const next = (b) => (smooth.has(b.id) ? Math.min(STREAK_STEPS * HOUR_MS, b.streakMs + STEP_MS) : 0);
+  const changed = (b) => b.streakMs !== undefined && b.lvl > 0 && next(b) !== b.streakMs;
+  if (!base.buildings.some(changed)) return;
+  draft.base = { ...base, buildings: base.buildings.map((b) => (changed(b) ? { ...b, streakMs: next(b) } : b)) };
 }
 
 /** Ausgang ins Lager. Gibt denselben Stand zurück, wenn nichts da ist. */
