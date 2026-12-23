@@ -10,6 +10,7 @@ export const CHANGELOG = [
       'Neues Baumenü mit vier Reitern: Versorgung, Industrie, Verteidigung und Armee. In den letzten beiden kommen die Gebäude für die Basis später',
       'Vor dem Bau siehst du, was ein Gebäude macht, was es erzeugt und verbraucht und wie lange der Bau dauert: am PC beim Drüberfahren, am Handy beim Antippen. Dort baut erst der Knopf',
       'Ein gelbes Zeichen zeigt, was sich verschmelzen lässt, und das Menü sagt, wie viele Teile an der Stelle schon richtig stehen',
+      'Behoben: Das Spiel konnte abstürzen, wenn Leute gerade zu einer Baustelle draußen aufbrachen',
     ],
   },
   {

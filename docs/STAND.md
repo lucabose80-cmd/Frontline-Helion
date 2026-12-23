@@ -204,7 +204,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
-- 0.6.11 (2026-12-23): Neues Baumenü mit Reitern, Infofeld und Kombi-Hinweis.
+- 0.6.11 (2026-12-23): Neues Baumenü mit Reitern, Infofeld und Kombi-Hinweis; Absturz beim Aufbruch nach draußen behoben.
 - 0.6.10 (2026-12-23): Z2a, die Leute der Basis bauen selbst, Wohnplätze, Zuzug, Essen und Trinken.
 - 0.6.9 (2026-12-23): K2c, Außenposten gründen, bauen und versorgen.
 - 0.6.8 (2026-12-23): Straßenziehen vereinfacht, Bautrupps laufen aus der Basis hinaus und zurück.
