@@ -1,5 +1,6 @@
 import { BUILDINGS, jobSeconds, roleOf } from '../game/buildings.js';
 import { buildingAt } from '../game/build.js';
+import { buildingStage } from './stages.js';
 import { ART_TILE, buildingSprite, CHARGE_CORES } from './buildingArt.js';
 
 // Platzhalter-Grafik bis Etappe 3: farbige Kacheln, Gebäude aus buildingArt.js.
@@ -209,7 +210,7 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     const total = building.buildMs ?? jobSeconds(building) * 1000;
     progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
   }
-  const image = buildingSprite(building.type, accent);
+  const image = buildingSprite(building.type, accent, buildingStage(building.type, building.lvl));
   const left = building.x * s;
   const top = building.y * s;
   if (unfinished) {
@@ -227,7 +228,7 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
       // Die Teile stehen noch, das neue Gebäude wächst von unten darüber.
       for (const part of building.parts) {
         const size = BUILDINGS[part.type];
-        const sprite = buildingSprite(part.type, accent);
+        const sprite = buildingSprite(part.type, accent, buildingStage(part.type, building.lvl));
         ctx.drawImage(sprite, left + part.dx * s, top + part.dy * s, size.w * s, size.h * s);
       }
       drawRising(ctx, image, left, top, def, s, progress);
@@ -269,4 +270,22 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     ctx.fillStyle = '#ffe45c';
     ctx.fillRect(x + 3, y + 3, (w - 6) * progress, 4);
   }
+}
+
+/**
+ * Dasselbe Gebäude weit herausgezoomt: nur das Bild, ohne Zahl und Zeichen. Gelb umrandet, wo gebaut
+ * wird. Ist ein Grafik-Pixel kleiner als ein Gerätepixel, wird geglättet, sonst fielen Pixel weg.
+ */
+export function drawFarBuilding(ctx, building, tile, accent) {
+  const { w, h } = BUILDINGS[building.type];
+  const rect = [building.x * tile, building.y * tile, w * tile, h * tile];
+  ctx.imageSmoothingEnabled = tile * (ctx.getTransform().a || 1) < ART_TILE;
+  if (building.lvl === 0) ctx.globalAlpha = 0.5;
+  ctx.drawImage(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), ...rect);
+  ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = false;
+  if (building.buildEnd === null) return;
+  ctx.strokeStyle = '#ffe45c';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(rect[0] + 0.5, rect[1] + 0.5, rect[2] - 1, rect[3] - 1);
 }
