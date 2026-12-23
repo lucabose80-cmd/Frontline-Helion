@@ -1,11 +1,10 @@
 import { aiBaseAt } from '../game/ai.js';
-import { OUTPOST_SECONDS } from '../game/balance.js';
-import { places } from '../game/outposts.js';
-import { routePoints } from '../game/routes.js';
-import { ICONS } from '../components/PixelIcon.jsx';
+import { neighbourSectors, sectorOf, sectorRect } from '../game/explore.js';
+import { formatCountdown } from '../components/format.js';
 import { BUILDINGS } from '../game/buildings.js';
 import { deltaY, SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
+import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -22,7 +21,6 @@ export const SITE_STYLES = {
   nest: { letter: 'N', color: '#ff6b81' },
   wreck: { letter: 'W', color: '#c3cfdf' },
   position: { letter: 'S', color: '#7ddc6f' },
-  spot: { letter: '+', color: '#7389ac' },
   boss: { letter: '!', color: '#ff4040' },
 };
 export const SYMBOL_RADIUS = 11;
@@ -189,52 +187,8 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
   drawName(ctx, name, rect, color);
 }
 
-export const BARRIER_COLOR = '#ffb13c';
-
-/** Halbe Kantenlänge eines Außenpostens am Bildschirm: wächst mit dem Zoom, nie unter 12 px. */
-export const outpostRadius = (tile) => Math.max(12, tile);
-
-/** Außenposten oder Sperre als Pixelbild im Kasten; im Bau gestrichelt mit Fortschrittsbalken. */
-export function drawOutpost(ctx, x, y, outpost, radius, color, now) {
-  const building = outpost.buildEnd !== null;
-  const tint = outpost.kind === 'barrier' ? BARRIER_COLOR : color;
-  ctx.fillStyle = '#0b1220';
-  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-  ctx.strokeStyle = tint;
-  ctx.lineWidth = 2;
-  ctx.setLineDash(building ? [4, 3] : []);
-  ctx.strokeRect(x - radius, y - radius, radius * 2, radius * 2);
-  ctx.setLineDash([]);
-  const pixel = (radius * 1.6) / 8;
-  ctx.fillStyle = building ? `${tint}88` : tint;
-  (ICONS[outpost.kind] ?? ICONS.outpost).forEach((row, py) => {
-    for (let px = 0; px < 8; px++) {
-      if (row[px] === '#') ctx.fillRect(x + (px - 4) * pixel, y + (py - 4) * pixel, pixel + 0.3, pixel + 0.3);
-    }
-  });
-  if (building) {
-    const done = Math.min(1, Math.max(0, 1 - (outpost.buildEnd - now) / (OUTPOST_SECONDS * 1000)));
-    ctx.fillStyle = '#ffe45c';
-    ctx.fillRect(x - radius, y + radius + 2, radius * 2 * done, 3);
-  }
-}
-
-/** Freier Bauplatz in Reichweite: ein Ring mit Plus. */
-function drawOpen(ctx, x, y) {
-  ctx.beginPath();
-  ctx.arc(x, y, 9, 0, Math.PI * 2);
-  ctx.fillStyle = '#04060bcc';
-  ctx.fill();
-  ctx.strokeStyle = ACCENT;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = ACCENT;
-  ctx.fillRect(x - 4, y - 1, 8, 2);
-  ctx.fillRect(x - 1, y - 4, 2, 8);
-}
-
 /** Linienzug in Weltkacheln (y fortlaufend) am Bildschirm. */
-function drawLine(ctx, camera, view, world, points, color, dash) {
+function drawLine(ctx, camera, view, world, points, color) {
   if (points.length < 2) return;
   const { tile } = camera;
   let { x, y } = worldToScreen(camera, view, world, points[0].x, points[0].y);
@@ -246,26 +200,109 @@ function drawLine(ctx, camera, view, world, points, color, dash) {
     ctx.lineTo(x, y);
   }
   ctx.lineJoin = 'round';
-  ctx.setLineDash([]);
   ctx.lineWidth = 7;
   ctx.strokeStyle = '#04060baa';
-  if (!dash) ctx.stroke();
-  ctx.setLineDash(dash ?? []);
+  ctx.stroke();
   ctx.lineWidth = 4;
   ctx.strokeStyle = color;
   ctx.stroke();
-  ctx.setLineDash([]);
 }
 
-/** Wege als Linienzüge: nodes (Knotenfolge), von der Kamera aus auf dem kürzesten Weg um den Ring. */
-export function linePoints(world, { nodes, from, to }) {
-  const points = routePoints(world, nodes);
-  if (to) {
-    const last = points.at(-1);
-    points.push({ x: to.x, y: last.y + deltaY(world, last.y, to.y) });
+function label(ctx, text, x, y, color) {
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = SPACE;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+/** Ein Weltbild des Nebels, in y endlos, mit weichen Kanten. */
+function drawFogImage(ctx, world, image, camera, view) {
+  const { tile } = camera;
+  const left = view.width / 2 - camera.x * tile;
+  const top = camera.y - view.height / 2 / tile;
+  const bottom = camera.y + view.height / 2 / tile;
+  for (let start = Math.floor(top / world.h) * world.h; start < bottom; start += world.h) {
+    // Nur den sichtbaren Ausschnitt, ein Kachelbruchteil mehr gegen Nähte.
+    const from = Math.max(0, Math.floor((top - start) * FOG_PIXELS) - 1);
+    const to = Math.min(image.height, Math.ceil((bottom - start) * FOG_PIXELS) + 1);
+    if (to <= from) continue;
+    const y = view.height / 2 + (start + from / FOG_PIXELS - camera.y) * tile;
+    ctx.drawImage(image, 0, from, image.width, to - from, left, y, world.w * tile, ((to - from) / FOG_PIXELS) * tile);
   }
-  if (from) points.unshift({ x: from.x, y: points[0].y + deltaY(world, points[0].y, from.y) });
-  return points;
+}
+
+/** Treiben der Schlieren in Kacheln je Sekunde. */
+const DRIFT = { x: 0.5, y: 0.25 };
+
+/** Schlieren, die in ganzen Pixelschritten treiben, nur dort, wo ctx schon Nebel enthält. time in ms. */
+export function drawDrift(ctx, camera, view, time) {
+  const { tile } = camera;
+  const image = driftImage();
+  const scale = tile / FOG_PIXELS;
+  const size = image.width * scale;
+  const offset = (speed, at) => ((Math.floor((time / 1000) * speed * FOG_PIXELS) / FOG_PIXELS - at) * tile) % size;
+  // Ein Muster statt einzelner Kacheln, sonst sieht man Nähte.
+  const pattern = ctx.createPattern(image, 'repeat');
+  pattern.setTransform(new DOMMatrix([scale, 0, 0, scale, offset(DRIFT.x, camera.x), offset(DRIFT.y, camera.y)]));
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, view.width, view.height);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+let haze = null;
+
+/**
+ * Nebel über Unerforschtem. Angrenzende Sektoren tragen ein kleines Fragezeichen.
+ * fading: { explored (der alte Stand), alpha }, solange sich Nebel auflöst.
+ */
+function drawFog(ctx, world, camera, view, explored, fading, time) {
+  haze ??= newCanvas(1, 1);
+  const width = Math.ceil(view.width);
+  const height = Math.ceil(view.height);
+  if (haze.width !== width || haze.height !== height) Object.assign(haze, { width, height });
+  const layer = haze.getContext('2d');
+  layer.clearRect(0, 0, view.width, view.height);
+  layer.imageSmoothingEnabled = false;
+  drawFogImage(layer, world, fogImage(world, explored), camera, view);
+  if (fading) {
+    layer.globalAlpha = fading.alpha;
+    drawFogImage(layer, world, fogImage(world, fading.explored), camera, view);
+    layer.globalAlpha = 1;
+  }
+  drawDrift(layer, camera, view, time);
+  ctx.drawImage(haze, 0, 0, width, height);
+  const next = new Set(explored.flatMap((id) => neighbourSectors(world, id)).filter((id) => !explored.includes(id)));
+  for (const id of next) {
+    const rect = sectorRect(world, id);
+    const at = worldToScreen(camera, view, world, rect.x + rect.w / 2, rect.y + rect.h / 2);
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, 13, 0, Math.PI * 2);
+    ctx.fillStyle = '#04060b99';
+    ctx.fill();
+    label(ctx, '?', at.x, at.y + 0.5, '#8fa3bd');
+  }
+}
+
+/** Die Sonde fliegt als Punkt von der Basis zur Mitte ihres Sektors. */
+function drawProbe(ctx, camera, view, world, probe, from, now) {
+  const rect = sectorRect(world, probe.sector);
+  const to = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+  const share = Math.min(1, Math.max(0, (now - probe.start) / (probe.end - probe.start)));
+  const x = from.x + (to.x - from.x) * share;
+  const y = from.y + deltaY(world, from.y, to.y) * share;
+  const at = worldToScreen(camera, view, world, x, y);
+  ctx.fillStyle = `${ACCENT}55`;
+  ctx.beginPath();
+  ctx.arc(at.x, at.y, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8fbff';
+  ctx.fillRect(at.x - 3, at.y - 3, 6, 6);
+  label(ctx, `Sonde ${formatCountdown((probe.end - now) / 1000)}`, at.x, at.y + 18, '#e8fbff');
 }
 
 export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS) {
@@ -287,12 +324,14 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, outposts = [], open = [], lines = [], convoys = [] }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, explored, fading, time = 0, probe, lines = [] }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
   drawGround(ctx, world, camera, view, snap);
+  drawFog(ctx, world, camera, view, explored, fading, time);
   for (const home of homes) {
+    if (!explored.includes(home.sector)) continue;
     drawPlot(
       ctx,
       camera,
@@ -305,34 +344,19 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
         : { color: home.color, name: 'KI-Basis', now },
     );
   }
-  for (const { nodes, from, to, color, dash } of lines) {
-    drawLine(ctx, camera, view, world, linePoints(world, { nodes, from, to }), color, dash);
-  }
+  for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);
   const visible = (x, y) => {
     const at = worldToScreen(camera, view, world, x, y);
     return at.x < -40 || at.y < -40 || at.x > view.width + 40 || at.y > view.height + 40 ? null : at;
   };
-  const taken = new Set(outposts.map((o) => o.node));
   for (const site of world.sites) {
-    const at = !taken.has(site.key) && visible(site.x + 1, site.y + 1);
+    // Baupunkte aus 0.6.0 werden nicht mehr gezeigt.
+    if (!SITE_STYLES[site.kind] || !explored.includes(sectorOf(world, site.x, site.y))) continue;
+    const at = visible(site.x + 1, site.y + 1);
     if (at) drawSymbol(ctx, at.x, at.y, SITE_STYLES[site.kind]);
   }
-  for (const place of open) {
-    const at = visible(place.x, place.y);
-    if (at) drawOpen(ctx, at.x, at.y);
-  }
-  for (const convoy of convoys) {
-    const at = visible(convoy.x, convoy.y);
-    if (!at) continue;
-    ctx.fillStyle = SPACE;
-    ctx.fillRect(at.x - 6, at.y - 6, 12, 12);
-    // Rot: fährt gerade durch eine Sperre, weil es keinen freien Weg gibt.
-    ctx.fillStyle = convoy.forced ? '#ff4040' : '#ff9ad5';
-    ctx.fillRect(at.x - 4, at.y - 4, 8, 8);
-  }
-  for (const outpost of outposts) {
-    const place = places(world).get(outpost.node);
-    const at = place && visible(place.x, place.y);
-    if (at) drawOutpost(ctx, at.x, at.y, outpost, outpostRadius(camera.tile), accent, now);
+  const own = homes.find((h) => h.own);
+  if (probe && own) {
+    drawProbe(ctx, camera, view, world, probe, { x: own.origin.x + base.w / 2, y: own.origin.y + base.h / 2 }, now);
   }
 }

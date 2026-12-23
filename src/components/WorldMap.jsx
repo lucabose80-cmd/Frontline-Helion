@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { aiBaseAt } from '../game/ai.js';
-import { convoysAt } from '../game/convoys.js';
-import { openPlaces, places } from '../game/outposts.js';
-import { deltaY, worldToBase, wrapY } from '../game/ring.js';
+import { neighbourSectors, sectorOf, sectorRect } from '../game/explore.js';
+import { worldToBase } from '../game/ring.js';
 import { clampCamera, fitCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
-import { drawWorld, outpostRadius } from '../render/drawWorld.js';
+import { drawWorld, SITE_STYLES } from '../render/drawWorld.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { AI_FIGURES, FigureLayer } from './FigureLayer.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
@@ -12,25 +11,32 @@ import { aiSite } from './SiteSheet.jsx';
 
 const DRAG = 8; // px, ab hier ist es ein Wischen
 const HIT = 20; // halbe Trefferfläche eines Symbols
-const CONVOY_TILE = 20; // ab hier sind die Transporte nicht mehr zu sehen
 const BUILD_TILE = 24; // darunter zoomt ein Tipp aufs Baufeld erst heran
 const ZOOM_STEP = 1.5;
 const FRICTION = 0.004; // Nachlauf: Anteil je ms
+const REVEAL = 1000; // ms, bis ein aufgedeckter Sektor hell ist
+const DRIFT_FRAME = 250; // ms je Bild, solange Nebel im Bild treibt
 
-/** Die KI-Transporte, nur in der mittleren und weiten Ansicht. */
-function convoysNow({ world, seed, convoyNodes, outposts }, camera) {
-  if (camera.tile >= CONVOY_TILE) return [];
-  const barriers = outposts
-    .filter((o) => o.kind === 'barrier' && o.buildEnd === null)
-    .map((o) => ({ node: o.node, since: o.builtAt }));
-  return convoysAt(world, seed, convoyNodes, barriers, Date.now());
+/** Liegt im Bildausschnitt (oder knapp daneben) Unerforschtes? */
+function fogInView({ view, world, explored }, camera) {
+  const reach = 8; // so weit reicht der Rand ins erkundete Land
+  const halfW = view.width / camera.tile / 2 + reach;
+  const halfH = view.height / camera.tile / 2 + reach;
+  for (let y = camera.y - halfH; ; y += 20) {
+    for (let x = camera.x - halfW; ; x += 16) {
+      const at = Math.min(camera.x + halfW, x);
+      if (at >= 0 && at < world.w && !explored.includes(sectorOf(world, at, Math.min(camera.y + halfH, y)))) return true;
+      if (x >= camera.x + halfW) break;
+    }
+    if (y >= camera.y + halfH) return false;
+  }
 }
 
 /**
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, convoyNodes, lines, fit }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onDark, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -40,10 +46,9 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const [view, setView] = useState(null);
   const layers = useRef(new Map()); // Figuren-Ebenen je Heimatplatz
   const accent = FACTIONS[figures.faction].accent;
-  const { outposts } = state;
-  // Freie Bauplätze in Reichweite; ändert sich nur mit Außenposten und Kernstufe.
-  const open = useMemo(() => openPlaces(state, world), [world, outposts, state.base.buildings, state.seed]);
-  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, outposts, open, lines, convoyNodes, seed };
+  const { explored, probe } = state;
+  const reveal = useRef({ seed, known: explored, from: null });
+  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, explored, probe, lines };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -60,8 +65,18 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     }
     const ctx = canvas.getContext('2d');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawWorld(ctx, { ...scene, camera: map.camera, ratio, convoys: convoysNow(scene, map.camera) });
+    let fading = null;
+    const { from } = reveal.current;
+    if (from) {
+      const alpha = 1 - (performance.now() - from.since) / REVEAL;
+      if (alpha > 0) fading = { explored: from.explored, alpha };
+      else reveal.current.from = null;
+    }
+    // Bei "Bewegung reduzieren" steht der Nebel.
+    const time = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : performance.now();
+    drawWorld(ctx, { ...scene, camera: map.camera, ratio, fading, time });
     for (const layer of layers.current.values()) layer.place();
+    if (fading && !frameRef.current) frameRef.current = requestAnimationFrame(draw);
   }, [mapRef]);
 
   const redraw = useCallback(() => {
@@ -109,21 +124,25 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     move(clampCamera({ x: home.origin.x + x, y: home.origin.y + y, tile }, view, world));
   }, [focus]);
 
-  // Transporte bewegen die Karte mit höchstens 10 Bildern je Sekunde, nur solange welche zu sehen sind.
+  // Aufgedeckter Nebel löst sich in etwa einer Sekunde auf.
   useEffect(() => {
-    let shown = false;
+    const last = reveal.current;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const opened = last.seed === seed && explored.some((id) => !last.known.includes(id));
+    const from = opened && !still ? { explored: last.known, since: performance.now() } : null;
+    if (last.seed !== seed || last.known !== explored) reveal.current = { seed, known: explored, from };
+    redraw();
+  }, [seed, explored, redraw]);
+
+  // Der Nebel treibt, aber nur sichtbar, im Vordergrund und ohne offenes Sheet.
+  useEffect(() => {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     const timer = setInterval(() => {
-      const { view: size, world: ring } = sceneRef.current;
-      const camera = mapRef.current.camera;
-      if (!size || !camera || document.hidden || document.querySelector('dialog[open]')) return;
-      const seen = convoysNow(sceneRef.current, camera).some((c) => {
-        const at = worldToScreen(camera, size, ring, c.x, c.y);
-        return at.x >= 0 && at.y >= 0 && at.x <= size.width && at.y <= size.height;
-      });
-      // Ein Bild mehr, damit der letzte Punkt nicht stehen bleibt.
-      if (seen || shown) redraw();
-      shown = seen;
-    }, 100);
+      const scene = sceneRef.current;
+      const { camera } = mapRef.current;
+      if (!scene.view || !camera || still.matches || document.hidden || document.querySelector('dialog[open]')) return;
+      if (fogInView(scene, camera)) redraw();
+    }, DRIFT_FRAME);
     return () => clearInterval(timer);
   }, [mapRef, redraw]);
 
@@ -135,7 +154,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   }, [fit]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, outposts, open, lines, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, probe, lines, redraw]);
 
   useEffect(
     () => () => {
@@ -173,18 +192,23 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       const p = worldToScreen(mapRef.current.camera, view, world, x, y);
       return { x: rect.left + p.x, y: rect.top + p.y };
     };
+    const known = new Set(explored);
     window.__karte = {
       camera: () => ({ ...mapRef.current.camera }),
       screenOf: (x, y) => at(home.origin.x + x + 0.5, home.origin.y + y + 0.5),
-      sites: () => world.sites.map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
-      open: () => sceneRef.current.open.map((p) => ({ key: p.key, type: p.type, ...at(p.x, p.y) })),
-      // Stellt eine Kachel der Welt in die Mitte.
-      show: (key, tile) => {
-        const p = places(world).get(key);
-        move(clampCamera({ x: p.x, y: p.y, tile }, view, world));
-        return at(p.x, p.y);
+      sites: () =>
+        world.sites
+          .filter((s) => SITE_STYLES[s.kind] && known.has(sectorOf(world, s.x, s.y)))
+          .map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
+      // Dunkle Sektoren neben erkundeten.
+      adjacent: () => [...new Set(explored.flatMap((id) => neighbourSectors(world, id)))].filter((id) => !known.has(id)),
+      // Stellt die Mitte eines Sektors in die Bildmitte und gibt sie zurück.
+      sectorAt: (id, tile) => {
+        const rect = sectorRect(world, id);
+        const [x, y] = [rect.x + rect.w / 2, rect.y + rect.h / 2];
+        move(clampCamera({ x, y, tile }, view, world));
+        return at(x, y);
       },
-      convoys: () => convoysNow(sceneRef.current, mapRef.current.camera).length,
       // Springt zur ersten KI-Basis und gibt ihre Bildschirmmitte zurück.
       showAi: (tile) => {
         const { x, y } = aiSite(homes[0], base, world);
@@ -193,7 +217,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       },
     };
     return () => delete window.__karte;
-  }, [devMode, view, world, homes, home, base, mapRef, move]);
+  }, [devMode, view, world, homes, home, base, explored, mapRef, move]);
 
   const goHome = () => {
     stopInertia();
@@ -215,22 +239,14 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       else setTimeout(() => onTile(tile));
       return;
     }
-    // Dann ein eigenes Bauwerk draußen, eine fremde Basis und zuletzt das nächste Symbol in Reichweite.
+    // Dann eine fremde Basis, das nächste Symbol in Reichweite und zuletzt ein dunkler Sektor.
     const near = (x, y) => {
       const at = worldToScreen(camera, view, world, x, y);
       return Math.hypot(at.x - px, at.y - py);
     };
-    const own = state.outposts.find((o) => {
-      const p = places(world).get(o.node);
-      return p && near(p.x, p.y) <= Math.max(HIT, outpostRadius(camera.tile));
-    });
-    if (own) {
-      const p = places(world).get(own.node);
-      setTimeout(() => onSite({ kind: p.type, key: p.key }));
-      return;
-    }
+    const known = (x, y) => explored.includes(sectorOf(world, x, y));
     const other = homes.findIndex(
-      (h) => !h.own && worldToBase(h.origin, base, world, Math.floor(point.x), Math.floor(point.y)),
+      (h) => !h.own && explored.includes(h.sector) && worldToBase(h.origin, base, world, Math.floor(point.x), Math.floor(point.y)),
     );
     if (other >= 0) {
       setTimeout(() => onSite(aiSite(homes[other], base, world)));
@@ -246,12 +262,15 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       }
     };
     for (const site of world.sites) {
-      offer({ kind: site.kind, key: site.key, x: site.x + 1, y: site.y + 1 }, site.x + 1, site.y + 1);
-    }
-    for (const p of sceneRef.current.open) {
-      if (p.type === 'cross') offer({ kind: 'cross', key: p.key }, p.x, p.y);
+      if (SITE_STYLES[site.kind] && known(site.x, site.y)) {
+        offer({ kind: site.kind, key: site.key, x: site.x + 1, y: site.y + 1 }, site.x + 1, site.y + 1);
+      }
     }
     if (best) setTimeout(() => onSite(best));
+    else if (point.x >= 0 && point.x < world.w && !known(point.x, point.y)) {
+      const sector = sectorOf(world, point.x, point.y);
+      setTimeout(() => onDark(sector));
+    }
   }
 
   // Gesten: ein Finger wischt, zwei zoomen.
@@ -428,13 +447,16 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       />
       {figures.shown &&
         view &&
-        homes.map((plot) => (
+        homes
+          // In dunklen Sektoren gibt es keine Figuren.
+          .filter((plot) => explored.includes(plot.sector))
+          .map((plot) => (
           <FigureLayer
-            key={plot.node}
+            key={plot.sector}
             ref={(layer) => {
               if (!layer) return undefined;
-              layers.current.set(plot.node, layer);
-              return () => layers.current.delete(plot.node);
+              layers.current.set(plot.sector, layer);
+              return () => layers.current.delete(plot.sector);
             }}
             mapRef={mapRef}
             view={view}

@@ -1,6 +1,32 @@
 import { PENDING, START_RESOURCES } from './balance.js';
 import { BUILDINGS } from './buildings.js';
+import { startQueued } from './crews.js';
+import { homeSector, spotSector } from './explore.js';
 import { createPending, SAVE_VERSION } from './state.js';
+
+// Was die Bauwerke draußen aus 0.6.0 gekostet haben.
+const OLD_OUTPOST_COST = { outpost: 120, barrier: 80 };
+
+/**
+ * Dunkle Karte: Außenposten und Sperren entfallen. Ihre Kosten kommen voll zurück (auch über die
+ * Lagergrenze), ihre Sektoren gelten als erkundet.
+ */
+function darken(save) {
+  const refund = save.outposts.reduce((sum, o) => sum + OLD_OUTPOST_COST[o.kind], 0);
+  const explored = [...new Set([homeSector(save.seed), ...save.outposts.map((o) => spotSector(save.seed, o.node))])];
+  const next = {
+    ...save,
+    v: 5,
+    res: { ...save.res, alloy: save.res.alloy + refund },
+    outposts: [],
+    explored,
+    probe: null,
+    notice: { refund },
+  };
+  // Trupps, die draußen gebaut haben, sind frei.
+  startQueued(next, next.lastTick);
+  return next;
+}
 
 // Schritte von einer Spielstand-Version zur nächsten.
 const MIGRATIONS = {
@@ -15,6 +41,7 @@ const MIGRATIONS = {
   2: (save) => ({ ...save, v: 3, queue: [], charge: 0, boostUntil: 0 }),
   // Außenposten und Sperren.
   3: (save) => ({ ...save, v: 4, outposts: [] }),
+  4: darken,
 };
 
 export function serialize(state) {
@@ -30,7 +57,9 @@ function isValid(save) {
     PENDING.every((id) => Number.isFinite(save.pending?.[id])) &&
     Array.isArray(save.queue) &&
     Array.isArray(save.outposts) &&
-    save.outposts.every((o) => typeof o.node === 'string' && typeof o.kind === 'string') &&
+    Array.isArray(save.explored) &&
+    save.explored.every((id) => typeof id === 'string') &&
+    (save.probe === null || (typeof save.probe?.sector === 'string' && Number.isFinite(save.probe.end))) &&
     Number.isFinite(save.charge) &&
     Number.isFinite(save.boostUntil) &&
     typeof res === 'object' &&

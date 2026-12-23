@@ -1,7 +1,8 @@
-import { BOOST_MIN, OFFLINE_CAP_MS, OUTPOST_SECONDS, STEP_MS } from './balance.js';
+import { BOOST_MIN, OFFLINE_CAP_MS, STEP_MS } from './balance.js';
 import { crewJobs, startQueued } from './crews.js';
 import { coilOf, produce } from './economy.js';
 import { jobSeconds } from './buildings.js';
+import { finishProbe } from './explore.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
 
@@ -16,16 +17,13 @@ function finished({ merging, ...b }) {
 /**
  * Schließt alles ab, was bis time fertig ist, immer das Früheste zuerst. Aus der Warteschlange
  * rückt genau zum Ende des Vorgängers nach, auch mehrmals nach langer Abwesenheit.
- * Ersetzt nur dann draft.base oder draft.outposts.
+ * Ersetzt nur dann draft.base.
  */
 function finishJobs(draft, time) {
   for (let job = crewJobs(draft)[0]; job && job.end <= time; job = crewJobs(draft)[0]) {
-    const { kind, id, end } = job;
+    const { id, end } = job;
     const done = (b) => (b.id === id ? finished(b) : b);
-    if (kind === 'outpost') {
-      // builtAt: Ab dann weichen Transporte einer Sperre aus.
-      draft.outposts = draft.outposts.map((o) => (o.id === id ? { ...finished(o), builtAt: end } : o));
-    } else draft.base = { ...draft.base, buildings: draft.base.buildings.map(done) };
+    draft.base = { ...draft.base, buildings: draft.base.buildings.map(done) };
     startQueued(draft, end);
   }
 }
@@ -34,6 +32,7 @@ function finishJobs(draft, time) {
 export function step(draft) {
   draft.simTime += STEP_MS;
   finishJobs(draft, draft.simTime);
+  finishProbe(draft, draft.simTime);
   produce(draft);
 }
 
@@ -41,7 +40,7 @@ export function step(draft) {
 export function tick(state, now) {
   const draft = { ...state, res: { ...state.res }, pending: { ...state.pending } };
   if (now < draft.lastTick) {
-    // Uhr zurückgestellt: kein Ertrag, Bauten und Zündung dauern höchstens ihre volle Zeit.
+    // Uhr zurückgestellt: kein Ertrag, Bauten, Sonde und Zündung dauern höchstens ihre volle Zeit.
     const coil = coilOf(draft.base);
     draft.boostUntil =
       draft.boostUntil > draft.simTime ? Math.min(draft.boostUntil, now + BOOST_MIN[coil?.lvl ?? 0] * 60000) : 0;
@@ -52,11 +51,11 @@ export function tick(state, now) {
         b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + jobSeconds(b) * 1000) },
       ),
     };
-    draft.outposts = draft.outposts.map((o) =>
-      o.buildEnd === null
-        ? { ...o, builtAt: Math.min(o.builtAt, now) }
-        : { ...o, buildEnd: Math.min(o.buildEnd, now + OUTPOST_SECONDS * 1000) },
-    );
+    if (draft.probe) {
+      const { start, end } = draft.probe;
+      const last = Math.min(end, now + (end - start));
+      draft.probe = { ...draft.probe, start: last - (end - start), end: last };
+    }
   }
   const end = Math.min(now, draft.lastTick + OFFLINE_CAP_MS);
   while (draft.simTime + STEP_MS <= end) step(draft);
@@ -64,6 +63,7 @@ export function tick(state, now) {
   if (end < now) draft.simTime = now;
   // Damit die Anzeige sekundengenau ist.
   finishJobs(draft, now);
+  finishProbe(draft, now);
   draft.lastTick = now;
   return draft;
 }
@@ -76,7 +76,6 @@ export function finishBuild(state, now) {
       ...state.base,
       buildings: state.base.buildings.map((b) => (b.buildEnd === null ? b : { ...b, buildEnd: now })),
     },
-    outposts: state.outposts.map((o) => (o.buildEnd === null ? o : { ...o, buildEnd: now })),
   };
   finishJobs(draft, now);
   return draft;
@@ -94,9 +93,7 @@ export function shiftTime(state, ms, now) {
       lastTick: state.lastTick - ms,
       boostUntil: state.boostUntil && state.boostUntil - ms,
       base: { ...state.base, buildings },
-      outposts: state.outposts.map((o) =>
-        o.buildEnd === null ? { ...o, builtAt: o.builtAt - ms } : { ...o, buildEnd: o.buildEnd - ms },
-      ),
+      probe: state.probe && { ...state.probe, start: state.probe.start - ms, end: state.probe.end - ms },
     },
     now,
   );

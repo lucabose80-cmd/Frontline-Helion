@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.0 · K2 (Außenposten und Sperren): gebaut, wartet auf die Abnahme durch den Inhaber** (B1 ist abgenommen)
+**Version 0.6.3 · K2a (dunkle Karte und Sonden, mit Nebel des Krieges): gebaut, wartet auf die Abnahme durch den Inhaber** (K2 aus 0.6.0 wurde nicht abgenommen und ist neu geplant)
 
 ## Fertig
 
@@ -16,8 +16,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Nur `main` wird auf Vercel gebaut | `vercel.json` |
 | Raster 12 × 16 mit Gelände aus dem Seed (Boden, Fels, Kristall, Wasser, Ruine) | `src/game/terrain.js`, `rng.js` |
 | Kommandokern plus 6 Gebäude, Stufe 1 bis 10, Bauzeit 30 s bis 8 h, ein Bautrupp, Abbrechen | `src/game/buildings.js`, `build.js` |
-| Ringwelt 64 × 600 aus 5 Segmenten mit Gelände, Straßennetz, Zielen und 20 Heimatplätzen | `src/game/ring.js` |
-| Kürzeste Wege auf den Straßen, Entfernung und Reisezeit (45 s je Kachel) | `src/game/routes.js` |
+| Ringwelt 64 × 600 aus 5 Segmenten mit Gelände, Zielen und 20 Heimatplätzen | `src/game/ring.js` |
+| Wege über die Kacheln (Boden 1, Fels und Kristall 6, Wasser 20), Entfernung und Reisezeit (45 s je Kachel), "Weg zeigen" | `src/game/paths.js`, `useOverlay.js` |
 | Karte mit Wischen (Nachlauf), Zoom (2 Finger, Mausrad, Tasten), Knöpfe "Meine Basis", +, − | `src/render/camera.js`, `drawWorld.js`, `drawBase.js`, `src/components/WorldMap.jsx` |
 | Basis liegt in der Welt, 5 KI-Basen, die übrigen Heimatplätze sind frei | `MapTab.jsx`, `useWorld.js` |
 | KI-Basen mit Gelände, Gebäuden und sichtbarem Bauauftrag (simuliert, 15 min je Auftrag), antippbar | `src/game/ai.js`, `SiteSheet.jsx` |
@@ -47,19 +47,19 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Verschmelzen: Arkologie, Großschmelze, Plasmakraftwerk, mit Rahmen auf der Karte, Knopf und Rezept im Gebäude-Sheet, Trennen | `src/game/merge.js`, `buildings.js`, `drawBase.js` (`drawMergeFrame`), `TileSheet.jsx` |
 | Test-Modus: Teile eines Rezepts hinstellen (ein Knopf je Rezept) | `DevPanel.jsx`, `devRecipes.js` |
 | Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
-| Außenposten (Baupunkt oder Kreuzung) und Sperren (Kreuzung), mit Bautrupp, 2 min | `src/game/outposts.js`, `PlaceSheet.jsx` |
-| KI-Transporte zwischen den KI-Basen, sichtbar unter 20 px je Kachel, höchstens 10 Bilder/s | `src/game/convoys.js`, `drawWorld.js` |
-| Vorschau einer Sperre (alte Route rot, Umweg gestrichelt) und "Weg zeigen" zu jedem Ziel | `useOverlay.js`, `routes.js` |
-| Test-Modus: Außenposten fertig, Außenposten weg, Segment andocken (nur zur Ansicht) | `DevPanel.jsx` |
+| Dunkle Karte: Sichtbar ist zu Beginn nur der eigene Sektor (32 × 40), Sonden decken Nachbarsektoren auf, auch im Ring-Tab | `src/game/explore.js`, `DarkSheet.jsx`, `drawWorld.js`, `drawRing.js` |
+| Nebel des Krieges über Unerforschtem: dunkler Schleier in drei Tönen mit 4 Pixeln je Kachel (vom Inhaber gewählte Variante B), treibende Schlieren (4 Bilder/s, nur wenn sichtbar; steht bei "Bewegung reduzieren"), unregelmäßiger Rand, keine Rahmen und Beschriftungen, Fragezeichen in den Nachbarsektoren, löst sich beim Aufdecken auf | `src/render/fog.js` |
+| Ring-Tab mit demselben Schleier, fliegender Sonde samt Restzeit und Auflösen beim Aufdecken | `drawRing.js`, `RingTab.jsx` |
+| Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort da, Segment andocken (nur zur Ansicht) | `DevPanel.jsx` |
 
 ## Regeln draußen
 
-- Bis zu 1, 2, 3 Bauwerke ab Kern 1, 4, 7, davon höchstens 2 Sperren. Ein Ort, ein Bauwerk, nur eine Stufe.
-- Außenposten kostet 120, Sperre 80 Legierung. Abbrechen gibt alles zurück, Abreißen nichts.
-- Bauen darf man bis 60 Kacheln Weg von der Basis oder einem fertigen Außenposten.
-- Sperren wirken nur auf Fremde. Ohne freien Weg geht es mit 50 % Aufschlag je Sperre hindurch.
-- KI-Transporte fahren 4 s je Kachel (viel schneller als Trupps mit 45 s), damit man Umwege sieht. Eine neue Sperre wirkt ab der nächsten Fahrt. Nichts davon wird gespeichert.
-- Spielstand Version 4 (`outposts`).
+- Ein Sektor heißt `segment:0..5`. Angrenzend ist, wer eine Kante teilt, auch über die Naht des Rings.
+- Sonde: 80 Energie × Zahl der erkundeten Sektoren, 2 min × dieselbe Zahl, höchstens 60 min. Eine zur Zeit, ohne Bautrupp, läuft auch offline. Zurückrufen gibt alles zurück.
+- Die Lagergrenze bremst: Mit Kern 1 (400 Energie) gehen nur die ersten 5 Sonden, danach braucht es Lagerplatz.
+- In dunklen Sektoren sieht man weder Gelände noch Ziele noch KI-Basen.
+- Die 0.6.0-Straßen werden nicht mehr gemalt, aber weiter "gedacht" (Hilfsmaske in `ring.js`), damit Ziele und Gelände an derselben Stelle bleiben. Baupunkte (`spot`) werden erzeugt, aber nicht gezeigt.
+- Spielstand Version 5 (`explored`, `probe`, `notice`; `outposts` bleibt leer bis K2b). Aus 0.6.0: Kosten voll zurück, die Sektoren der Bauwerke gelten als erkundet, einmaliger Hinweis.
 
 ## Wirtschaftsregeln
 
@@ -129,8 +129,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.0: Macht es Spaß, Orte zu besetzen? Versteht man, welchen Weg eine Sperre zumacht?
-2. Nach der Abnahme Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits, dazu die Biosphäre als weiteres Rezept. Z3 ist 0.8.0, Z4 0.9.0.
+1. Der Inhaber spielt 0.6.3: Macht das Aufdecken neugierig? Stimmt das Tempo?
+2. Danach je mit Abnahme: die weiteren K2-Stände laut Kartenplan (Versionsnummern rücken um eins), dann Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits, dazu die Biosphäre als weiteres Rezept.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -141,6 +141,9 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.3 (2026-12-23): Nebel als dunkler Schleier im Pixelstil.
+- 0.6.2 (2026-12-23): Nebel des Krieges statt schwarzer Kästen.
+- 0.6.1 (2026-12-23): K2a, dunkle Karte und Sonden; Außenposten, Sperren, Straßen und Transporte aus 0.6.0 entfernt.
 - 0.6.0 (2026-12-23): K2, Außenposten, Sperren, KI-Transporte, Weg zeigen.
 - 0.5.2 (2026-12-23): Verschmelzen mit Bautrupp, Bauzeit und Animation.
 - 0.5.1 (2026-12-23): V1, Gebäude verschmelzen.

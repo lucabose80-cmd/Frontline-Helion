@@ -2,16 +2,11 @@ import { CREW_CORE } from '../game/balance.js';
 import { dequeue, queueSlots, secondsLeft, unlockLevel, upgradeCost } from '../game/build.js';
 import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
-import { outpostName, outpostSecondsLeft } from '../game/outposts.js';
 import { formatAmount, formatCountdown } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
-/** Name und Restzeit eines laufenden Auftrags, in der Basis oder draußen. */
+/** Name und Restzeit eines laufenden Auftrags. */
 export function jobTarget(state, job, now) {
-  if (job.kind === 'outpost') {
-    const outpost = state.outposts.find((o) => o.id === job.id);
-    return { name: outpostName(outpost.kind), seconds: outpostSecondsLeft(outpost, now) };
-  }
   const building = state.base.buildings.find((b) => b.id === job.id);
   return { name: buildingName(building.type), seconds: secondsLeft(building, now) };
 }

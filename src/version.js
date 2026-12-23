@@ -1,8 +1,26 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.3';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.3',
+    date: '2026-12-23',
+    changes: ['Der Nebel ist jetzt ein dunkler Schleier im Pixelstil mit gerastertem Rand, auch im Ring-Tab. Dort sieht man jetzt auch die fliegende Sonde'],
+  },
+  {
+    version: '0.6.2',
+    date: '2026-12-23',
+    changes: ['Unerforschtes Land liegt jetzt unter treibendem Nebel mit unregelmäßigem Rand statt unter schwarzen Kästen'],
+  },
+  {
+    version: '0.6.1',
+    date: '2026-12-23',
+    changes: [
+      'Die Karte ist dunkel. Tippe auf einen Sektor neben dem erkundeten Land und schicke eine Sonde (kostet Energie, läuft auch, während du weg bist)',
+      'Außenposten, Sperren, Straßen und KI-Transporte sind abgebaut, ihre Legierung bekommst du zurück. Außenposten kommen neu als eigene kleine Basen',
+    ],
+  },
   {
     version: '0.6.0',
     date: '2026-12-23',
