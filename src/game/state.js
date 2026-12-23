@@ -2,7 +2,7 @@ import { PENDING, START_RESOURCES, START_STAFF } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -54,6 +54,9 @@ export function createState(seed, now) {
     cuts: [],
     raidPeace: 0,
     raidNews: null,
+    // Die letzten Überfälle zum Abspielen und je Nest der Aufbruch, vor dem schon gewarnt wurde.
+    raidLog: [],
+    raidWarned: {},
     // Entdeckte Fundstellen, true = noch nicht gemeldet. Nachtbetrieb mit Helium.
     found: {},
     night: true,

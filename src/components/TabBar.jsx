@@ -1,7 +1,7 @@
 import { PixelIcon } from './PixelIcon.jsx';
 import { TABS } from './tabs.js';
 
-export function TabBar({ active, alert, onSelect }) {
+export function TabBar({ active, alerts, onSelect }) {
   return (
     <nav className="tab-bar" aria-label="Hauptbereiche">
       {TABS.map(({ id, name }) => (
@@ -14,7 +14,7 @@ export function TabBar({ active, alert, onSelect }) {
         >
           <PixelIcon id={id} size={24} />
           <span>{name}</span>
-          {id === alert && <i className="tab__alert" role="img" aria-label="Versorgung unterbrochen" />}
+          {alerts[id] && <i className="tab__alert" role="img" aria-label={alerts[id]} />}
         </button>
       ))}
     </nav>

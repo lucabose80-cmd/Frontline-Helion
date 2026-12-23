@@ -10,6 +10,8 @@ import {
   dutyOf,
   raidOutlook,
   raidPlan,
+  raidWarning,
+  readWarning,
   raidsActive,
   raidStrength,
   repairBlocker,
@@ -24,7 +26,7 @@ import { distance, homePlot, inSight, revealRect, worldFor } from '../../src/gam
 import { createState, SAVE_VERSION } from '../../src/game/state.js';
 import { roadOffer, startRoad, startStation } from '../../src/game/stations.js';
 import { finishBuild, shiftTime, tick } from '../../src/game/time.js';
-import { removeTower, startTower, towerBlocker, towerLimit, towerSpot, towerSupply } from '../../src/game/towers.js';
+import { removeTower, startTower, towerMaxLevel, towerRefund, towerUpgradeBlocker, towerWork, upgradeTower, towerBlocker, towerLimit, towerSpot, towerSupply } from '../../src/game/towers.js';
 
 const MINUTE = 60000;
 const HOUR = 60 * MINUTE;
@@ -219,6 +221,38 @@ describe('Straßentürme', () => {
     expect(repelled / raids).toBeGreaterThan(0.5);
   });
 
+  it('haben eine eigene Stufe, unabhängig vom Leitstand', () => {
+    let state = finishBuild(startTower(withPost(), bestTowerSpot(withPost()), 0), 0);
+    const [{ id }] = state.roadTowers;
+    const [raid] = raidPlan(state);
+    const power = raidOutlook(state, raid).damage.at(-1);
+    // Was die Wachstube allein ausrichtet.
+    const rest = raidOutlook({ ...state, roadTowers: [] }, raid).damage.at(-1);
+    const command = (s, lvl) => ({
+      ...s,
+      outposts: s.outposts.map((o) => ({ ...o, buildings: o.buildings.map((b) => (b.type === 'command' ? { ...b, lvl } : b)) })),
+    });
+    expect(raidOutlook(command(state, 3), raid).damage.at(-1)).toBe(power);
+
+    // Während des Ausbaus gilt die alte Stufe, danach 7 statt 5 je Kachel.
+    const building = upgradeTower(state, id, 0);
+    expect(state.res.titan - building.res.titan).toBe(40);
+    expect(raidOutlook(building, raid).damage.at(-1)).toBe(power);
+    expect(towerUpgradeBlocker(building, building.roadTowers[0])).toBe('working');
+    state = finishBuild(building, 0);
+    expect(state.roadTowers).toMatchObject([{ id, lvl: 2 }]);
+    expect(raidOutlook(state, raid).damage.at(-1)).toBeCloseTo(rest + ((power - rest) * 7) / 5);
+    expect(towerRefund(state, state.roadTowers[0])).toEqual({ alloy: 225, titan: 30 });
+
+    // Kern 5 erlaubt Stufe 3. Abreißen bricht einen Ausbau mit voller Rückgabe ab.
+    expect([4, 5, 7, 9, 10].map((lvl) => towerMaxLevel(colony(1, lvl)))).toEqual([2, 3, 4, 5, 5]);
+    state = finishBuild(upgradeTower(state, id, 0), 0);
+    expect(towerUpgradeBlocker(state, state.roadTowers[0])).toBe('core');
+    const gone = removeTower(building, id, 0);
+    expect(towerWork(gone, id)).toBeUndefined();
+    expect(gone.res.titan).toBe(building.res.titan + 40 + 10);
+  });
+
   it('hängen an der Versorgung ihres Außenpostens', () => {
     let state = withPost();
     state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
@@ -273,7 +307,45 @@ describe('Trupp schicken', () => {
   });
 });
 
+describe('Warnung und Rückblick', () => {
+  it('warnt 30 Minuten vor der Ankunft, bis man sie gelesen hat', () => {
+    const state = raidAt(supplied(), 10 * HOUR);
+    expect(raidWarning(state, 9 * HOUR)).toBeNull();
+    const warning = raidWarning(state, 9.5 * HOUR);
+    expect(warning.arrive).toBe(10 * HOUR);
+    expect(raidWarning(readWarning(state, warning), 9.5 * HOUR)).toBeNull();
+    // Der nächste vom selben Nest meldet sich wieder.
+    const next = { ...readWarning(state, warning), raids: { ...state.raids, [warning.raid.nest]: warning.start + RAID_MS } };
+    expect(raidWarning(next, 15.6 * HOUR)).not.toBeNull();
+  });
+
+  it('merkt sich, wie es lief, höchstens sechs Überfälle und offline wie online', () => {
+    let state = finishBuild(startTower(supplied(), bestTowerSpot(supplied()), 0), 0);
+    const [raid] = raidPlan(state);
+    const outlook = raidOutlook(state, raid);
+    const done = tick(raidAt(state, HOUR), HOUR + MINUTE);
+    expect(done.raidLog).toMatchObject([{ at: HOUR, tiles: raid.tiles, holds: outlook.holds, power: outlook.power, target: raid.target }]);
+    const [entry] = done.raidLog;
+    expect(entry.fire).toHaveLength(raid.tiles.length);
+    expect(entry.fire.flat().every((n) => entry.guns[n])).toBe(true);
+    // Ein späterer Abriss ändert den Rückblick nicht.
+    expect(removeTower(done, done.roadTowers[0].id).raidLog).toBe(done.raidLog);
+    expect(parseSave(serialize(done))).toEqual(done);
+    state = { ...done, raidPeace: -1e12 };
+    for (let n = 1; n < 12; n++) state = shiftTime(state, 6 * HOUR, HOUR + MINUTE);
+    expect(state.raidLog).toHaveLength(6);
+  });
+});
+
 describe('Spielstand', () => {
+  it('gibt Türmen aus Stand 10 die Stufe des höchsten Leitstands', () => {
+    const { raidLog, raidWarned, ...old } = finishBuild(startTower(withPost(), bestTowerSpot(withPost()), 0), 0);
+    const [{ lvl, ...tower }] = old.roadTowers;
+    old.outposts = old.outposts.map((o) => ({ ...o, buildings: o.buildings.map((b) => (b.type === 'command' ? { ...b, lvl: 3 } : b)) }));
+    const loaded = parseSave(serialize({ ...old, v: 10, roadTowers: [tower] }));
+    expect(loaded).toMatchObject({ v: SAVE_VERSION, roadTowers: [{ ...tower, lvl: 3 }], raidLog: [], raidWarned: {} });
+  });
+
   it('übersteht Speichern und übernimmt Stand 9 mit einem Tag Ruhe', () => {
     const state = finishBuild(startTower(supplied(), bestTowerSpot(supplied()), 0), 0);
     expect(parseSave(serialize(state))).toEqual(state);

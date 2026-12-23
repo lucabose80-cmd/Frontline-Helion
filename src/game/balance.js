@@ -165,6 +165,10 @@ export const RAID_NOTICE_MS = 30 * 60000;
 export const RAID_PEACE_MS = 24 * HOUR_MS;
 /** So weit (Wegkosten) dürfen Nester entfernt sein; das nächste greift immer an. */
 export const RAID_REACH = 20;
+/** So lange vor der Ankunft warnt das Spiel, auch wenn das Nest unbekannt ist. */
+export const RAID_WARN_MS = 30 * 60000;
+/** So viele Überfälle lassen sich noch einmal abspielen. */
+export const RAID_LOG = 6;
 export const RAID_SECONDS_PER_TILE = 10;
 export const RAID_STRENGTH_PER_CORE = 10;
 /** So lange ist eine getroffene Straßenkachel oder Station unterbrochen. */
@@ -174,7 +178,10 @@ export const SCAR_MS = 24 * HOUR_MS;
 /** So viele Punkte Versorgung verliert ein getroffener Außenposten. */
 export const RAID_SUPPLY_LOSS = 5;
 export const TOWER_COST = { alloy: 150, titan: 20 };
-export const TOWER_SECONDS = 120;
+/** Ausbau auf Stufe 2 bis 5: Kosten mal TOWER_COST, Bauzeit in Sekunden. Index = heutige Stufe. */
+export const TOWER_UPGRADE = [1, 2, 4, 7, 12];
+export const TOWER_SECONDS = [120, 240, 480, 900, 1800];
+export const TOWER_MAX_LEVEL = 5;
 /** So weit darf ein Straßenturm neben Straße oder Station stehen. */
 export const TOWER_GAP = 2;
 /** Kernstufe minus diesen Wert ist die Höchstzahl der Straßentürme. */

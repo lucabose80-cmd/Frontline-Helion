@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { revealRect } from '../game/sight.js';
+import { raidWarning } from '../game/raiders.js';
+import { useRaidAlarm } from './useRaidAlarm.js';
 import { isDamaged } from '../render/effects/damage.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { DevPanel } from './DevPanel.jsx';
@@ -33,6 +35,7 @@ export function App() {
   const [jumps, setJumps] = useState(0);
   const figureSettings = useFigureSettings();
   const { figures } = figureSettings;
+  const alarm = useRaidAlarm(state, now);
   // Die Kamera bleibt beim Wechsel zwischen den Tabs erhalten, wird aber nicht gespeichert.
   const mapRef = useRef({ camera: null, seed: null });
 
@@ -101,10 +104,11 @@ export function App() {
             tab={TABS.find(({ id }) => id === activeTab)}
             figures={figures.shown}
             onFigures={figureSettings.toggle}
+            alarm={alarm}
           />
         )}
       </main>
-      <TabBar active={activeTab} alert={isDamaged(state) ? 'ring' : null} onSelect={selectTab} />
+      <TabBar active={activeTab} alerts={{ ring: isDamaged(state) && 'Versorgung unterbrochen', map: activeTab !== 'map' && raidWarning(state, now) && 'Überfall droht' }} onSelect={selectTab} />
     </div>
   );
 }

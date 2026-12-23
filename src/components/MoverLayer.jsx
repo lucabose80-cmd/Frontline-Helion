@@ -7,11 +7,11 @@ const FRAME = 100; // ms je Bild
  * Durchsichtiges Canvas über der Karte für alles, was sich draußen bewegt. Die Karte ruft
  * ref.place() bei jeder Kamerabewegung auf; onFrame läuft vor jedem eigenen Bild (Mitfliegen).
  */
-export const MoverLayer = forwardRef(function MoverLayer({ mapRef, view, world, state, now, allSight, faction, onFrame }, ref) {
+export const MoverLayer = forwardRef(function MoverLayer({ mapRef, view, world, state, now, allSight, faction, replay, onFrame }, ref) {
   const canvasRef = useRef(null);
   const live = useRef({ frame: 0 });
   const props = useRef(null);
-  props.current = { view, world, state, now, allSight, faction, onFrame };
+  props.current = { view, world, state, now, allSight, faction, replay, onFrame };
 
   const paint = useCallback(() => {
     const canvas = canvasRef.current;
@@ -29,7 +29,7 @@ export const MoverLayer = forwardRef(function MoverLayer({ mapRef, view, world, 
   }, [mapRef]);
 
   useImperativeHandle(ref, () => ({ place: paint }), [paint]);
-  useEffect(() => paint(), [view, world, state, now, allSight, faction, paint]);
+  useEffect(() => paint(), [view, world, state, now, allSight, faction, replay, paint]);
 
   useEffect(() => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
