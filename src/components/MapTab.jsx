@@ -341,6 +341,10 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     overlay.showLines(text + hidden, [{ points: way.length > 1 ? way : [way[0], way[0]], color: RAID_COLOR }]);
   }
 
+  // Im Rückblick ist zu Beginn noch alles heil, der Schaden entsteht vor den Augen.
+  const replaying = Boolean(overlay.shown?.replay);
+  const shownState = useMemo(() => (replaying ? { ...state, cuts: [], raidLog: [] } : state), [replaying, state]);
+
   /** Vergangenen Überfall list[index] auf der Karte abspielen. */
   function playRaid(list, index) {
     setPanel(null);
@@ -510,7 +514,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         fit={overlay.fit}
         showFps={showFps}
         devMode={devMode}
-        state={state}
+        state={shownState}
         figures={figures}
       />
       {placing !== null ? (

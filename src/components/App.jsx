@@ -98,7 +98,7 @@ export function App() {
             devView={devView}
           />
         ) : activeTab === 'ring' ? (
-          <RingTab world={world} homes={homes} home={home} state={state} now={now} allSight={view.sight} onJump={showOnMap} />
+          <RingTab world={world} homes={homes} home={home} state={state} now={now} allSight={view.sight} look={figures.faction} onJump={showOnMap} />
         ) : (
           <TabContent
             tab={TABS.find(({ id }) => id === activeTab)}

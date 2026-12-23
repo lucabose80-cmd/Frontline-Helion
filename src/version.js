@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.13';
+export const APP_VERSION = '0.6.14';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.14',
+    date: '2026-12-23',
+    changes: [
+      'Neue Straßen und Türme: Deine Kolonie baut weiße Lichtstraßen mit leuchtender Ader, Glasstege über Wasser, Lichtpfeiler als Straßentürme und eigene Transporter. Ist die Straße unterbrochen, erlischt sie dahinter',
+      'Rückblick: Die Karte geht nah heran und läuft mit. Zu Beginn ist alles heil, dann siehst du Treffer an den Türmen und wie die Straße bricht',
+      'Kampfspuren: Türme zeigen nach einem Überfall bis zu 20 Minuten Risse und Ruß, schießen aber mit voller Stärke weiter',
+      'Wachen laufen den Streunern jetzt selbst entgegen und schießen. Die Wachstube feuert keinen Strahl mehr',
+    ],
+  },
   {
     version: '0.6.13',
     date: '2026-12-23',

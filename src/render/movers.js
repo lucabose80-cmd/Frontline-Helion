@@ -5,12 +5,14 @@ import { tilePath } from '../game/paths.js';
 import { pathLength, pointAlong } from '../game/route.js';
 import { activeCuts, isConnected, isLinked, roadWay, tilePoints, worldTile } from '../game/roads.js';
 import { dutyOf, patrolTiles } from '../game/raiders.js';
-import { damageMovers, raiderMovers, repairMovers } from './effects/drawRaids.js';
+import { battleMovers, defendingPosts } from './effects/drawBattle.js';
+import { damageMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
 import { builtSoFar } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { beastSprite, figureSprite } from './figures/sprites.js';
+import { drawTruck } from './roadArt.js';
 import { drawSite } from './siteArt.js';
 import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
 import { outpostsOf } from '../game/places.js';
@@ -199,10 +201,14 @@ function beatOf(state, world, post, now) {
 }
 
 /** Wachen stehen vor dem Leitstand ihres Außenpostens oder laufen als Streife die Straße ab. */
-function guards({ state, world, camera, faction, now }) {
+function guards(scene) {
+  const { state, world, camera, faction, now } = scene;
   if (camera.tile < 14) return [];
+  // Wer gerade kämpft, steht nicht zugleich am Posten.
+  const fighting = defendingPosts(scene);
   const { guards: count } = figureShares(state);
   return outpostsOf(state)
+    .filter((post) => !fighting.has(post.id))
     .flatMap((post) => {
       const beat = beatOf(state, world, post, now);
       return [2.4, 5.6].map((dx, i) => {
@@ -250,7 +256,7 @@ function truckRoute(state, world, target) {
 }
 
 /** Transporter pendeln auf der Straße, einer je 15 Kacheln, beladen auf dem Heimweg. */
-function trucks({ state, world, camera, now }) {
+function trucks({ state, world, camera, now, faction }) {
   if (camera.tile < 6) return [];
   return [...state.stations, ...state.outposts].flatMap((station) => {
     // Außenposten haben keine Stufe, ihnen wird Nachschub gebracht.
@@ -273,13 +279,8 @@ function trucks({ state, world, camera, now }) {
       return {
         ...at,
         paint(ctx, p, { tile }) {
+          drawTruck(ctx, faction, p, tile, home !== post ? color : null);
           const unit = Math.max(1, Math.round(tile / 10));
-          ctx.fillStyle = '#04060b';
-          ctx.fillRect(p.x - 3 * unit, p.y - 3 * unit, 6 * unit, 6 * unit);
-          ctx.fillStyle = '#ffb454';
-          ctx.fillRect(p.x - 2 * unit, p.y - 2 * unit, 4 * unit, 4 * unit);
-          ctx.fillStyle = home !== post ? color : '#2f3b54';
-          ctx.fillRect(p.x - unit, p.y - unit, 2 * unit, 2 * unit);
           if (!waits || n > 1) return;
           ctx.fillStyle = '#04060b';
           ctx.fillRect(p.x - 2 * unit, p.y - 10 * unit, 4 * unit, 7 * unit);
@@ -292,7 +293,7 @@ function trucks({ state, world, camera, now }) {
   });
 }
 
-const KINDS = [trucks, repairMovers, guards, crews, patrols, raiderMovers, damageMovers, losses, probes];
+const KINDS = [trucks, repairMovers, guards, crews, patrols, battleMovers, damageMovers, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {
