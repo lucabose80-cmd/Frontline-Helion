@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { mainAction } from '../game/mainAction.js';
-import { outpostBlocker, startOutpost } from '../game/outposts.js';
 import { buildingAt, moveBuilding, queueSlots, secondsLeft } from '../game/build.js';
 import { BUILDINGS, buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
@@ -18,7 +17,7 @@ import {
 } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
 import { CrewSheet, jobTarget } from './CrewSheet.jsx';
-import { PlaceSheet } from './PlaceSheet.jsx';
+import { DarkSheet } from './DarkSheet.jsx';
 import { useOverlay } from './useOverlay.js';
 import { formatAmount, formatCountdown } from './format.js';
 import { PixelIcon } from './PixelIcon.jsx';
@@ -79,6 +78,11 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
     detail = places ? `Warteschlange ${state.queue.length}/${places}` : '';
   } else title = 'Bautrupps ansehen';
   if (isBoosting(state)) detail = `Zündung: noch ${formatCountdown(boostSeconds(state, now))}`;
+  // Die Sonde ist oft außer Sicht, deshalb steht ihre Restzeit auch hier.
+  if (state.probe) {
+    const flying = `Sonde: noch ${formatCountdown((state.probe.end - now) / 1000)}`;
+    detail = detail ? `${detail} · ${flying}` : flying;
+  }
 
   return (
     <button
@@ -98,7 +102,7 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
   );
 }
 
-export function MapTab({ state, setState, now, mapRef, world, homes, home, showFps, devMode, figures, onView, convoyNodes }) {
+export function MapTab({ state, setState, now, mapRef, world, homes, home, showFps, devMode, figures, onView }) {
   const [tile, setTile] = useState(null);
   const [tileOpen, setTileOpen] = useState(false);
   const [site, setSite] = useState(null);
@@ -107,9 +111,11 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const [focus, setFocus] = useState(null);
   const layout = useLayoutMode(state, setState);
   const { mode } = layout;
-  const [placeKey, setPlaceKey] = useState(null);
-  const [placeOpen, setPlaceOpen] = useState(false);
-  const overlay = useOverlay(world, state, convoyNodes);
+  const [dark, setDark] = useState(null);
+  const [darkOpen, setDarkOpen] = useState(false);
+  // Von hier aus zählen Entfernungen und Wege.
+  const plot = { ...home.origin, w: state.base.w, h: state.base.h };
+  const overlay = useOverlay(world, plot);
 
   const stalled = new Set(
     [...buildingStatuses(state)]
@@ -125,20 +131,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     return undefined;
   }
 
-  function openPlace(key) {
-    setPlaceKey(key);
-    setPlaceOpen(true);
-  }
-
-  /** Zu einem Auftrag springen: ins Gebäude oder zum Ort draußen. */
+  /** Zu einem Auftrag springen: ins Gebäude. */
   function jumpTo(job) {
     setPanel(null);
-    if (job.kind === 'outpost') {
-      const { node } = state.outposts.find((o) => o.id === job.id);
-      overlay.centre(node);
-      setTimeout(() => openPlace(node));
-      return;
-    }
     const building = state.base.buildings.find((b) => b.id === job.id);
     const { w, h } = BUILDINGS[building.type];
     setFocus({ x: building.x + w / 2, y: building.y + h / 2 });
@@ -170,13 +165,14 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onTile={selectTile}
         onSite={(next) => {
           if (mode || overlay.shown) return;
-          if (next.kind === 'spot' || next.kind === 'cross') openPlace(next.key);
-          else {
-            setSite(next);
-            setSiteOpen(true);
-          }
+          setSite(next);
+          setSiteOpen(true);
         }}
-        convoyNodes={convoyNodes}
+        onDark={(sector) => {
+          if (mode || overlay.shown) return;
+          setDark(sector);
+          setDarkOpen(true);
+        }}
         lines={overlay.shown?.lines}
         fit={overlay.fit}
         showFps={showFps}
@@ -213,21 +209,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             {overlay.shown.hint}
           </p>
           <div className="map__row">
-            {overlay.shown.confirm && (
-              <button
-                type="button"
-                className="main-action"
-                disabled={outpostBlocker(state, world, 'barrier', overlay.shown.key) !== null}
-                onClick={() => {
-                  setState((s) => startOutpost(s, world, 'barrier', overlay.shown.key, Date.now()));
-                  overlay.close();
-                }}
-              >
-                Sperre bauen
-              </button>
-            )}
-            <button type="button" className={overlay.shown.confirm ? '' : 'main-action'} onClick={overlay.close}>
-              {overlay.shown.confirm ? 'Abbrechen' : 'Schließen'}
+            <button type="button" className="main-action" onClick={overlay.close}>
+              Schließen
             </button>
           </div>
         </div>
@@ -266,10 +249,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       />
       <SiteSheet
         world={world}
-        home={home}
+        plot={plot}
         site={siteOpen ? site : null}
         now={now}
-        state={state}
         onView={onView}
         onRoute={(target, name) => {
           setSiteOpen(false);
@@ -277,22 +259,22 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         }}
         onClose={() => setSiteOpen(false)}
       />
-      <PlaceSheet
+      <DarkSheet
         world={world}
         state={state}
         setState={setState}
         now={now}
-        placeKey={placeOpen ? placeKey : null}
-        onPreview={(key) => {
-          setPlaceOpen(false);
-          overlay.showBarrier(key);
-        }}
-        onRoute={(place, name) => {
-          setPlaceOpen(false);
-          overlay.showRoute(place.x, place.y, name);
-        }}
-        onClose={() => setPlaceOpen(false)}
+        sector={darkOpen ? dark : null}
+        onClose={() => setDarkOpen(false)}
       />
+      {state.notice && (
+        <button type="button" className="map__notice" onClick={() => setState((s) => ({ ...s, notice: null }))}>
+          Neu: Die Karte ist dunkel, Sonden decken sie auf.
+          {state.notice.refund > 0 &&
+            ` Außenposten und Sperren sind abgebaut, du hast ${formatAmount(state.notice.refund)} Legierung zurück.`}{' '}
+          <strong>OK</strong>
+        </button>
+      )}
     </section>
   );
 }

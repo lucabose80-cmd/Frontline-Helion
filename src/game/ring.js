@@ -12,9 +12,8 @@ const HOMES_PER_SEGMENT = 4;
 /** Größtes Baufeld: Hier liegen nie Ziele und nur die eigene Zufahrt. */
 export const MAX_PLOT = { x: 6, y: 6, w: 20, h: 28 };
 
-export const TERRAIN_TYPES = ['ground', 'rock', 'crystal', 'water', 'ruin', 'road'];
+export const TERRAIN_TYPES = ['ground', 'rock', 'crystal', 'water', 'ruin'];
 const GROUND = 0;
-const ROAD = TERRAIN_TYPES.indexOf('road');
 
 /** Zwei von sechs Sektoren sind neutral: Zeile 1 rechts und Zeile 2 links. */
 export function isNeutralSector(col, row) {
@@ -90,22 +89,22 @@ function placeTerrain(rng, terrain) {
   }
 }
 
-/** Malt eine Straße mit einem Knick in der Mitte und gibt ihre Länge zurück. */
-function paintRoad(terrain, a, b, horizontalFirst) {
+/** Markiert in der Hilfsmaske einen Zug mit einem Knick in der Mitte. */
+function markRoad(mask, a, b, horizontalFirst) {
   let { x, y } = a;
   const dx = b.x - x;
   const dy = b.y - y;
-  const paint = () => {
-    if (y < SEGMENT.h) terrain[y * SEGMENT.w + x] = ROAD;
+  const mark = () => {
+    if (y < SEGMENT.h) mask[y * SEGMENT.w + x] = 1;
   };
   const go = (sx, sy, steps) => {
     for (let i = 0; i < steps; i++) {
       x += sx;
       y += sy;
-      paint();
+      mark();
     }
   };
-  paint();
+  mark();
   const bend = Math.trunc((horizontalFirst ? dx : dy) / 2);
   if (horizontalFirst) {
     go(Math.sign(dx), 0, Math.abs(bend));
@@ -116,39 +115,32 @@ function paintRoad(terrain, a, b, horizontalFirst) {
     go(Math.sign(dx), 0, Math.abs(dx));
     go(0, Math.sign(dy), Math.abs(dy - bend));
   }
-  return Math.abs(dx) + Math.abs(dy);
 }
 
 /**
- * Straßennetz eines Segments: je Sektorzeile eine Reihe Kreuzungen (oben) und eine Reihe
- * Zufahrten (Mitte), dann die sechs Sektormitten. Eine Kante mit "next" führt ins nächste Segment.
+ * Das Straßennetz aus 0.6.0. Gemalt wird es nicht mehr, aber es zieht dieselben Zufallszahlen
+ * und hält die Ziele an derselben Stelle. Die Knoten braucht nur noch die Übernahme alter Stände.
  */
-function placeRoads(rng, terrain) {
+function placeGuides(rng, mask) {
   const nodes = [];
-  const edges = [];
   for (let row = 0; row < 3; row++) {
     for (const kind of ['cross', 'gate']) {
       for (let lane = 0; lane < 3; lane++) {
         const seam = row === 0 && kind === 'cross';
         nodes.push({
-          kind,
           x: seam ? SEAM_X[lane] : LANES[lane] + rng.int(LANE_SPREAD),
           y: seam ? 0 : kind === 'gate' ? row * SECTOR.h + 20 : row * SECTOR.h - 3 + rng.int(7),
         });
       }
     }
   }
-  const link = (a, b, horizontalFirst) =>
-    edges.push({ a, b, across: horizontalFirst, length: paintRoad(terrain, nodes[a], nodes[b], horizontalFirst) });
+  const link = (a, b, horizontalFirst) => markRoad(mask, nodes[a], nodes[b], horizontalFirst);
   for (let row = 0; row < 3; row++) {
     const first = row * 6;
     for (let lane = 0; lane < 3; lane++) {
       link(first + lane, first + 3 + lane, false);
       if (row < 2) link(first + 3 + lane, first + 6 + lane, false);
-      else {
-        const end = { x: SEAM_X[lane], y: SEGMENT.h };
-        edges.push({ a: first + 3 + lane, next: lane, across: false, length: paintRoad(terrain, nodes[first + 3 + lane], end, false) });
-      }
+      else markRoad(mask, nodes[first + 3 + lane], { x: SEAM_X[lane], y: SEGMENT.h }, false);
     }
     link(first, first + 1, true);
     link(first + 1, first + 2, true);
@@ -156,17 +148,16 @@ function placeRoads(rng, terrain) {
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 2; col++) {
       const i = nodes.length;
-      const kind = isNeutralSector(col, row) ? 'hub' : 'home';
-      nodes.push({ kind, x: col * SECTOR.w + 16, y: row * SECTOR.h + 20, col, row });
+      nodes.push({ x: col * SECTOR.w + 16, y: row * SECTOR.h + 20 });
       link(i, row * 6 + 3 + col, true);
       link(i, row * 6 + 4 + col, true);
     }
   }
-  return { nodes, edges };
+  return nodes;
 }
 
-/** Ziele sind 2 × 2 Kacheln groß und liegen neben den Straßen, der Boss in der Sektormitte. */
-function placeSites(rng, terrain) {
+/** Ziele sind 2 × 2 Kacheln groß und liegen abseits der Hilfsmaske, der Boss in der Sektormitte. */
+function placeSites(rng, terrain, mask) {
   const { w, h } = SEGMENT;
   const sites = [];
   const nearRoad = (x, y) => {
@@ -174,7 +165,7 @@ function placeSites(rng, terrain) {
       for (let dx = -1; dx < 3; dx++) {
         const tx = x + dx;
         const ty = y + dy;
-        if (tx >= 0 && tx < w && ty >= 0 && ty < h && terrain[ty * w + tx] === ROAD) return true;
+        if (tx >= 0 && tx < w && ty >= 0 && ty < h && mask[ty * w + tx]) return true;
       }
     }
     return false;
@@ -216,40 +207,33 @@ export function createSegment(seed, id) {
   const rng = createRng(hash(seed, id));
   const terrain = new Uint8Array(SEGMENT.w * SEGMENT.h);
   placeTerrain(rng, terrain);
-  const { nodes, edges } = placeRoads(rng, terrain);
-  const sites = placeSites(rng, terrain);
-  return { id, terrain, nodes, edges, sites };
+  const mask = new Uint8Array(SEGMENT.w * SEGMENT.h);
+  const nodes = placeGuides(rng, mask);
+  const sites = placeSites(rng, terrain, mask);
+  return { id, terrain, nodes, sites };
 }
 
 /** Setzt die Segmente in der gegebenen Reihenfolge zum Ring zusammen. */
 export function createWorld(seed, segmentIds) {
   const h = segmentIds.length * SEGMENT.h;
   const terrain = new Uint8Array(SEGMENT.w * h);
-  const nodes = [];
-  const edges = [];
   const sites = [];
   const homes = [];
-  const segments = segmentIds.map((id) => createSegment(seed, id));
-  segments.forEach((segment, i) => {
+  segmentIds.forEach((id, i) => {
+    const segment = createSegment(seed, id);
     const top = i * SEGMENT.h;
-    const next = segmentIds[(i + 1) % segmentIds.length];
     terrain.set(segment.terrain, top * SEGMENT.w);
-    segment.nodes.forEach((node, n) => {
-      const key = `${segment.id}:${n}`;
-      nodes.push({ key, kind: node.kind, x: node.x, y: node.y + top });
-      if (node.kind === 'home') {
-        homes.push({ node: key, x: node.col * SECTOR.w, y: top + node.row * SECTOR.h });
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 2; col++) {
+        if (isNeutralSector(col, row)) continue;
+        homes.push({ sector: `${id}:${row * 2 + col}`, x: col * SECTOR.w, y: top + row * SECTOR.h });
       }
-    });
-    for (const edge of segment.edges) {
-      const b = edge.next === undefined ? `${segment.id}:${edge.b}` : `${next}:${edge.next}`;
-      edges.push({ a: `${segment.id}:${edge.a}`, b, length: edge.length, across: edge.across });
     }
     segment.sites.forEach((site, n) => {
-      sites.push({ key: `${segment.id}:s${n}`, kind: site.kind, x: site.x, y: site.y + top });
+      sites.push({ key: `${id}:s${n}`, kind: site.kind, x: site.x, y: site.y + top });
     });
   });
-  return { w: SEGMENT.w, h, segmentIds: [...segmentIds], terrain, nodes, edges, sites, homes };
+  return { w: SEGMENT.w, h, segmentIds: [...segmentIds], terrain, sites, homes };
 }
 
 /** Der eigene Heimatplatz, solange offline gespielt wird. */

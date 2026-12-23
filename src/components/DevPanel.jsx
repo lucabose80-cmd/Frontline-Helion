@@ -3,6 +3,7 @@ import { coreLevel, dequeue, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
 import { activeCoil, capacity, coilCapacity } from '../game/economy.js';
+import { allSectors, homeSector } from '../game/explore.js';
 import { placeRecipe } from './devRecipes.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending } from '../game/state.js';
@@ -40,16 +41,8 @@ function fillCoil(state) {
   return coil ? { ...state, charge: coilCapacity(coil) } : state;
 }
 
-/** Nur die Baustellen draußen abschließen. */
-function finishOutposts(state, now) {
-  const outposts = state.outposts.map((o) => (o.buildEnd === null ? o : { ...o, buildEnd: now }));
-  return tick({ ...state, outposts }, now);
-}
-
-function removeOutposts(state) {
-  const next = { ...state, outposts: [] };
-  startQueued(next, next.lastTick);
-  return next;
+function probeArrives(state, now) {
+  return state.probe ? tick({ ...state, probe: { ...state.probe, end: now } }, now) : state;
 }
 
 /** Alle Einträge herausnehmen, mit Rückgabe. */
@@ -65,7 +58,7 @@ function prepare(state, type) {
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
-export function DevPanel({ setState, showFps, docked, onDock, onFps, onRandomSpot, figureSettings, onDemo }) {
+export function DevPanel({ world, setState, showFps, docked, onDock, onFps, onRandomSpot, figureSettings, onDemo }) {
   const { figures, setFaction, toggleFrozen, toggleMany } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
@@ -105,11 +98,14 @@ export function DevPanel({ setState, showFps, docked, onDock, onFps, onRandomSpo
         <button type="button" onClick={() => setState(clearQueue)}>
           Reihe leeren
         </button>
-        <button type="button" onClick={() => setState((s) => finishOutposts(s, Date.now()))}>
-          Außenposten fertig
+        <button type="button" onClick={() => setState((s) => ({ ...s, explored: allSectors(world), probe: null }))}>
+          Alles aufdecken
         </button>
-        <button type="button" onClick={() => setState(removeOutposts)}>
-          Außenposten weg
+        <button type="button" onClick={() => setState((s) => ({ ...s, explored: [homeSector(s.seed)], probe: null }))}>
+          Karte wieder dunkel
+        </button>
+        <button type="button" onClick={() => setState((s) => probeArrives(s, Date.now()))}>
+          Sonde sofort da
         </button>
         <button type="button" aria-pressed={docked} onClick={onDock}>
           {docked ? 'Segment abdocken' : 'Segment andocken'}

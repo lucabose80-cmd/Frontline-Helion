@@ -36,8 +36,6 @@ export function drawTerrain(ctx, type, x, y, s, checker) {
       ctx.lineTo(x + (cx - r * 0.7) * s, y + cy * s);
       ctx.fill();
     }
-  } else if (type === 'road') {
-    rect('#33415c', 0, 0, 1, 1);
   } else if (type === 'ruin') {
     rect('#8a7a5c', 0.12, 0.3, 0.18, 0.6);
     rect('#8a7a5c', 0.42, 0.55, 0.22, 0.35);

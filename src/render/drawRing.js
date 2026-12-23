@@ -1,6 +1,6 @@
-import { places } from '../game/outposts.js';
+import { allSectors, sectorOf, sectorRect } from '../game/explore.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
-import { BARRIER_COLOR, drawSymbol, segmentImages } from './drawWorld.js';
+import { DARK, drawSymbol, segmentImages } from './drawWorld.js';
 
 // Der ganze Ring von oben: y läuft als Winkel um die Mitte, x = 0 liegt innen.
 const STRIP = 2; // Kacheln je Streifen
@@ -29,7 +29,7 @@ export function ringPick(geometry, world, px, py) {
   return { x, y: wrapY(world, (angle / (Math.PI * 2)) * world.h) };
 }
 
-export function drawRing(ctx, { world, homes, base, view, geometry, outposts = [] }) {
+export function drawRing(ctx, { world, homes, base, view, geometry, explored }) {
   const { centre, inner, outer, offset } = geometry;
   ctx.fillStyle = '#04060b';
   ctx.fillRect(0, 0, view.width, view.height);
@@ -80,6 +80,20 @@ export function drawRing(ctx, { world, homes, base, view, geometry, outposts = [
     );
     ctx.restore();
   }
+  // Unerforschtes bleibt dunkel.
+  const known = new Set(explored);
+  ctx.fillStyle = DARK;
+  for (const id of allSectors(world)) {
+    if (known.has(id)) continue;
+    const { x, y, w, h } = sectorRect(world, id);
+    const angle = (row) => offset + (row / world.h) * Math.PI * 2;
+    const radius = (column) => inner + (column / world.w) * (outer - inner);
+    ctx.beginPath();
+    ctx.arc(centre.x, centre.y, radius(x + w), angle(y), angle(y + h) + 0.004);
+    ctx.arc(centre.x, centre.y, radius(x), angle(y + h) + 0.004, angle(y), true);
+    ctx.fill();
+  }
+
   ctx.strokeStyle = '#4fe3ff';
   for (const radius of [inner, outer]) {
     ctx.beginPath();
@@ -88,20 +102,12 @@ export function drawRing(ctx, { world, homes, base, view, geometry, outposts = [
   }
 
   for (const site of world.sites) {
-    if (site.kind !== 'boss') continue;
+    if (site.kind !== 'boss' || !known.has(sectorOf(world, site.x, site.y))) continue;
     const p = ringPoint(geometry, world, site.x + 1, site.y + 1);
     drawSymbol(ctx, p.x, p.y, { letter: '!', color: '#ff4040' }, 6);
   }
-  for (const { node, kind } of outposts) {
-    const place = places(world).get(node);
-    if (!place) continue;
-    const p = ringPoint(geometry, world, place.x, place.y);
-    ctx.fillStyle = '#04060b';
-    ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
-    ctx.fillStyle = kind === 'barrier' ? BARRIER_COLOR : '#4fe3ff';
-    ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
-  }
-  for (const { origin, own, color } of homes) {
+  for (const { origin, own, color, sector } of homes) {
+    if (!known.has(sector)) continue;
     const p = ringPoint(geometry, world, origin.x + base.w / 2, origin.y + base.h / 2);
     drawSymbol(ctx, p.x, p.y, own ? { letter: 'K', color: '#4fe3ff' } : { letter: '', color }, own ? 10 : 6);
   }
