@@ -139,6 +139,9 @@ function openNetwork(state) {
 /** Straßenkacheln (Weltnummern), die gerade mit der Basis verbunden sind. */
 export const openTiles = (state) => openNetwork(state).tiles;
 
+/** Dasselbe, auch über Unterbrechungen hinweg. */
+export const linkedTiles = (state) => network(state).tiles;
+
 /** Liegt eine Straße bis zur Basis, auch wenn sie gerade unterbrochen ist? */
 export const isLinked = (state, target) => network(state).stations.has(target.id);
 

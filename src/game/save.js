@@ -138,6 +138,20 @@ const MIGRATIONS = {
     const lvl = Math.max(1, ...save.outposts.map((o) => o.buildings.find((b) => b.type === 'command').lvl));
     return { ...save, v: 11, roadTowers: save.roadTowers.map((t) => ({ ...t, lvl })), raidLog: [], raidWarned: {} };
   },
+  // Schadensstufen: Alles ist heil. Alte Überfälle zeigen im Rückblick den Schaden, den sie heute machten.
+  11: (save) => ({
+    ...save,
+    v: 12,
+    wear: {},
+    works: save.works.map(({ cut, ...w }) => (w.kind === 'repair' ? { ...w, target: cut } : w)),
+    raidLog: save.raidLog.map((r) => ({
+      ...r,
+      wear: {
+        hit: [100, r.holds ? 100 : 60],
+        guns: r.guns.map((rects) => (rects.length > 1 || rects[0].w > 1 ? null : [100, r.holds ? 90 : 80])),
+      },
+    })),
+  }),
 };
 
 export function serialize(state) {
@@ -166,6 +180,10 @@ function isValid(save) {
     save.roadTowers.every((t) => Number.isInteger(t.seg) && Number.isInteger(t.tile) && Number.isInteger(t.lvl)) &&
     Array.isArray(save.raidLog) &&
     save.raidLog.every((r) => Array.isArray(r.tiles) && Array.isArray(r.damage)) &&
+    typeof save.wear === 'object' &&
+    save.wear !== null &&
+    Object.values(save.wear).every(Number.isFinite) &&
+    save.raidLog.every((r) => Array.isArray(r.wear?.hit) && Array.isArray(r.wear.guns)) &&
     typeof save.raidWarned === 'object' &&
     save.raidWarned !== null &&
     Array.isArray(save.cuts) &&

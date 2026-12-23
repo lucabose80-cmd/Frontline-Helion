@@ -12,6 +12,7 @@ import {
 } from './balance.js';
 import { BUILDINGS, jobSeconds } from './buildings.js';
 import { lodesOf } from './lodes.js';
+import { strengthShare } from './condition.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 import { outpostsOf } from './places.js';
 import { teamMs } from './people.js';
@@ -182,12 +183,13 @@ export const towerRange = (state) => TURRET_RANGE;
 /** Schaden eines Turms der Stufe lvl an Angreifern, die durch tiles gedeckte Kacheln laufen. */
 export const towerDamage = (state, lvl, tiles) => tiles * (3 + 2 * lvl);
 
-/** Abwehr: Stärke von Türmen und Wachen mal Versorgung. */
+/** Abwehr: Stärke von Türmen und Wachen mal Versorgung und Zustand. */
 export function defense(state, outpost) {
+  const supply = supplyOf(state, outpost);
   const strength = outpost.buildings
     .filter((b) => (b.type === 'turret' || b.type === 'guard') && b.lvl > 0)
-    .reduce((sum, b) => sum + towerDamage(state, b.lvl, 1), 0);
-  return Math.round((strength * supplyOf(state, outpost)) / 100);
+    .reduce((sum, b) => sum + towerDamage(state, b.lvl, 1) * strengthShare(state, `post:${b.id}`, supply), 0);
+  return Math.round(strength / 100);
 }
 
 /**
