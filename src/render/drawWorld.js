@@ -4,7 +4,7 @@ import { formatCountdown } from '../components/format.js';
 import { BUILDINGS } from '../game/buildings.js';
 import { deltaY, SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
-import { FOG_PIXELS, fogImage, swirlImage } from './fog.js';
+import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -235,32 +235,26 @@ function drawFogImage(ctx, world, image, camera, view) {
   }
 }
 
-const SWIRL_TILES = 32; // Kantenlänge eines Schwaden-Bilds in Kacheln
-/** Zwei Lagen, die verschieden schnell treiben (Kacheln je Sekunde). */
-const DRIFT = [
-  { x: 0.7, y: 0.25, size: 1 },
-  { x: -0.45, y: -0.6, size: 1.7 },
-];
-/** Auflösung der Nebel-Ebene: halb reicht, er ist ohnehin weich. */
-const HAZE = 0.5;
-let haze = null;
+/** Treiben der Schlieren in Kacheln je Sekunde. */
+const DRIFT = { x: 0.5, y: 0.25 };
 
-/** Treibende Schwaden, nur dort, wo ctx schon Nebel enthält. time in ms. */
-function drawDrift(ctx, camera, view, time) {
+/** Schlieren, die in ganzen Pixelschritten treiben, nur dort, wo ctx schon Nebel enthält. time in ms. */
+export function drawDrift(ctx, camera, view, time) {
   const { tile } = camera;
-  ctx.globalCompositeOperation = 'source-atop';
+  const image = driftImage();
+  const scale = tile / FOG_PIXELS;
+  const size = image.width * scale;
+  const offset = (speed, at) => ((Math.floor((time / 1000) * speed * FOG_PIXELS) / FOG_PIXELS - at) * tile) % size;
   // Ein Muster statt einzelner Kacheln, sonst sieht man Nähte.
-  const pattern = ctx.createPattern(swirlImage(), 'repeat');
-  for (const drift of DRIFT) {
-    const size = SWIRL_TILES * drift.size * tile;
-    const offset = (speed, at) => (((time / 1000) * speed - at) * tile) % size;
-    const scale = size / swirlImage().width;
-    pattern.setTransform(new DOMMatrix([scale, 0, 0, scale, offset(drift.x, camera.x), offset(drift.y, camera.y)]));
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, view.width, view.height);
-  }
+  const pattern = ctx.createPattern(image, 'repeat');
+  pattern.setTransform(new DOMMatrix([scale, 0, 0, scale, offset(DRIFT.x, camera.x), offset(DRIFT.y, camera.y)]));
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, view.width, view.height);
   ctx.globalCompositeOperation = 'source-over';
 }
+
+let haze = null;
 
 /**
  * Nebel über Unerforschtem. Angrenzende Sektoren tragen ein kleines Fragezeichen.
@@ -268,13 +262,12 @@ function drawDrift(ctx, camera, view, time) {
  */
 function drawFog(ctx, world, camera, view, explored, fading, time) {
   haze ??= newCanvas(1, 1);
-  const width = Math.ceil(view.width * HAZE);
-  const height = Math.ceil(view.height * HAZE);
+  const width = Math.ceil(view.width);
+  const height = Math.ceil(view.height);
   if (haze.width !== width || haze.height !== height) Object.assign(haze, { width, height });
   const layer = haze.getContext('2d');
-  layer.setTransform(HAZE, 0, 0, HAZE, 0, 0);
   layer.clearRect(0, 0, view.width, view.height);
-  layer.imageSmoothingEnabled = true;
+  layer.imageSmoothingEnabled = false;
   drawFogImage(layer, world, fogImage(world, explored), camera, view);
   if (fading) {
     layer.globalAlpha = fading.alpha;
@@ -282,9 +275,7 @@ function drawFog(ctx, world, camera, view, explored, fading, time) {
     layer.globalAlpha = 1;
   }
   drawDrift(layer, camera, view, time);
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(haze, 0, 0, view.width, view.height);
-  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(haze, 0, 0, width, height);
   const next = new Set(explored.flatMap((id) => neighbourSectors(world, id)).filter((id) => !explored.includes(id)));
   for (const id of next) {
     const rect = sectorRect(world, id);

@@ -1,16 +1,22 @@
 import { allSectors, sectorRect } from '../game/explore.js';
 
-// Nebel des Krieges: ein Bild der ganzen Welt, deckend über Unerforschtem, mit weichem,
-// unregelmäßigem Rand ins erkundete Land. Nur Anzeige, nichts davon zählt für die Regeln.
+// Nebel des Krieges als dunkler Schleier im Pixelstil: ein Bild der ganzen Welt, deckend über
+// Unerforschtem, mit gerastertem, unregelmäßigem Rand. Nur Anzeige, nichts davon zählt für die Regeln.
 
-/** Bildpunkte je Kachel. Beim Vergrößern verschwimmen sie zu Schwaden. */
-export const FOG_PIXELS = 2;
+/** Bildpunkte je Kachel. Beim Vergrößern bleiben sie harte Pixel. */
+export const FOG_PIXELS = 4;
 // Der Rand schwankt um die Sektorgrenze: in großen Zungen bis REACH Kacheln ins erkundete Land
 // und ein paar Kacheln zurück ins Unerforschte, damit nirgends ein Block zu sehen ist.
 const FEATHER = 4;
 const REACH = 9;
-const DEEP = [14, 20, 33];
-const PALE = [52, 66, 92];
+/** Drei Töne, vom fast Schwarzen zum Dunkelblau des Bodens. */
+const TONES = [
+  [5, 7, 12],
+  [10, 15, 25],
+  [17, 25, 40],
+];
+/** Raster für die Übergänge: je Punkt eine feste Schwelle. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 function hash(x, y) {
   let h = Math.imul(x + 374761, 0x85ebca6b) ^ Math.imul(y + 668265, 0xc2b2ae35);
@@ -72,14 +78,20 @@ function paint(world, explored) {
       let d = Infinity;
       for (const rect of near) d = Math.min(d, distance(rect, x, y, world.h));
       if (d === 0 && inDark.length) d = -depth(x, y, open, world.h);
-      const warp = (noise(x, y, 10, world.h) - 0.45) * 9 + (noise(x + 17, y, 3, world.h) - 0.5) * 3;
-      const alpha = smooth(Math.min(1, Math.max(0, 1 - (d + warp) / FEATHER)));
-      if (!alpha) continue;
-      // Große Schwaden und feinere Wirbel übereinander.
-      const cloud = smooth(noise(x, y, 12, world.h) * 0.6 + noise(x + 31, y, 5, world.h) * 0.4);
+      // Tief im Unerforschten deckt er sicher, das Rauschen für den Rand kann man sich sparen.
+      let alpha = 1;
+      if (d > -REACH) {
+        const warp = (noise(x, y, 10, world.h) - 0.45) * 9 + (noise(x + 17, y, 3, world.h) - 0.5) * 3;
+        alpha = smooth(Math.min(1, Math.max(0, 1 - (d + warp) / FEATHER)));
+      }
+      const threshold = (BAYER[(py % 4) * 4 + (px % 4)] + 0.5) / 16;
+      // Gerasterter Rand: ein Punkt ist ganz Nebel oder gar nicht.
+      if (alpha <= threshold) continue;
+      const cloud = noise(x, y, 8, world.h) * 0.65 + noise(x + 31, y, 3, world.h) * 0.35;
+      const tone = TONES[Math.min(2, Math.max(0, Math.floor((cloud - 0.45) * 7 + threshold - 0.3)))];
       const i = (py * canvas.width + px) * 4;
-      for (let c = 0; c < 3; c++) image.data[i + c] = DEEP[c] + (PALE[c] - DEEP[c]) * cloud;
-      image.data[i + 3] = alpha * 255;
+      image.data.set(tone, i);
+      image.data[i + 3] = 255;
     }
   }
   ctx.putImageData(image, 0, 0);
@@ -97,19 +109,19 @@ export function fogImage(world, explored) {
   return image;
 }
 
-const SWIRL = 128;
-let swirl = null;
+const DRIFT_SIZE = 128; // Bildpunkte, also 32 Kacheln
+let drift = null;
 
-/** Nahtlos kachelbare helle Schwaden auf durchsichtigem Grund. */
-export function swirlImage() {
-  if (swirl) return swirl;
-  swirl = document.createElement('canvas');
-  swirl.width = swirl.height = SWIRL;
-  const ctx = swirl.getContext('2d');
-  const image = ctx.createImageData(SWIRL, SWIRL);
-  // In x und y nach SWIRL wiederholt.
+/** Nahtlos kachelbare, gerasterte Schlieren eine Spur heller als der Schleier. */
+export function driftImage() {
+  if (drift) return drift;
+  drift = document.createElement('canvas');
+  drift.width = drift.height = DRIFT_SIZE;
+  const ctx = drift.getContext('2d');
+  const image = ctx.createImageData(DRIFT_SIZE, DRIFT_SIZE);
+  // In x und y nach DRIFT_SIZE wiederholt.
   const periodic = (x, y, cell) => {
-    const cells = SWIRL / cell;
+    const cells = DRIFT_SIZE / cell;
     const [gx, gy] = [x / cell, y / cell];
     const [ix, iy] = [Math.floor(gx), Math.floor(gy)];
     const [fx, fy] = [smooth(gx - ix), smooth(gy - iy)];
@@ -118,14 +130,15 @@ export function swirlImage() {
     const bottom = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
     return top + (bottom - top) * fy;
   };
-  for (let y = 0; y < SWIRL; y++) {
-    for (let x = 0; x < SWIRL; x++) {
+  for (let y = 0; y < DRIFT_SIZE; y++) {
+    for (let x = 0; x < DRIFT_SIZE; x++) {
       const v = periodic(x, y, 32) * 0.65 + periodic(x, y, 8) * 0.35;
-      const i = (y * SWIRL + x) * 4;
-      image.data.set([120, 140, 175], i);
-      image.data[i + 3] = smooth(Math.min(1, Math.max(0, (v - 0.42) * 3))) * 150;
+      if ((v - 0.55) * 4 <= (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16) continue;
+      const i = (y * DRIFT_SIZE + x) * 4;
+      image.data.set(TONES[2], i);
+      image.data[i + 3] = 190;
     }
   }
   ctx.putImageData(image, 0, 0);
-  return swirl;
+  return drift;
 }

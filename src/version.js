@@ -1,8 +1,13 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.2';
+export const APP_VERSION = '0.6.3';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.3',
+    date: '2026-12-23',
+    changes: ['Der Nebel ist jetzt ein dunkler Schleier im Pixelstil mit gerastertem Rand, auch im Ring-Tab. Dort sieht man jetzt auch die fliegende Sonde'],
+  },
   {
     version: '0.6.2',
     date: '2026-12-23',

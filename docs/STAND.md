@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.2 · K2a (dunkle Karte und Sonden, mit Nebel des Krieges): gebaut, wartet auf die Abnahme durch den Inhaber** (K2 aus 0.6.0 wurde nicht abgenommen und ist neu geplant)
+**Version 0.6.3 · K2a (dunkle Karte und Sonden, mit Nebel des Krieges): gebaut, wartet auf die Abnahme durch den Inhaber** (K2 aus 0.6.0 wurde nicht abgenommen und ist neu geplant)
 
 ## Fertig
 
@@ -48,7 +48,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Test-Modus: Teile eines Rezepts hinstellen (ein Knopf je Rezept) | `DevPanel.jsx`, `devRecipes.js` |
 | Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
 | Dunkle Karte: Sichtbar ist zu Beginn nur der eigene Sektor (32 × 40), Sonden decken Nachbarsektoren auf, auch im Ring-Tab | `src/game/explore.js`, `DarkSheet.jsx`, `drawWorld.js`, `drawRing.js` |
-| Nebel des Krieges über Unerforschtem: treibende Schwaden (10 Bilder/s, nur wenn sichtbar; steht bei "Bewegung reduzieren"), unregelmäßiger Rand, keine Rahmen und Beschriftungen, Fragezeichen in den Nachbarsektoren, löst sich beim Aufdecken auf | `src/render/fog.js` |
+| Nebel des Krieges über Unerforschtem: dunkler Schleier in drei Tönen mit 4 Pixeln je Kachel (vom Inhaber gewählte Variante B), treibende Schlieren (4 Bilder/s, nur wenn sichtbar; steht bei "Bewegung reduzieren"), unregelmäßiger Rand, keine Rahmen und Beschriftungen, Fragezeichen in den Nachbarsektoren, löst sich beim Aufdecken auf | `src/render/fog.js` |
+| Ring-Tab mit demselben Schleier, fliegender Sonde samt Restzeit und Auflösen beim Aufdecken | `drawRing.js`, `RingTab.jsx` |
 | Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort da, Segment andocken (nur zur Ansicht) | `DevPanel.jsx` |
 
 ## Regeln draußen
@@ -128,7 +129,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.2: Macht das Aufdecken neugierig? Stimmt das Tempo?
+1. Der Inhaber spielt 0.6.3: Macht das Aufdecken neugierig? Stimmt das Tempo?
 2. Danach je mit Abnahme: die weiteren K2-Stände laut Kartenplan (Versionsnummern rücken um eins), dann Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits, dazu die Biosphäre als weiteres Rezept.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -140,6 +141,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.3 (2026-12-23): Nebel als dunkler Schleier im Pixelstil.
 - 0.6.2 (2026-12-23): Nebel des Krieges statt schwarzer Kästen.
 - 0.6.1 (2026-12-23): K2a, dunkle Karte und Sonden; Außenposten, Sperren, Straßen und Transporte aus 0.6.0 entfernt.
 - 0.6.0 (2026-12-23): K2, Außenposten, Sperren, KI-Transporte, Weg zeigen.
