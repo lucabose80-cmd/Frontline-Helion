@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.7 · Stationen und Versorgungswege** (K2b). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.8 · Stationen und Versorgungswege** (K2b mit Nachbesserung an Straßenziehen und Bautrupps). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -58,8 +58,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Meldung nach einem Abschuss mit Sprung zur Stelle | `MapTab.jsx` |
 | Fundstellen: Titan an den Bergen (je Heimatsektor eine, je neutralem eine reiche), Helium-3 (zwei je neutralem Sektor), 3 × 3 Kacheln, Schimmer knapp vor dem gesehenen Land, Meldung beim Entdecken | `src/game/lodes.js`, `src/render/drawOuter.js`, `MapTab.jsx` |
 | Stationen (Titanmine, Heliumsammler) bauen, ausbauen, aufgeben; Sheet an der Fundstelle | `src/game/stations.js`, `supply.js`, `LodeSheet.jsx` |
-| Straßen selbst ziehen (Zwischenpunkte antippen), bauen lassen, stückweise abreißen | `src/game/roads.js`, `useRouteMode.js`, `LodeSheet.jsx` (`RoadSheet`) |
-| Bautrupp läuft sichtbar hin, arbeitet und läuft zurück; Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
+| Straßen: Vorschlag wird ganz gezeigt, mit Finger oder Maus verbiegen (Punkt antippen löscht), bauen lassen, stückweise abreißen | `src/game/roads.js` (`planRoad`, `insertPoint`), `MapTab.jsx`, `WorldMap.jsx`, `LodeSheet.jsx` (`RoadSheet`) |
+| Die Leute des Bautrupps laufen aus dem Baufeld hinaus, arbeiten draußen und kommen dort wieder herein (nur Anzeige, `crowd.js`); Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
 | Test-Modus: Fundstellen aufdecken, Draußen abreißen, 12 Stunden weg ("Bau sofort fertig" gilt auch draußen) | `DevPanel.jsx` |
 | Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort am Ziel, Sonde unverwundbar, Schussfelder zeigen, Alles in Sicht, Segment andocken | `DevPanel.jsx` |
@@ -157,7 +157,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.7: Lohnt sich das Erkunden jetzt? Ist das Straßenziehen am Handy angenehm?
+1. Der Inhaber spielt 0.6.8: Lohnt sich das Erkunden jetzt? Ist das Straßenziehen am Handy angenehm?
 2. Erst nach der Abnahme: K2c Außenposten.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -169,6 +169,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.8 (2026-12-23): Straßenziehen vereinfacht, Bautrupps laufen aus der Basis hinaus und zurück.
 - 0.6.7 (2026-12-23): K2b, Fundstellen, Stationen, selbst gezogene Straßen, Transporter, Nachtbetrieb, Fernsonde.
 - 0.6.6 (2026-12-23): K2a2 Teil 2: drei Nebelstufen (in Sicht, gesehen, unerforscht), auch im Ring-Tab.
 - 0.6.5 (2026-12-23): K2a2 Teil 1: Sonden fliegen selbst gesteckte Wege und können abgeschossen werden, Patrouillen der Kreaturen.

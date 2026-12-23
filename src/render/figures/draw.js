@@ -49,7 +49,7 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
 
   if (demo === null) {
     // Weiter unten stehende verdecken die oberen.
-    const order = [...crowd.figures].sort((a, b) => figurePosition(crowd, a).y - figurePosition(crowd, b).y);
+    const order = crowd.figures.filter((f) => !f.hidden).sort((a, b) => figurePosition(crowd, a).y - figurePosition(crowd, b).y);
     for (const figure of order) drawFigure(ctx, crowd, figure, faction, frame);
   } else {
     const scene = demoFrame(demo, width);

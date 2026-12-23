@@ -1,14 +1,28 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { worldToScreen } from '../render/camera.js';
+import { worldToBase } from '../game/ring.js';
 import { createCrowd, stepCrowd, STEPS_PER_TILE, syncCrowd } from '../render/figures/crowd.js';
 import { DEMO_STEPS } from '../render/figures/battle.js';
 import { drawFigures, LAYER_PAD } from '../render/figures/draw.js';
+import { wayTo } from '../render/movers.js';
 
 const FRAME = 100; // ms je Bild
 const IDLE = 120000; // ohne Berührung danach halbe Rate
 const MIN_TILE = 14; // darunter sind die Figuren zu klein
 /** Figuren je KI-Basis. So weit auseinander, dass nie mehr als zwei zugleich im Bild sind. */
 export const AI_FIGURES = 6;
+
+/** Je Auftrag draußen die Kachel des Baufelds, über die der Trupp hinausläuft. */
+function exitsOf(state, world, plot) {
+  const exits = {};
+  for (const work of state.works ?? []) {
+    if (work.crew === null) continue;
+    const first = wayTo(state, world, work)[0];
+    const tile = worldToBase(plot.origin, state.base, world, Math.floor(first.x), Math.floor(first.y));
+    if (tile) exits[work.id] = { x: tile.x + 0.5, y: tile.y + 0.5 };
+  }
+  return exits;
+}
 
 /**
  * Eine Ebene je Basis (plot: Heimatplatz; die eigene hat plot.own).
@@ -62,14 +76,16 @@ export const FigureLayer = forwardRef(function FigureLayer(
 
   // Neue Kolonie oder andere Obergrenze: neu verteilen.
   useEffect(() => {
-    live.current.crowd = createCrowd(props.current.state, props.current.state.seed, limit);
+    const { state: game, world: ring, plot: at } = props.current;
+    const options = { now: Date.now(), exits: exitsOf(game, ring, at) };
+    live.current.crowd = createCrowd(game, game.seed, limit, options);
     place();
     paint();
   }, [state.seed, limit, place, paint]);
 
   useEffect(() => {
     if (!live.current.crowd) return;
-    syncCrowd(live.current.crowd, state);
+    syncCrowd(live.current.crowd, state, { now: Date.now(), exits: exitsOf(state, props.current.world, props.current.plot) });
     paint();
   }, [state.base.buildings, state.works, paint]);
 
@@ -106,7 +122,7 @@ export const FigureLayer = forwardRef(function FigureLayer(
       if (skipped && performance.now() - data.touched > IDLE) return;
       const start = performance.now();
       // Nach einer Pause genau einen Schritt, nichts wird nachgeholt.
-      stepCrowd(data.crowd);
+      stepCrowd(data.crowd, Date.now());
       data.frame++;
       if (data.demoStep !== null && ++data.demoStep >= DEMO_STEPS) data.demoStep = null;
       paint();

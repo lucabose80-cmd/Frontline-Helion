@@ -16,6 +16,8 @@ export function useOverlay(world, plot) {
     shown,
     fit,
     close: () => setShown(null),
+    /** Die Karte so stellen, dass alle Punkte zu sehen sind. */
+    fitTo: (points) => setFit({ points }),
     showRoute(x, y, name) {
       const { length, points } = tilePath(world, plot, x, y);
       setShown({

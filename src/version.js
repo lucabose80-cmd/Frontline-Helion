@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.7';
+export const APP_VERSION = '0.6.8';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.8',
+    date: '2026-12-23',
+    changes: [
+      'Straße ziehen: Die Karte zeigt gleich den ganzen Vorschlag. Die Straße lässt sich mit Finger oder Maus wegziehen, ein angetippter Punkt verschwindet wieder',
+      'Bautrupps laufen sichtbar aus der Basis hinaus und später wieder herein, statt draußen neu aufzutauchen',
+    ],
+  },
   {
     version: '0.6.7',
     date: '2026-12-23',
