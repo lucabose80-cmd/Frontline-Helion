@@ -48,6 +48,7 @@ import { RESOURCES } from '../game/resources.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { costText, formatAmount, formatCountdown, formatDuration } from './format.js';
 import { lacking } from '../game/resources.js';
+import { BuildMenu } from './BuildMenu.jsx';
 import { Sheet } from './Sheet.jsx';
 import { statusText } from './status.js';
 import { HOME, placeById } from '../game/places.js';
@@ -71,59 +72,6 @@ const short = (state, cost) => costText(lacking(state.res, cost));
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
 const percent = (share) => `${Math.round(share * 100)} %`;
 const smelters = (count) => (count === 1 ? '1 Schmelze' : `${count} Schmelzen`);
-
-function BuildMenu({ state, tile, accent, onBuild, onMove }) {
-  const place = tile.place ?? HOME;
-  const base = placeById(state, place);
-  // Was auf diesem Gelände grundsätzlich nicht geht, wird gar nicht erst angeboten.
-  const type = base.tiles[tile.y * base.w + tile.x].t;
-  const choices = buildableIn(place).filter((id) => BUILDINGS[id].terrain.includes(type));
-  const blockers = choices.map((id) => buildBlocker(state, id, tile.x, tile.y, place));
-  return (
-    <>
-      {TERRAIN[type].hint && <p className="muted">{TERRAIN[type].hint}</p>}
-      {type === 'water' && (
-        <p>
-          {coolingPartners(base, 'pump', tile.x, tile.y).length
-            ? `An dieser Stelle kühlt sie ${smelters(coolingPartners(base, 'pump', tile.x, tile.y).length)}.`
-            : 'An dieser Stelle steht noch keine Schmelze daneben.'}
-        </p>
-      )}
-      {blockers.includes('busy') && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
-      <div className="build-grid">
-        {choices.map((id, i) => {
-          const { w, h } = BUILDINGS[id];
-          const name = buildingName(id);
-          const blocker = blockers[i];
-          const cost = buildCost(id, 0);
-          const rearrange = blocker === 'space' && isLarge(id);
-          const note = {
-            locked: `ab Kern ${unlockLevel(id)}`,
-            limit: place === HOME ? 'Höchstzahl: Kern ausbauen' : 'Höchstzahl erreicht',
-            space: rearrange ? 'Kein Platz, erst umbauen' : 'passt hier nicht',
-            cost: `fehlen ${missing(state, cost)} Legierung`,
-          }[blocker];
-          return (
-            <button
-              key={id}
-              type="button"
-              className="card card--tall"
-              aria-label={`${name}, ${w} × ${h} Kacheln, ${note ?? `${cost} Legierung`}`}
-              disabled={blocker !== null && !rearrange}
-              onClick={() => (rearrange ? onMove() : onBuild(id))}
-            >
-              <span className="card__art">
-                <BuildingIcon type={id} accent={accent} />
-              </span>
-              <span>{name}</span>
-              <small>{note ?? `${formatAmount(cost)} Legierung`}</small>
-            </button>
-          );
-        })}
-      </div>
-    </>
-  );
-}
 
 /** Zeilen "jetzt → nach dem Ausbau" für Erzeugung, Verbrauch und Lagerplatz. */
 function figuresOf(base, building) {
@@ -381,7 +329,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
     ? ''
     : building
       ? buildingName(building.type)
-      : TERRAIN[base.tiles[tile.y * base.w + tile.x].t].name;
+      : base.tiles[tile.y * base.w + tile.x].t === 'ruin' ? TERRAIN.ruin.name : `Bauen auf ${TERRAIN[base.tiles[tile.y * base.w + tile.x].t].name}`;
 
   function act(change) {
     setState(change);
@@ -392,6 +340,8 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
     <Sheet open={tile !== null} onClose={onClose} title={title}>
       {tile && !building && (
         <BuildMenu
+          key={`${tile.place}-${tile.x}-${tile.y}`}
+          variant={new URLSearchParams(location.search).get('menu') ?? 'a'}
           state={state}
           tile={tile}
           accent={accent}
