@@ -1,8 +1,13 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.3';
+export const APP_VERSION = '0.6.4';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.4',
+    date: '2026-12-23',
+    changes: ['Nest, Wrack, Ruinenstadt, Stellung und Boss haben auf der Karte eigene Pixelbilder statt Kreisen mit Buchstaben (im Ring-Tab der Boss)'],
+  },
   {
     version: '0.6.3',
     date: '2026-12-23',

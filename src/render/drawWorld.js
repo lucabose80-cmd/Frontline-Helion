@@ -5,6 +5,7 @@ import { BUILDINGS } from '../game/buildings.js';
 import { deltaY, SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
+import { drawSite } from './siteArt.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -16,13 +17,8 @@ const FAR_PIXELS = 4;
 const SPACE = '#04060b';
 const ACCENT = '#4fe3ff';
 export const AI_COLORS = ['#ff7a59', '#b18cff', '#7ddc6f', '#ffd34d'];
-export const SITE_STYLES = {
-  ruins: { letter: 'R', color: '#d9c38c' },
-  nest: { letter: 'N', color: '#ff6b81' },
-  wreck: { letter: 'W', color: '#c3cfdf' },
-  position: { letter: 'S', color: '#7ddc6f' },
-  boss: { letter: '!', color: '#ff4040' },
-};
+/** Ziele, die auf der Karte gezeigt werden und antippbar sind. */
+export const SITE_KINDS = ['ruins', 'nest', 'wreck', 'position', 'boss'];
 export const SYMBOL_RADIUS = 11;
 
 function newCanvas(width, height) {
@@ -351,9 +347,10 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   };
   for (const site of world.sites) {
     // Baupunkte aus 0.6.0 werden nicht mehr gezeigt.
-    if (!SITE_STYLES[site.kind] || !explored.includes(sectorOf(world, site.x, site.y))) continue;
+    if (!SITE_KINDS.includes(site.kind) || !explored.includes(sectorOf(world, site.x, site.y))) continue;
     const at = visible(site.x + 1, site.y + 1);
-    if (at) drawSymbol(ctx, at.x, at.y, SITE_STYLES[site.kind]);
+    // Zwei Kacheln breit wie das Ziel selbst, weit weg ein Mindestmaß.
+    if (at) drawSite(ctx, site.kind, at.x, at.y, camera.tile * 2);
   }
   const own = homes.find((h) => h.own);
   if (probe && own) {
