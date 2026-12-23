@@ -136,6 +136,9 @@ function openNetwork(state) {
   return network(state, activeCuts(state).filter((c) => c.kind === 'road').map((c) => worldTile(world, c)));
 }
 
+/** Straßenkacheln (Weltnummern), die gerade mit der Basis verbunden sind. */
+export const openTiles = (state) => openNetwork(state).tiles;
+
 /** Liegt eine Straße bis zur Basis, auch wenn sie gerade unterbrochen ist? */
 export const isLinked = (state, target) => network(state).stations.has(target.id);
 

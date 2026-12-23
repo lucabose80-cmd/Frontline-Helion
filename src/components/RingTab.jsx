@@ -7,7 +7,7 @@ const MARK_TILE = 24;
 const MARK_HIT = 20; // px um ein Schadenszeichen
 const DRIFT_FRAME = 250; // ms je Bild
 
-export function RingTab({ world, homes, home, state, now, allSight, onJump }) {
+export function RingTab({ world, homes, home, state, now, allSight, look, onJump }) {
   const { base } = state;
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
@@ -24,7 +24,7 @@ export function RingTab({ world, homes, home, state, now, allSight, onJump }) {
   }, []);
 
   const sceneRef = useRef(null);
-  sceneRef.current = { world, homes, base, view, state, now, focus, allSight };
+  sceneRef.current = { world, homes, base, view, state, now, focus, allSight, look };
 
   const draw = useCallback(() => {
     const { view: size, world: ring, focus: at, ...scene } = sceneRef.current;
@@ -46,7 +46,7 @@ export function RingTab({ world, homes, home, state, now, allSight, onJump }) {
     });
   }, []);
 
-  useEffect(() => draw(), [view, world, homes, focus, base.w, base.h, state.known, state.probes, state.found, state.roads, state.stations, state.outposts, state.roadTowers, state.cuts, now, allSight, draw]);
+  useEffect(() => draw(), [view, world, homes, focus, base.w, base.h, state.known, state.probes, state.found, state.roads, state.stations, state.outposts, state.roadTowers, state.cuts, now, allSight, look, draw]);
 
   // Die Schlieren treiben, solange der Tab sichtbar ist.
   useEffect(() => {
