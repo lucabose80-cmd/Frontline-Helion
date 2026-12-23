@@ -161,6 +161,7 @@ small {
 }
 
 .map {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -172,6 +173,8 @@ small {
   position: relative;
   flex: 1;
   min-block-size: 0;
+  /* Figuren-Ebenen dürfen über den Rand ragen, ohne die Seite zu verlängern. */
+  overflow: hidden;
 }
 
 .board__canvas {
@@ -235,6 +238,15 @@ small {
   flex: none;
   gap: var(--gap);
   padding: var(--gap);
+}
+
+/* Einmaliger Hinweis nach der Übernahme eines alten Stands. */
+.map__notice {
+  position: absolute;
+  inset: 3.5rem var(--gap) auto;
+  padding: 0.5rem 0.75rem;
+  border-color: var(--accent);
+  font-size: 0.875rem;
 }
 
 /* Der Hinweis liegt über der Karte, damit sie beim Umschalten nicht springt. */

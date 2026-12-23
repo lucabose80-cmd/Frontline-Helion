@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.1',
+    date: '2026-12-23',
+    changes: [
+      'Die Karte ist dunkel. Tippe auf einen Sektor neben dem erkundeten Land und schicke eine Sonde (kostet Energie, läuft auch, während du weg bist)',
+      'Außenposten, Sperren, Straßen und KI-Transporte sind abgebaut, ihre Legierung bekommst du zurück. Außenposten kommen neu als eigene kleine Basen',
+    ],
+  },
   {
     version: '0.6.0',
     date: '2026-12-23',

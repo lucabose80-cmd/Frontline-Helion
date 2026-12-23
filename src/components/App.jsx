@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { DevPanel } from './DevPanel.jsx';
 import { MapTab } from './MapTab.jsx';
@@ -22,7 +22,6 @@ export function App() {
   const [jumps, setJumps] = useState(0);
   const figureSettings = useFigureSettings();
   const { figures } = figureSettings;
-  const convoyNodes = useMemo(() => homes.filter((h) => !h.own).map((h) => h.node), [homes]);
   // Die Kamera bleibt beim Wechsel zwischen den Tabs erhalten, wird aber nicht gespeichert.
   const mapRef = useRef({ camera: null, seed: null });
 
@@ -49,6 +48,7 @@ export function App() {
       <main className={full ? 'stage stage--full' : 'stage'}>
         {DEV_MODE && (
           <DevPanel
+            world={world}
             figureSettings={figureSettings}
             onDemo={() => {
               figureSettings.startDemo();
@@ -78,10 +78,9 @@ export function App() {
             devMode={DEV_MODE}
             figures={figures}
             onView={showOnMap}
-            convoyNodes={convoyNodes}
           />
         ) : activeTab === 'ring' ? (
-          <RingTab world={world} homes={homes} home={home} base={state.base} outposts={state.outposts} onJump={showOnMap} />
+          <RingTab world={world} homes={homes} home={home} base={state.base} explored={state.explored} onJump={showOnMap} />
         ) : (
           <TabContent
             tab={TABS.find(({ id }) => id === activeTab)}

@@ -17,7 +17,7 @@ export function useWorld(seed, base, docked = false) {
   const homes = useMemo(() => {
     const own = ownHomeIndex(seed);
     const count = SOLO_SEGMENTS.length * 4;
-    const place = (i) => ({ node: world.homes[i].node, origin: plotOrigin(world, world.homes[i], base) });
+    const place = (i) => ({ sector: world.homes[i].sector, origin: plotOrigin(world, world.homes[i], base) });
     return [
       ...aiSlots(own, count).map((i, n) => ({
         ...place(i),

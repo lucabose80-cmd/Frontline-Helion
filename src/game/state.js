@@ -1,7 +1,8 @@
 import { PENDING, START_RESOURCES } from './balance.js';
+import { homeSector } from './explore.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -21,7 +22,12 @@ export function createState(seed, now) {
     queue: [],
     charge: 0,
     boostUntil: 0,
-    // Draußen auf der Karte: { id, node, kind, lvl, buildEnd, crew, builtAt }.
+    // Aufgedeckte Sektoren ("segment:0..5") und die laufende Sonde { sector, start, end }.
+    explored: [homeSector(seed)],
+    probe: null,
+    // Einmaliger Hinweis nach der Übernahme eines alten Stands: { refund }.
+    notice: null,
+    // Außenposten als eigene Basen, ab K2b.
     outposts: [],
     base: {
       w: BASE_WIDTH,

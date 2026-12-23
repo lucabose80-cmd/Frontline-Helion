@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import oldSave from '../unit/fixtures/save-0.6.0.json' with { type: 'json' };
 
 const TABS = ['Karte', 'Ring', 'Truppen', 'Forschung', 'Mehr'];
 const MIN_TARGET = 40;
@@ -175,17 +176,22 @@ test('Wischen öffnet kein Sheet, einmal um den Ring führt zurück, Meine Basis
   expect(await camera(page)).toEqual(start);
 });
 
-test('Ziel antippen öffnet sein Sheet', async ({ page }, testInfo) => {
-  await page.goto('/?dev=1');
-  await page.waitForFunction(() => window.__karte);
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Verkleinern' }).click();
+/** Tippt ein Ziel mit Abstand zu Rand, Test-Chip und Knöpfen an. */
+async function tapSite(page, use) {
   const box = await mapCanvas(page).boundingBox();
   const sites = await page.evaluate(() => window.__karte.sites());
-  // Ein Ziel mit Abstand zu Rand, Test-Chip und Knöpfen.
   const site = sites.find(
     (s) => s.x > box.x + 30 && s.x < box.x + box.width - 90 && s.y > box.y + 70 && s.y < box.y + box.height - 30,
   );
-  await press(page, testInfo.project.use, site);
+  await press(page, use, site);
+}
+
+test('Ziel antippen öffnet sein Sheet', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  await dev(page, 'Alles aufdecken');
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Verkleinern' }).click();
+  await tapSite(page, testInfo.project.use);
   const sheet = page.getByRole('dialog');
   await expect(sheet).toContainText('Reisezeit');
   await expectGoodLayout(page);
@@ -238,6 +244,7 @@ test('zwei Finger zoomen, ohne ein Sheet zu öffnen', async ({ page }, testInfo)
 test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
   await page.waitForFunction(() => window.__karte);
+  await dev(page, 'Alles aufdecken');
   const at = await page.evaluate(() => window.__karte.showAi(8));
   await press(page, testInfo.project.use, at);
   const sheet = page.getByRole('dialog', { name: 'KI-Basis' });
@@ -548,50 +555,62 @@ test('Plasmakraftwerk und Großschmelze passen ins Sheet', async ({ page }, test
   }
 });
 
-/** Stellt den ersten freien Ort einer Art in die Bildmitte und tippt ihn an. */
-async function tapPlace(page, use, type) {
+/** Stellt den ersten dunklen Nachbarsektor in die Bildmitte und tippt ihn an. */
+async function tapDark(page, use) {
   await page.waitForFunction(() => window.__karte);
-  const at = await page.evaluate((wanted) => {
-    const place = window.__karte.open().find((p) => p.type === wanted);
-    return window.__karte.show(place.key, 12);
-  }, type);
-  await press(page, use, at);
+  const sector = await page.evaluate(() => window.__karte.adjacent()[0]);
+  await press(page, use, await page.evaluate((id) => window.__karte.sectorAt(id, 12), sector));
+  return sector;
 }
 
-test('Außenposten bauen, Sperre mit Vorschau planen, Weg zeigen', async ({ page }, testInfo) => {
+test('Dunklen Sektor antippen, Sonde schicken, aufdecken, Weg zeigen', async ({ page }, testInfo) => {
   const use = testInfo.project.use;
   await page.goto('/?dev=1');
-  await dev(page, ...Array(3).fill('Kern +1 Stufe'), '+1000 je Ressource');
-
-  await tapPlace(page, use, 'spot');
-  const spot = page.getByRole('dialog', { name: 'Baupunkt' });
-  await expect(spot).toContainText('Reisezeit');
+  const sector = await tapDark(page, use);
+  const sheet = page.getByRole('dialog', { name: 'Unerforscht' });
   await expectGoodLayout(page);
-  expect(await noScroll(spot)).toBe(true);
-  await spot.getByRole('button', { name: /Außenposten bauen/ }).click();
-  await expect(page.getByTestId('main-action')).toContainText('Trupps 1/2');
-  await dev(page, 'Außenposten fertig');
-
-  await tapPlace(page, use, 'cross');
-  const cross = page.getByRole('dialog', { name: 'Kreuzung' });
+  expect(await noScroll(sheet)).toBe(true);
+  await sheet.getByRole('button', { name: 'Sonde schicken · 80 Energie · 2 min' }).click();
+  await expect(page.getByTestId('res-energy')).toHaveText('20');
+  await expect(page.getByTestId('main-action')).toContainText('Sonde: noch');
   await expectGoodLayout(page);
-  expect(await noScroll(cross)).toBe(true);
-  await cross.getByRole('button', { name: /Sperre planen/ }).click();
-  await expect(page.getByRole('status')).toContainText(/KI-Route/);
+
+  await press(page, use, await page.evaluate((id) => window.__karte.sectorAt(id, 12), sector));
+  await expect(sheet).toContainText('Sonde unterwegs');
   await expectGoodLayout(page);
-  await page.getByRole('button', { name: 'Sperre bauen' }).click();
-  await expect(page.getByTestId('main-action')).toContainText('Trupps 1/2');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
 
-  // Die Transporte fahren in der mittleren Ansicht.
-  await expect.poll(() => page.evaluate(() => window.__karte.convoys())).toBeGreaterThan(3);
+  await dev(page, 'Sonde sofort da');
+  await expect.poll(() => page.evaluate(() => window.__karte.adjacent())).not.toContain(sector);
 
-  await tapPlace(page, use, 'spot');
+  // Alles hell: ein Ziel ansehen und den Weg dorthin zeigen.
+  await dev(page, 'Alles aufdecken', 'Segment andocken');
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Verkleinern' }).click();
+  await tapSite(page, use);
   await page.getByRole('dialog').getByRole('button', { name: 'Weg zeigen' }).click();
-  await expect(page.getByRole('status')).toContainText('Weg zu: Baupunkt');
+  await expect(page.getByRole('status')).toContainText('Weg zu:');
   await expectGoodLayout(page);
   await page.getByRole('button', { name: 'Schließen' }).click();
 
-  await dev(page, 'Segment andocken', 'Außenposten weg');
+  await dev(page, 'Karte wieder dunkel');
   await page.getByRole('navigation').getByRole('button', { name: 'Ring' }).click();
   await expectGoodLayout(page);
+});
+
+test('Stand aus 0.6.0: Kosten zurück und ein Hinweis, der einmal erscheint', async ({ page }) => {
+  await page.goto('/');
+  // Erst auf einer leeren Seite schreiben, sonst überschreibt das laufende Spiel den Stand.
+  await page.goto('/icon-gibt-es-nicht.txt');
+  await page.evaluate(
+    ([key, save]) => localStorage.setItem(key, save),
+    ['frontline-helion-save', JSON.stringify({ ...oldSave, lastTick: Date.now(), simTime: Date.now() })],
+  );
+  await page.goto('/');
+  const notice = page.getByRole('button', { name: /Die Karte ist dunkel/ });
+  await expect(notice).toContainText('200 Legierung zurück');
+  await expectGoodLayout(page);
+  await notice.click();
+  await page.reload();
+  await expect(page.getByTestId('world-map')).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });

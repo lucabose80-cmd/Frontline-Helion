@@ -31,7 +31,7 @@ import { mergeBuildings, mergeOptions, splitBuilding } from '../../src/game/merg
 import { createRng } from '../../src/game/rng.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
-import { openPlaces, outpostBlocker, removeOutpost, startOutpost } from '../../src/game/outposts.js';
+import { cancelProbe, neighbourSectors, probeBlocker, startProbe } from '../../src/game/explore.js';
 import { createWorld, SOLO_SEGMENTS } from '../../src/game/ring.js';
 
 const MINUTE = 60000;
@@ -233,28 +233,23 @@ function worldOf(seed) {
   return worlds.get(seed);
 }
 
-/** Ein Bauwerk draußen, sobald Höchstzahl und Reichweite es erlauben. Der Chaot wählt zufällig und reißt ab. */
-function buildOutside(state, bot, rng, now) {
+/** Eine Sonde in den ersten erreichbaren Nachbarsektor. Der Chaot wählt zufällig und ruft zurück. */
+function explore(state, bot, rng, now) {
   const world = worldOf(state.seed);
-  if (bot.random && rng.int(40) === 0 && state.outposts.length) {
-    return removeOutpost(state, state.outposts[rng.int(state.outposts.length)].id);
-  }
-  if (bot.random && rng.int(4)) return state;
-  const barriers = state.outposts.filter((o) => o.kind === 'barrier').length;
-  const kind = (bot.random ? rng.int(2) : state.outposts.length > barriers && !barriers) ? 'barrier' : 'outpost';
-  const open = openPlaces(state, world).filter((p) => outpostBlocker(state, world, kind, p.key) === null);
+  if (bot.random && state.probe && rng.int(20) === 0) return cancelProbe(state);
+  if (state.probe || (bot.random && rng.int(4))) return state;
+  const open = [...new Set(state.explored.flatMap((id) => neighbourSectors(world, id)))].filter(
+    (id) => probeBlocker(state, world, id) === null,
+  );
   if (!open.length) return state;
-  return startOutpost(state, world, kind, open[bot.random ? rng.int(open.length) : 0].key, now);
+  return startProbe(state, world, open[bot.random ? rng.int(open.length) : 0], now);
 }
 
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
   let { state: next, merges } = mergeAll(collect(state), bot, rng, now);
   let started = 0;
-  // Draußen zuerst, sonst sind die Trupps immer in der Basis. Kostet es zu viel, wartet der Bot nicht darauf.
-  const outside = next.outposts.length < 3 ? buildOutside(next, bot, rng, now) : next;
-  if (outside !== next) started++;
-  next = outside;
+  next = explore(next, bot, rng, now);
   while (!crewBusy(next)) {
     // Kein Platz für ein großes Gebäude: umräumen.
     for (const big of ['depot', 'fabricator']) {
@@ -297,7 +292,7 @@ export function play(name, seed, days) {
   const bot = BOTS[name];
   const rng = createRng(seed);
   let state = createState(seed, 0);
-  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0 };
+  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sectorDay: {} };
   let lastBuild = 0;
 
   for (let day = 0; day < days; day++) {
@@ -308,6 +303,7 @@ export function play(name, seed, days) {
         // Die Abwesenheit ist ein einziges großes tick, so wird auch der Offline-Weg geprüft.
         const waiting = state.queue;
         state = tick(state, now);
+        for (const n of [2, 4, 8]) if (state.explored.length >= n) result.sectorDay[n] ??= (now / DAY + 1).toFixed(1);
         // Starts aus der Warteschlange zählen auch als Bauen, sonst sieht es nach Stillstand aus.
         for (const id of waiting.filter((other) => !state.queue.includes(other))) {
           const b = state.base.buildings.find((other) => other.id === id);
@@ -354,7 +350,7 @@ export function play(name, seed, days) {
   }, 0);
   result.merged = state.base.buildings.filter((b) => b.parts).map((b) => BUILDINGS[b.type].name);
   result.cooled = state.base.buildings.filter((b) => cooling(state.base, b) > 0).length;
-  result.outside = state.outposts.length;
+  result.explored = state.explored.length;
   result.state = state;
   return result;
 }
