@@ -20,7 +20,7 @@ for (const name of bots) {
     }
     console.log(`${name} (Seed ${seed})\n  ${r.rows.join(' | ')}`);
     console.log(
-      `  längste Pause ${(r.gap / 3600000).toFixed(1)} h · Besuche mit Mangel ${Math.round((100 * r.short) / r.visits)} % · ` +
+      `  Besuche mit Hunger ${Math.round((100 * r.hungry) / r.visits)} % · längste Pause ${(r.gap / 3600000).toFixed(1)} h · Besuche mit Mangel ${Math.round((100 * r.short) / r.visits)} % · ` +
         `Legierung voll ${Math.round((100 * r.full) / r.visits)} % · Trupp 2 ab Tag ${r.crewDay[2] ?? '-'}, Trupp 3 ab Tag ${r.crewDay[3] ?? '-'} · ` +
         `Auslastung ${Math.round((100 * r.busy) / r.slots)} % · nie gebaut: ${r.never.join(', ') || '-'}`,
     );

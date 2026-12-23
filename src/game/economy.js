@@ -17,6 +17,7 @@ import {
 import { BUILDINGS, roleOf } from './buildings.js';
 import { outerCap } from './stations.js';
 import { supplyStep } from './supply.js';
+import { arrive, drink, eat } from './people.js';
 
 // Produktion und Lager. Gerechnet wird in festen Schritten von 10 s, online wie offline.
 
@@ -211,11 +212,15 @@ export function produce(draft, report, ledger) {
       book(def.out, building.type, put(draft, def.out, out, cap));
     }
   };
-  // Verbindliche Reihenfolge: Recycler und Bohrer erzeugen, dann trinkt und schmilzt der Rest.
+  // Verbindliche Reihenfolge: Recycler und Bohrer erzeugen, die Leute trinken, die Hydrokultur
+  // wächst, die Leute essen, die Schmelze läuft, dann der Zuzug.
   run('recycler');
   run('drill');
+  const drunk = drink(draft, ledger);
   run('hydro');
+  const fed = eat(draft, ledger);
   run('smelter');
+  arrive(draft, drunk && fed);
   countStreaks(draft, smooth);
   supplyStep(draft, ledger);
 }

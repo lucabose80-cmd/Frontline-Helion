@@ -15,6 +15,7 @@ import { OUTPOST_SECONDS, SUPPLY_DOWN } from '../game/balance.js';
 import { deltaY } from '../game/ring.js';
 import { isConnected } from '../game/roads.js';
 import { lacking } from '../game/resources.js';
+import { teamMs } from '../game/people.js';
 import { homePlot, worldFor } from '../game/sight.js';
 import { marchSeconds, workFor } from '../game/stations.js';
 import { costText, formatDuration } from './format.js';
@@ -40,7 +41,7 @@ export function FoundBar({ state, setState, at, onClose }) {
   const { stations, road } = guarded(state, at.x, at.y);
   const home = homePlot(state, world);
   const distance = Math.round(Math.hypot(at.x + 4 - home.x - home.w / 2, deltaY(world, home.y + home.h / 2, at.y + 4)));
-  const seconds = marchSeconds(state, at.x + 4, at.y + 4) + OUTPOST_SECONDS;
+  const seconds = marchSeconds(state, at.x + 4, at.y + 4) + teamMs(state, OUTPOST_SECONDS) / 1000;
   const line = `Deckt ${stations} ${stations === 1 ? 'Station' : 'Stationen'} und ${road} Straßenkacheln · ${distance} Kacheln entfernt`;
   return (
     <div className="map__edit">

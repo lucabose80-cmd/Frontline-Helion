@@ -2,6 +2,7 @@ import { LIMITED } from '../game/balance.js';
 import { coreLevel, dequeue, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
+import { housing } from '../game/people.js';
 import { activeCoil, capacity, coilCapacity } from '../game/economy.js';
 import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
 import { routeTiles } from '../game/probes.js';
@@ -163,6 +164,15 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState(raiseCore)}>
           Kern +1 Stufe
+        </button>
+        <button type="button" onClick={() => setState((s) => ({ ...s, people: { ...s.people, staff: s.people.staff + 5 } }))}>
+          +5 Leute
+        </button>
+        <button type="button" onClick={() => setState((s) => ({ ...s, people: { ...s.people, staff: Math.max(s.people.staff, housing(s.base)) } }))}>
+          Wohnplätze füllen
+        </button>
+        <button type="button" onClick={() => setState((s) => ({ ...s, res: { ...s.res, food: 0 } }))}>
+          Nahrung leer
         </button>
         <button type="button" onClick={() => setState(fillCoil)}>
           Spule voll laden

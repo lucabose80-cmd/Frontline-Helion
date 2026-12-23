@@ -24,8 +24,14 @@ function signed(value) {
 
 const station = (type) => Object.values(STATION_KINDS).find((k) => k.type === type);
 
-function Rows({ list, base, accent }) {
-  return list.map(({ type, perHour }) => (
+function Rows({ list, base, staff, accent }) {
+  return list.map(({ type, perHour }) => type === 'people' ? (
+    <p key={type} className="flow">
+      <PixelIcon id="people" size={24} />
+      <span>{staff} × Leute</span>
+      <span>{signed(perHour)}</span>
+    </p>
+  ) : (
     <p key={type} className="flow">
       {station(type) ? <PixelIcon id={station(type).resource} size={24} /> : <BuildingIcon type={type} accent={accent} />}
       <span>
@@ -76,12 +82,12 @@ export function ResourceSheet({ id, open, onClose, state, setState, accent }) {
           {limited && (
             <>
               <h2>Kommt rein je Stunde</h2>
-              <Rows list={income} base={base} accent={accent} />
+              <Rows list={income} base={base} staff={state.people.staff} accent={accent} />
               {maker && countOf(base, maker) === 0 && <p className="muted">Mehr davon liefert: {buildingName(maker)}</p>}
               {spending.length > 0 && (
                 <>
                   <h2>Wird verbraucht je Stunde</h2>
-                  <Rows list={spending} base={base} accent={accent} />
+                  <Rows list={spending} base={base} staff={state.people.staff} accent={accent} />
                 </>
               )}
               <p className="flow flow--net" data-testid="flow-net">

@@ -390,10 +390,38 @@ test('Kern 7 hat drei Bautrupps mit eigenem Sheet', async ({ page }, testInfo) =
   await page.getByRole('dialog').getByRole('button', { name: /Wohnturm/ }).click();
   await page.getByTestId('main-action').click();
   const sheet = page.getByRole('dialog', { name: 'Bautrupps' });
-  await expect(sheet).toContainText('Trupp 2: frei');
+  await expect(sheet).toContainText(/Trupp 2: \d+ Leute, frei/);
   await expectGoodLayout(page);
-  await sheet.getByRole('button', { name: /Trupp 1: Wohnturm/ }).click();
+  await sheet.getByRole('button', { name: /Trupp 1: .*Wohnturm/ }).click();
   await expect(page.getByRole('dialog', { name: 'Wohnturm' })).toBeVisible();
+});
+
+test('Leute: Knopf, Sheet, Zuzug und Hunger', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await dev(page, 'Kern +1 Stufe', 'Lager füllen');
+  const button = page.getByRole('button', { name: /^Leute/ });
+  await expect(button).toHaveText('6');
+  await button.click();
+  const sheet = page.getByRole('dialog', { name: 'Leute' });
+  await expect(sheet.getByTestId('people')).toHaveText('6 / 8');
+  await expect(sheet).toContainText('Der Nächste zieht in');
+  await expect(sheet).toContainText('6 Leute im Trupp: Bauen dauert 60\u00a0% länger');
+  await expectGoodLayout(page);
+  expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('leute.png') });
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+
+  await dev(page, 'Wohnplätze füllen');
+  await expect(button).toHaveText('8');
+  // Der Kern liefert für 13 Leute nicht genug.
+  await dev(page, '+5 Leute', 'Nahrung leer', '1 Stunde weg');
+  await expect(button).toHaveText('13 !');
+  await expectGoodLayout(page);
+  await button.click();
+  await expect(sheet).toContainText('Nahrung fehlt: Niemand zieht zu.');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await tapTile(page, testInfo.project.use, 3, 6);
+  await expect(page.getByRole('dialog')).toContainText('Deine Leute hungern');
 });
 
 test('Ressource antippen zeigt Herkunft und Verbrauch', async ({ page }) => {
