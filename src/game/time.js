@@ -1,6 +1,6 @@
 import { BOOST_MIN, OFFLINE_CAP_MS, STEP_MS } from './balance.js';
 import { crewJobs, startQueued } from './crews.js';
-import { produce } from './economy.js';
+import { coilOf, produce } from './economy.js';
 import { buildSeconds } from './buildings.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
@@ -35,7 +35,7 @@ export function tick(state, now) {
   const draft = { ...state, res: { ...state.res }, pending: { ...state.pending } };
   if (now < draft.lastTick) {
     // Uhr zurückgestellt: kein Ertrag, Bauten und Zündung dauern höchstens ihre volle Zeit.
-    const coil = draft.base.buildings.find((b) => b.type === 'coil');
+    const coil = coilOf(draft.base);
     draft.boostUntil =
       draft.boostUntil > draft.simTime ? Math.min(draft.boostUntil, now + BOOST_MIN[coil?.lvl ?? 0] * 60000) : 0;
     draft.simTime = draft.lastTick = now;

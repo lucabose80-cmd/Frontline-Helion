@@ -19,6 +19,7 @@ export function useLayoutMode(state, setState) {
   const ghost = type
     ? {
         type,
+        id: ignoreId,
         x: mode.x,
         y: mode.y,
         cells: Array.from({ length: BUILDINGS[type].w * BUILDINGS[type].h }, (_, i) => {

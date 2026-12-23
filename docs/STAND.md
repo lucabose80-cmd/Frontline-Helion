@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.5.0 · B1 (Kühlpumpe, Fabrikator, Überladungsspule): gebaut, wartet auf die Abnahme durch den Inhaber**
+**Version 0.5.1 · V1 (Gebäude verschmelzen): gebaut, wartet auf die Abnahme durch den Inhaber** (B1 ist abgenommen)
 
 ## Fertig
 
@@ -44,6 +44,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Überladungsspule: lädt mit Energie, die nicht ins Lager passt, von Hand zünden (Sheet oder Haupt-Knopf) | `economy.js` (`ignite`), `mainAction.js`, `MapTab.jsx` |
 | Gesperrte Gebäude sind im Bau-Sheet sichtbar ("ab Kern 3") | `build.js` (`unlockLevel`) |
 | Test-Modus: Spule voll laden, Zündung beenden, Reihe leeren | `DevPanel.jsx` |
+| Verschmelzen: Arkologie, Großschmelze, Plasmakraftwerk, mit Rahmen auf der Karte, Knopf und Rezept im Gebäude-Sheet, Trennen | `src/game/merge.js`, `buildings.js`, `drawBase.js` (`drawMergeFrame`), `TileSheet.jsx` |
+| Test-Modus: Teile eines Rezepts hinstellen (ein Knopf je Rezept) | `DevPanel.jsx`, `devRecipes.js` |
 | Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
 
 ## Wirtschaftsregeln
@@ -58,6 +60,17 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Zündung: Bohrer, Schmelze, Recycler und Hydrokultur arbeiten dreifach und verbrauchen dreifach Rohstoffe, die Energie bleibt einfach. Nie automatisch.
 - Höchstzahl, Freischaltung und Bauzeit werden über `countLimit`, `unlockLevel`/`buildBlocker` und `buildSeconds` abgefragt (später je Fraktion verschieden).
 - Spielstand Version 3 (Warteschlange, Ladung, Zündung). Ältere Stände werden übernommen, ein laufender Bau läuft weiter.
+
+## Verschmelzregeln
+
+- Ein Rezept liegt, wenn die Teile das Rechteck genau ausfüllen. Alle fertig, gleiche Stufe, nicht in der Warteschlange. Die Großschmelze gibt es nur quer.
+- Arkologie und Großschmelze ab Kern 3, Plasmakraftwerk ab Kern 4.
+- Verschmelzen und Trennen sind kostenlos, sofort und ohne Trupp. Kein Verschmelzen von Verschmolzenem.
+- Teile zählen für die Höchstzahl weiter (`countOf`). Kosten, Erzeugung und Verbrauch sind die Summe der Teile, die Bauzeit ist die eines Gebäudes.
+- Großschmelze: je volle Stunde ohne Stocken +5 % bis +10 % (`streakMs`). Plasmakraftwerk: zwei Ladungen, Zünden verbraucht eine.
+- Die Wirkung der Arkologie (weniger Nahrung) kommt mit dem Personal in Z2. Dort beim Verschmelzen auch die Besetzung zusammenzählen und beim Trennen verteilen.
+- Das Feld `parts` hält die Teile fest. Spielstand-Version bleibt 3.
+- Namen über `buildingName`, Ausbaukosten über `upgradeCost`, Ausbauende über `upgradeEnd`, Platzprüfung nur über `fits` (offen für die Fraktionen).
 
 ## Figurenregeln
 
@@ -101,19 +114,20 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.5.0: Lohnt es sich, Schmelzen ans Wasser zu rücken? Läuft die Basis über Nacht sinnvoll weiter? Macht das Zünden Spaß? Erkennt man die neuen Gebäude?
+1. Der Inhaber spielt 0.5.1: Merkt man von selbst, dass Gebäude verschmelzen können? Fühlt es sich wie eine Belohnung an? Lohnt sich das Umstellen?
 2. Nach der Abnahme K2 (0.6.0): Außenposten und Sperren.
-3. Danach Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits. Z3 ist 0.8.0, Z4 0.9.0.
+3. Danach Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits, dazu die Biosphäre als weiteres Rezept. Z3 ist 0.8.0, Z4 0.9.0.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
 ## Ideenliste
 
 - Fertige Gebäude abreißen.
-- Gleiche oder passende Nachbargebäude verschmelzen zu größeren (Wunsch des Inhabers, wird getrennt geplant).
+- Weitere Verschmelz-Rezepte: Biosphäre (Z2), Bastion (Etappe 4), eins je Fraktion.
 
 ## Änderungsverlauf
 
+- 0.5.1 (2026-12-23): V1, Gebäude verschmelzen.
 - 0.5.0 (2026-12-22): B1, Kühlpumpe, Fabrikator, Überladungsspule.
 - 0.4.1 (2026-12-22): Pixelbilder für Gebäude, Auswahlrahmen um das ganze Gebäude, Ressourcen-Sheet.
 - 0.4.0 (2026-12-22): Z1, Wirtschaft: Produktion, Kosten, Lager, Bautrupps, Depot, Versetzen.

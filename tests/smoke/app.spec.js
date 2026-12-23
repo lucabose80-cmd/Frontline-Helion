@@ -480,3 +480,60 @@ test('Ausbau einreihen und herausnehmen, Spule laden und zünden', async ({ page
   await expect(page.getByTestId('main-action')).toContainText('Zündung: noch');
   await expectGoodLayout(page);
 });
+
+/** Linke obere Kachel des ersten Gebäudes eines Typs. */
+const tileOf = (page, type) =>
+  page.evaluate(
+    ([key, wanted]) => {
+      const b = JSON.parse(localStorage.getItem(key)).base.buildings.find((other) => other.type === wanted);
+      return b && [b.x, b.y];
+    },
+    ['frontline-helion-save', type],
+  );
+
+test('Vier Wohntürme verschmelzen, ausbauen und trennen', async ({ page }, testInfo) => {
+  const use = testInfo.project.use;
+  await page.goto('/?dev=1');
+  await dev(page, 'Arkologie', 'Kern +1 Stufe', 'Lager füllen');
+  await expect.poll(() => tileOf(page, 'habitat')).toBeTruthy();
+  await tapTile(page, use, ...(await tileOf(page, 'habitat')));
+  const tower = page.getByRole('dialog', { name: 'Wohnturm' });
+  await expectGoodLayout(page);
+  expect(await noScroll(tower)).toBe(true);
+  await tower.getByRole('button', { name: 'Zur Arkologie verschmelzen' }).click();
+
+  await expect.poll(() => tileOf(page, 'arcology')).toBeTruthy();
+  const at = await tileOf(page, 'arcology');
+  await tapTile(page, use, ...at);
+  const sheet = page.getByRole('dialog', { name: 'Arkologie' });
+  await expect(sheet.getByRole('button', { name: 'Trennen' })).toBeVisible();
+  await expectGoodLayout(page);
+  expect(await noScroll(sheet)).toBe(true);
+  await sheet.getByRole('button', { name: /Auf Stufe 2/ }).click();
+  await dev(page, 'Bau sofort fertig');
+  await tapTile(page, use, ...at);
+  await sheet.getByRole('button', { name: 'Trennen' }).click();
+  await expect.poll(() => tileOf(page, 'habitat')).toBeTruthy();
+});
+
+test('Plasmakraftwerk und Großschmelze passen ins Sheet', async ({ page }, testInfo) => {
+  const use = testInfo.project.use;
+  await page.goto('/?dev=1');
+  for (const [name, part, title, action] of [
+    ['Großschmelze', 'smelter', 'Nanoschmelze', 'Zur Großschmelze verschmelzen'],
+    ['Plasmakraftwerk', 'coil', 'Überladungsspule', 'Zum Plasmakraftwerk verschmelzen'],
+  ]) {
+    await dev(page, name);
+    const type = name === 'Großschmelze' ? 'megasmelter' : 'plasmaplant';
+    await expect.poll(() => tileOf(page, part)).toBeTruthy();
+    await tapTile(page, use, ...(await tileOf(page, part)));
+    await page.getByRole('dialog', { name: title }).getByRole('button', { name: action }).click();
+    await expect.poll(() => tileOf(page, type)).toBeTruthy();
+    await tapTile(page, use, ...(await tileOf(page, type)));
+    const sheet = page.getByRole('dialog', { name });
+    await expect(sheet.getByRole('button', { name: 'Trennen' })).toBeVisible();
+    await expectGoodLayout(page);
+    expect(await noScroll(sheet)).toBe(true);
+    await sheet.getByRole('button', { name: 'Schließen' }).click();
+  }
+});

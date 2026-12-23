@@ -1,6 +1,6 @@
 import { LIMITED } from '../game/balance.js';
 import { countOf } from '../game/build.js';
-import { BUILDINGS } from '../game/buildings.js';
+import { BUILDINGS, buildingName } from '../game/buildings.js';
 import { capacity, isBoosting, isFull, resourceFlow, stored } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
@@ -26,7 +26,7 @@ function Rows({ list, base, accent }) {
       <BuildingIcon type={type} accent={accent} />
       <span>
         {type === 'core' ? '' : `${base.buildings.filter((b) => b.type === type && b.lvl > 0).length} × `}
-        {BUILDINGS[type].name}
+        {buildingName(type)}
       </span>
       <span>{signed(perHour)}</span>
     </p>
@@ -65,7 +65,7 @@ export function ResourceSheet({ id, open, onClose, state, accent }) {
             <>
               <h2>Kommt rein je Stunde</h2>
               <Rows list={income} base={base} accent={accent} />
-              {maker && countOf(base, maker) === 0 && <p className="muted">Mehr davon liefert: {BUILDINGS[maker].name}</p>}
+              {maker && countOf(base, maker) === 0 && <p className="muted">Mehr davon liefert: {buildingName(maker)}</p>}
               {spending.length > 0 && (
                 <>
                   <h2>Wird verbraucht je Stunde</h2>

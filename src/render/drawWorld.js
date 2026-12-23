@@ -2,7 +2,7 @@ import { aiBaseAt } from '../game/ai.js';
 import { BUILDINGS } from '../game/buildings.js';
 import { SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
-import { drawBuilding, drawGhost, drawTerrain, selectionRect } from './drawBase.js';
+import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
 const CHUNK_TILE = 16; // Pixel je Kachel im Block
@@ -169,6 +169,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
     }
   }
   if (ghost) drawGhost(ctx, ghost, tile, color);
+  if (tile >= 12) for (const merge of extras?.merges ?? []) drawMergeFrame(ctx, merge, tile);
   if (selected) {
     const { x, y, w, h } = selectionRect(base, selected);
     ctx.strokeStyle = '#fff';
