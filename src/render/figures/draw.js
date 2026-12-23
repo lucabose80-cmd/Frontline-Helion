@@ -1,4 +1,5 @@
 import { BUILDINGS } from '../../game/buildings.js';
+import { buildingStage } from '../stages.js';
 import { ART_TILE, buildingSprite } from '../buildingArt.js';
 import { demoFrame } from './battle.js';
 import { figurePosition, STEPS_PER_TILE } from './crowd.js';
@@ -84,7 +85,7 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
         const size = BUILDINGS[part.type];
         const out = (at, length, whole) => Math.sign(at * 2 + length - whole) * apart;
         ctx.drawImage(
-          buildingSprite(part.type, accent),
+          buildingSprite(part.type, accent, buildingStage(part.type, building.lvl)),
           (building.x + part.dx) * ART_TILE + out(part.dx, size.w, w),
           (building.y + part.dy) * ART_TILE + out(part.dy, size.h, h),
         );

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { buildingSprite } from '../render/buildingArt.js';
+import { buildingStage } from '../render/stages.js';
 
 /** Dasselbe Pixelbild wie auf der Karte, für Knöpfe und Sheets. */
-export function BuildingIcon({ type, accent }) {
+export function BuildingIcon({ type, accent, lvl = 1 }) {
   const ref = useRef(null);
-  const sprite = buildingSprite(type, accent);
+  const sprite = buildingSprite(type, accent, buildingStage(type, lvl));
   useEffect(() => {
     const ctx = ref.current.getContext('2d');
     ctx.clearRect(0, 0, sprite.width, sprite.height);

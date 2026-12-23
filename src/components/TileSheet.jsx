@@ -282,7 +282,7 @@ function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCan
   return (
     <>
       <div className="building-head">
-        <BuildingIcon type={building.type} accent={accent} />
+        <BuildingIcon type={building.type} accent={accent} lvl={building.lvl} />
         <p>Stufe {building.lvl}</p>
       </div>
       {home && <Merge state={state} building={building} onMerge={onMerge} />}
