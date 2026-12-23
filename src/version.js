@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.14';
+export const APP_VERSION = '0.6.15';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.15',
+    date: '2026-12-23',
+    changes: [
+      'Gebäude wachsen sichtbar: Ab Stufe 4, 7 und 10 bekommt jedes Gebäude der Basis ein neues Aussehen, auch der Kommandokern und die Kombi-Gebäude',
+      'Draußen genauso: Geschützturm, Wachstube, Leitstand, Lichtpfeiler, Titanmine und Heliumsammler ändern sich ab Stufe 3 und 5',
+      'Weit herausgezoomt siehst du jetzt echte kleine Gebäude statt einfarbiger Kästchen',
+    ],
+  },
   {
     version: '0.6.14',
     date: '2026-12-23',

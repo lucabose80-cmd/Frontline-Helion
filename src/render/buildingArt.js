@@ -555,7 +555,7 @@ const ART = {
     for (const [x, y, w, h] of [[[13, 28, 6, 5]], [[11, 24, 10, 8]], [[7, 24, 8, 9], [17, 24, 8, 9]], [[7, 23, 8, 11], [17, 23, 8, 11]]][stage]) {
       p(last ? WHITE : accent, x, y, w, h);
       p(last ? accent : WHITE, x, y, w, last ? 3 : 1);
-      p(last ? GOLD : '#1d4a5e', x + 3, y + 4, w - 6, 3);
+      if (stage) p(last ? GOLD : '#1d4a5e', x + 3, y + 4, w - 6, 3);
     }
     // Greifarm auf Schiene
     const rail = stage ? 14 : 22;
