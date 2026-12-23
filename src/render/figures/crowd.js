@@ -17,7 +17,8 @@ const CHEER = 10; // Schritte Jubel nach dem Fertigwerden
 
 /** Laufende Bauaufträge mit ihrer Trupp-Nummer. */
 export function buildSites(state, now = state.lastTick) {
-  return crewJobs(state).map((job) => {
+  // Baustellen draußen auf der Karte haben keine Figuren in der Basis.
+  return crewJobs(state).filter((job) => job.kind === 'building').map((job) => {
     const building = state.base.buildings.find((x) => x.id === job.id);
     // KI-Basen bringen ihre eigene Auftragsdauer mit.
     const total = building.buildMs ?? jobSeconds(building) * 1000;

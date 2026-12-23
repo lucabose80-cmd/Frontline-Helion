@@ -6,7 +6,7 @@ import { activeCoil, capacity, coilCapacity } from '../game/economy.js';
 import { placeRecipe } from './devRecipes.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending } from '../game/state.js';
-import { finishBuild, shiftTime } from '../game/time.js';
+import { finishBuild, shiftTime, tick } from '../game/time.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { ChipSheet } from './Sheet.jsx';
 import { newColony } from './useGame.js';
@@ -40,6 +40,18 @@ function fillCoil(state) {
   return coil ? { ...state, charge: coilCapacity(coil) } : state;
 }
 
+/** Nur die Baustellen draußen abschließen. */
+function finishOutposts(state, now) {
+  const outposts = state.outposts.map((o) => (o.buildEnd === null ? o : { ...o, buildEnd: now }));
+  return tick({ ...state, outposts }, now);
+}
+
+function removeOutposts(state) {
+  const next = { ...state, outposts: [] };
+  startQueued(next, next.lastTick);
+  return next;
+}
+
 /** Alle Einträge herausnehmen, mit Rückgabe. */
 function clearQueue(state) {
   return state.queue.reduce(dequeue, state);
@@ -53,7 +65,7 @@ function prepare(state, type) {
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
-export function DevPanel({ setState, showFps, onFps, onRandomSpot, figureSettings, onDemo }) {
+export function DevPanel({ setState, showFps, docked, onDock, onFps, onRandomSpot, figureSettings, onDemo }) {
   const { figures, setFaction, toggleFrozen, toggleMany } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
@@ -92,6 +104,15 @@ export function DevPanel({ setState, showFps, onFps, onRandomSpot, figureSetting
         </button>
         <button type="button" onClick={() => setState(clearQueue)}>
           Reihe leeren
+        </button>
+        <button type="button" onClick={() => setState((s) => finishOutposts(s, Date.now()))}>
+          Außenposten fertig
+        </button>
+        <button type="button" onClick={() => setState(removeOutposts)}>
+          Außenposten weg
+        </button>
+        <button type="button" aria-pressed={docked} onClick={onDock}>
+          {docked ? 'Segment abdocken' : 'Segment andocken'}
         </button>
         <button type="button" onClick={() => setState(newColony())}>
           Neue Kolonie

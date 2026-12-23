@@ -4,7 +4,7 @@ import { drawRing, ringGeometry, ringPick } from '../render/drawRing.js';
 
 const JUMP_TILE = 12;
 
-export function RingTab({ world, homes, home, base, onJump }) {
+export function RingTab({ world, homes, home, base, outposts, onJump }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const [view, setView] = useState(null);
@@ -27,8 +27,8 @@ export function RingTab({ world, homes, home, base, onJump }) {
     canvas.height = Math.round(view.height * ratio);
     const ctx = canvas.getContext('2d');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawRing(ctx, { world, homes, base, view, geometry: ringGeometry(view, world, focus) });
-  }, [view, world, homes, focus, base.w, base.h]);
+    drawRing(ctx, { world, homes, base, view, outposts, geometry: ringGeometry(view, world, focus) });
+  }, [view, world, homes, focus, base.w, base.h, outposts]);
 
   function onClick(e) {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -57,7 +57,7 @@ export function RingTab({ world, homes, home, base, onJump }) {
           onClick={onClick}
         />
       </div>
-      <p className="map__hint muted">Tippe auf den Ring, um dorthin zu springen. K ist deine Basis.</p>
+      <p className="map__hint muted">Tippe auf den Ring, um dorthin zu springen. K ist deine Basis, Quadrate sind deine Bauwerke draußen.</p>
     </section>
   );
 }

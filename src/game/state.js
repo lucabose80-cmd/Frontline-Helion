@@ -1,7 +1,7 @@
 import { PENDING, START_RESOURCES } from './balance.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -21,6 +21,8 @@ export function createState(seed, now) {
     queue: [],
     charge: 0,
     boostUntil: 0,
+    // Draußen auf der Karte: { id, node, kind, lvl, buildEnd, crew, builtAt }.
+    outposts: [],
     base: {
       w: BASE_WIDTH,
       h: BASE_HEIGHT,

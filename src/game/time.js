@@ -1,4 +1,4 @@
-import { BOOST_MIN, OFFLINE_CAP_MS, STEP_MS } from './balance.js';
+import { BOOST_MIN, OFFLINE_CAP_MS, OUTPOST_SECONDS, STEP_MS } from './balance.js';
 import { crewJobs, startQueued } from './crews.js';
 import { coilOf, produce } from './economy.js';
 import { jobSeconds } from './buildings.js';
@@ -16,15 +16,16 @@ function finished({ merging, ...b }) {
 /**
  * Schließt alles ab, was bis time fertig ist, immer das Früheste zuerst. Aus der Warteschlange
  * rückt genau zum Ende des Vorgängers nach, auch mehrmals nach langer Abwesenheit.
- * Ersetzt nur dann draft.base.
+ * Ersetzt nur dann draft.base oder draft.outposts.
  */
 function finishJobs(draft, time) {
   for (let job = crewJobs(draft)[0]; job && job.end <= time; job = crewJobs(draft)[0]) {
-    const { id, end } = job;
-    draft.base = {
-      ...draft.base,
-      buildings: draft.base.buildings.map((b) => (b.id === id ? finished(b) : b)),
-    };
+    const { kind, id, end } = job;
+    const done = (b) => (b.id === id ? finished(b) : b);
+    if (kind === 'outpost') {
+      // builtAt: Ab dann weichen Transporte einer Sperre aus.
+      draft.outposts = draft.outposts.map((o) => (o.id === id ? { ...finished(o), builtAt: end } : o));
+    } else draft.base = { ...draft.base, buildings: draft.base.buildings.map(done) };
     startQueued(draft, end);
   }
 }
@@ -51,6 +52,11 @@ export function tick(state, now) {
         b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + jobSeconds(b) * 1000) },
       ),
     };
+    draft.outposts = draft.outposts.map((o) =>
+      o.buildEnd === null
+        ? { ...o, builtAt: Math.min(o.builtAt, now) }
+        : { ...o, buildEnd: Math.min(o.buildEnd, now + OUTPOST_SECONDS * 1000) },
+    );
   }
   const end = Math.min(now, draft.lastTick + OFFLINE_CAP_MS);
   while (draft.simTime + STEP_MS <= end) step(draft);
@@ -70,6 +76,7 @@ export function finishBuild(state, now) {
       ...state.base,
       buildings: state.base.buildings.map((b) => (b.buildEnd === null ? b : { ...b, buildEnd: now })),
     },
+    outposts: state.outposts.map((o) => (o.buildEnd === null ? o : { ...o, buildEnd: now })),
   };
   finishJobs(draft, now);
   return draft;
@@ -87,6 +94,9 @@ export function shiftTime(state, ms, now) {
       lastTick: state.lastTick - ms,
       boostUntil: state.boostUntil && state.boostUntil - ms,
       base: { ...state.base, buildings },
+      outposts: state.outposts.map((o) =>
+        o.buildEnd === null ? { ...o, builtAt: o.builtAt - ms } : { ...o, buildEnd: o.buildEnd - ms },
+      ),
     },
     now,
   );

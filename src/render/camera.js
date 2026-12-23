@@ -59,6 +59,17 @@ export function settle(camera, view, world, ratio) {
   return clampCamera({ ...camera, tile }, view, world);
 }
 
+/** Ausschnitt, in dem alle Punkte (y fortlaufend) mit etwas Rand zu sehen sind. */
+export function fitCamera(points, view, world) {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [left, right] = [Math.min(...xs), Math.max(...xs)];
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+  // Unten liegt der Hinweistext über der Karte, dort bleibt mehr Rand.
+  const tile = Math.min(24, view.width / (right - left + 8), view.height / (bottom - top + 14));
+  return clampCamera({ x: (left + right) / 2, y: (top + bottom) / 2 + 3, tile }, view, world);
+}
+
 /** Startansicht: das eigene Baufeld in der Mitte. */
 export function homeCamera(origin, base, view, world) {
   const tile = Math.min(MAX_TILE, Math.max(24, view.width / 14));

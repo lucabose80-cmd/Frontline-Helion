@@ -51,3 +51,14 @@ export const BOOST_FACTOR = 3;
 // Serienbetrieb der Großschmelze: je volle Stunde ohne Stocken eine Stufe mehr Ertrag.
 export const STREAK_BONUS = 0.05;
 export const STREAK_STEPS = 2;
+
+// Außenposten und Sperren draußen auf der Karte.
+
+/** Legierung je Art. */
+export const OUTPOST_COST = { outpost: 120, barrier: 80 };
+export const OUTPOST_SECONDS = 120;
+/** So weit (Kacheln Weg) darf man von der Basis oder einem fertigen Außenposten aus bauen. */
+export const OUTPOST_REACH = 60;
+/** Kernstufe, ab der das erste, zweite, dritte Bauwerk erlaubt ist. */
+export const OUTPOST_CORE = [1, 4, 7];
+export const MAX_BARRIERS = 2;

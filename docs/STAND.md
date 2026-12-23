@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.5.2 · V1 (Gebäude verschmelzen, mit Bauzeit nach Rückmeldung des Inhabers)** (B1 ist abgenommen)
+**Version 0.6.0 · K2 (Außenposten und Sperren): gebaut, wartet auf die Abnahme durch den Inhaber** (B1 ist abgenommen)
 
 ## Fertig
 
@@ -47,6 +47,19 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Verschmelzen: Arkologie, Großschmelze, Plasmakraftwerk, mit Rahmen auf der Karte, Knopf und Rezept im Gebäude-Sheet, Trennen | `src/game/merge.js`, `buildings.js`, `drawBase.js` (`drawMergeFrame`), `TileSheet.jsx` |
 | Test-Modus: Teile eines Rezepts hinstellen (ein Knopf je Rezept) | `DevPanel.jsx`, `devRecipes.js` |
 | Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
+| Außenposten (Baupunkt oder Kreuzung) und Sperren (Kreuzung), mit Bautrupp, 2 min | `src/game/outposts.js`, `PlaceSheet.jsx` |
+| KI-Transporte zwischen den KI-Basen, sichtbar unter 20 px je Kachel, höchstens 10 Bilder/s | `src/game/convoys.js`, `drawWorld.js` |
+| Vorschau einer Sperre (alte Route rot, Umweg gestrichelt) und "Weg zeigen" zu jedem Ziel | `useOverlay.js`, `routes.js` |
+| Test-Modus: Außenposten fertig, Außenposten weg, Segment andocken (nur zur Ansicht) | `DevPanel.jsx` |
+
+## Regeln draußen
+
+- Bis zu 1, 2, 3 Bauwerke ab Kern 1, 4, 7, davon höchstens 2 Sperren. Ein Ort, ein Bauwerk, nur eine Stufe.
+- Außenposten kostet 120, Sperre 80 Legierung. Abbrechen gibt alles zurück, Abreißen nichts.
+- Bauen darf man bis 60 Kacheln Weg von der Basis oder einem fertigen Außenposten.
+- Sperren wirken nur auf Fremde. Ohne freien Weg geht es mit 50 % Aufschlag je Sperre hindurch.
+- KI-Transporte fahren 4 s je Kachel (viel schneller als Trupps mit 45 s), damit man Umwege sieht. Eine neue Sperre wirkt ab der nächsten Fahrt. Nichts davon wird gespeichert.
+- Spielstand Version 4 (`outposts`).
 
 ## Wirtschaftsregeln
 
@@ -116,8 +129,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. K2 (0.6.0): Außenposten und Sperren (vom Inhaber freigegeben, eigener Arbeitsstrang).
-2. Danach Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits, dazu die Biosphäre als weiteres Rezept. Z3 ist 0.8.0, Z4 0.9.0.
+1. Der Inhaber spielt 0.6.0: Macht es Spaß, Orte zu besetzen? Versteht man, welchen Weg eine Sperre zumacht?
+2. Nach der Abnahme Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits, dazu die Biosphäre als weiteres Rezept. Z3 ist 0.8.0, Z4 0.9.0.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -128,6 +141,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.0 (2026-12-23): K2, Außenposten, Sperren, KI-Transporte, Weg zeigen.
 - 0.5.2 (2026-12-23): Verschmelzen mit Bautrupp, Bauzeit und Animation.
 - 0.5.1 (2026-12-23): V1, Gebäude verschmelzen.
 - 0.5.0 (2026-12-22): B1, Kühlpumpe, Fabrikator, Überladungsspule.

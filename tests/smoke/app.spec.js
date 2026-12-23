@@ -547,3 +547,51 @@ test('Plasmakraftwerk und Großschmelze passen ins Sheet', async ({ page }, test
     await sheet.getByRole('button', { name: 'Schließen' }).click();
   }
 });
+
+/** Stellt den ersten freien Ort einer Art in die Bildmitte und tippt ihn an. */
+async function tapPlace(page, use, type) {
+  await page.waitForFunction(() => window.__karte);
+  const at = await page.evaluate((wanted) => {
+    const place = window.__karte.open().find((p) => p.type === wanted);
+    return window.__karte.show(place.key, 12);
+  }, type);
+  await press(page, use, at);
+}
+
+test('Außenposten bauen, Sperre mit Vorschau planen, Weg zeigen', async ({ page }, testInfo) => {
+  const use = testInfo.project.use;
+  await page.goto('/?dev=1');
+  await dev(page, ...Array(3).fill('Kern +1 Stufe'), '+1000 je Ressource');
+
+  await tapPlace(page, use, 'spot');
+  const spot = page.getByRole('dialog', { name: 'Baupunkt' });
+  await expect(spot).toContainText('Reisezeit');
+  await expectGoodLayout(page);
+  expect(await noScroll(spot)).toBe(true);
+  await spot.getByRole('button', { name: /Außenposten bauen/ }).click();
+  await expect(page.getByTestId('main-action')).toContainText('Trupps 1/2');
+  await dev(page, 'Außenposten fertig');
+
+  await tapPlace(page, use, 'cross');
+  const cross = page.getByRole('dialog', { name: 'Kreuzung' });
+  await expectGoodLayout(page);
+  expect(await noScroll(cross)).toBe(true);
+  await cross.getByRole('button', { name: /Sperre planen/ }).click();
+  await expect(page.getByRole('status')).toContainText(/KI-Route/);
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: 'Sperre bauen' }).click();
+  await expect(page.getByTestId('main-action')).toContainText('Trupps 1/2');
+
+  // Die Transporte fahren in der mittleren Ansicht.
+  await expect.poll(() => page.evaluate(() => window.__karte.convoys())).toBeGreaterThan(3);
+
+  await tapPlace(page, use, 'spot');
+  await page.getByRole('dialog').getByRole('button', { name: 'Weg zeigen' }).click();
+  await expect(page.getByRole('status')).toContainText('Weg zu: Baupunkt');
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: 'Schließen' }).click();
+
+  await dev(page, 'Segment andocken', 'Außenposten weg');
+  await page.getByRole('navigation').getByRole('button', { name: 'Ring' }).click();
+  await expectGoodLayout(page);
+});

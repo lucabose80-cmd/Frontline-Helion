@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { DevPanel } from './DevPanel.jsx';
 import { MapTab } from './MapTab.jsx';
@@ -15,12 +15,14 @@ const DEV_MODE = new URLSearchParams(window.location.search).get('dev') === '1';
 
 export function App() {
   const { state, setState, now } = useGame();
-  const { world, homes, home } = useWorld(state.seed, state.base);
+  const [docked, setDocked] = useState(false);
+  const { world, homes, home } = useWorld(state.seed, state.base, docked);
   const [activeTab, setActiveTab] = useState(TABS[0].id);
   const [showFps, setShowFps] = useState(false);
   const [jumps, setJumps] = useState(0);
   const figureSettings = useFigureSettings();
   const { figures } = figureSettings;
+  const convoyNodes = useMemo(() => homes.filter((h) => !h.own).map((h) => h.node), [homes]);
   // Die Kamera bleibt beim Wechsel zwischen den Tabs erhalten, wird aber nicht gespeichert.
   const mapRef = useRef({ camera: null, seed: null });
 
@@ -54,6 +56,8 @@ export function App() {
             }}
             setState={setState}
             showFps={showFps}
+            docked={docked}
+            onDock={() => setDocked((v) => !v)}
             onFps={() => setShowFps((v) => !v)}
             onRandomSpot={() =>
               showOnMap({ x: Math.random() * world.w, y: Math.random() * world.h, tile: 14 })
@@ -74,9 +78,10 @@ export function App() {
             devMode={DEV_MODE}
             figures={figures}
             onView={showOnMap}
+            convoyNodes={convoyNodes}
           />
         ) : activeTab === 'ring' ? (
-          <RingTab world={world} homes={homes} home={home} base={state.base} onJump={showOnMap} />
+          <RingTab world={world} homes={homes} home={home} base={state.base} outposts={state.outposts} onJump={showOnMap} />
         ) : (
           <TabContent
             tab={TABS.find(({ id }) => id === activeTab)}
