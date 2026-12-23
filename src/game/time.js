@@ -2,7 +2,7 @@ import { BOOST_MIN, OFFLINE_CAP_MS, STEP_MS } from './balance.js';
 import { crewJobs, startQueued } from './crews.js';
 import { coilOf, produce } from './economy.js';
 import { jobSeconds } from './buildings.js';
-import { finishProbe } from './explore.js';
+import { advanceProbes, shiftProbes } from './probes.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
 
@@ -32,7 +32,6 @@ function finishJobs(draft, time) {
 export function step(draft) {
   draft.simTime += STEP_MS;
   finishJobs(draft, draft.simTime);
-  finishProbe(draft, draft.simTime);
   produce(draft);
 }
 
@@ -40,8 +39,10 @@ export function step(draft) {
 export function tick(state, now) {
   const draft = { ...state, res: { ...state.res }, pending: { ...state.pending } };
   if (now < draft.lastTick) {
-    // Uhr zurückgestellt: kein Ertrag, Bauten, Sonde und Zündung dauern höchstens ihre volle Zeit.
+    // Uhr zurückgestellt: kein Ertrag, Bauten und Zündung dauern höchstens ihre volle Zeit.
     const coil = coilOf(draft.base);
+    // Sonden, Ersatz und "zuletzt gesehen" wandern mit der Uhr.
+    Object.assign(draft, shiftProbes(draft, now - draft.lastTick));
     draft.boostUntil =
       draft.boostUntil > draft.simTime ? Math.min(draft.boostUntil, now + BOOST_MIN[coil?.lvl ?? 0] * 60000) : 0;
     draft.simTime = draft.lastTick = now;
@@ -51,11 +52,6 @@ export function tick(state, now) {
         b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + jobSeconds(b) * 1000) },
       ),
     };
-    if (draft.probe) {
-      const { start, end } = draft.probe;
-      const last = Math.min(end, now + (end - start));
-      draft.probe = { ...draft.probe, start: last - (end - start), end: last };
-    }
   }
   const end = Math.min(now, draft.lastTick + OFFLINE_CAP_MS);
   while (draft.simTime + STEP_MS <= end) step(draft);
@@ -63,7 +59,7 @@ export function tick(state, now) {
   if (end < now) draft.simTime = now;
   // Damit die Anzeige sekundengenau ist.
   finishJobs(draft, now);
-  finishProbe(draft, now);
+  advanceProbes(draft, now);
   draft.lastTick = now;
   return draft;
 }
@@ -93,7 +89,7 @@ export function shiftTime(state, ms, now) {
       lastTick: state.lastTick - ms,
       boostUntil: state.boostUntil && state.boostUntil - ms,
       base: { ...state.base, buildings },
-      probe: state.probe && { ...state.probe, start: state.probe.start - ms, end: state.probe.end - ms },
+      ...shiftProbes(state, -ms),
     },
     now,
   );

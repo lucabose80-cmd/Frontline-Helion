@@ -1,8 +1,9 @@
 import { aiBaseAt } from '../game/ai.js';
+import { lastSeen, rectInSight } from '../game/sight.js';
 import { buildingName } from '../game/buildings.js';
 import { wrapY } from '../game/ring.js';
 import { tilePath, TRAVEL_SECONDS_PER_TILE } from '../game/paths.js';
-import { formatCountdown, formatTravel } from './format.js';
+import { formatCountdown, formatDuration, formatTravel } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
 export const SITE_INFO = {
@@ -21,8 +22,8 @@ export function aiSite(other, base, world) {
 }
 
 /** Was in einer KI-Basis steht und gerade passiert. */
-function AiDetails({ layout, now }) {
-  const { base, job } = aiBaseAt(layout, now);
+function AiDetails({ layout, now, seen }) {
+  const { base, job } = aiBaseAt(layout, seen ?? now);
   const busy = base.buildings.find((b) => b.id === job.id);
   const counts = new Map();
   for (const { type } of base.buildings) {
@@ -30,10 +31,17 @@ function AiDetails({ layout, now }) {
   }
   return (
     <>
-      <p>
-        Baut gerade: <strong>{buildingName(busy.type)}</strong> auf Stufe {busy.lvl + 1}, noch{' '}
-        {formatCountdown((job.endsAt - now) / 1000)}
-      </p>
+      {seen === null ? (
+        <p>
+          Baut gerade: <strong>{buildingName(busy.type)}</strong> auf Stufe {busy.lvl + 1}, noch{' '}
+          {formatCountdown((job.endsAt - now) / 1000)}
+        </p>
+      ) : (
+        <p>
+          <strong>Außer Sicht.</strong> Zuletzt gesehen vor {formatDuration(Math.max(60, (now - seen) / 1000))}, damals im Bau:{' '}
+          {buildingName(busy.type)} auf Stufe {busy.lvl + 1}.
+        </p>
+      )}
       <p>
         {buildingName('core')} Stufe {base.buildings[0].lvl},{' '}
         {[...counts].map(([type, count]) => `${count} × ${buildingName(type)}`).join(', ')}
@@ -43,7 +51,13 @@ function AiDetails({ layout, now }) {
 }
 
 /** Sheet zu einem Ziel oder einer fremden Basis: nur ansehen. */
-export function SiteSheet({ world, plot, site, now, onView, onRoute, onClose }) {
+export function SiteSheet({ world, state, allSight, plot, site, now, onView, onRoute, onClose }) {
+  // Außer Sicht: der Stand von damals, sonst null.
+  const ai = site?.kind === 'ai' ? site.home : null;
+  const seen =
+    ai && !allSight && !rectInSight(state, world, { ...ai.origin, w: state.base.w, h: state.base.h }, now)
+      ? lastSeen(state, ai.index)
+      : null;
   const info = site && SITE_INFO[site.kind];
   const tiles = site && tilePath(world, plot, site.x, site.y).length;
   return (
@@ -54,7 +68,7 @@ export function SiteSheet({ world, plot, site, now, onView, onRoute, onClose }) 
           <p>
             Entfernung: <strong>{tiles} Kacheln</strong>, Reisezeit {formatTravel(tiles * TRAVEL_SECONDS_PER_TILE)}
           </p>
-          {site.kind === 'ai' && <AiDetails layout={site.home.ai} now={now} />}
+          {site.kind === 'ai' && <AiDetails layout={site.home.ai} now={now} seen={seen} />}
           {/* Nebeneinander, damit das Sheet auch auf kleinen Handys nicht scrollt. */}
           <div className={site.kind === 'ai' ? 'button-grid' : undefined}>
             <button type="button" className="wide" onClick={() => onRoute(site, info.name)}>

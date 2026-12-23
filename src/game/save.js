@@ -1,8 +1,9 @@
 import { PENDING, START_RESOURCES } from './balance.js';
 import { BUILDINGS } from './buildings.js';
 import { startQueued } from './crews.js';
-import { homeSector, spotSector } from './explore.js';
-import { createPending, SAVE_VERSION } from './state.js';
+import { homeSector, sectorRect, spotSector } from './explore.js';
+import { aiHomes, revealRect, worldFor } from './sight.js';
+import { createPending, SAVE_VERSION, startKnown } from './state.js';
 
 // Was die Bauwerke draußen aus 0.6.0 gekostet haben.
 const OLD_OUTPOST_COST = { outpost: 120, barrier: 80 };
@@ -28,6 +29,35 @@ function darken(save) {
   return next;
 }
 
+// So viel kostete eine Sektorsonde aus 0.6.1 bis 0.6.4 je erkundetem Sektor.
+const OLD_PROBE_COST = 80;
+
+/**
+ * Sonden mit Weg: Erkundete Sektoren gelten ganz als gesehen, KI-Basen darin auch. Eine laufende
+ * Sektorsonde wird erstattet.
+ */
+function survey(save) {
+  const { explored, probe, ...rest } = save;
+  const world = worldFor(save.seed);
+  const known = explored.reduce((all, id) => revealRect(all, world, sectorRect(world, id)), startKnown(save.seed));
+  const seen = {};
+  for (const index of aiHomes(save.seed)) {
+    if (explored.includes(world.homes[index].sector)) seen[index] = save.lastTick;
+  }
+  const energy = probe ? OLD_PROBE_COST * explored.length : 0;
+  return {
+    ...rest,
+    v: 6,
+    res: { ...save.res, energy: save.res.energy + energy },
+    known,
+    seen,
+    probes: [],
+    probeReady: [],
+    probeLosses: [],
+    notice: { refund: save.notice?.refund ?? 0, energy },
+  };
+}
+
 // Schritte von einer Spielstand-Version zur nächsten.
 const MIGRATIONS = {
   // Wirtschaft: Startvorräte auffüllen, Ausgang und Rechenzeit anlegen, Trupp-Nummern vergeben.
@@ -42,6 +72,7 @@ const MIGRATIONS = {
   // Außenposten und Sperren.
   3: (save) => ({ ...save, v: 4, outposts: [] }),
   4: darken,
+  5: survey,
 };
 
 export function serialize(state) {
@@ -57,9 +88,15 @@ function isValid(save) {
     PENDING.every((id) => Number.isFinite(save.pending?.[id])) &&
     Array.isArray(save.queue) &&
     Array.isArray(save.outposts) &&
-    Array.isArray(save.explored) &&
-    save.explored.every((id) => typeof id === 'string') &&
-    (save.probe === null || (typeof save.probe?.sector === 'string' && Number.isFinite(save.probe.end))) &&
+    typeof save.known === 'object' &&
+    save.known !== null &&
+    Object.values(save.known).every((text) => typeof text === 'string' && text.length === 1280) &&
+    typeof save.seen === 'object' &&
+    save.seen !== null &&
+    Array.isArray(save.probes) &&
+    save.probes.every((p) => Array.isArray(p.points) && p.points.length > 0 && Number.isFinite(p.start)) &&
+    Array.isArray(save.probeReady) &&
+    Array.isArray(save.probeLosses) &&
     Number.isFinite(save.charge) &&
     Number.isFinite(save.boostUntil) &&
     typeof res === 'object' &&

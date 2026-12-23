@@ -1,0 +1,443 @@
+// Ziele auf der Karte als im Code gezeichnete Pixelbilder, im Stil der Gebäude: Licht von oben
+// links, dunkle Kontur. Zwei Größen: groß (32 × 32, 16 Grafik-Pixel je Kachel wie die Gebäude)
+// für nahe Zoomstufen, klein (16 × 16, eigens gezeichnet) für weit herausgezoomt und den Ring.
+
+export const SITE_ART_SIZE = 32;
+export const SITE_ICON_SIZE = 16;
+
+const LINE = '#0a0e17';
+const SHADOW = '#05070d';
+
+/** Pixelraster: Zellen sind Farbe oder null. */
+function grid(size) {
+  const cells = Array(size * size).fill(null);
+  const set = (color, x, y) => {
+    if (x >= 0 && y >= 0 && x < size && y < size) cells[y * size + x] = color;
+  };
+  const rect = (color, x, y, w, h) => {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(color, x + i, y + j);
+  };
+  const oval = (color, cx, cy, rx, ry) => {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = (x + 0.5 - cx) / rx;
+        const dy = (y + 0.5 - cy) / ry;
+        if (dx * dx + dy * dy <= 1) set(color, x, y);
+      }
+    }
+  };
+  /** Gefülltes Vieleck, Punkte in Pixelkanten. */
+  const poly = (color, points) => {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const [px, py] = [x + 0.5, y + 0.5];
+        let inside = false;
+        for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+          const [ax, ay] = points[i];
+          const [bx, by] = points[j];
+          if (ay > py !== by > py && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) inside = !inside;
+        }
+        if (inside) set(color, x, y);
+      }
+    }
+  };
+  /** Dunkle Kontur um alles bisher Gezeichnete. */
+  const outline = () => {
+    const filled = (x, y) => x >= 0 && y >= 0 && x < size && y < size && cells[y * size + x] && cells[y * size + x] !== SHADOW;
+    const edge = [];
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (!filled(x, y) && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) edge.push([x, y]);
+      }
+    }
+    for (const [x, y] of edge) set(LINE, x, y);
+  };
+  return { cells, set, rect, oval, poly, outline };
+}
+
+const ART = {
+  // Sonde: flacher Flugkörper mit leuchtendem Auge und zwei Positionslichtern.
+  probe({ set, rect, oval, poly, outline }) {
+    poly('#6f86a3', [[2, 14], [10, 12], [10, 21], [4, 22]]);
+    poly('#6f86a3', [[30, 14], [22, 12], [22, 21], [28, 22]]);
+    oval('#8ba3bd', 16, 16, 10, 8);
+    oval('#c3d4e8', 15, 14, 8, 5);
+    rect('#55637d', 9, 19, 14, 2);
+    rect('#55637d', 15, 4, 2, 5);
+    outline();
+    oval(LINE, 16, 16, 5, 4);
+    oval('#4fe3ff', 16, 16, 3.5, 2.8);
+    rect('#e8fbff', 14, 14, 2, 2);
+    for (const x of [3, 27]) rect('#ffe45c', x, 15, 2, 2);
+    set('#ff5a5a', 15, 3);
+    set('#ff5a5a', 16, 3);
+  },
+
+  // Trümmer einer abgeschossenen Sonde mit Glut und Rauch.
+  debris({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 24, 13, 6);
+    poly('#6f86a3', [[4, 22], [12, 18], [13, 25], [7, 26]]);
+    poly('#8ba3bd', [[15, 17], [24, 20], [21, 27], [14, 24]]);
+    poly('#c3d4e8', [[15, 17], [24, 20], [20, 21]]);
+    rect('#55637d', 24, 25, 5, 3);
+    rect('#55637d', 9, 14, 3, 3);
+    outline();
+    poly('#ff7a1a', [[13, 22], [15, 16], [17, 20], [19, 18], [19, 24]]);
+    rect('#ffe45c', 15, 20, 2, 3);
+    for (const [x, y, r] of [[17, 12, 2], [19, 8, 2.5], [22, 4, 2]]) oval('#7b8499', x, y, r, r);
+    set('#4fe3ff', 7, 23);
+  },
+
+  // Schwarmnest: Chitinhügel mit glühendem Schlund, Stacheln und Eiern.
+  nest({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 17, 25, 14, 6);
+    // Stacheln hinter dem Hügel
+    for (const [a, b, c] of [
+      [[5, 18], [2, 6], [10, 14]],
+      [[11, 12], [13, 1], [17, 11]],
+      [[20, 11], [27, 3], [25, 15]],
+      [[25, 18], [31, 12], [27, 23]],
+    ]) {
+      poly('#7a2f55', [a, b, c]);
+      set('#ffc2d0', b[0], b[1]);
+    }
+    oval('#6d2449', 16, 19, 13, 10);
+    oval('#a53a63', 15, 17, 11, 8);
+    oval('#d35a7c', 12, 14, 6, 4);
+    // Rippen
+    for (const [x, y] of [[6, 20], [7, 23], [24, 20], [23, 23], [21, 14], [9, 17]]) rect('#4a1736', x, y, 3, 1);
+    outline();
+    // Schlund
+    oval(LINE, 16, 19, 6, 5);
+    oval('#ff4d6d', 16, 20, 4, 3);
+    oval('#ffd27a', 16, 21, 2, 1.5);
+    for (const x of [12, 15, 18]) rect('#f4e3d0', x, 15, 1, 3);
+    for (const x of [13, 17]) rect('#f4e3d0', x, 22, 1, 2);
+    // Eier
+    for (const [x, y, r] of [[5, 26, 3], [10, 28, 2.5], [26, 26, 3]]) {
+      oval(LINE, x, y, r + 1, r + 1.5);
+      oval('#c9e86a', x, y, r, r + 0.5);
+      set('#f6ffd0', Math.floor(x) - 1, Math.floor(y) - 1);
+    }
+  },
+
+  // Abgestürzter Frachter: schräger, zerbrochener Rumpf im Krater, Feuer und Kisten.
+  wreck({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 23, 15, 8);
+    oval('#2a2f3d', 15, 24, 13, 5);
+    // Heck mit Flosse
+    poly('#6f7f99', [[2, 14], [12, 11], [15, 22], [5, 25]]);
+    poly('#c3cfdf', [[2, 14], [12, 11], [12.5, 14], [3, 17]]);
+    poly('#8595ad', [[3, 15], [4, 4], [10, 11]]);
+    poly('#ff7a59', [[4, 4], [6, 6.5], [4, 9]]);
+    // Bug, abgeknickt und eingegraben
+    poly('#8595ad', [[16, 12], [25, 15], [31, 24], [24, 27], [15, 21]]);
+    poly('#dbe4f0', [[16, 12], [25, 15], [28, 19], [17, 15]]);
+    poly('#55637d', [[15, 19], [24, 24], [24, 27], [15, 22]]);
+    outline();
+    // Cockpit, Fenster, Triebwerk
+    poly('#1d6fae', [[23, 17], [27, 20], [27, 22], [23, 20]]);
+    set('#8fd0ff', 24, 18);
+    for (const x of [6, 9]) rect('#ffe9a0', x, 18 - (x === 9 ? 1 : 0), 2, 2);
+    rect(LINE, 2, 19, 3, 5);
+    rect('#55637d', 3, 20, 2, 3);
+    // Bruchstelle mit Feuer und Rauch
+    poly(LINE, [[12, 12], [16, 13], [14, 16], [17, 19], [14, 22], [13, 18]]);
+    poly('#ff7a1a', [[12, 19], [13, 12], [15, 16], [16, 13], [17, 19], [15, 21]]);
+    poly('#ffe45c', [[13.5, 19.5], [15, 16], [16, 20]]);
+    for (const [x, y, r] of [[15, 9, 2], [18, 6, 2.5], [20, 2.5, 2]]) oval('#7b8499', x, y, r, r);
+    // Ladung
+    for (const [x, y] of [[17, 27], [22, 29], [8, 27]]) {
+      rect(LINE, x - 1, y - 1, 5, 4);
+      rect('#d9953f', x, y, 3, 2);
+      rect('#ffd08a', x, y, 3, 1);
+    }
+  },
+
+  // Ruinenstadt: zerbrochene Häuserblocks aus Sandstein.
+  ruins({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 17, 27, 15, 5);
+    // Hinterer Turm mit ausgebrochener Krone
+    poly('#a89267', [[11, 26], [11, 6], [13, 8], [15, 3], [17, 7], [19, 5], [21, 9], [21, 26]]);
+    rect('#d9c38c', 11, 8, 3, 18);
+    // Linkes Haus
+    poly('#b9a374', [[2, 29], [2, 15], [5, 13], [7, 17], [10, 16], [12, 19], [12, 29]]);
+    rect('#e8d6a3', 2, 15, 2, 14);
+    // Rechte Mauer mit Bogen
+    poly('#9a855e', [[20, 29], [20, 17], [23, 14], [27, 16], [30, 13], [30, 29]]);
+    rect('#c9b27e', 20, 17, 2, 12);
+    outline();
+    for (const [x, y] of [[13, 10], [17, 10], [13, 15], [17, 15], [17, 20], [4, 19], [8, 19], [4, 24]]) {
+      rect('#2b2419', x, y, 2, 3);
+      set('#6f6040', x, y + 3);
+      set('#6f6040', x + 1, y + 3);
+    }
+    oval('#2b2419', 25, 23, 3, 3);
+    rect('#2b2419', 22, 23, 6, 6);
+    set('#ffe9a0', 17, 20);
+    // Trümmer
+    for (const [x, y, w] of [[9, 27, 5], [15, 29, 4], [27, 29, 4], [13, 25, 3]]) {
+      rect(LINE, x - 1, y - 1, w + 2, 4);
+      rect('#c9b27e', x, y, w, 2);
+      rect('#e8d6a3', x, y, w - 1, 1);
+    }
+  },
+
+  // Stellung: Sandsackring mit Bunker und Fahne.
+  position({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 17, 24, 15, 7);
+    oval('#3f5a3c', 16, 21, 14, 9);
+    oval('#22301f', 16, 20, 10, 6);
+    outline();
+    // Sandsäcke rundum, hinten zuerst
+    for (const [x, y] of [[9, 13], [15, 12], [21, 13], [4, 17], [26, 17], [3, 22], [27, 22], [6, 26], [24, 26], [12, 28], [18, 28]]) {
+      rect(LINE, x - 1, y - 1, 7, 5);
+      rect('#8f9a68', x, y, 5, 3);
+      rect('#c5cf94', x, y, 4, 1);
+    }
+    // Bunker
+    rect(LINE, 9, 15, 13, 11);
+    rect('#5f7a58', 10, 16, 11, 6);
+    rect('#8fb37d', 10, 16, 11, 1);
+    rect('#40543c', 10, 22, 11, 3);
+    rect(LINE, 12, 19, 7, 2);
+    set('#ffe9a0', 13, 19);
+    // Fahne
+    rect(LINE, 19, 2, 3, 15);
+    rect('#c3cfdf', 20, 3, 1, 13);
+    poly(LINE, [[21, 2], [31, 5.5], [21, 11]]);
+    poly('#7ddc6f', [[22, 3.5], [29, 5.5], [22, 9]]);
+    set('#d6ffd0', 22, 4);
+    set('#d6ffd0', 23, 5);
+  },
+
+  // Boss: gepanzertes Wesen mit Hörnern, Augen und Klauen.
+  boss({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 27, 15, 5);
+    // Hörner
+    poly('#e8ddc8', [[8, 11], [2, 1], [5, 1], [13, 8]]);
+    poly('#e8ddc8', [[24, 11], [30, 1], [27, 1], [19, 8]]);
+    // Klauenarme
+    poly('#6d1f2c', [[8, 14], [1, 19], [2, 28], [7, 25], [7, 21], [11, 19]]);
+    poly('#6d1f2c', [[24, 14], [31, 19], [30, 28], [25, 25], [25, 21], [21, 19]]);
+    oval('#8e2433', 16, 19, 11, 10);
+    oval('#c22f3f', 15, 15, 9, 7);
+    oval('#ff5a5a', 12, 11, 4, 2.5);
+    outline();
+    // Panzerplatten
+    for (const y of [23, 26]) rect('#4d101c', 10, y, 12, 1);
+    // Augen und Maul
+    for (const x of [10, 18]) {
+      poly(LINE, [[x - 1, 13], [x + 5, 13], [x + 4, 18], [x, 18]]);
+      rect('#ffe45c', x, 14, 4, 2);
+      rect('#ff7a1a', x + 1, 16, 2, 1);
+    }
+    rect(LINE, 11, 20, 10, 4);
+    for (const x of [12, 15, 18]) rect('#f4e3d0', x, 20, 2, 2);
+    // Klauenspitzen
+    for (const x of [1, 4, 26, 29]) rect('#f4e3d0', x, 27, 2, 3);
+  },
+};
+
+// Kleine Fassung, Zeichen für Zeichen. "." ist frei, "k" die Kontur.
+const ICONS = {
+  probe: {
+    colors: { l: '#c3d4e8', m: '#8ba3bd', d: '#6f86a3', c: '#4fe3ff', y: '#ffe45c', r: '#ff5a5a' },
+    rows: [
+      '................',
+      '.......rr.......',
+      '.......kk.......',
+      '.....kkkkkk.....',
+      '....kllllllk....',
+      '.kkkllllllllkkk.',
+      'kdddllkkkklldddk',
+      'kyddmkccccmkddyk',
+      'kdddmkccccmkdddk',
+      'kdddmmkkkkmmdddk',
+      '.kkkmmmmmmmmkkk.',
+      '....kddddddk....',
+      '.....kkkkkk.....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  debris: {
+    colors: { l: '#c3d4e8', m: '#8ba3bd', d: '#55637d', o: '#ff7a1a', y: '#ffe45c', s: '#7b8499' },
+    rows: [
+      '...........ss...',
+      '..........ssss..',
+      '.........ss.....',
+      '.....kk.ss......',
+      '....kddk........',
+      '.....kko.kkk....',
+      '....kkoookllk...',
+      '...kmmoyokmlk...',
+      '..kmmkyyokmmmk..',
+      '.kmmkkkkkkkmmk..',
+      'kddk.......kkkkk',
+      '.kk.........kddk',
+      '.............kk.',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  nest: {
+    colors: { s: '#a53a63', h: '#e0668a', d: '#6d2449', g: '#ffd27a', r: '#ff4d6d', e: '#c9e86a', w: '#ffc2d0' },
+    rows: [
+      '................',
+      '.......kk.......',
+      '..kk...kwk...kk.',
+      '..kwk.kssk..kwk.',
+      '...kskksskkksk..',
+      '...khhsssssssk..',
+      '..khhsskkkksssk.',
+      '.khhsskrrrrkssk.',
+      '.khsskrrggrrksdk',
+      'kssskrggggggrsdk',
+      'ksssskrrggrrkddk',
+      '.kkksskkkkkkddk.',
+      'keeekdddddddkeek',
+      'keeekkkkkkkkkeek',
+      '.kkk.........kk.',
+      '................',
+    ],
+  },
+  wreck: {
+    colors: { w: '#dbe4f0', m: '#8595ad', d: '#55637d', o: '#ff7a1a', y: '#ffe45c', b: '#55a8ff', s: '#7b8499', r: '#ff7a59' },
+    rows: [
+      '................',
+      '...........ss...',
+      '..kk......sss...',
+      '.krrk....ss.....',
+      '.krmk..kkokk....',
+      '.kmmkkkwkookkk..',
+      'kwwwwwkkoyokwwk.',
+      'kmmmmmkooyokmbbk',
+      'kdmmmmmkookmmbbk',
+      '.kdddddkkkmmmmmk',
+      '..kkkkkk..kddmmk',
+      '.....kyyk..kkddk',
+      '.....kyyk....kk.',
+      '......kk........',
+      '................',
+      '................',
+    ],
+  },
+  ruins: {
+    colors: { l: '#e8d6a3', m: '#c9b27e', d: '#9a855e', x: '#2b2419' },
+    rows: [
+      '................',
+      '.......k........',
+      '......klk..k....',
+      '......klmkkmk...',
+      '......klmmmmk...',
+      '..k...klxmxmk...',
+      '.klk..klxmxmk.k.',
+      '.klmkkklmmmmkkdk',
+      '.klmmmklxmxmkddk',
+      '.klxmxklxmxmkddk',
+      '.klxmxklmmmmkxxk',
+      '.klmmmklmxxmkxxk',
+      '.klxmxkklxxkkxxk',
+      'kmmkkkmmkkkmmkkk',
+      '.kk...kk...kk...',
+      '................',
+    ],
+  },
+  position: {
+    colors: { g: '#7ddc6f', l: '#d6ffd0', p: '#c3cfdf', s: '#c5cf94', m: '#8f9a68', b: '#5f7a58', t: '#8fb37d' },
+    rows: [
+      '........kkk.....',
+      '........kpklk...',
+      '........kpkggkk.',
+      '........kpkggggk',
+      '........kpkgkkk.',
+      '........kpkk....',
+      '....kkkkkpkkk...',
+      '...kttttttttk...',
+      '...kbbkkkkbbk...',
+      '.kkkbbbbbbbbkkk.',
+      'kssskbbbbbbksssk',
+      'kmmmkkkkkkkkmmmk',
+      '.kkksssksssskkk.',
+      '...kmmmkmmmmk...',
+      '....kkk.kkkk....',
+      '................',
+    ],
+  },
+  boss: {
+    colors: { h: '#e8ddc8', r: '#c22f3f', l: '#ff5a5a', d: '#8e2433', y: '#ffe45c', w: '#f4e3d0' },
+    rows: [
+      '.kk..........kk.',
+      'khhk........khhk',
+      '.khhk.kkkk.khhk.',
+      '..khhkllrrkhhk..',
+      '...khllrrrrhk...',
+      '...kllrrrrrrk...',
+      '..kkrkkrrkkrkk..',
+      '.kdkrkyrrykrkdk.',
+      'kddkrrkrrkrrkddk',
+      'kdkkrrrrrrrrkkdk',
+      'kdk.krwkkwrk.kdk',
+      'kwk.kdkkkkdk.kwk',
+      '.k..kdwddwdk..k.',
+      '.....kddddk.....',
+      '......kkkk......',
+      '................',
+    ],
+  },
+};
+
+/** Zellen eines großen Bildes (Farbe oder null), null ohne Bild. */
+export function sitePixels(kind) {
+  if (!ART[kind]) return null;
+  const g = grid(SITE_ART_SIZE);
+  ART[kind](g);
+  return g.cells;
+}
+
+/** Zellen der kleinen Fassung. */
+export function siteIconPixels(kind) {
+  const icon = ICONS[kind];
+  if (!icon) return null;
+  return icon.rows.flatMap((row) => [...row].map((c) => (c === '.' ? null : c === 'k' ? LINE : icon.colors[c])));
+}
+
+const cache = new Map();
+
+function sprite(key, size, cells) {
+  if (!cache.has(key)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    cells().forEach((color, i) => {
+      if (!color) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(i % size, Math.floor(i / size), 1, 1);
+    });
+    cache.set(key, canvas);
+  }
+  return cache.get(key);
+}
+
+/** Unter dieser Breite (CSS-Pixel) wird die kleine Fassung genommen. */
+const BIG_FROM = 32;
+/** Kleinste Breite der kleinen Fassung. */
+const ICON_MIN = 24;
+
+/**
+ * Bild eines Ziels mit Mitte (x, y). width: Wunschbreite in CSS-Pixeln. Ein Grafik-Pixel ist immer
+ * eine ganze Zahl Gerätepixel, damit nichts verwaschen oder ungleich breit wird.
+ */
+export function drawSite(ctx, kind, x, y, width, min = ICON_MIN) {
+  const ratio = ctx.getTransform().a || 1;
+  const big = width >= BIG_FROM;
+  const size = big ? SITE_ART_SIZE : SITE_ICON_SIZE;
+  const step = Math.max(1, Math.round((Math.max(width, min) * ratio) / size)) / ratio;
+  const image = sprite(`${kind}/${size}`, size, () => (big ? sitePixels(kind) : siteIconPixels(kind)));
+  const snap = (v) => Math.round(v * ratio) / ratio;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, snap(x - (size * step) / 2), snap(y - (size * step) / 2), size * step, size * step);
+}

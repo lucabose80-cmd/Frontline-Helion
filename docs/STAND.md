@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.3 · K2a (dunkle Karte und Sonden, mit Nebel des Krieges): gebaut, wartet auf die Abnahme durch den Inhaber** (K2 aus 0.6.0 wurde nicht abgenommen und ist neu geplant)
+**Version 0.6.6 · Sonden und Kriegsnebel** (K2a2). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -47,19 +47,28 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Verschmelzen: Arkologie, Großschmelze, Plasmakraftwerk, mit Rahmen auf der Karte, Knopf und Rezept im Gebäude-Sheet, Trennen | `src/game/merge.js`, `buildings.js`, `drawBase.js` (`drawMergeFrame`), `TileSheet.jsx` |
 | Test-Modus: Teile eines Rezepts hinstellen (ein Knopf je Rezept) | `DevPanel.jsx`, `devRecipes.js` |
 | Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
-| Dunkle Karte: Sichtbar ist zu Beginn nur der eigene Sektor (32 × 40), Sonden decken Nachbarsektoren auf, auch im Ring-Tab | `src/game/explore.js`, `DarkSheet.jsx`, `drawWorld.js`, `drawRing.js` |
-| Nebel des Krieges über Unerforschtem: dunkler Schleier in drei Tönen mit 4 Pixeln je Kachel (vom Inhaber gewählte Variante B), treibende Schlieren (4 Bilder/s, nur wenn sichtbar; steht bei "Bewegung reduzieren"), unregelmäßiger Rand, keine Rahmen und Beschriftungen, Fragezeichen in den Nachbarsektoren, löst sich beim Aufdecken auf | `src/render/fog.js` |
-| Ring-Tab mit demselben Schleier, fliegender Sonde samt Restzeit und Auflösen beim Aufdecken | `drawRing.js`, `RingTab.jsx` |
-| Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort da, Segment andocken (nur zur Ansicht) | `DevPanel.jsx` |
+| Dunkle Karte, gemerkt je Kachel: Sichtbar ist zu Beginn, was das eigene Baufeld sieht (10 Kacheln) | `src/game/sight.js` |
+| Sonden fliegen selbst gesteckte Wege (höchstens 8 Punkte), decken 6 Kacheln weit auf, werden umgelenkt, angehalten, zurückgerufen, begleitet ("Mitfliegen") und abgeschossen | `src/game/probes.js`, `route.js`, `useRouteMode.js`, `ProbeSheet.jsx` |
+| Patrouillen der Kreaturen: eine je neutralem Sektor | `src/game/patrols.js` |
+| Eigene Ebene für alles Bewegliche draußen (Sonden, Patrouillen, Schüsse, Trümmer), 10 Bilder/s | `src/render/movers.js`, `MoverLayer.jsx` |
+| Ziele (Nest, Wrack, Ruinenstadt, Stellung, Boss) als Pixelbilder: groß 32 × 32 nah, eigene 16 × 16 weit weg und im Ring | `src/render/siteArt.js` |
+| Nebel des Krieges über Unerforschtem: dunkler Schleier in drei Tönen mit 4 Pixeln je Kachel, treibende Schlieren, unregelmäßiger Rand (höchstens etwa 2 Kacheln); neu gemalt wird nur, wo sich etwas ändert | `src/render/fog.js` |
+| Ring-Tab mit denselben drei Stufen und den Sonden | `drawRing.js`, `RingTab.jsx` |
+| Außer Sicht gedämpft (Entwurf A), KI-Basen im zuletzt gesehenen Stand, ohne Figuren und Patrouillen | `src/render/dim.js`, `sight.js`, `SiteSheet.jsx` |
+| Meldung nach einem Abschuss mit Sprung zur Stelle | `MapTab.jsx` |
+| Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort am Ziel, Sonde unverwundbar, Schussfelder zeigen, Alles in Sicht, Segment andocken | `DevPanel.jsx` |
 
 ## Regeln draußen
 
-- Ein Sektor heißt `segment:0..5`. Angrenzend ist, wer eine Kante teilt, auch über die Naht des Rings.
-- Sonde: 80 Energie × Zahl der erkundeten Sektoren, 2 min × dieselbe Zahl, höchstens 60 min. Eine zur Zeit, ohne Bautrupp, läuft auch offline. Zurückrufen gibt alles zurück.
-- Die Lagergrenze bremst: Mit Kern 1 (400 Energie) gehen nur die ersten 5 Sonden, danach braucht es Lagerplatz.
-- In dunklen Sektoren sieht man weder Gelände noch Ziele noch KI-Basen.
-- Die 0.6.0-Straßen werden nicht mehr gemalt, aber weiter "gedacht" (Hilfsmaske in `ring.js`), damit Ziele und Gelände an derselben Stelle bleiben. Baupunkte (`spot`) werden erzeugt, aber nicht gezeigt.
-- Spielstand Version 5 (`explored`, `probe`, `notice`; `outposts` bleibt leer bis K2b). Aus 0.6.0: Kosten voll zurück, die Sektoren der Bauwerke gelten als erkundet, einmaliger Hinweis.
+- Sicht hat drei Stufen: in Sicht (live), gesehen (gedämpft, letzter Stand), unerforscht. Sicht geben das Baufeld (10 Kacheln) und jede Sonde (6). Allein `sight.js` entscheidet darüber.
+- Ein Sektor heißt `segment:0..5`. Ob eine Kachel je gesehen wurde, steht in `known` (7.680 Bits je Segment als Base64).
+- Sonden: eine, ab Kern 4 zwei, ab Kern 7 drei, ohne Bautrupp. 3 s je Kachel, Reichweite 60 Kacheln je Befehl, je Kernstufe über 1 dazu 15. Start 40 Energie plus 2 je Kachel; nicht geflogene Kacheln gibt es beim Umlenken, Anhalten und Zurückrufen zurück, ein neuer Weg in der Luft kostet keinen Start.
+- Eine Sonde bleibt am Ziel stehen und kehrt 8 h nach dem letzten Befehl heim. Zurückrufen ist ein Heimflug, auf dem sie getroffen werden kann.
+- 6 Kacheln unter Beschuss (im Stand je 3 s) bringen sie herunter. Treffer heilen erst zu Hause. Ersatz nach 10 min, die Absturzstelle bleibt 24 h markiert.
+- Es schießen Stellungen und Bosse (5 Kacheln), KI-Basen (4 um das Baufeld) und Patrouillen (4). Nester nicht.
+- Patrouille: 3 Kreaturen auf fester Runde Nest, Stellung, Stellung, 45 s je Kachel, allein aus der Uhrzeit.
+- Weg, Startzeit und Welt legen das Ergebnis fest (kein Zufall). Sonden rechnen auch offline, unabhängig vom 8-Stunden-Deckel der Wirtschaft.
+- Spielstand Version 6 (`known`, `seen`, `probes`, `probeReady`, `probeLosses`). Aus Version 5: erkundete Sektoren gelten als gesehen, eine laufende Sektorsonde wird erstattet. Aus 0.6.0 weiter wie bisher: Kosten der Außenposten voll zurück.
 
 ## Wirtschaftsregeln
 
@@ -129,8 +138,9 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.3: Macht das Aufdecken neugierig? Stimmt das Tempo?
-2. Danach je mit Abnahme: die weiteren K2-Stände laut Kartenplan (Versionsnummern rücken um eins), dann Z2 (0.7.0): Personal, Moral, Messe, Landeplattform, Credits, dazu die Biosphäre als weiteres Rezept.
+1. Der Inhaber spielt 0.6.6: Macht das Steuern Spaß? Verliert man zu oft oder zu selten eine Sonde? Ist das gesehene Land gut zu erkennen?
+2. Zum Nachstellen nach dem Spielen: Tempo (3 s), Haltbarkeit (6), Sichtweite (6), Reichweite (60).
+3. Erst nach der Abnahme: K2b Stationen und Versorgungswege.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -141,6 +151,9 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.6 (2026-12-23): K2a2 Teil 2: drei Nebelstufen (in Sicht, gesehen, unerforscht), auch im Ring-Tab.
+- 0.6.5 (2026-12-23): K2a2 Teil 1: Sonden fliegen selbst gesteckte Wege und können abgeschossen werden, Patrouillen der Kreaturen.
+- 0.6.4 (2026-12-23): Pixelbilder für die Ziele auf der Karte.
 - 0.6.3 (2026-12-23): Nebel als dunkler Schleier im Pixelstil.
 - 0.6.2 (2026-12-23): Nebel des Krieges statt schwarzer Kästen.
 - 0.6.1 (2026-12-23): K2a, dunkle Karte und Sonden; Außenposten, Sperren, Straßen und Transporte aus 0.6.0 entfernt.

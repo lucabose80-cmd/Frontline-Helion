@@ -248,6 +248,12 @@ test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({
   const at = await page.evaluate(() => window.__karte.showAi(8));
   await press(page, testInfo.project.use, at);
   const sheet = page.getByRole('dialog', { name: 'KI-Basis' });
+  // Außer Sicht steht nur der Stand von damals da, ohne Countdown.
+  await expect(sheet).toContainText('Zuletzt gesehen vor');
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Alles in Sicht');
+  await press(page, testInfo.project.use, at);
   await expect(sheet).toContainText('Baut gerade');
   await expect(sheet).toContainText('Kommandokern Stufe');
   await expectGoodLayout(page);
@@ -555,33 +561,42 @@ test('Plasmakraftwerk und Großschmelze passen ins Sheet', async ({ page }, test
   }
 });
 
-/** Stellt den ersten dunklen Nachbarsektor in die Bildmitte und tippt ihn an. */
-async function tapDark(page, use) {
-  await page.waitForFunction(() => window.__karte);
-  const sector = await page.evaluate(() => window.__karte.adjacent()[0]);
-  await press(page, use, await page.evaluate((id) => window.__karte.sectorAt(id, 12), sector));
-  return sector;
-}
-
-test('Dunklen Sektor antippen, Sonde schicken, aufdecken, Weg zeigen', async ({ page }, testInfo) => {
+test('Sonde: Weg ins Dunkle stecken, losfliegen, umlenken, Weg zeigen', async ({ page }, testInfo) => {
   const use = testInfo.project.use;
   await page.goto('/?dev=1');
-  const sector = await tapDark(page, use);
-  const sheet = page.getByRole('dialog', { name: 'Unerforscht' });
+  await page.waitForFunction(() => window.__karte);
+  await dev(page, 'Sonde unverwundbar');
+  // Ein Tipp ins Dunkle setzt den ersten Punkt.
+  const first = await page.evaluate(() => window.__karte.beside(0, -30, 8));
+  expect(await page.evaluate((p) => window.__karte.known(p.x, p.y), first)).toBe(false);
+  await press(page, use, first.screen);
+  const hint = page.getByRole('status');
+  await expect(hint).toContainText('30 von 60 Kacheln · 100 Energie · 1 min 30 s');
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.getByRole('button', { name: 'Losfliegen' })).toBeDisabled();
+  await press(page, use, first.screen);
+  await page.getByRole('button', { name: 'Losfliegen' }).click();
+  await expect(page.getByTestId('res-energy')).toHaveText('0');
+  await expect(page.getByTestId('main-action')).toContainText('Sonde: noch');
+
+  await page.getByRole('button', { name: 'Sonde', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Sonde' });
+  await expect(sheet).toContainText('Unterwegs');
   await expectGoodLayout(page);
   expect(await noScroll(sheet)).toBe(true);
-  await sheet.getByRole('button', { name: 'Sonde schicken · 80 Energie · 2 min' }).click();
-  await expect(page.getByTestId('res-energy')).toHaveText('20');
-  await expect(page.getByTestId('main-action')).toContainText('Sonde: noch');
-  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: 'Hier anhalten' }).click();
+  await expect(page.getByTestId('main-action')).toContainText('Sonde beobachtet');
 
-  await press(page, use, await page.evaluate((id) => window.__karte.sectorAt(id, 12), sector));
-  await expect(sheet).toContainText('Sonde unterwegs');
+  await dev(page, '+1000 je Ressource');
+  await page.getByRole('button', { name: 'Sonde', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Neuer Weg' }).click();
+  const second = await page.evaluate(() => window.__karte.beside(8, -30, 8));
+  await press(page, use, second.screen);
+  await page.getByRole('button', { name: 'Losfliegen' }).click();
+  await dev(page, 'Sonde sofort am Ziel');
+  await expect.poll(() => page.evaluate((p) => window.__karte.known(p.x, p.y), second)).toBe(true);
   await expectGoodLayout(page);
-  await sheet.getByRole('button', { name: 'Schließen' }).click();
-
-  await dev(page, 'Sonde sofort da');
-  await expect.poll(() => page.evaluate(() => window.__karte.adjacent())).not.toContain(sector);
 
   // Alles hell: ein Ziel ansehen und den Weg dorthin zeigen.
   await dev(page, 'Alles aufdecken', 'Segment andocken');
@@ -606,7 +621,7 @@ test('Stand aus 0.6.0: Kosten zurück und ein Hinweis, der einmal erscheint', as
     ['frontline-helion-save', JSON.stringify({ ...oldSave, lastTick: Date.now(), simTime: Date.now() })],
   );
   await page.goto('/');
-  const notice = page.getByRole('button', { name: /Die Karte ist dunkel/ });
+  const notice = page.getByRole('button', { name: /Sonden fliegen den Weg/ });
   await expect(notice).toContainText('200 Legierung zurück');
   await expectGoodLayout(page);
   await notice.click();

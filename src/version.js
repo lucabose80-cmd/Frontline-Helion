@@ -1,8 +1,29 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.3';
+export const APP_VERSION = '0.6.6';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.6',
+    date: '2026-12-23',
+    changes: [
+      'Land außer Sicht ist gedämpft. KI-Basen bleiben dort so stehen, wie du sie zuletzt gesehen hast',
+      'Wurde eine Sonde abgeschossen, zeigt eine Meldung dorthin',
+    ],
+  },
+  {
+    version: '0.6.5',
+    date: '2026-12-23',
+    changes: [
+      'Sonden fliegen jetzt den Weg, den du antippst, und decken nur auf, was sie dabei sehen. Du kannst sie umlenken, anhalten, zurückrufen und mitfliegen',
+      'Stellungen, Bosse, KI-Basen und streifende Kreaturen schießen auf Sonden',
+    ],
+  },
+  {
+    version: '0.6.4',
+    date: '2026-12-23',
+    changes: ['Nest, Wrack, Ruinenstadt, Stellung und Boss haben auf der Karte eigene Pixelbilder statt Kreisen mit Buchstaben (im Ring-Tab der Boss)'],
+  },
   {
     version: '0.6.3',
     date: '2026-12-23',

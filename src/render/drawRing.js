@@ -1,8 +1,10 @@
-import { sectorOf, sectorRect } from '../game/explore.js';
-import { formatCountdown } from '../components/format.js';
-import { deltaY, SEGMENT, wrapY } from '../game/ring.js';
+import { probeAt } from '../game/probes.js';
+import { isKnown } from '../game/sight.js';
+import { SEGMENT, wrapY } from '../game/ring.js';
+import { dimImage } from './dim.js';
 import { drawDrift, drawSymbol, segmentImages } from './drawWorld.js';
 import { FOG_PIXELS, fogImage } from './fog.js';
+import { drawSite } from './siteArt.js';
 
 // Der ganze Ring von oben: y läuft als Winkel um die Mitte, x = 0 liegt innen.
 const STRIP = 2; // Kacheln je Streifen
@@ -34,7 +36,7 @@ export function ringPick(geometry, world, px, py) {
   return { x, y: wrapY(world, (angle / (Math.PI * 2)) * world.h) };
 }
 
-export function drawRing(ctx, { world, homes, base, view, geometry, explored, fading, time = 0, probe, now }) {
+export function drawRing(ctx, { world, homes, base, view, geometry, state, time = 0, now, allSight }) {
   const { centre, inner, outer, offset } = geometry;
   ctx.fillStyle = '#04060b';
   ctx.fillRect(0, 0, view.width, view.height);
@@ -91,6 +93,14 @@ export function drawRing(ctx, { world, homes, base, view, geometry, explored, fa
     );
   });
 
+  // Außer Sicht gedämpft, wie auf der Karte.
+  if (!allSight) {
+    const dim = dimImage(state, world, now);
+    strips(ctx, (y) => {
+      ctx.drawImage(dim, 0, y, dim.width, STRIP, inner, -width / 2, outer - inner, width);
+    });
+  }
+
   // Derselbe Schleier wie auf der Karte, erst für sich, damit die Schlieren nur auf ihm liegen.
   veil ??= document.createElement('canvas');
   const [w, h] = [Math.ceil(view.width), Math.ceil(view.height)];
@@ -98,23 +108,14 @@ export function drawRing(ctx, { world, homes, base, view, geometry, explored, fa
   const layer = veil.getContext('2d');
   layer.clearRect(0, 0, w, h);
   layer.imageSmoothingEnabled = false;
-  const drawVeil = (list) => {
-    const fog = fogImage(world, list);
-    strips(layer, (y) => {
-      layer.drawImage(fog, 0, y * FOG_PIXELS, fog.width, STRIP * FOG_PIXELS, inner, -width / 2, outer - inner, width);
-    });
-  };
-  drawVeil(explored);
-  if (fading) {
-    layer.globalAlpha = fading.alpha;
-    drawVeil(fading.explored);
-    layer.globalAlpha = 1;
-  }
+  const fog = fogImage(world, state.known);
+  strips(layer, (y) => {
+    layer.drawImage(fog, 0, y * FOG_PIXELS, fog.width, STRIP * FOG_PIXELS, inner, -width / 2, outer - inner, width);
+  });
   drawDrift(layer, DRIFT_VIEW, view, time);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(veil, 0, 0, w, h);
 
-  const known = new Set(explored);
   ctx.strokeStyle = '#4fe3ff';
   for (const radius of [inner, outer]) {
     ctx.beginPath();
@@ -123,39 +124,23 @@ export function drawRing(ctx, { world, homes, base, view, geometry, explored, fa
   }
 
   for (const site of world.sites) {
-    if (site.kind !== 'boss' || !known.has(sectorOf(world, site.x, site.y))) continue;
+    if (site.kind !== 'boss' || !isKnown(state, world, site.x + 1, site.y + 1)) continue;
     const p = ringPoint(geometry, world, site.x + 1, site.y + 1);
-    drawSymbol(ctx, p.x, p.y, { letter: '!', color: '#ff4040' }, 6);
+    drawSite(ctx, 'boss', p.x, p.y, 16, 16);
   }
-  for (const { origin, own, color, sector } of homes) {
-    if (!known.has(sector)) continue;
+  for (const { origin, own, color, index } of homes) {
+    if (!own && state.seen[index] === undefined) continue;
     const p = ringPoint(geometry, world, origin.x + base.w / 2, origin.y + base.h / 2);
     drawSymbol(ctx, p.x, p.y, own ? { letter: 'K', color: '#4fe3ff' } : { letter: '', color }, own ? 10 : 6);
   }
-  const own = homes.find((home) => home.own);
-  if (probe && own) {
-    const rect = sectorRect(world, probe.sector);
-    const from = { x: own.origin.x + base.w / 2, y: own.origin.y + base.h / 2 };
-    const share = Math.min(1, Math.max(0, (now - probe.start) / (probe.end - probe.start)));
-    const p = ringPoint(
-      geometry,
-      world,
-      from.x + (rect.x + rect.w / 2 - from.x) * share,
-      from.y + deltaY(world, from.y, rect.y + rect.h / 2) * share,
-    );
+  for (const probe of state.probes) {
+    const at = probeAt(probe, now);
+    const p = ringPoint(geometry, world, at.x, at.y);
     ctx.fillStyle = '#4fe3ff55';
     ctx.beginPath();
     ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#e8fbff';
     ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#04060b';
-    const text = `Sonde ${formatCountdown((probe.end - now) / 1000)}`;
-    ctx.strokeText(text, p.x, p.y + 10);
-    ctx.fillText(text, p.x, p.y + 10);
   }
 }

@@ -199,6 +199,30 @@ small {
   pointer-events: none;
 }
 
+.board__movers {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+.pips {
+  display: inline-flex;
+  gap: 3px;
+  margin-inline-start: 0.5rem;
+}
+
+.pips i {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  background: #8e2433;
+}
+
+.pips .pips__on {
+  background: #7ddc6f;
+}
+
 .map-buttons {
   position: absolute;
   inset: auto var(--gap) var(--gap) auto;
