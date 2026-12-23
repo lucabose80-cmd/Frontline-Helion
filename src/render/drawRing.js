@@ -10,6 +10,7 @@ import { FOG_PIXELS, fogImage } from './fog.js';
 import { drawSite } from './siteArt.js';
 import { lodesOf } from '../game/lodes.js';
 import { roadTiles } from '../game/roads.js';
+import { ROAD_MARK } from './roadArt.js';
 import { lodeOf, STATION_KINDS } from '../game/stations.js';
 
 // Der ganze Ring von oben: y läuft als Winkel um die Mitte, x = 0 liegt innen.
@@ -60,7 +61,7 @@ export function ringMarks(geometry, world, state, now) {
   return marks;
 }
 
-export function drawRing(ctx, { world, homes, base, view, geometry, state, time = 0, now, allSight }) {
+export function drawRing(ctx, { world, homes, base, view, geometry, state, time = 0, now, allSight, look = 'aurora' }) {
   const { centre, inner, outer, offset } = geometry;
   ctx.fillStyle = '#04060b';
   ctx.fillRect(0, 0, view.width, view.height);
@@ -152,7 +153,7 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
     const p = ringPoint(geometry, world, site.x + 1, site.y + 1);
     drawSite(ctx, 'boss', p.x, p.y, 16, 16);
   }
-  ctx.fillStyle = '#ffe45c';
+  ctx.fillStyle = ROAD_MARK[look];
   for (const i of roadTiles(world, state.roads)) {
     const p = ringPoint(geometry, world, (i % world.w) + 0.5, Math.floor(i / world.w) + 0.5);
     ctx.fillRect(p.x - 1, p.y - 1, 2, 2);

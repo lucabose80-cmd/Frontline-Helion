@@ -8,6 +8,7 @@ import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
 import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { lodesOf } from '../game/lodes.js';
 import { roadTiles } from '../game/roads.js';
+import { raiderPoint, replayAt } from '../render/effects/raids.js';
 import { towerSpot } from '../game/towers.js';
 import { OUTPOST_SIZE } from '../game/balance.js';
 import { clampCamera, fitCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
@@ -62,13 +63,14 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const fpsRef = useRef(null);
   const frameRef = useRef(0);
   const inertiaRef = useRef(null);
+  const freeRef = useRef(null); // Beginn des Rückblicks, dem die Karte nicht mehr folgt, weil man sie verschoben hat
   const sceneRef = useRef(null);
   const [view, setView] = useState(null);
   const layers = useRef(new Map()); // Figuren-Ebenen je Heimatplatz
   const accent = FACTIONS[figures.faction].accent;
   const movers = useRef(null);
   const courses = state.probes.map((probe) => course(probe, now));
-  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, onRoadInsert, onRoadRemove, founding, onFounding, towerGhost, ranges };
+  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, look: figures.faction, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, onRoadInsert, onRoadRemove, founding, onFounding, towerGhost, ranges, replay };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -156,16 +158,24 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     move(fitCamera(fit.points, view, world));
   }, [fit]);
 
-  // Mitfliegen hält die Karte auf der Sonde.
+  // Mitfliegen hält die Karte auf der Sonde, beim Rückblick auf den Streunern.
   const track = useCallback(() => {
-    const { follow: id, state: game, view: size, world: ring } = sceneRef.current;
-    const probe = game.probes.find((p) => p.id === id);
+    const { follow: id, state: game, view: size, world: ring, replay: shown } = sceneRef.current;
     const { camera } = mapRef.current;
-    if (!probe || !size || !camera) return;
+    if (!size || !camera) return;
+    if (shown) {
+      if (shown.start === freeRef.current) return;
+      // Nah genug, dass man Treffer und Schäden erkennt.
+      const { x, y } = raiderPoint(replayAt(game, shown.entry, Date.now() - shown.start));
+      move(clampCamera({ x, y, tile: Math.max(camera.tile, BUILD_TILE) }, size, ring));
+      return;
+    }
+    const probe = game.probes.find((p) => p.id === id);
+    if (!probe) return;
     const at = probeAt(probe, Date.now());
     move(clampCamera({ ...camera, x: at.x, y: at.y }, size, ring));
   }, [mapRef, move]);
-  useEffect(() => track(), [follow, track]);
+  useEffect(() => track(), [follow, replay, track]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
   useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, founding, towerGhost, ranges, lines, plan, road, danger, allSight, redraw]);
@@ -481,6 +491,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         gesture.drag = true;
         gesture.tap = false;
         sceneRef.current.onUnfollow();
+        freeRef.current = sceneRef.current.replay?.start;
         move(pan(mapRef.current.camera, size, ring, point.x - gesture.start.x, point.y - gesture.start.y));
       } else {
         move(pan(mapRef.current.camera, size, ring, point.x - previous.x, point.y - previous.y));

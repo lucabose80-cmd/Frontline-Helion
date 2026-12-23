@@ -2,16 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { CUT_MS, SCAR_MS } from '../../src/game/balance.js';
 import { finishBuild } from '../../src/game/time.js';
 import { lodesOf } from '../../src/game/lodes.js';
-import { raidPlan, sendRepair, strike } from '../../src/game/raiders.js';
+import { bestTowerSpot, raidOutlook, raidPlan, sendRepair, strike } from '../../src/game/raiders.js';
 import { crewSlots } from '../../src/game/crews.js';
-import { roadWay, segmentTile } from '../../src/game/roads.js';
+import { openTiles, roadWay, segmentTile } from '../../src/game/roads.js';
 import { distance, homePlot, revealRect, worldFor } from '../../src/game/sight.js';
 import { createState } from '../../src/game/state.js';
 import { startRoad, startStation } from '../../src/game/stations.js';
 import { ringGeometry, ringMarks } from '../../src/render/drawRing.js';
 import { damageAt, isDamaged, repairersAway, repairTeam } from '../../src/render/effects/damage.js';
 import { tick } from '../../src/game/time.js';
-import { raiderPoint, raidersAt, replayAt, replayFrom, replayMs } from '../../src/render/effects/raids.js';
+import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, replayMs, scarsAt, squadAt } from '../../src/render/effects/raids.js';
+import { unlit } from '../../src/render/roadArt.js';
+import { startTower } from '../../src/game/towers.js';
 import { figureShares } from '../../src/render/figures/crowd.js';
 
 /** Titanstation im Heimatsektor mit Straße, in der Mitte getroffen. */
@@ -91,6 +93,68 @@ describe('Rückblick', () => {
     const last = raid.tiles.at(-1);
     const dark = { ...state, known: revealRect({}, world, { x: last % world.w, y: Math.floor(last / world.w), w: 1, h: 1 }) };
     expect(replayAt(dark, entry, 0).walked).toBeGreaterThan(0);
+  });
+});
+
+describe('Kampf', () => {
+  /** Der Stand nach einem Überfall durch die Reichweite eines Turms, dazu der Eintrag des Rückblicks. */
+  function fought() {
+    const state = { ...damaged(), cuts: [] };
+    const tower = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
+    const plan = raidPlan(tower);
+    const hit = plan.findIndex((raid) => raidOutlook(tower, raid).shooters.flat().length > 0);
+    const raids = Object.fromEntries(plan.map((r, i) => [r.nest, i === hit ? 0 : 1e12]));
+    const after = tick({ ...tower, raids }, 3600000);
+    return { state: after, entry: after.raidLog[0], id: after.roadTowers[0].id };
+  }
+
+  it('hinterlässt am Turm Spuren, die mit der Reparatur verschwinden', () => {
+    const { state, entry, id } = fought();
+    const fresh = scarsAt(state, entry.at).get(id);
+    expect(fresh).toBeGreaterThan(0);
+    expect(scarsAt(state, entry.at + CUT_MS / 2).get(id)).toBeCloseTo(fresh / 2);
+    expect(scarsAt(state, entry.at + CUT_MS).size).toBe(0);
+    if (entry.holds) expect(fresh).toBeLessThanOrEqual(0.5);
+  });
+
+  it('zeigt nach einem Durchbruch noch kurz, wie die Streuner am Ziel nagen', () => {
+    const { state, entry } = fought();
+    const lost = { ...state, raidLog: [{ ...entry, holds: false }] };
+    expect(battlesAt({ state: lost, now: entry.at + 1000 }).some((g) => g.over === 1000)).toBe(true);
+    expect(battlesAt({ state: lost, now: entry.at + 60000 })).toEqual([]);
+  });
+
+  it('schickt die Wachen selbst zum Feind und danach nach Hause', () => {
+    const { state, entry } = fought();
+    const { x, y } = replayAt(state, entry, 0).points[2];
+    const post = { x: Math.floor(x) + 4, y: Math.floor(y), w: 2, h: 2 };
+    // Eine Wachstube neben dem Weg, die von der ersten Kachel an eingreift und alles abwehrt.
+    const guarded = { ...entry, holds: true, fallsAt: 4, guns: [[post]], fire: entry.fire.map(() => [0]) };
+    const at = (ms) => {
+      const group = replayAt(state, guarded, ms);
+      const [fight] = engaged(group);
+      expect(isSquad(fight.gun)).toBe(true);
+      const here = squadAt(state, group, fight);
+      const foe = raiderPoint(group);
+      return { ...here, gap: Math.hypot(here.x - foe.x, here.y - foe.y) };
+    };
+    expect(at(600).share).toBe(0);
+    expect(at(600 + 3 * 450)).toMatchObject({ share: 1, back: false });
+    expect(at(600 + 3 * 450).gap).toBeLessThan(2);
+    const home = at(600 + 4 * 450 + 2500);
+    expect(home).toMatchObject({ share: 0, back: true, x: post.x + 1 });
+  });
+});
+
+describe('Straßen', () => {
+  it('erlöschen hinter einer Unterbrechung', () => {
+    const state = damaged();
+    const way = roadWay(state, state.stations[0]);
+    const lit = openTiles(state);
+    expect(way.filter((i) => lit.has(i))).toHaveLength(way.length >> 1);
+    expect(openTiles({ ...state, cuts: [] }).size).toBe(way.length);
+    expect(unlit('#ffffff')).toBe('#70737a');
+    expect(unlit('#ffffff33')).toBeNull();
   });
 });
 

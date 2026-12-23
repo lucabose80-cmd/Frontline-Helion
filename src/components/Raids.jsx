@@ -1,3 +1,4 @@
+import { scarsAt } from '../render/effects/raids.js';
 import { useState } from 'react';
 import { DUTY_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
@@ -238,6 +239,7 @@ export function TowerSheet({ id, state, setState, now, onClose }) {
             Schießt {towerRange(state)} Kacheln weit, je Kachel Weg mit Stärke {towerDamage(state, tower.lvl, 1)}. Ohne Verbindung zur Basis schießt er nur mit{' '}
             {SUPPLY_MIN} %.
           </p>
+          {scarsAt(state, now).has(tower.id) && <p className="muted">Kampfspuren vom letzten Überfall. Er schießt trotzdem mit voller Stärke.</p>}
           <TowerUpgrade state={state} tower={tower} act={act} />
           <button
             type="button"

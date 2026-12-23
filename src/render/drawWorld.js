@@ -333,12 +333,12 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road, founding, ranges = [], towerGhost }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, look = 'aurora', state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road, founding, ranges = [], towerGhost }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
   drawGround(ctx, world, camera, view, snap);
-  const outer = { state, world, camera, view, now, time };
+  const outer = { state, world, camera, view, now, time, look };
   drawRoads(ctx, { ...outer, preview: road });
   drawSites(ctx, outer);
   drawTowers(ctx, outer);

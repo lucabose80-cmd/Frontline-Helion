@@ -1,10 +1,11 @@
 import { lodesOf } from '../game/lodes.js';
 import { TERRAIN_TYPES } from '../game/ring.js';
-import { isConnected, isLinked, neighbours, rectTiles, roadTiles, stationRect } from '../game/roads.js';
+import { isConnected, isLinked, neighbours, openTiles, rectTiles, roadTiles, stationRect } from '../game/roads.js';
 import { homePlot, isKnown } from '../game/sight.js';
 import { lodeOf, STATION_KINDS, workFor } from '../game/stations.js';
 import { badge } from './badge.js';
 import { worldToScreen } from './camera.js';
+import { drawRoadTile } from './roadArt.js';
 import { drawSite } from './siteArt.js';
 
 // Was draußen gebaut oder gefunden ist: Straßen, Fundstellen, Stationen.
@@ -27,35 +28,6 @@ function onScreen(camera, view, world, i, margin = 1) {
   return at.x < -reach || at.y < -reach || at.x > view.width + reach || at.y > view.height + reach ? null : at;
 }
 
-/** Eine Straßenkachel, je nach Nachbarn verbunden. links: Richtungen, in die sie weiterführt. */
-function drawRoadTile(ctx, at, tile, links, water, alpha) {
-  ctx.globalAlpha = alpha;
-  const size = Math.max(2, Math.round(tile * 0.56));
-  const half = size / 2;
-  const reach = tile / 2;
-  const arm = (dx, dy, grow, color) => {
-    ctx.fillStyle = color;
-    const w = half + grow;
-    if (dx) ctx.fillRect(dx > 0 ? at.x : at.x - reach, at.y - w, reach, 2 * w);
-    else ctx.fillRect(at.x - w, dy > 0 ? at.y : at.y - reach, 2 * w, reach);
-  };
-  const edge = tile >= 10 ? Math.max(1, Math.round(tile / 12)) : 0;
-  const colors = water ? ['#c9954f', '#7a5a34'] : ['#b7c2d4', '#4a5266'];
-  for (const [grow, color] of [[edge, colors[0]], [0, colors[1]]]) {
-    if (!grow && color === colors[0]) continue;
-    ctx.fillStyle = color;
-    ctx.fillRect(at.x - half - grow, at.y - half - grow, size + 2 * grow, size + 2 * grow);
-    for (const [dx, dy] of links) arm(dx, dy, grow, color);
-  }
-  if (tile >= 14) {
-    const dot = Math.max(1, Math.round(tile / 14));
-    ctx.fillStyle = water ? '#e8c48a' : '#ffe45c';
-    ctx.fillRect(at.x - dot / 2, at.y - dot / 2, dot, dot);
-    for (const [dx, dy] of links) ctx.fillRect(at.x + dx * reach * 0.6 - dot / 2, at.y + dy * reach * 0.6 - dot / 2, dot, dot);
-  }
-  ctx.globalAlpha = 1;
-}
-
 function directions(world, i, has) {
   const x = i % world.w;
   return neighbours(world, i)
@@ -68,7 +40,7 @@ function directions(world, i, has) {
     });
 }
 
-export function drawRoads(ctx, { state, world, camera, view, now, preview }) {
+export function drawRoads(ctx, { state, world, camera, view, now, look, preview }) {
   const built = roadTiles(world, state.roads);
   for (const work of state.works) if (work.kind === 'road') built.push(...builtSoFar(work, now));
   if (!built.length && !preview) return;
@@ -78,16 +50,18 @@ export function drawRoads(ctx, { state, world, camera, view, now, preview }) {
   const ends = new Set(rectTiles(world, homePlot(state, world)));
   for (const station of [...state.stations, ...state.outposts]) rectTiles(world, stationRect(station)).forEach((i) => ends.add(i));
   const joins = (j) => road.has(j) || planned.has(j) || ends.has(j);
-  const draw = (i, alpha) => {
+  const open = openTiles(state);
+  const draw = (i, lit) => {
     const at = onScreen(camera, view, world, i);
     if (!at) return;
     const water = TERRAIN_TYPES[world.terrain[i]] === 'water';
-    drawRoadTile(ctx, at, camera.tile, directions(world, i, joins), water, alpha);
+    const [x, y] = [i % world.w, Math.floor(i / world.w)];
+    drawRoadTile(ctx, { look, lit }, at, camera.tile, directions(world, i, joins), water, x + y);
   };
-  for (const i of road) draw(i, 1);
+  for (const i of road) draw(i, open.has(i));
   for (const i of planned) {
     if (road.has(i)) continue;
-    draw(i, 0.85);
+    draw(i, true);
     // Geplant: gelb hinterlegt, damit man den Vorschlag auf jedem Boden sieht.
     const at = onScreen(camera, view, world, i);
     if (!at) continue;
