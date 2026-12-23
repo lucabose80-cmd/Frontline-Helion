@@ -1,6 +1,7 @@
-import { allSectors, sectorOf, sectorRect } from '../game/explore.js';
+import { sectorOf } from '../game/explore.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
-import { DARK, drawSymbol, segmentImages } from './drawWorld.js';
+import { drawSymbol, segmentImages } from './drawWorld.js';
+import { FOG_PIXELS, fogImage } from './fog.js';
 
 // Der ganze Ring von oben: y läuft als Winkel um die Mitte, x = 0 liegt innen.
 const STRIP = 2; // Kacheln je Streifen
@@ -59,6 +60,7 @@ export function drawRing(ctx, { world, homes, base, view, geometry, explored }) 
 
   // Segmentbilder in schmale Streifen schneiden und um die Mitte drehen.
   const images = segmentImages(world);
+  const fog = fogImage(world, explored);
   const arc = (STRIP / world.h) * Math.PI * 2;
   const width = arc * outer + 1;
   const pixels = images[0].height / SEGMENT.h;
@@ -78,22 +80,10 @@ export function drawRing(ctx, { world, homes, base, view, geometry, explored }) 
       outer - inner,
       width,
     );
+    ctx.drawImage(fog, 0, y * FOG_PIXELS, fog.width, STRIP * FOG_PIXELS, inner, -width / 2, outer - inner, width);
     ctx.restore();
   }
-  // Unerforschtes bleibt dunkel.
   const known = new Set(explored);
-  ctx.fillStyle = DARK;
-  for (const id of allSectors(world)) {
-    if (known.has(id)) continue;
-    const { x, y, w, h } = sectorRect(world, id);
-    const angle = (row) => offset + (row / world.h) * Math.PI * 2;
-    const radius = (column) => inner + (column / world.w) * (outer - inner);
-    ctx.beginPath();
-    ctx.arc(centre.x, centre.y, radius(x + w), angle(y), angle(y + h) + 0.004);
-    ctx.arc(centre.x, centre.y, radius(x), angle(y + h) + 0.004, angle(y), true);
-    ctx.fill();
-  }
-
   ctx.strokeStyle = '#4fe3ff';
   for (const radius of [inner, outer]) {
     ctx.beginPath();

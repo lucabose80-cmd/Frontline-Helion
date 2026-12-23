@@ -15,6 +15,22 @@ const BUILD_TILE = 24; // darunter zoomt ein Tipp aufs Baufeld erst heran
 const ZOOM_STEP = 1.5;
 const FRICTION = 0.004; // Nachlauf: Anteil je ms
 const REVEAL = 1000; // ms, bis ein aufgedeckter Sektor hell ist
+const DRIFT_FRAME = 100; // ms je Bild, solange Nebel im Bild treibt
+
+/** Liegt im Bildausschnitt (oder knapp daneben) Unerforschtes? */
+function fogInView({ view, world, explored }, camera) {
+  const reach = 8; // so weit reicht der Rand ins erkundete Land
+  const halfW = view.width / camera.tile / 2 + reach;
+  const halfH = view.height / camera.tile / 2 + reach;
+  for (let y = camera.y - halfH; ; y += 20) {
+    for (let x = camera.x - halfW; ; x += 16) {
+      const at = Math.min(camera.x + halfW, x);
+      if (at >= 0 && at < world.w && !explored.includes(sectorOf(world, at, Math.min(camera.y + halfH, y)))) return true;
+      if (x >= camera.x + halfW) break;
+    }
+    if (y >= camera.y + halfH) return false;
+  }
+}
 
 /**
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
@@ -31,7 +47,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const layers = useRef(new Map()); // Figuren-Ebenen je Heimatplatz
   const accent = FACTIONS[figures.faction].accent;
   const { explored, probe } = state;
-  const reveal = useRef({ seed, known: explored, since: new Map() });
+  const reveal = useRef({ seed, known: explored, from: null });
   sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, explored, probe, lines };
 
   const draw = useCallback(() => {
@@ -49,15 +65,18 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     }
     const ctx = canvas.getContext('2d');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const fading = new Map();
-    for (const [id, since] of reveal.current.since) {
-      const alpha = 1 - (performance.now() - since) / REVEAL;
-      if (alpha > 0) fading.set(id, alpha);
-      else reveal.current.since.delete(id);
+    let fading = null;
+    const { from } = reveal.current;
+    if (from) {
+      const alpha = 1 - (performance.now() - from.since) / REVEAL;
+      if (alpha > 0) fading = { explored: from.explored, alpha };
+      else reveal.current.from = null;
     }
-    drawWorld(ctx, { ...scene, camera: map.camera, ratio, fading });
-    if (fading.size && !frameRef.current) frameRef.current = requestAnimationFrame(draw);
+    // Bei "Bewegung reduzieren" steht der Nebel.
+    const time = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : performance.now();
+    drawWorld(ctx, { ...scene, camera: map.camera, ratio, fading, time });
     for (const layer of layers.current.values()) layer.place();
+    if (fading && !frameRef.current) frameRef.current = requestAnimationFrame(draw);
   }, [mapRef]);
 
   const redraw = useCallback(() => {
@@ -105,16 +124,27 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     move(clampCamera({ x: home.origin.x + x, y: home.origin.y + y, tile }, view, world));
   }, [focus]);
 
-  // Neu aufgedeckte Sektoren werden in etwa einer Sekunde hell.
+  // Aufgedeckter Nebel löst sich in etwa einer Sekunde auf.
   useEffect(() => {
     const last = reveal.current;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (last.seed === seed && !still) {
-      for (const id of explored) if (!last.known.includes(id)) last.since.set(id, performance.now());
-    }
-    reveal.current = { seed, known: explored, since: last.since };
+    const opened = last.seed === seed && explored.some((id) => !last.known.includes(id));
+    const from = opened && !still ? { explored: last.known, since: performance.now() } : null;
+    if (last.seed !== seed || last.known !== explored) reveal.current = { seed, known: explored, from };
     redraw();
   }, [seed, explored, redraw]);
+
+  // Der Nebel treibt, aber nur sichtbar, im Vordergrund und ohne offenes Sheet.
+  useEffect(() => {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const timer = setInterval(() => {
+      const scene = sceneRef.current;
+      const { camera } = mapRef.current;
+      if (!scene.view || !camera || still.matches || document.hidden || document.querySelector('dialog[open]')) return;
+      if (fogInView(scene, camera)) redraw();
+    }, DRIFT_FRAME);
+    return () => clearInterval(timer);
+  }, [mapRef, redraw]);
 
   // Die Kamera so stellen, dass ein Weg ganz zu sehen ist.
   useEffect(() => {
