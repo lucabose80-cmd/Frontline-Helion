@@ -1,9 +1,17 @@
 import { BOOST_MIN, OFFLINE_CAP_MS, OUTPOST_SECONDS, STEP_MS } from './balance.js';
 import { crewJobs, startQueued } from './crews.js';
 import { coilOf, produce } from './economy.js';
-import { buildSeconds } from './buildings.js';
+import { jobSeconds } from './buildings.js';
 
 // Zeitfortschritt. Die Uhrzeit (now, in ms) kommt immer von außen.
+
+/** Ein Gebäude, dessen Auftrag fertig ist. Verschmelzen ändert die Stufe nicht. */
+function finished({ merging, ...b }) {
+  const done = { ...b, lvl: merging ? b.lvl : b.lvl + 1, buildEnd: null, crew: null };
+  // Erst jetzt zählt die Großschmelze ihren Serienbetrieb.
+  if (merging && b.type === 'megasmelter') done.streakMs = 0;
+  return done;
+}
 
 /**
  * Schließt alles ab, was bis time fertig ist, immer das Früheste zuerst. Aus der Warteschlange
@@ -13,10 +21,10 @@ import { buildSeconds } from './buildings.js';
 function finishJobs(draft, time) {
   for (let job = crewJobs(draft)[0]; job && job.end <= time; job = crewJobs(draft)[0]) {
     const { kind, id, end } = job;
-    const done = (b) => (b.id === id ? { ...b, lvl: b.lvl + 1, buildEnd: null, crew: null } : b);
+    const done = (b) => (b.id === id ? finished(b) : b);
     if (kind === 'outpost') {
       // builtAt: Ab dann weichen Transporte einer Sperre aus.
-      draft.outposts = draft.outposts.map((o) => (o.id === id ? { ...done(o), builtAt: end } : o));
+      draft.outposts = draft.outposts.map((o) => (o.id === id ? { ...finished(o), builtAt: end } : o));
     } else draft.base = { ...draft.base, buildings: draft.base.buildings.map(done) };
     startQueued(draft, end);
   }
@@ -41,7 +49,7 @@ export function tick(state, now) {
     draft.base = {
       ...draft.base,
       buildings: draft.base.buildings.map((b) =>
-        b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + buildSeconds(b.lvl) * 1000) },
+        b.buildEnd === null ? b : { ...b, buildEnd: Math.min(b.buildEnd, now + jobSeconds(b) * 1000) },
       ),
     };
     draft.outposts = draft.outposts.map((o) =>

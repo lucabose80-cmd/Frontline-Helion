@@ -65,8 +65,9 @@ export function fitCamera(points, view, world) {
   const ys = points.map((p) => p.y);
   const [left, right] = [Math.min(...xs), Math.max(...xs)];
   const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
-  const tile = Math.min(24, view.width / (right - left + 8), view.height / (bottom - top + 8));
-  return clampCamera({ x: (left + right) / 2, y: (top + bottom) / 2, tile }, view, world);
+  // Unten liegt der Hinweistext über der Karte, dort bleibt mehr Rand.
+  const tile = Math.min(24, view.width / (right - left + 8), view.height / (bottom - top + 14));
+  return clampCamera({ x: (left + right) / 2, y: (top + bottom) / 2 + 3, tile }, view, world);
 }
 
 /** Startansicht: das eigene Baufeld in der Mitte. */

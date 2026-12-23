@@ -1,8 +1,25 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.5.1';
+export const APP_VERSION = '0.6.0';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.0',
+    date: '2026-12-23',
+    changes: [
+      'Außenposten und Sperren auf der Ringkarte: Kreuzung oder Baupunkt antippen',
+      'Außenposten erweitern, wie weit du bauen darfst. Sperren zwingen Fremde zum Umweg, mit Vorschau vor dem Bau',
+      'KI-Transporte fahren auf den Straßen (beim Herauszoomen), "Weg zeigen" zeichnet deinen Weg zu jedem Ziel',
+    ],
+  },
+  {
+    version: '0.5.2',
+    date: '2026-12-23',
+    changes: [
+      'Verschmelzen dauert jetzt etwas: Ein Bautrupp baut, das neue Gebäude wächst über den Teilen',
+      'Während des Verschmelzens kann man abbrechen, dann stehen die Teile wieder da',
+    ],
+  },
   {
     version: '0.5.1',
     date: '2026-12-23',

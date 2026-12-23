@@ -1,5 +1,5 @@
-import { buildSeconds, coreLevel } from '../../game/build.js';
-import { BUILDINGS } from '../../game/buildings.js';
+import { coreLevel } from '../../game/build.js';
+import { BUILDINGS, jobSeconds } from '../../game/buildings.js';
 import { crewJobs, crewSlots } from '../../game/crews.js';
 import { createRng } from '../../game/rng.js';
 import { buildGraph, findPath, nodeXY, workSpots } from './walk.js';
@@ -21,7 +21,7 @@ export function buildSites(state, now = state.lastTick) {
   return crewJobs(state).filter((job) => job.kind === 'building').map((job) => {
     const building = state.base.buildings.find((x) => x.id === job.id);
     // KI-Basen bringen ihre eigene Auftragsdauer mit.
-    const total = building.buildMs ?? buildSeconds(building.lvl) * 1000;
+    const total = building.buildMs ?? jobSeconds(building) * 1000;
     const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
     return { building, crew: job.crew, progress };
   });
@@ -81,12 +81,11 @@ export function syncCrowd(crowd, state) {
   const key = sceneKey(state);
   if (key === crowd.key) return crowd;
   crowd.key = key;
-  // Frisch verschmolzen: Lichtblitz und Jubel wie beim fertigen Bau.
+  // Verschmelzen beginnt: Lichtblitz, die Teile schieben sich zusammen. Gejubelt wird am Ende.
   const known = crowd.base && new Set(crowd.base.buildings.map((b) => b.id));
-  const merged = known && state.base.buildings.find((b) => b.parts && !known.has(b.id));
+  const merged = known && state.base.buildings.find((b) => b.merging && !known.has(b.id));
   if (merged) {
     crowd.flash = { building: merged, age: 0 };
-    for (const f of crowd.figures) f.cheer = CHEER;
   }
   crowd.base = state.base;
   crowd.graph = buildGraph(state.base);
@@ -95,7 +94,7 @@ export function syncCrowd(crowd, state) {
   // Fertig geworden (nicht abgebrochen): Jubel und Lichtblitz.
   for (const old of crowd.sites) {
     const now = state.base.buildings.find((b) => b.id === old.building.id);
-    if (now && now.buildEnd === null && now.lvl > old.building.lvl) {
+    if (now && now.buildEnd === null && (now.lvl > old.building.lvl || old.building.merging)) {
       crowd.flash = { building: now, age: 0 };
       for (const f of crowd.figures) if (f.site === now.id) f.cheer = CHEER;
     }

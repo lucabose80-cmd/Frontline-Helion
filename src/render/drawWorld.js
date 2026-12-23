@@ -325,10 +325,10 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     const at = visible(convoy.x, convoy.y);
     if (!at) continue;
     ctx.fillStyle = SPACE;
-    ctx.fillRect(at.x - 5, at.y - 5, 10, 10);
+    ctx.fillRect(at.x - 6, at.y - 6, 12, 12);
     // Rot: fährt gerade durch eine Sperre, weil es keinen freien Weg gibt.
     ctx.fillStyle = convoy.forced ? '#ff4040' : '#ff9ad5';
-    ctx.fillRect(at.x - 3, at.y - 3, 6, 6);
+    ctx.fillRect(at.x - 4, at.y - 4, 8, 8);
   }
   for (const outpost of outposts) {
     const place = places(world).get(outpost.node);

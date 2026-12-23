@@ -1,4 +1,4 @@
-import { BUILDINGS, buildSeconds, roleOf } from '../game/buildings.js';
+import { BUILDINGS, jobSeconds, roleOf } from '../game/buildings.js';
 import { buildingAt } from '../game/build.js';
 import { ART_TILE, buildingSprite, CHARGE_CORES } from './buildingArt.js';
 
@@ -183,6 +183,15 @@ export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
   ctx.setLineDash([]);
 }
 
+/** Von unten her den schon fertigen Teil eines Bildes. */
+function drawRising(ctx, image, left, top, def, s, progress) {
+  const rows = Math.round(image.height * progress);
+  if (!rows) return;
+  const from = image.height - rows;
+  const scale = s / ART_TILE;
+  ctx.drawImage(image, 0, from, image.width, rows, left, top + from * scale, def.w * s, rows * scale);
+}
+
 /**
  * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), boost, cooled (ids zum Hervorheben),
  * merges (Rahmen zum Verschmelzen, zeichnet drawWorld).
@@ -199,7 +208,7 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
   let progress = 1;
   if (building.buildEnd !== null) {
     // KI-Basen bringen ihre eigene Auftragsdauer mit.
-    const total = building.buildMs ?? buildSeconds(building.lvl) * 1000;
+    const total = building.buildMs ?? jobSeconds(building) * 1000;
     progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
   }
   const image = buildingSprite(building.type, accent);
@@ -214,14 +223,20 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     ctx.setLineDash([4, 3]);
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
     ctx.setLineDash([]);
-    const rows = Math.round(image.height * progress);
-    if (rows) {
-      const from = image.height - rows;
-      const scale = s / ART_TILE;
-      ctx.drawImage(image, 0, from, image.width, rows, left, top + from * scale, def.w * s, rows * scale);
-    }
+    drawRising(ctx, image, left, top, def, s, progress);
   } else {
-    ctx.drawImage(image, left, top, def.w * s, def.h * s);
+    if (building.merging) {
+      // Die Teile stehen noch, das neue Gebäude wächst von unten darüber.
+      for (const part of building.parts) {
+        const size = BUILDINGS[part.type];
+        const sprite = buildingSprite(part.type, accent);
+        ctx.drawImage(sprite, left + part.dx * s, top + part.dy * s, size.w * s, size.h * s);
+      }
+      drawRising(ctx, image, left, top, def, s, progress);
+      // Leuchtende Kante dort, wo gerade gebaut wird.
+      ctx.fillStyle = MERGE;
+      ctx.fillRect(x, top + def.h * s * (1 - progress) - 1, w, 2);
+    } else ctx.drawImage(image, left, top, def.w * s, def.h * s);
     // Stufe auf dunklem Schild unten rechts.
     const size = Math.max(8, Math.round(s * 0.3));
     ctx.font = `bold ${size}px system-ui, sans-serif`;

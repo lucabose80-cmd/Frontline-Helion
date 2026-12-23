@@ -1,10 +1,11 @@
 import { CHARGE_CAP } from './balance.js';
-import { buildingAt, coreLevel, unlockLevel } from './build.js';
-import { BUILDINGS, RECIPES } from './buildings.js';
+import { buildingAt, coreLevel, restoreParts, unlockLevel } from './build.js';
+import { BUILDINGS, mergeSeconds, RECIPES } from './buildings.js';
+import { crewBusy, freeCrew } from './crews.js';
 import { coilOf } from './economy.js';
 
 // Gebäude verschmelzen: Füllen die verlangten Teile ein Rechteck der Zielgröße genau aus, kann man sie
-// zu einem Gebäude machen. Kostenlos, sofort, ohne Bautrupp und jederzeit umkehrbar.
+// zu einem Gebäude machen. Kostenlos, ein Bautrupp braucht dafür etwas Zeit. Trennen geht sofort.
 
 /** Die Gebäude, die das Rechteck des Rezepts mit linker oberer Ecke (x, y) genau ausfüllen, sonst null. */
 function partsAt(base, type, x, y) {
@@ -62,18 +63,22 @@ export function mergeHints(state) {
     });
 }
 
-export function mergeBuildings(state, type, ids) {
+/** Warum die Möglichkeit gerade nicht startet: ihr eigener Grund, 'crew' (kein Bautrupp frei) oder null. */
+export function mergeBlocker(state, option) {
+  return option.reason ?? (crewBusy(state) ? 'crew' : null);
+}
+
+export function mergeBuildings(state, type, ids, now) {
   const key = (list) => [...list].sort((a, b) => a - b).join();
-  const option = mergeOptions(state).find((o) => o.ready && o.type === type && key(o.ids) === key(ids));
-  if (!option) return state;
+  const option = mergeOptions(state).find((o) => o.type === type && key(o.ids) === key(ids));
+  if (!option || mergeBlocker(state, option)) return state;
   const { x, y, lvl } = option;
   const { base } = state;
   const parts = base.buildings
     .filter((b) => option.ids.includes(b.id))
     .map((b) => ({ type: b.type, dx: b.x - x, dy: b.y - y }));
-  const merged = { id: base.nextId, type, x, y, lvl, buildEnd: null, crew: null, parts };
-  // Nur die Großschmelze zählt ihren Serienbetrieb.
-  if (type === 'megasmelter') merged.streakMs = 0;
+  const buildEnd = now + mergeSeconds(lvl) * 1000;
+  const merged = { id: base.nextId, type, x, y, lvl, buildEnd, crew: freeCrew(state), parts, merging: true };
   const buildings = [...base.buildings.filter((b) => !option.ids.includes(b.id)), merged];
   return { ...state, base: { ...base, nextId: base.nextId + 1, buildings } };
 }
@@ -90,20 +95,7 @@ export function splitBlocker(state, building) {
 export function splitBuilding(state, id) {
   const target = state.base.buildings.find((b) => b.id === id);
   if (splitBlocker(state, target)) return state;
-  const { base } = state;
-  const parts = target.parts.map(({ type, dx, dy }, i) => ({
-    id: base.nextId + i,
-    type,
-    x: target.x + dx,
-    y: target.y + dy,
-    lvl: target.lvl,
-    buildEnd: null,
-    crew: null,
-  }));
-  const next = {
-    ...state,
-    base: { ...base, nextId: base.nextId + parts.length, buildings: [...base.buildings.filter((b) => b !== target), ...parts] },
-  };
+  const next = { ...state, base: restoreParts(state.base, target) };
   // Eine einzelne Spule fasst nur eine Ladung.
   const coil = coilOf(next.base);
   if (coil) next.charge = Math.min(next.charge, CHARGE_CAP[coil.lvl]);
