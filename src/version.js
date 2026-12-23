@@ -1,8 +1,19 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.11';
+export const APP_VERSION = '0.6.12';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.12',
+    date: '2026-12-23',
+    changes: [
+      'Überfälle: Ab Kern 5 ziehen Streuner alle 6 Stunden aus den Nestern zu deinen Straßen, Stationen und Außenposten. Kommen sie durch, ist die Stelle 20 Minuten unterbrochen, zerstört wird nie etwas. Die ersten 24 Stunden ist Ruhe',
+      'Der Knopf mit dem Schild zeigt jeden Überfall mit Stärke und Abwehr. Kennst du das Nest, siehst du auch, wann sie kommen',
+      'Straßentürme: Stelle sie neben Straßen und Stationen auf. Beim Setzen siehst du sofort, wie viel sie bringen',
+      'Die Wachstube kann ihre Wachen auf Streife schicken, sie laufen dann die Straße ab',
+      'Schäden sind auf der Karte und im Ring zu sehen, zwei Leute flicken sie. Mit "Trupp schicken" geht es schneller',
+    ],
+  },
   {
     version: '0.6.11',
     date: '2026-12-23',

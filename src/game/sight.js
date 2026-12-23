@@ -1,4 +1,4 @@
-import { BASE_SIGHT, PROBE_SECONDS_PER_TILE, PROBE_SIGHT, ROAD_SIGHT, STATION_SIGHT, OUTPOST_SIGHT, OUTPOST_SIZE } from './balance.js';
+import { BASE_SIGHT, PROBE_SECONDS_PER_TILE, PROBE_SIGHT, ROAD_SIGHT, STATION_SIGHT, OUTPOST_SIGHT, OUTPOST_SIZE, TOWER_SIGHT } from './balance.js';
 import { aiSlots } from './ai.js';
 import { createWorld, deltaY, ownHomeIndex, plotOrigin, SEGMENT, SOLO_SEGMENTS, wrapY } from './ring.js';
 import { pointAlong } from './route.js';
@@ -147,11 +147,18 @@ export function sightSources(state, world, now) {
     // Die eigene Baustelle sieht man immer, mehr erst, wenn die Station steht.
     .map(({ x, y, lvl }) => ({ x, y, w: 3, h: 3, r: lvl > 0 ? STATION_SIGHT : 1 }));
   const outposts = (state.outposts ?? []).map(({ x, y, w, h }) => ({ x, y, w, h, r: OUTPOST_SIGHT }));
+  const towers = (state.roadTowers ?? []).map(({ seg, tile }) => ({
+    x: tile % world.w,
+    y: world.segmentIds.indexOf(seg) * SEGMENT.h + Math.floor(tile / world.w),
+    w: 1,
+    h: 1,
+    r: TOWER_SIGHT,
+  }));
   // Die Baustelle eines Außenpostens.
   const sites = (state.works ?? [])
     .filter((w) => w.kind === 'found')
     .map(({ x, y }) => ({ x, y, w: OUTPOST_SIZE, h: OUTPOST_SIZE, r: 1 }));
-  return [{ ...homePlot(state, world), r: baseSight(state) }, ...outposts, ...sites, ...stations, ...roadSight(world, state.roads ?? {}), ...probes];
+  return [{ ...homePlot(state, world), r: baseSight(state) }, ...outposts, ...sites, ...stations, ...towers, ...roadSight(world, state.roads ?? {}), ...probes];
 }
 
 export function inSight(state, world, x, y, now) {

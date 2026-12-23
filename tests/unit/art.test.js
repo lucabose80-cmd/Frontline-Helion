@@ -29,7 +29,7 @@ it('die Auswahl umfasst das ganze Gebäude, egal welche Kachel angetippt wurde',
   expect(selectionRect(base, { x: 3, y: 6 })).toEqual({ x: 3, y: 6, w: 1, h: 1 });
 });
 
-const OUTER = ['titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris'];
+const OUTER = ['titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris', 'roadtower', 'crater', 'flame', 'wrench'];
 
 it.each([...SITE_KINDS, ...OUTER])('%s hat ein großes und ein kleines Pixelbild', (kind) => {
   for (const [cells, size] of [[sitePixels(kind), artSize(kind)], [siteIconPixels(kind), SITE_ICON_SIZE]]) {

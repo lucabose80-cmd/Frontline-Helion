@@ -3,7 +3,9 @@ import { patrolAt, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
 import { tilePath } from '../game/paths.js';
 import { pathLength, pointAlong } from '../game/route.js';
-import { isConnected, roadRoute } from '../game/roads.js';
+import { activeCuts, isConnected, isLinked, roadWay, tilePoints, worldTile } from '../game/roads.js';
+import { dutyOf, patrolTiles } from '../game/raiders.js';
+import { damageMovers, raiderMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
 import { builtSoFar } from './drawOuter.js';
@@ -163,12 +165,13 @@ function crews({ state, world, now, faction }) {
       out.push({ ...pointAlong(way, pathLength(way) * Math.max(0, share)), paint: crewPainter(faction, 'walk', count) });
       continue;
     }
+    // Ein Reparaturtrupp ist mit der Ankunft fertig.
     let at = way[way.length - 1];
     if (work.kind === 'road') {
       const tile = work.tiles[Math.min(work.tiles.length - 1, builtSoFar(work, now).length)];
       at = { x: (tile % world.w) + 0.5, y: Math.floor(tile / world.w) + 0.5 };
     }
-    const below = { road: 0.3, post: 1.2, found: 1, station: 2.3 }[work.kind];
+    const below = { road: 0.3, post: 1.2, found: 1, station: 2.3, tower: 1, repair: 0.4 }[work.kind];
     out.push({ x: at.x, y: at.y + below, paint: crewPainter(faction, 'build', count) });
   }
   for (const [key, gone] of away) {
@@ -181,17 +184,40 @@ function crews({ state, world, now, faction }) {
   return out;
 }
 
-/** Wachen stehen vor dem Leitstand ihres Außenpostens. */
-function guards({ state, camera, faction }) {
+const PATROL_SPEED = 1.2; // Kacheln je Sekunde
+const beats = new WeakMap();
+
+/** Strecke der Streife als Punkte, oder null, wenn die Wachen am Posten stehen. */
+function beatOf(state, world, post, now) {
+  const guard = post.buildings.find((b) => b.type === 'guard' && b.lvl > 0);
+  if (!guard || dutyOf(guard, now) !== 'road') return null;
+  const known = beats.get(post);
+  if (known?.roads === state.roads && known.stations === state.stations) return known.points;
+  const points = tilePoints(world, patrolTiles(state, post, guard.lvl));
+  beats.set(post, { roads: state.roads, stations: state.stations, points });
+  return points;
+}
+
+/** Wachen stehen vor dem Leitstand ihres Außenpostens oder laufen als Streife die Straße ab. */
+function guards({ state, world, camera, faction, now }) {
   if (camera.tile < 14) return [];
   const { guards: count } = figureShares(state);
   return outpostsOf(state)
-    .flatMap((post) => [2.4, 5.6].map((dx) => ({ x: post.x + dx, y: post.y + 5.6 })))
+    .flatMap((post) => {
+      const beat = beatOf(state, world, post, now);
+      return [2.4, 5.6].map((dx, i) => {
+        if (!beat?.length) return { x: post.x + dx, y: post.y + 5.6 };
+        const length = Math.max(1, pathLength(beat));
+        const phase = ((now / 1000) * PATROL_SPEED + i * length) % (2 * length);
+        return { ...pointAlong(beat, phase > length ? 2 * length - phase : phase), walks: true };
+      });
+    })
     .slice(0, count)
     .map((at, n) => ({
       ...at,
-      paint(ctx, p, { tile }) {
-        const sprite = figureSprite(faction, 'stand', n % 2 === 1);
+      paint(ctx, p, { tile }, frame) {
+        const pose = at.walks ? ((frame >> 1) % 2 ? 'walkA' : 'walkB') : 'stand';
+        const sprite = figureSprite(faction, pose, n % 2 === 1);
         const scale = tile / 16;
         ctx.drawImage(sprite, p.x - (sprite.width * scale) / 2, p.y - sprite.height * scale, sprite.width * scale, sprite.height * scale);
       },
@@ -202,18 +228,36 @@ const CARGO = { titan: '#cfe0f5', helium: '#ff7ad9' };
 const TRUCK_SPEED = 1.5; // Kacheln je Sekunde
 const routes = new WeakMap();
 
+/**
+ * Weg der Transporter zu einem Ziel mit der Stelle, vor der sie sich stauen (blocked, in Kacheln),
+ * wenn die Straße unterbrochen ist.
+ */
+function truckRoute(state, world, target) {
+  const cuts = activeCuts(state);
+  const key = `${target.id}/${cuts.map((c) => c.key).join()}`;
+  let known = routes.get(state.roads);
+  if (!known) routes.set(state.roads, (known = new Map()));
+  let route = known.get(key);
+  if (!route || route.stations !== state.stations || route.outposts !== state.outposts) {
+    const tiles = roadWay(state, target);
+    const broken = new Set(cuts.filter((c) => c.kind === 'road').map((c) => worldTile(world, c)));
+    const gap = isConnected(state, target) ? -1 : tiles.findIndex((i) => broken.has(i));
+    const { stations, outposts } = state;
+    if (known.size >= 64) known.clear();
+    known.set(key, (route = { points: tilePoints(world, tiles), blocked: gap, stations, outposts }));
+  }
+  return route;
+}
+
 /** Transporter pendeln auf der Straße, einer je 15 Kacheln, beladen auf dem Heimweg. */
 function trucks({ state, world, camera, now }) {
   if (camera.tile < 6) return [];
   return [...state.stations, ...state.outposts].flatMap((station) => {
     // Außenposten haben keine Stufe, ihnen wird Nachschub gebracht.
-    if (station.lvl === 0 || !isConnected(state, station)) return [];
-    let route = routes.get(state.roads)?.get(station.id);
-    if (!route) {
-      if (!routes.has(state.roads)) routes.set(state.roads, new Map());
-      routes.get(state.roads).set(station.id, (route = roadRoute(state, station)));
-    }
-    if (!route.length) return [];
+    if (station.lvl === 0 || !isLinked(state, station)) return [];
+    const { points: route, blocked } = truckRoute(state, world, station);
+    // Eine getroffene Station ruht, ihre Straße ist frei.
+    if (!route.length || (blocked < 0 && !isConnected(state, station))) return [];
     const length = Math.max(1, pathLength(route));
     const count = Math.max(1, Math.floor(length / 15));
     const post = Boolean(station.buildings);
@@ -221,7 +265,11 @@ function trucks({ state, world, camera, now }) {
     return Array.from({ length: count }, (_, n) => {
       const phase = ((now / 1000) * TRUCK_SPEED + (n * 2 * length) / count + station.id * 7) % (2 * length);
       const home = phase > length;
-      const at = pointAlong(route, home ? 2 * length - phase : phase);
+      let d = home ? 2 * length - phase : phase;
+      const waits = blocked >= 0;
+      // Vor der Lücke stauen sie sich von beiden Seiten.
+      if (waits) d = n % 2 && blocked + 1 < length ? Math.min(length, blocked + 1 + n * 0.4) : Math.max(0, blocked - 1 - n * 0.4);
+      const at = pointAlong(route, d);
       return {
         ...at,
         paint(ctx, p, { tile }) {
@@ -232,13 +280,19 @@ function trucks({ state, world, camera, now }) {
           ctx.fillRect(p.x - 2 * unit, p.y - 2 * unit, 4 * unit, 4 * unit);
           ctx.fillStyle = home !== post ? color : '#2f3b54';
           ctx.fillRect(p.x - unit, p.y - unit, 2 * unit, 2 * unit);
+          if (!waits || n > 1) return;
+          ctx.fillStyle = '#04060b';
+          ctx.fillRect(p.x - 2 * unit, p.y - 10 * unit, 4 * unit, 7 * unit);
+          ctx.fillStyle = '#ff5a5a';
+          ctx.fillRect(p.x - unit, p.y - 9 * unit, 2 * unit, 3 * unit);
+          ctx.fillRect(p.x - unit, p.y - 5 * unit, 2 * unit, unit);
         },
       };
     });
   });
 }
 
-const KINDS = [trucks, guards, crews, patrols, losses, probes];
+const KINDS = [trucks, repairMovers, guards, crews, patrols, raiderMovers, damageMovers, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {

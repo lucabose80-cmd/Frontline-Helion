@@ -13,7 +13,7 @@ import {
 } from '../game/outposts.js';
 import { OUTPOST_SECONDS, SUPPLY_DOWN } from '../game/balance.js';
 import { deltaY } from '../game/ring.js';
-import { isConnected } from '../game/roads.js';
+import { isConnected, isLinked } from '../game/roads.js';
 import { lacking } from '../game/resources.js';
 import { teamMs } from '../game/people.js';
 import { homePlot, worldFor } from '../game/sight.js';
@@ -95,6 +95,7 @@ export function GroundSheet({ at, state, onClose, onProbe, onFound }) {
 export function OutpostInfo({ state, outpost, onRoad, onLeave }) {
   const [leaving, setLeaving] = useState(false);
   const connected = isConnected(state, outpost);
+  const linked = isLinked(state, outpost);
   const supply = supplyOf(state, outpost);
   const use = outpostUse(state, outpost);
   const pending = workFor(state, 'road', outpost.id);
@@ -113,9 +114,9 @@ export function OutpostInfo({ state, outpost, onRoad, onLeave }) {
         </span>
       </p>
       {!connected && (
-        <p className="muted">Kein Versorgungsweg: Abwehr sinkt um {SUPPLY_DOWN} Punkte Versorgung je Stunde.</p>
+        <p className="muted">{linked ? 'Straße unterbrochen' : 'Kein Versorgungsweg'}: Abwehr sinkt um {SUPPLY_DOWN} Punkte Versorgung je Stunde.</p>
       )}
-      {!connected && !pending && (
+      {!linked && !pending && (
         <button type="button" className="wide" onClick={() => onRoad(outpost.id)}>
           Straße ziehen
         </button>

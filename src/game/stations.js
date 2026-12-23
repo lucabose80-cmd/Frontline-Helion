@@ -6,7 +6,6 @@ import {
   MARCH_MIN,
   OUTER_CAP_PER_CORE,
   RICH_FACTOR,
-  ROAD_SECONDS_PER_TILE,
   STATION_CORE,
   STATION_COST,
   STATION_ENERGY,
@@ -22,12 +21,13 @@ import { lodeByKey } from './lodes.js';
 import { tilePath } from './paths.js';
 import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
-import { changeRoads, isConnected, planRoad, roadCost, roadStretch, roadTarget } from './roads.js';
+import { changeRoads, isLinked, planRoad, roadCost, roadSecondsPerTile, roadStretch, roadTarget } from './roads.js';
 import { homePlot, isKnown, worldFor } from './sight.js';
 
 // Stationen auf den Fundstellen und Bauaufträge im freien Land:
 // state.stations = [{ id, lode, x, y, lvl }], state.works = [{ id, kind, start, march, buildEnd, crew,
-// paid, station, tiles }]. kind ist 'station' oder 'road', spätere Stände ergänzen weitere.
+// paid, station, tiles }]. kind ist 'station', 'road', 'found'
+// (outposts.js), 'tower' (towers.js) oder 'repair' (raiders.js), spätere Stände ergänzen weitere.
 
 export const STATION_KINDS = {
   titan: { type: 'titanmine', name: 'Titanmine', resource: 'titan' },
@@ -94,7 +94,7 @@ export const stationUpgradeCost = (state, station) => ({ alloy: STATION_UPGRADE_
 export const stationSeconds = (station) => (station.lvl === 0 ? STATION_SECONDS : BUILD_SECONDS[station.lvl]);
 
 /** Neuer Bauauftrag draußen. work: ohne Zeiten und Trupp. */
-function addWork(state, work, x, y, seconds, now, needsCrew = true) {
+export function addWork(state, work, x, y, seconds, now, needsCrew = true) {
   const march = marchSeconds(state, x, y);
   const crew = needsCrew ? freeCrew(state) : null;
   const next = { ...work, id: state.outerId, start: now, march, buildEnd: now + march * 1000 + teamMs(state, seconds), crew };
@@ -160,12 +160,12 @@ export function roadOffer(state, stationId, points) {
   const station = roadTarget(state, stationId);
   const plan = station && planRoad(state, station, points);
   if (!plan) return { plan: null, cost: { alloy: 0 }, seconds: 0, blocker: 'path' };
-  const cost = roadCost(world, plan.fresh);
+  const cost = roadCost(state, plan.fresh);
   const first = plan.fresh[0] ?? plan.tiles[0];
   const march = marchSeconds(state, first % world.w, Math.floor(first / world.w));
-  const seconds = march + teamMs(state, plan.fresh.length * ROAD_SECONDS_PER_TILE) / 1000;
+  const seconds = march + teamMs(state, plan.fresh.length * roadSecondsPerTile(state)) / 1000;
   let blocker = null;
-  if (isConnected(state, station) || !plan.fresh.length) blocker = 'connected';
+  if (isLinked(state, station) || !plan.fresh.length) blocker = 'connected';
   else if (workFor(state, 'road', stationId)) blocker = 'pending';
   else if (roadNeedsCrew(state) && crewBusy(state)) blocker = 'busy';
   else if (!canPay(state.res, cost)) blocker = 'cost';
@@ -178,12 +178,12 @@ export function startRoad(state, stationId, points, now) {
   if (blocker) return state;
   const first = plan.fresh[0];
   const work = { kind: 'road', station: stationId, tiles: plan.fresh, paid: cost };
-  const seconds = plan.fresh.length * ROAD_SECONDS_PER_TILE;
+  const seconds = plan.fresh.length * roadSecondsPerTile(state);
   return addWork(state, work, first % world.w, Math.floor(first / world.w), seconds, now, roadNeedsCrew(state));
 }
 
 export function removalRefund(state, x, y) {
-  return { alloy: Math.floor(roadCost(worldFor(state.seed), roadStretch(state, x, y)).alloy / 2) };
+  return { alloy: Math.floor(roadCost(state, roadStretch(state, x, y)).alloy / 2) };
 }
 
 /** Ein Straßenstück abreißen, die Hälfte kommt zurück. */

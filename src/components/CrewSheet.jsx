@@ -4,6 +4,7 @@ import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
 import { teamSize } from '../game/people.js';
 import { lodeOf, STATION_KINDS } from '../game/stations.js';
+import { towerName } from '../game/towers.js';
 import { findBuilding } from '../game/places.js';
 import { costText, formatCountdown } from './format.js';
 import { Sheet } from './Sheet.jsx';
@@ -13,8 +14,9 @@ export function jobTarget(state, job, now) {
   if (job.kind === 'work') {
     const work = state.works.find((w) => w.id === job.id);
     const station = state.stations.find((s) => s.id === work.station);
+    const names = { found: 'Außenposten', tower: towerName(state), repair: 'Reparatur' };
     const name =
-      work.kind === 'found' ? 'Außenposten' : work.kind === 'road' || !station ? 'Straße' : STATION_KINDS[lodeOf(state, station).kind].name;
+      names[work.kind] ?? (work.kind === 'road' || !station ? 'Straße' : STATION_KINDS[lodeOf(state, station).kind].name);
     return { name, seconds: Math.max(0, work.buildEnd - now) / 1000 };
   }
   const building = findBuilding(state, job.id);

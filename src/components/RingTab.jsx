@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { deltaY } from '../game/ring.js';
-import { drawRing, ringGeometry, ringPick } from '../render/drawRing.js';
+import { drawRing, ringGeometry, ringMarks, ringPick } from '../render/drawRing.js';
 
 const JUMP_TILE = 12;
+const MARK_TILE = 24;
+const MARK_HIT = 20; // px um ein Schadenszeichen
 const DRIFT_FRAME = 250; // ms je Bild
 
 export function RingTab({ world, homes, home, state, now, allSight, onJump }) {
@@ -44,7 +46,7 @@ export function RingTab({ world, homes, home, state, now, allSight, onJump }) {
     });
   }, []);
 
-  useEffect(() => draw(), [view, world, homes, focus, base.w, base.h, state.known, state.probes, state.found, state.roads, state.stations, state.outposts, now, allSight, draw]);
+  useEffect(() => draw(), [view, world, homes, focus, base.w, base.h, state.known, state.probes, state.found, state.roads, state.stations, state.outposts, state.roadTowers, state.cuts, now, allSight, draw]);
 
   // Die Schlieren treiben, solange der Tab sichtbar ist.
   useEffect(() => {
@@ -59,7 +61,14 @@ export function RingTab({ world, homes, home, state, now, allSight, onJump }) {
     const rect = canvasRef.current.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
-    const point = ringPick(ringGeometry(view, world, focus), world, px, py);
+    const geometry = ringGeometry(view, world, focus);
+    // Ein Schadenszeichen führt genau zu seiner Stelle.
+    const mark = ringMarks(geometry, world, state, now).find((m) => Math.abs(m.px - px) <= MARK_HIT && Math.abs(m.py - py) <= MARK_HIT);
+    if (mark) {
+      onJump({ x: mark.x, y: mark.y, tile: MARK_TILE });
+      return;
+    }
+    const point = ringPick(geometry, world, px, py);
     if (!point) return;
     // Nah an der eigenen Basis: dorthin wie mit "Meine Basis".
     const own =
