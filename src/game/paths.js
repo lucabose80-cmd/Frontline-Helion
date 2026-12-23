@@ -11,9 +11,9 @@ const NONE = 0x7fffffff;
 /**
  * Billigste Wege von den Startkacheln (Nummer y × Breite + x) zu allen Kacheln, mit
  * Eimer-Warteschlange (Dial). extraCost(kachel) kommt auf die Kosten beim Betreten dazu.
- * Bei Gleichstand gewinnt der Vorgänger mit der kleineren Nummer, damit alle Geräte gleich rechnen.
+ * costs je Geländeart, blocked(kachel) sperrt (Straßenbau). Bei Gleichstand gewinnt der Vorgänger mit der kleineren Nummer, damit alle Geräte gleich rechnen.
  */
-export function flood(world, starts, extraCost) {
+export function flood(world, starts, extraCost, { costs = COSTS, blocked } = {}) {
   const { w, h, terrain } = world;
   const cost = new Int32Array(w * h).fill(NONE);
   const previous = new Int32Array(w * h).fill(-1);
@@ -29,7 +29,8 @@ export function flood(world, starts, extraCost) {
       const y = (i - x) / w;
       const visit = (nx, ny) => {
         const j = ny * w + nx;
-        const total = value + COSTS[terrain[j]] + (extraCost ? extraCost(j) : 0);
+        if (blocked?.(j)) return;
+        const total = value + costs[terrain[j]] + (extraCost ? extraCost(j) : 0);
         if (total < cost[j]) {
           cost[j] = total;
           previous[j] = i;

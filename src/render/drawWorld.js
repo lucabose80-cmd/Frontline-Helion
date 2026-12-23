@@ -6,6 +6,7 @@ import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawDim } from './dim.js';
 import { drawSite } from './siteArt.js';
+import { drawHints, drawRoads, drawSites } from './drawOuter.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -290,9 +291,9 @@ function drawCourses(ctx, camera, view, world, courses) {
 
 export const HANDLE = 9;
 
-/** Der geplante Weg mit nummerierten Punkten. */
-function drawPlan(ctx, camera, view, world, points) {
-  drawLine(ctx, camera, view, world, points, ACCENT);
+/** Der geplante Weg mit nummerierten Punkten. Straßen zeigen statt der Linie ihre Kacheln. */
+function drawPlan(ctx, camera, view, world, points, line) {
+  if (line) drawLine(ctx, camera, view, world, points, ACCENT);
   points.slice(1).forEach((p, i) => {
     const at = worldToScreen(camera, view, world, p.x, p.y);
     ctx.fillStyle = SPACE;
@@ -326,11 +327,14 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [], allSight }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
   drawGround(ctx, world, camera, view, snap);
+  const outer = { state, world, camera, view, now, time };
+  drawRoads(ctx, { ...outer, preview: road });
+  drawSites(ctx, outer);
   for (const home of homes) {
     const seen = home.own ? null : lastSeen(state, home.index);
     if (seen === null) continue;
@@ -352,10 +356,11 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   }
   if (!allSight) drawDim(ctx, { state, world, camera, view, now });
   drawFog(ctx, world, camera, view, state.known, time);
+  drawHints(ctx, outer);
   const own = homes.find((h) => h.own);
   drawPlot(ctx, camera, view, world, base, own.origin, { color: accent, name: 'Deine Basis', selected, stalled, ghost, now, extras });
   for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);
   drawCourses(ctx, camera, view, world, courses);
   drawDanger(ctx, camera, view, world, danger);
-  if (plan) drawPlan(ctx, camera, view, world, plan);
+  if (plan) drawPlan(ctx, camera, view, world, plan, !road);
 }

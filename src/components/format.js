@@ -1,3 +1,4 @@
+import { RESOURCES } from '../game/resources.js';
 const UNITS = [
   [1e9, 'G'],
   [1e6, 'M'],
@@ -39,4 +40,11 @@ export function formatTravel(seconds) {
   const m = minutes % 60;
   if (!h) return `${m} min`;
   return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** Kosten je Rohstoff als Text, z. B. "2.000 Legierung, 100 Titan". */
+export function costText(cost) {
+  return Object.entries(cost)
+    .map(([id, amount]) => `${formatAmount(Math.ceil(amount))} ${RESOURCES.find((r) => r.id === id).name}`)
+    .join(', ');
 }

@@ -44,7 +44,7 @@ export function RingTab({ world, homes, home, state, now, allSight, onJump }) {
     });
   }, []);
 
-  useEffect(() => draw(), [view, world, homes, focus, base.w, base.h, state.known, state.probes, now, allSight, draw]);
+  useEffect(() => draw(), [view, world, homes, focus, base.w, base.h, state.known, state.probes, state.found, state.roads, state.stations, now, allSight, draw]);
 
   // Die Schlieren treiben, solange der Tab sichtbar ist.
   useEffect(() => {

@@ -1,4 +1,8 @@
-import { BOOST_MIN, OFFLINE_CAP_MS, STEP_MS } from './balance.js';
+import { BOOST_MIN, HOUR_MS, NIGHT_HELIUM_PER_HOUR, NIGHT_MS, OFFLINE_CAP_MS, ROAD_SIGHT, STATION_SIGHT, STEP_MS } from './balance.js';
+import { lodesOf } from './lodes.js';
+import { changeRoads, rectTiles, stationRect } from './roads.js';
+import { markSeen, reveal, sightSources, worldFor } from './sight.js';
+import { lodeKnown } from './stations.js';
 import { crewJobs, startQueued } from './crews.js';
 import { coilOf, produce } from './economy.js';
 import { jobSeconds } from './buildings.js';
@@ -9,9 +13,27 @@ import { advanceProbes, shiftProbes } from './probes.js';
 /** Ein Gebäude, dessen Auftrag fertig ist. Verschmelzen ändert die Stufe nicht. */
 function finished({ merging, ...b }) {
   const done = { ...b, lvl: merging ? b.lvl : b.lvl + 1, buildEnd: null, crew: null };
+  delete done.noTitan;
   // Erst jetzt zählt die Großschmelze ihren Serienbetrieb.
   if (merging && b.type === 'megasmelter') done.streakMs = 0;
   return done;
+}
+
+/** Ein fertiger Auftrag im freien Land. Was steht, sieht seine Umgebung. */
+function finishWork(draft, id) {
+  const work = draft.works.find((w) => w.id === id);
+  draft.works = draft.works.filter((w) => w !== work);
+  const world = worldFor(draft.seed);
+  if (work.kind === 'station') {
+    draft.stations = draft.stations.map((s) => (s.id === work.station ? { ...s, lvl: s.lvl + 1 } : s));
+    const station = draft.stations.find((s) => s.id === work.station);
+    if (station) draft.known = reveal(draft.known, world, { ...stationRect(station), r: STATION_SIGHT });
+  } else if (work.kind === 'road') {
+    draft.roads = changeRoads(world, draft.roads, work.tiles);
+    for (const i of work.tiles) {
+      draft.known = reveal(draft.known, world, { x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1, r: ROAD_SIGHT });
+    }
+  }
 }
 
 /**
@@ -21,9 +43,9 @@ function finished({ merging, ...b }) {
  */
 function finishJobs(draft, time) {
   for (let job = crewJobs(draft)[0]; job && job.end <= time; job = crewJobs(draft)[0]) {
-    const { id, end } = job;
-    const done = (b) => (b.id === id ? finished(b) : b);
-    draft.base = { ...draft.base, buildings: draft.base.buildings.map(done) };
+    const { kind, id, end } = job;
+    if (kind === 'work') finishWork(draft, id);
+    else draft.base = { ...draft.base, buildings: draft.base.buildings.map((b) => (b.id === id ? finished(b) : b)) };
     startQueued(draft, end);
   }
 }
@@ -35,7 +57,19 @@ export function step(draft) {
   produce(draft);
 }
 
-/** Rechnet bis now weiter, höchstens 8 Stunden weit. Verändert den übergebenen Stand nie. */
+/** Neu entdeckte Fundstellen merken (true = noch nicht gemeldet) und was Bauwerke draußen sehen. */
+function lookOutside(draft, now) {
+  const world = worldFor(draft.seed);
+  const fresh = lodesOf(world, draft.seed).filter((l) => !(l.key in draft.found) && lodeKnown(draft, l));
+  if (fresh.length) draft.found = { ...draft.found, ...Object.fromEntries(fresh.map((l) => [l.key, true])) };
+  if (!draft.stations.length && !Object.keys(draft.roads).length) return;
+  for (const source of sightSources({ ...draft, probes: [] }, world, now).slice(1)) markSeen(draft, world, source, now);
+}
+
+/** Alle Zeiten der Aufträge draußen um ms verschieben. */
+const shiftWorks = (works, ms) => works.map((w) => ({ ...w, start: w.start + ms, buildEnd: w.buildEnd + ms }));
+
+/** Rechnet bis now weiter, höchstens 8 Stunden weit (mit Nachtbetrieb 12). Verändert den übergebenen Stand nie. */
 export function tick(state, now) {
   const draft = { ...state, res: { ...state.res }, pending: { ...state.pending } };
   if (now < draft.lastTick) {
@@ -46,6 +80,10 @@ export function tick(state, now) {
     draft.boostUntil =
       draft.boostUntil > draft.simTime ? Math.min(draft.boostUntil, now + BOOST_MIN[coil?.lvl ?? 0] * 60000) : 0;
     draft.simTime = draft.lastTick = now;
+    draft.works = draft.works.map((w) => {
+      const length = w.buildEnd - w.start;
+      return w.buildEnd <= now + length ? w : { ...w, start: now, buildEnd: now + length };
+    });
     draft.base = {
       ...draft.base,
       buildings: draft.base.buildings.map((b) =>
@@ -55,11 +93,19 @@ export function tick(state, now) {
   }
   const end = Math.min(now, draft.lastTick + OFFLINE_CAP_MS);
   while (draft.simTime + STEP_MS <= end) step(draft);
+  // Nachtbetrieb: Solange Helium da ist, läuft die Basis länger.
+  const night = Math.min(now, draft.lastTick + OFFLINE_CAP_MS + NIGHT_MS);
+  const perStep = (NIGHT_HELIUM_PER_HOUR * STEP_MS) / HOUR_MS;
+  while (draft.night && draft.simTime + STEP_MS <= night && draft.res.helium >= perStep) {
+    draft.res.helium -= perStep;
+    step(draft);
+  }
   // Der Rest der Abwesenheit zählt nicht.
-  if (end < now) draft.simTime = now;
+  if (draft.simTime + STEP_MS <= now) draft.simTime = now;
   // Damit die Anzeige sekundengenau ist.
   finishJobs(draft, now);
   advanceProbes(draft, now);
+  lookOutside(draft, now);
   draft.lastTick = now;
   return draft;
 }
@@ -72,6 +118,7 @@ export function finishBuild(state, now) {
       ...state.base,
       buildings: state.base.buildings.map((b) => (b.buildEnd === null ? b : { ...b, buildEnd: now })),
     },
+    works: state.works.map((w) => ({ ...w, buildEnd: now })),
   };
   finishJobs(draft, now);
   return draft;
@@ -89,6 +136,7 @@ export function shiftTime(state, ms, now) {
       lastTick: state.lastTick - ms,
       boostUntil: state.boostUntil && state.boostUntil - ms,
       base: { ...state.base, buildings },
+      works: shiftWorks(state.works, -ms),
       ...shiftProbes(state, -ms),
     },
     now,

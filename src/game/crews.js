@@ -8,16 +8,18 @@ export function crewSlots(state) {
   return CREW_CORE.filter((level) => core.lvl >= level).length || 1;
 }
 
-/** Alle laufenden Aufträge, der früheste zuerst. */
+/** Alle laufenden Aufträge, zu Hause ('building') und draußen ('work'), der früheste zuerst. */
 export function crewJobs(state) {
   return state.base.buildings
     .filter((b) => b.buildEnd !== null)
     .map((b) => ({ kind: 'building', id: b.id, crew: b.crew ?? 0, end: b.buildEnd }))
+    .concat((state.works ?? []).map((w) => ({ kind: 'work', id: w.id, crew: w.crew, end: w.buildEnd })))
     .sort((a, b) => a.end - b.end || a.id - b.id);
 }
 
 export function crewBusy(state) {
-  return crewJobs(state).length >= crewSlots(state);
+  // Aufträge ohne Trupp (Drohnen, später) belegen keinen Platz.
+  return crewJobs(state).filter((job) => job.crew !== null).length >= crewSlots(state);
 }
 
 /** Kleinste freie Trupp-Nummer, sonst null. */

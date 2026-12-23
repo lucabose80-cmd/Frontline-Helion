@@ -40,7 +40,7 @@ async function expectGoodLayout(page) {
 
 test('jeder Tab öffnet und passt ohne Scrollen', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('list', { name: 'Ressourcen' }).getByRole('listitem')).toHaveCount(7);
+  await expect(page.getByRole('list', { name: 'Ressourcen' }).getByRole('listitem')).toHaveCount(6);
   for (const name of TABS) {
     const tab = page.getByRole('navigation').getByRole('button', { name });
     await tab.click();
@@ -628,4 +628,44 @@ test('Stand aus 0.6.0: Kosten zurück und ein Hinweis, der einmal erscheint', as
   await page.reload();
   await expect(page.getByTestId('world-map')).toBeVisible();
   await expect(notice).toHaveCount(0);
+});
+
+test('Station bauen, Straße ziehen, Titan kommt an', async ({ page }) => {
+  await page.goto('/?dev=1');
+  const dev = async (...names) => {
+    await page.getByRole('button', { name: 'Test-Modus' }).click();
+    for (const name of names) await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Test-Modus' }).getByRole('button', { name: 'Schließen' }).click();
+  };
+  await dev('Kern +1 Stufe', 'Kern +1 Stufe', '+1000 je Ressource', 'Fundstellen aufdecken');
+  await expect(page.getByRole('list', { name: 'Ressourcen' }).getByRole('listitem')).toHaveCount(8);
+  await expectGoodLayout(page);
+
+  await page.locator('.map__notice').click();
+  const sheet = page.getByRole('dialog', { name: /Titan|Helium/ });
+  await expect(sheet).toBeVisible();
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: /Station bauen/ }).click();
+  await expect(sheet).toBeHidden();
+  await dev('Bau sofort fertig', 'Alles aufdecken');
+
+  // Die Station auf der Karte antippen.
+  const tap = await page.evaluate(() => {
+    const { stations } = JSON.parse(localStorage.getItem('frontline-helion-save'));
+    return window.__karte.screenOfWorld(stations[0].x + 1.5, stations[0].y + 1.5);
+  });
+  await page.mouse.click(tap.x, tap.y);
+  const station = page.getByRole('dialog', { name: /Titanmine|Heliumsammler/ });
+  await expect(station).toContainText('Ohne Straße');
+  await expectGoodLayout(page);
+  await station.getByRole('button', { name: 'Straße ziehen' }).click();
+  await expect(page.locator('.map__hint')).toContainText('Legierung');
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: 'Bauen', exact: true }).click();
+  await dev('Bau sofort fertig', '1 Stunde weg');
+  const gained = await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('frontline-helion-save'));
+    return save.res.titan + save.res.helium;
+  });
+  expect(gained).toBeGreaterThan(1);
 });

@@ -1,4 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { lodeByKey, lodesOf } from '../game/lodes.js';
+import { tilePoints } from '../game/roads.js';
+import { roadOffer, startRoad, STATION_KINDS } from '../game/stations.js';
+import { FAR_PROBE_HELIUM, ROAD_MAX_POINTS } from '../game/balance.js';
+import { deltaY } from '../game/ring.js';
+import { costText } from './format.js';
+import { LodeSheet, RoadSheet } from './LodeSheet.jsx';
+import { lacking } from '../game/resources.js';
 import {
   dangerFields,
   freeProbes,
@@ -54,29 +62,52 @@ const SHOOTERS = { position: 'einer Stellung', boss: 'einem Boss', ai: 'einer KI
 const minutes = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`);
 
 /** Was zum geplanten Weg in der Zeile steht, und ob er losfliegen darf. */
-function planSummary(state, world, now, route) {
+function planSummary(state, world, now, route, far) {
   const probe = state.probes.find((p) => p.id === route.target);
   const from = probe ? probeAt(probe, now) : homeCentre(state, world);
-  const points = orderRoute(state, world, from, route.points);
+  const points = orderRoute(state, world, from, route.points, far);
   const tiles = route.points.length ? routeTiles(points) : 0;
   const danger = dangerFields(state, world, now);
   const crossed = routeDanger(world, points, danger);
   const cost = probe ? PROBE_TILE_COST * tiles - refundOf(probe, now) : launchCost(tiles);
   let blocker = null;
-  if (!probe) blocker = probeBlocker(state, world, route.points, now);
+  if (!probe) blocker = probeBlocker(state, world, route.points, now, far);
   else if (!route.points.length) blocker = 'points';
   else if (cost > state.res.energy) blocker = 'cost';
+  else if (far && state.res.helium < FAR_PROBE_HELIUM) blocker = 'helium';
   const wait = Math.min(...state.probeReady) - now;
   const problem = {
     none: 'Keine Sonde frei.',
     rebuild: `Ersatz in ${formatCountdown(wait / 1000)}.`,
     cost: 'Zu wenig Energie.',
+    helium: 'Zu wenig Helium-3.',
     points: 'Tippe an, wohin die Sonde fliegen soll.',
   }[blocker];
   const energy = cost < 0 ? `+${formatAmount(-cost)}` : formatAmount(cost);
-  const line = `${tiles} von ${probeRange(state)} Kacheln · ${energy} Energie · ${minutes(flightSeconds(tiles))}`;
+  const helium = far ? ` · ${FAR_PROBE_HELIUM} Helium-3` : '';
+  const line = `${tiles} von ${probeRange(state, far)} Kacheln · ${energy} Energie${helium} · ${minutes(flightSeconds(tiles))}`;
   const warning = crossed ? `Führt durch ${crossed} ${crossed === 1 ? 'Schussfeld' : 'Schussfelder'}.` : null;
   return { points, danger, blocker, hint: [route.points.length ? line : null, problem, warning].filter(Boolean).join(' · ') };
+}
+
+/** Zeile und Vorschau beim Straßenziehen. */
+function roadSummary(world, offer, res, points) {
+  const { plan, cost, seconds, blocker } = offer;
+  const problem = {
+    path: 'Dorthin kommt keine Straße. Erkunde das Land oder setze den Punkt anders.',
+    connected: 'Ist schon verbunden.',
+    pending: 'Diese Straße wird schon gebaut.',
+    busy: 'Alle Bautrupps sind beschäftigt.',
+    cost: `Es fehlen ${costText(lacking(res, cost))}.`,
+  }[blocker];
+  const tiles = plan ? tilePoints(world, plan.tiles) : [];
+  const line = plan?.fresh.length ? `${plan.fresh.length} Kacheln · ${costText(cost)} · ${minutes(seconds)}` : null;
+  return {
+    road: plan?.fresh ?? [],
+    points: [tiles[0] ?? { x: 0, y: 0 }, ...points],
+    blocker,
+    hint: [line, problem ?? (points.length ? null : 'Antippen setzt einen Zwischenpunkt.')].filter(Boolean).join(' · '),
+  };
 }
 
 /** Was die Karte zusätzlich zu den Gebäuden der eigenen Basis zeigt. */
@@ -163,13 +194,23 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const { mode } = layout;
   const [probeId, setProbeId] = useState(null);
   const [follow, setFollow] = useState(null);
+  const [farProbe, setFarProbe] = useState(false);
+  const [lodeKey, setLodeKey] = useState(null);
+  const [roadAt, setRoadAt] = useState(null);
   const planner = useRouteMode((target, points) => {
+    if (target?.road !== undefined) return points.slice(0, ROAD_MAX_POINTS);
     const probe = state.probes.find((p) => p.id === target);
     const from = probe ? probeAt(probe, Date.now()) : homeCentre(state, world);
-    return orderRoute(state, world, from, points).slice(1);
+    return orderRoute(state, world, from, points, farProbe).slice(1);
   });
   const { route } = planner;
-  const plan = route && planSummary(state, world, now, route);
+  const building = route?.target?.road;
+  // Die Wegsuche nur neu, wenn sich Punkte, Straßen, Stationen oder Gesehenes ändern.
+  const offer = useMemo(
+    () => (building === undefined ? null : roadOffer(state, building, route.points)),
+    [building, route?.points, state.roads, state.stations, state.known, state.works, Math.floor(state.res.alloy)],
+  );
+  const plan = route && (offer ? roadSummary(world, offer, state.res, route.points) : planSummary(state, world, now, route, farProbe));
   // Test-Modus: alle Schussfelder zeigen.
   const danger = devView.fields ? dangerFields({ ...state, known: devView.all, seen: devView.homes }, world, now) : (plan?.danger ?? []);
   // Von hier aus zählen Entfernungen und Wege.
@@ -193,11 +234,48 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   /** Zu einem Auftrag springen: ins Gebäude. */
   function jumpTo(job) {
     setPanel(null);
+    if (job.kind === 'work') {
+      const work = state.works.find((w) => w.id === job.id);
+      const station = state.stations.find((s) => s.id === work.station);
+      return station && openLode(station.lode);
+    }
     const building = state.base.buildings.find((b) => b.id === job.id);
     const { w, h } = BUILDINGS[building.type];
     setFocus({ x: building.x + w / 2, y: building.y + h / 2 });
     // Erst nach dem Schließen öffnen, sonst überlagern sich die Sheets.
     setTimeout(() => selectTile({ x: building.x, y: building.y }));
+  }
+
+  /** Auf die Fundstelle springen und ihr Sheet öffnen. */
+  function openLode(key) {
+    const lode = lodeByKey(world, state.seed, key);
+    setFocus({ x: lode.x + 1.5 - home.origin.x, y: deltaY(world, home.origin.y, lode.y + 1.5) });
+    // Gesehen: Die Meldung ist damit für alle erledigt, die Fundstellen stehen ja auf der Karte.
+    setState((s) =>
+      Object.values(s.found).some(Boolean)
+        ? { ...s, found: Object.fromEntries(Object.keys(s.found).map((k) => [k, false])) }
+        : s,
+    );
+    setTimeout(() => setLodeKey(key));
+  }
+
+  function planRoad(stationId) {
+    setLodeKey(null);
+    setFollow(null);
+    planner.open({ road: stationId });
+  }
+
+  /** Fehlt Titan: zur nächsten bekannten Fundstelle ohne Station, sonst eine Sonde planen. */
+  function findTitan() {
+    const taken = new Set(state.stations.map((s) => s.lode));
+    const titan = lodesOf(world, state.seed)
+      .filter((l) => l.kind === 'titan' && l.key in state.found && !taken.has(l.key))
+      .sort((a, b) => fromHome(a) - fromHome(b))[0];
+    setTileOpen(false);
+    const own = state.stations.find((s) => lodeByKey(world, state.seed, s.lode).kind === 'titan');
+    if (titan && !own) openLode(titan.key);
+    else if (own) openLode(own.lode);
+    else setTimeout(() => planRouteFrom());
   }
 
   /** Planen: für eine neue Sonde, sonst für die erste in der Luft. */
@@ -210,11 +288,22 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
 
   function launch() {
     const { target, points } = route;
-    setState((s) =>
-      target === null ? startProbe(s, world, points, Date.now()) : redirectProbe(s, world, target, points, Date.now()),
-    );
+    setState((s) => {
+      if (offer) return startRoad(s, target.road, points, Date.now());
+      return target === null
+        ? startProbe(s, world, points, Date.now(), farProbe)
+        : redirectProbe(s, world, target, points, Date.now(), farProbe);
+    });
+    setFarProbe(false);
     planner.close();
   }
+
+  /** Grobe Entfernung einer Fundstelle zur Basis. */
+  const fromHome = (l) => Math.abs(l.x - home.origin.x) + Math.abs(deltaY(world, home.origin.y, l.y));
+  // Gemeldet wird die nächste neue Fundstelle.
+  const news = lodesOf(world, state.seed)
+    .filter((l) => state.found[l.key])
+    .sort((a, b) => fromHome(a) - fromHome(b))[0]?.key;
 
   const lost = state.probeLosses.find((loss) => loss.unread);
 
@@ -254,6 +343,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onGround={planRouteFrom}
         onProbe={(id) => !mode && !overlay.shown && setProbeId(id)}
         plan={plan?.points}
+        road={plan?.road}
+        onLode={(key) => !mode && !overlay.shown && setLodeKey(key)}
+        onRoad={(at) => !mode && !overlay.shown && setRoadAt(at)}
         onRoutePoint={planner.add}
         onRouteDrag={planner.drag}
         danger={danger}
@@ -274,8 +366,13 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           </p>
           <div className="map__row">
             <button type="button" className="main-action" disabled={plan.blocker !== null} onClick={launch}>
-              Losfliegen
+              {offer ? 'Bauen' : 'Losfliegen'}
             </button>
+            {!offer && (farProbe || state.res.helium >= FAR_PROBE_HELIUM) && (
+              <button type="button" aria-pressed={farProbe} onClick={() => setFarProbe((v) => !v)}>
+                Fern
+              </button>
+            )}
             <button type="button" disabled={!route.points.length} onClick={planner.undo}>
               Rückgängig
             </button>
@@ -348,6 +445,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         accent={FACTIONS[figures.faction].accent}
         tile={tileOpen ? tile : null}
         onClose={() => setTileOpen(false)}
+        onTitan={findTitan}
         onPlace={(type, at) => layout.place(type, at)}
         onMove={(building) => layout.rearrange(building)}
       />
@@ -374,6 +472,15 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         }}
         onClose={() => setSiteOpen(false)}
       />
+      <LodeSheet
+        lodeKey={lodeKey}
+        state={state}
+        setState={setState}
+        now={now}
+        onClose={() => setLodeKey(null)}
+        onRoad={planRoad}
+      />
+      <RoadSheet at={roadAt} state={state} setState={setState} onClose={() => setRoadAt(null)} />
       <ProbeSheet
         id={probeId}
         world={world}
@@ -391,6 +498,12 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           setFollow(id);
         }}
       />
+      {!state.notice && !lost && news && !route && (
+        <button type="button" className="map__notice" onClick={() => openLode(news)}>
+          {STATION_KINDS[lodeByKey(world, state.seed, news).kind].resource === 'titan' ? 'Titan' : 'Helium-3'} gefunden.{' '}
+          <strong>Ansehen</strong>
+        </button>
+      )}
       {!state.notice && lost && (
         <button type="button" className="map__notice" onClick={() => showLoss(lost)}>
           Sonde abgeschossen von {SHOOTERS[lost.by]}. <strong>Ansehen</strong>

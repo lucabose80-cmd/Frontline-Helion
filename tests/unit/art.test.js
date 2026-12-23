@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
+import { STATION_KINDS } from '../../src/game/stations.js';
 import { BUILDINGS } from '../../src/game/buildings.js';
 import { selectionRect } from '../../src/render/drawBase.js';
 import { createState } from '../../src/game/state.js';
 import { ART_TILE, buildingOps } from '../../src/render/buildingArt.js';
 import { SITE_KINDS } from '../../src/render/drawWorld.js';
-import { SITE_ART_SIZE, SITE_ICON_SIZE, sitePixels, siteIconPixels } from '../../src/render/siteArt.js';
+import { artSize, SITE_ICON_SIZE, sitePixels, siteIconPixels } from '../../src/render/siteArt.js';
 
 it.each(Object.keys(BUILDINGS))('%s hat ein Pixelbild, das die Gasse für Figuren frei lässt', (type) => {
   const ops = buildingOps(type, '#4fe3ff');
@@ -28,8 +29,10 @@ it('die Auswahl umfasst das ganze Gebäude, egal welche Kachel angetippt wurde',
   expect(selectionRect(base, { x: 3, y: 6 })).toEqual({ x: 3, y: 6, w: 1, h: 1 });
 });
 
-it.each(SITE_KINDS)('%s hat ein großes und ein kleines Pixelbild', (kind) => {
-  for (const [cells, size] of [[sitePixels(kind), SITE_ART_SIZE], [siteIconPixels(kind), SITE_ICON_SIZE]]) {
+const OUTER = ['titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris'];
+
+it.each([...SITE_KINDS, ...OUTER])('%s hat ein großes und ein kleines Pixelbild', (kind) => {
+  for (const [cells, size] of [[sitePixels(kind), artSize(kind)], [siteIconPixels(kind), SITE_ICON_SIZE]]) {
     expect(cells).toHaveLength(size * size);
     // Jede belegte Zelle hat eine Farbe, sonst fehlt ein Zeichen in der Farbtabelle.
     expect(cells.every((c) => c === null || /^#[0-9a-f]{6}$/.test(c))).toBe(true);

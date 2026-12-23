@@ -26,6 +26,7 @@ function flat() {
   const state = createState(1, 0);
   state.base.tiles = state.base.tiles.map(() => ({ t: 'ground' }));
   state.res.alloy = 1e6;
+  state.res.titan = 1e6;
   return state;
 }
 

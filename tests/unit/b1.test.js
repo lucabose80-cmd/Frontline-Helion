@@ -1,3 +1,4 @@
+import { SAVE_VERSION } from '../../src/game/state.js';
 import { describe, expect, it } from 'vitest';
 import { BOOST_MIN, CHARGE_CAP, COOLING } from '../../src/game/balance.js';
 import {
@@ -208,6 +209,6 @@ it('rechnet mit Reihe, zwei Trupps und Zündung online wie offline', () => {
 it('übernimmt einen Stand aus 0.4.x mit laufendem Bau', () => {
   const { queue, charge, boostUntil, ...old } = startUpgrade(colony(3, ['habitat', 0, 0]), 2, 0);
   const loaded = parseSave(JSON.stringify({ ...old, v: 2 }));
-  expect(loaded).toMatchObject({ v: 6, queue: [], charge: 0, boostUntil: 0 });
+  expect(loaded).toMatchObject({ v: SAVE_VERSION, queue: [], charge: 0, boostUntil: 0 });
   expect(byId(tick(loaded, HOUR), 2).lvl).toBe(2);
 });

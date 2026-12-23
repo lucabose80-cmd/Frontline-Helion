@@ -19,7 +19,7 @@ import { createWorld, SOLO_SEGMENTS } from '../../src/game/ring.js';
 import { planRoute, pathLength } from '../../src/game/route.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { aiHomes, inSight, isKnown, lastSeen, revealRect, worldFor } from '../../src/game/sight.js';
-import { createState } from '../../src/game/state.js';
+import { SAVE_VERSION, createState } from '../../src/game/state.js';
 import { shiftTime, tick } from '../../src/game/time.js';
 import saved from './fixtures/save-0.6.3.json';
 
@@ -212,7 +212,7 @@ describe('Zuletzt gesehen und Spielstand', () => {
   it('übernimmt einen Stand aus 0.6.3 mit laufender Sektorsonde', () => {
     const loaded = parseSave(JSON.stringify(saved));
     const world = worldFor(saved.seed);
-    expect(loaded.v).toBe(6);
+    expect(loaded.v).toBe(SAVE_VERSION);
     expect(loaded.explored).toBeUndefined();
     expect(loaded.probe).toBeUndefined();
     expect(loaded.res.energy).toBeCloseTo(saved.res.energy + 160, 5);

@@ -1,6 +1,8 @@
 import { PENDING, START_RESOURCES } from './balance.js';
 import { BUILDINGS } from './buildings.js';
 import { startQueued } from './crews.js';
+import { charge } from './resources.js';
+import { buildCost } from './build.js';
 import { homeSector, sectorRect, spotSector } from './explore.js';
 import { aiHomes, revealRect, worldFor } from './sight.js';
 import { createPending, SAVE_VERSION, startKnown } from './state.js';
@@ -58,6 +60,33 @@ function survey(save) {
   };
 }
 
+/**
+ * Stationen und Straßen: neue Felder. Der Kommandokern kostet ab Stufe 5 auch Titan: Ein laufender
+ * Ausbau wird ohne fertig, ein eingereihter kommt mit seiner Legierung zurück.
+ */
+function supplyLines(save) {
+  const next = {
+    ...save,
+    v: 7,
+    res: { ...save.res, titan: 0, helium: 0 },
+    stations: [],
+    works: [],
+    roads: {},
+    outerId: 1,
+    found: {},
+    night: true,
+  };
+  const core = save.base.buildings.find((b) => b.type === 'core');
+  if (core.lvl < 5) return next;
+  if (save.queue.includes(core.id)) {
+    next.queue = save.queue.filter((id) => id !== core.id);
+    next.res = charge(next.res, { alloy: buildCost('core', core.lvl) }, -1);
+  } else if (core.buildEnd !== null) {
+    next.base = { ...save.base, buildings: save.base.buildings.map((b) => (b === core ? { ...b, noTitan: true } : b)) };
+  }
+  return next;
+}
+
 // Schritte von einer Spielstand-Version zur nächsten.
 const MIGRATIONS = {
   // Wirtschaft: Startvorräte auffüllen, Ausgang und Rechenzeit anlegen, Trupp-Nummern vergeben.
@@ -73,6 +102,7 @@ const MIGRATIONS = {
   3: (save) => ({ ...save, v: 4, outposts: [] }),
   4: darken,
   5: survey,
+  6: supplyLines,
 };
 
 export function serialize(state) {
@@ -88,6 +118,13 @@ function isValid(save) {
     PENDING.every((id) => Number.isFinite(save.pending?.[id])) &&
     Array.isArray(save.queue) &&
     Array.isArray(save.outposts) &&
+    Array.isArray(save.stations) &&
+    Array.isArray(save.works) &&
+    save.works.every((w) => Number.isFinite(w.buildEnd) && Number.isFinite(w.start)) &&
+    typeof save.roads === 'object' &&
+    save.roads !== null &&
+    typeof save.found === 'object' &&
+    save.found !== null &&
     typeof save.known === 'object' &&
     save.known !== null &&
     Object.values(save.known).every((text) => typeof text === 'string' && text.length === 1280) &&

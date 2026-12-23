@@ -5,6 +5,9 @@ import { dimImage } from './dim.js';
 import { drawDrift, drawSymbol, segmentImages } from './drawWorld.js';
 import { FOG_PIXELS, fogImage } from './fog.js';
 import { drawSite } from './siteArt.js';
+import { lodesOf } from '../game/lodes.js';
+import { roadTiles } from '../game/roads.js';
+import { lodeOf, STATION_KINDS } from '../game/stations.js';
 
 // Der ganze Ring von oben: y läuft als Winkel um die Mitte, x = 0 liegt innen.
 const STRIP = 2; // Kacheln je Streifen
@@ -127,6 +130,24 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
     if (site.kind !== 'boss' || !isKnown(state, world, site.x + 1, site.y + 1)) continue;
     const p = ringPoint(geometry, world, site.x + 1, site.y + 1);
     drawSite(ctx, 'boss', p.x, p.y, 16, 16);
+  }
+  ctx.fillStyle = '#ffe45c';
+  for (const i of roadTiles(world, state.roads)) {
+    const p = ringPoint(geometry, world, (i % world.w) + 0.5, Math.floor(i / world.w) + 0.5);
+    ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+  }
+  const taken = new Set(state.stations.map((s) => s.lode));
+  for (const lode of lodesOf(world, state.seed)) {
+    if (taken.has(lode.key) || !(lode.key in state.found)) continue;
+    const p = ringPoint(geometry, world, lode.x + 1.5, lode.y + 1.5);
+    ctx.fillStyle = '#04060b';
+    ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    ctx.fillStyle = lode.kind === 'titan' ? '#cfe0f5' : '#ff7ad9';
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  }
+  for (const station of state.stations) {
+    const p = ringPoint(geometry, world, station.x + 1.5, station.y + 1.5);
+    drawSite(ctx, STATION_KINDS[lodeOf(state, station).kind].type, p.x, p.y, 16, 16);
   }
   for (const { origin, own, color, index } of homes) {
     if (!own && state.seen[index] === undefined) continue;
