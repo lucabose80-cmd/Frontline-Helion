@@ -6,6 +6,8 @@ import { activeCoil, capacity, coilCapacity } from '../game/economy.js';
 import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
 import { routeTiles } from '../game/probes.js';
 import { aiHomes, revealRect } from '../game/sight.js';
+import { lodesOf } from '../game/lodes.js';
+import { outerCap } from '../game/stations.js';
 import { placeRecipe } from './devRecipes.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending, startKnown } from '../game/state.js';
@@ -21,7 +23,21 @@ function fillStore(state) {
   const cap = capacity(state.base);
   const res = { ...state.res };
   for (const id of LIMITED) res[id] = Math.max(res[id], cap);
+  for (const id of ['titan', 'helium']) res[id] = Math.max(res[id], outerCap(state));
   return { ...state, res, pending: createPending() };
+}
+
+/** Alle Fundstellen als entdeckt, wie nach einem Sondenflug darüber. */
+function revealLodes(state, world, now) {
+  const known = lodesOf(world, state.seed).reduce((all, l) => revealRect(all, world, { x: l.x, y: l.y, w: 3, h: 3 }), state.known);
+  return tick({ ...state, known }, now);
+}
+
+/** Stationen, Straßen und Aufträge draußen ohne Rückgabe entfernen. */
+function clearOutside(state) {
+  const next = { ...state, stations: [], works: [], roads: {} };
+  startQueued(next, next.lastTick);
+  return next;
 }
 
 /** Kern eine Stufe höher, ohne Kosten und Bauzeit. */
@@ -51,11 +67,13 @@ function probeArrives(state, now) {
 function revealAll(state, world) {
   const known = revealRect(state.known, world, { x: 0, y: 0, w: world.w, h: world.h });
   const seen = Object.fromEntries(aiHomes(state.seed).map((i) => [i, state.lastTick]));
-  return { ...state, known, seen };
+  // Ohne "gefunden"-Meldung, die läge sonst über der Karte.
+  const found = Object.fromEntries(lodesOf(world, state.seed).map((l) => [l.key, false]));
+  return { ...state, known, seen, found };
 }
 
 function darkAgain(state) {
-  return { ...state, known: startKnown(state.seed), seen: {}, probes: [], probeReady: [], probeLosses: [] };
+  return clearOutside({ ...state, known: startKnown(state.seed), seen: {}, found: {}, probes: [], probeReady: [], probeLosses: [] });
 }
 
 /** Alle Einträge herausnehmen, mit Rückgabe. */
@@ -95,6 +113,15 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => shiftTime(s, 8 * HOUR, Date.now()))}>
           8 Stunden weg
+        </button>
+        <button type="button" onClick={() => setState((s) => shiftTime(s, 12 * HOUR, Date.now()))}>
+          12 Stunden weg
+        </button>
+        <button type="button" onClick={() => setState((s) => revealLodes(s, world, Date.now()))}>
+          Fundstellen aufdecken
+        </button>
+        <button type="button" onClick={() => setState(clearOutside)}>
+          Draußen abreißen
         </button>
         <button type="button" onClick={() => setState(fillStore)}>
           Lager füllen

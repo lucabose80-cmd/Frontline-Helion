@@ -43,7 +43,8 @@ import {
 } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
-import { formatAmount, formatCountdown, formatDuration } from './format.js';
+import { costText, formatAmount, formatCountdown, formatDuration } from './format.js';
+import { lacking } from '../game/resources.js';
 import { Sheet } from './Sheet.jsx';
 import { statusText } from './status.js';
 
@@ -59,6 +60,7 @@ const NAMES = Object.fromEntries(RESOURCES.map(({ id, name }) => [id, name]));
 
 /** Fehlende Beträge aufrunden, sonst steht dort 0. */
 const missing = (state, cost) => formatAmount(Math.ceil(cost - state.res.alloy));
+const short = (state, cost) => costText(lacking(state.res, cost));
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
 const percent = (share) => `${Math.round(share * 100)} %`;
 const smelters = (count) => (count === 1 ? '1 Schmelze' : `${count} Schmelzen`);
@@ -252,7 +254,7 @@ function Merge({ state, building, onMerge }) {
   );
 }
 
-function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit }) {
+function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan }) {
   const { base } = state;
   const working = building.lvl > 0;
   const status = working ? statusText(buildingStatus(state, building), building.type) : null;
@@ -286,25 +288,26 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
         <button type="button" className="wide" onClick={onCancel}>
           {building.merging
             ? 'Verschmelzen abbrechen'
-            : `${building.lvl === 0 ? 'Bau' : 'Ausbau'} abbrechen (+${formatAmount(upgradeCost(state, building))} Legierung)`}
+            : `${building.lvl === 0 ? 'Bau' : 'Ausbau'} abbrechen (+${costText(upgradeCost(state, building))})`}
         </button>
       </>
     );
   }
   const blocker = upgradeBlocker(state, building);
-  const cost = building.lvl < MAX_LEVEL ? upgradeCost(state, building) : 0;
+  const cost = building.lvl < MAX_LEVEL ? upgradeCost(state, building) : {};
+  const needsTitan = cost.titan > state.res.titan;
   // Sind alle Trupps belegt, übernimmt die Warteschlange.
   const queueing = blocker === 'busy' && queueSlots(base) > 0;
   const full = queueing && queueBlocker(state, building);
   const place = state.queue.indexOf(building.id);
   const notes = {
     busy: queueing
-      ? { full: 'Die Warteschlange ist voll.', cost: `Es fehlen ${missing(state, cost)} Legierung` }[full]
+      ? { full: 'Die Warteschlange ist voll.', cost: `Es fehlen ${short(state, cost)}` }[full]
       : 'Alle Bautrupps sind beschäftigt.',
     queued: `Wartet auf Platz ${place + 1} auf einen Bautrupp.`,
     core: 'Erst den Kommandokern ausbauen',
     max: 'Höchststufe erreicht',
-    cost: `Es fehlen ${missing(state, cost)} Legierung`,
+    cost: `Es fehlen ${short(state, cost)}`,
   };
   return (
     <>
@@ -317,18 +320,23 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
       {notes[blocker] && <p className="muted">{notes[blocker]}</p>}
       {queueing && (
         <button type="button" className="wide" disabled={full !== null} onClick={onQueue}>
-          Einreihen · {formatAmount(cost)} Legierung
+          Einreihen · {costText(cost)}
         </button>
       )}
       {blocker === 'queued' && (
         <button type="button" className="wide" onClick={onUnqueue}>
-          Aus der Warteschlange nehmen (+{formatAmount(cost)} Legierung)
+          Aus der Warteschlange nehmen (+{costText(cost)})
         </button>
       )}
       {!queueing && blocker !== 'max' && blocker !== 'queued' && (
         <button type="button" className="wide" disabled={blocker !== null} onClick={onUpgrade}>
-          Auf Stufe {building.lvl + 1} ausbauen · {formatAmount(cost)} Legierung ·{' '}
+          Auf Stufe {building.lvl + 1} ausbauen · {costText(cost)} ·{' '}
           <span className="nowrap">{formatDuration((upgradeEnd(state, building, now) - now) / 1000)}</span>
+        </button>
+      )}
+      {needsTitan && (
+        <button type="button" className="wide" onClick={onTitan}>
+          Titan besorgen
         </button>
       )}
       {!BUILDINGS[building.type].unique && (
@@ -348,7 +356,7 @@ function BuildingDetails({ state, building, now, accent, onUpgrade, onCancel, on
 }
 
 /** Sheet zur angetippten Kachel: Bauen auf freiem Feld, sonst Gebäude ansehen und ausbauen. */
-export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove, accent }) {
+export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove, onTitan, accent }) {
   const { base } = state;
   const building = tile && buildingAt(base, tile.x, tile.y);
   const title = !tile
@@ -393,6 +401,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           onUnqueue={() => act((s) => dequeue(s, building.id))}
           onMerge={({ type, ids }) => act((s) => mergeBuildings(s, type, ids, Date.now()))}
           onSplit={() => act((s) => splitBuilding(s, building.id))}
+          onTitan={onTitan}
           onMove={() => {
             onMove(building);
             onClose();

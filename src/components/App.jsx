@@ -53,7 +53,7 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <ResourceBar state={state} accent={FACTIONS[figures.faction].accent} />
+        <ResourceBar state={state} setState={setState} accent={FACTIONS[figures.faction].accent} />
       </header>
       <main className={full ? 'stage stage--full' : 'stage'}>
         {DEV_MODE && (

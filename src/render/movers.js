@@ -1,8 +1,13 @@
 import { probeAt, probeEndurance, probeHits, shooterAt } from '../game/probes.js';
 import { patrolAt, patrolsNear } from '../game/patrols.js';
-import { inSight } from '../game/sight.js';
+import { homePlot, inSight } from '../game/sight.js';
+import { tilePath } from '../game/paths.js';
+import { pathLength, pointAlong } from '../game/route.js';
+import { isConnected, roadRoute } from '../game/roads.js';
+import { lodeOf } from '../game/stations.js';
+import { builtSoFar } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
-import { beastSprite } from './figures/sprites.js';
+import { beastSprite, figureSprite } from './figures/sprites.js';
 import { drawSite } from './siteArt.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert
@@ -83,7 +88,123 @@ function probes({ state, world, now }) {
   });
 }
 
-const KINDS = [patrols, losses, probes];
+const paths = new WeakMap();
+/** Weg eines Auftrags vom Baufeld zu seiner Stelle, je Auftrag einmal gerechnet. */
+function wayTo(state, world, work) {
+  let way = paths.get(work);
+  if (!way) {
+    let x;
+    let y;
+    if (work.kind === 'road') {
+      [x, y] = [work.tiles[0] % world.w, Math.floor(work.tiles[0] / world.w)];
+    } else {
+      const station = state.stations.find((s) => s.id === work.station);
+      [x, y] = [station.x + 1, station.y + 1];
+    }
+    paths.set(work, (way = tilePath(world, homePlot(state, world), x, y).points));
+  }
+  return way;
+}
+
+/** Drei Figuren hintereinander; weit weg ein heller Punkt. */
+function crewPainter(faction, pose) {
+  return (ctx, at, { tile }, frame) => {
+    if (tile < 14) {
+      ctx.fillStyle = '#04060b';
+      ctx.fillRect(at.x - 4, at.y - 4, 8, 8);
+      ctx.fillStyle = '#ffe45c';
+      ctx.fillRect(at.x - 3, at.y - 3, 6, 6);
+      return;
+    }
+    const scale = tile / 16;
+    for (let n = 0; n < 3; n++) {
+      const step = (frame + n) >> 1;
+      const name = pose === 'walk' ? (step % 2 ? 'walkA' : 'walkB') : (step >> 1) % 2 ? 'buildA' : 'buildB';
+      const sprite = figureSprite(faction, name, n === 2);
+      const [dx, dy] = [(n - 1) * 8 * scale, n === 1 ? 4 * scale : 0];
+      ctx.drawImage(sprite, at.x + dx - (sprite.width * scale) / 2, at.y + dy - sprite.height * scale, sprite.width * scale, sprite.height * scale);
+      if (name === 'buildB') {
+        ctx.fillStyle = '#ffe45c';
+        ctx.fillRect(at.x + dx + 5 * scale, at.y + dy - 3 * scale - ((frame + n) % 3), 2, 2);
+      }
+    }
+  };
+}
+
+/** Zuletzt gesehene Aufträge, damit der Trupp nach getaner Arbeit sichtbar heimläuft. Nur Anzeige. */
+const away = new Map();
+
+/** Bautrupps draußen: hinrennen, arbeiten, zurückrennen. */
+function crews({ state, world, now, faction }) {
+  const out = [];
+  const live = new Set();
+  for (const work of state.works) {
+    if (work.crew === null) continue;
+    const key = `${state.seed}/${work.id}`;
+    live.add(key);
+    const way = wayTo(state, world, work);
+    away.set(key, { seed: state.seed, way, march: work.march, buildEnd: work.buildEnd });
+    const share = (now - work.start) / (work.march * 1000);
+    if (share < 1) {
+      out.push({ ...pointAlong(way, pathLength(way) * Math.max(0, share)), paint: crewPainter(faction, 'walk') });
+      continue;
+    }
+    let at = way[way.length - 1];
+    if (work.kind === 'road') {
+      const tile = work.tiles[Math.min(work.tiles.length - 1, builtSoFar(work, now).length)];
+      at = { x: (tile % world.w) + 0.5, y: Math.floor(tile / world.w) + 0.5 };
+    }
+    out.push({ x: at.x, y: at.y + (work.kind === 'road' ? 0.3 : 2.3), paint: crewPainter(faction, 'build') });
+  }
+  for (const [key, gone] of away) {
+    if (live.has(key)) continue;
+    const share = (now - gone.buildEnd) / (gone.march * 1000);
+    // Abgebrochene (noch nicht fällige) verschwinden sofort.
+    if (gone.seed !== state.seed || share < 0 || share >= 1) away.delete(key);
+    else out.push({ ...pointAlong(gone.way, pathLength(gone.way) * (1 - share)), paint: crewPainter(faction, 'walk') });
+  }
+  return out;
+}
+
+const CARGO = { titan: '#cfe0f5', helium: '#ff7ad9' };
+const TRUCK_SPEED = 1.5; // Kacheln je Sekunde
+const routes = new WeakMap();
+
+/** Transporter pendeln auf der Straße, einer je 15 Kacheln, beladen auf dem Heimweg. */
+function trucks({ state, world, camera, now }) {
+  if (camera.tile < 6) return [];
+  return state.stations.flatMap((station) => {
+    if (station.lvl < 1 || !isConnected(state, station)) return [];
+    let route = routes.get(state.roads)?.get(station.id);
+    if (!route) {
+      if (!routes.has(state.roads)) routes.set(state.roads, new Map());
+      routes.get(state.roads).set(station.id, (route = roadRoute(state, station)));
+    }
+    if (!route.length) return [];
+    const length = Math.max(1, pathLength(route));
+    const count = Math.max(1, Math.floor(length / 15));
+    const color = CARGO[lodeOf(state, station).kind];
+    return Array.from({ length: count }, (_, n) => {
+      const phase = ((now / 1000) * TRUCK_SPEED + (n * 2 * length) / count + station.id * 7) % (2 * length);
+      const home = phase > length;
+      const at = pointAlong(route, home ? 2 * length - phase : phase);
+      return {
+        ...at,
+        paint(ctx, p, { tile }) {
+          const unit = Math.max(1, Math.round(tile / 10));
+          ctx.fillStyle = '#04060b';
+          ctx.fillRect(p.x - 3 * unit, p.y - 3 * unit, 6 * unit, 6 * unit);
+          ctx.fillStyle = '#ffb454';
+          ctx.fillRect(p.x - 2 * unit, p.y - 2 * unit, 4 * unit, 4 * unit);
+          ctx.fillStyle = home ? color : '#2f3b54';
+          ctx.fillRect(p.x - unit, p.y - unit, 2 * unit, 2 * unit);
+        },
+      };
+    });
+  });
+}
+
+const KINDS = [trucks, crews, patrols, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {

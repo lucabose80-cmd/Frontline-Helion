@@ -32,7 +32,41 @@ export const START_RESOURCES = {
   energy: 100,
   credits: 20,
   data: 0,
+  titan: 0,
+  helium: 0,
 };
+
+// Fundstellen, Stationen und Straßen draußen auf der Karte.
+
+/** Titan, das der Kommandokern zusätzlich kostet. Index = jetzige Stufe (Stufe 5 auf 6: 100). */
+export const CORE_TITAN = [0, 0, 0, 0, 0, 100, 200, 350, 550, 800];
+/** Lagergrenze für Titan und Helium je Kernstufe. */
+export const OUTER_CAP_PER_CORE = 100;
+export const STATION_CORE = [3, 5]; // Kernstufe, ab der es eine, zwei Stationen gibt
+export const STATION_COST = 200;
+export const STATION_UPGRADE_COST = 80;
+export const STATION_SECONDS = 300;
+export const STATION_MAX_LEVEL = 5;
+/** Ertrag je Stunde auf Stufe 1. */
+export const STATION_RATE = { titan: 3, helium: 4 };
+export const RICH_FACTOR = 2;
+/** Energie je Stunde auf Stufe 1, aus dem Hauptlager. */
+export const STATION_ENERGY = 8;
+/** Legierung je neuer Straßenkachel. */
+export const ROAD_COST = { ground: 4, ruin: 4, rock: 8, crystal: 8, water: 16 };
+export const ROAD_SECONDS_PER_TILE = 1;
+export const ROAD_MAX_POINTS = 8;
+/** Anmarsch des Bautrupps: etwa 1 s je Kachel. */
+export const MARCH_MIN = 5;
+export const MARCH_MAX = 90;
+export const STATION_SIGHT = 5;
+export const ROAD_SIGHT = 2;
+/** Nachtbetrieb: so lange läuft die Basis über die 8 Stunden hinaus, solange Helium da ist. */
+export const NIGHT_MS = 4 * HOUR_MS;
+export const NIGHT_HELIUM_PER_HOUR = 5;
+/** Fernsonde: doppelte Reichweite für Helium. */
+export const FAR_PROBE_HELIUM = 20;
+export const FAR_PROBE_FACTOR = 2;
 
 // Kühlpumpe, Fabrikator und Überladungsspule. Index = Stufe, 0 = im Bau.
 

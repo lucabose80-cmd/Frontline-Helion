@@ -1,4 +1,5 @@
-import { COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
+import { CORE_TITAN, COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
+import { canPay, charge } from './resources.js';
 import { BUILDABLE, BUILDINGS, buildSeconds, jobSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 
@@ -92,9 +93,12 @@ export function buildCost(type, lvl) {
   return base * COST[lvl];
 }
 
-/** Legierung für den nächsten Ausbau dieses Gebäudes. Immer hierüber abfragen. */
+/** Kosten des nächsten Ausbaus je Rohstoff, z. B. { alloy, titan }. Immer hierüber abfragen. */
 export function upgradeCost(state, building) {
-  return buildCost(building.type, building.lvl);
+  const cost = { alloy: buildCost(building.type, building.lvl) };
+  // Übernommene Ausbauten aus der Zeit vor dem Titan haben keins bezahlt.
+  const titan = building.type === 'core' && !building.noTitan ? CORE_TITAN[building.lvl] : 0;
+  return titan ? { ...cost, titan } : cost;
 }
 
 /** Warum (x, y) nicht bebaut werden kann: 'type', 'locked', 'limit', 'space', 'busy', 'cost' oder null. */
@@ -118,7 +122,7 @@ export function upgradeBlocker(state, building) {
   // Kein Gebäude überholt den Kommandokern.
   if (building.type !== 'core' && building.lvl >= coreLevel(state.base)) return 'core';
   if (crewBusy(state)) return 'busy';
-  if (state.res.alloy < upgradeCost(state, building)) return 'cost';
+  if (!canPay(state.res, upgradeCost(state, building))) return 'cost';
   return null;
 }
 
@@ -138,7 +142,7 @@ export function queueBlocker(state, building) {
   if (!slots) return 'none';
   if (!crewBusy(state)) return 'free';
   if (state.queue.length >= slots) return 'full';
-  if (state.res.alloy < upgradeCost(state, building)) return 'cost';
+  if (!canPay(state.res, upgradeCost(state, building))) return 'cost';
   return null;
 }
 
@@ -153,7 +157,7 @@ export function enqueue(state, id) {
 export function dequeue(state, id) {
   if (!state.queue.includes(id)) return state;
   const target = state.base.buildings.find((b) => b.id === id);
-  return { ...pay(state, -upgradeCost(state, target)), queue: state.queue.filter((other) => other !== id) };
+  return { ...pay(state, upgradeCost(state, target), -1), queue: state.queue.filter((other) => other !== id) };
 }
 
 export { buildSeconds };
@@ -162,8 +166,8 @@ function withBuildings(state, buildings) {
   return { ...state, base: { ...state.base, buildings } };
 }
 
-function pay(state, alloy) {
-  return { ...state, res: { ...state.res, alloy: state.res.alloy - alloy } };
+function pay(state, cost, sign = 1) {
+  return { ...state, res: charge(state.res, cost, sign) };
 }
 
 export function startBuild(state, type, x, y, now) {
@@ -189,7 +193,7 @@ function placeBuilding(state, type, anchor, now) {
     buildEnd: now + buildSeconds(0) * 1000,
     crew: freeCrew(state),
   };
-  const paid = pay(state, buildCost(type, 0));
+  const paid = pay(state, { alloy: buildCost(type, 0) });
   return { ...paid, base: { ...state.base, nextId: id + 1, buildings: [...state.base.buildings, building] } };
 }
 
@@ -232,7 +236,7 @@ export function cancelBuild(state, id, now = state.lastTick) {
     startQueued(apart, now);
     return apart;
   }
-  const refunded = pay(state, -upgradeCost(state, target));
+  const refunded = pay(state, upgradeCost(state, target), -1);
   const next = withBuildings(
     refunded,
     target.lvl === 0

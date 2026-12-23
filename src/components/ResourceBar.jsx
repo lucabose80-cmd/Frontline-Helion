@@ -6,13 +6,16 @@ import { PixelIcon } from './PixelIcon.jsx';
 import { ResourceSheet } from './ResourceSheet.jsx';
 
 /** Ressourcen am oberen Rand. Antippen zeigt, woher sie kommen und was sie verbraucht. */
-export function ResourceBar({ state, accent }) {
+export function ResourceBar({ state, setState, accent }) {
   const [shown, setShown] = useState(RESOURCES[0].id);
   const [open, setOpen] = useState(false);
+  // Titan und Helium erst ab der ersten Fundstelle. "Daten" steht bis zur Forschung nur im Lager.
+  const found = Object.keys(state.found).length > 0;
+  const list = RESOURCES.filter(({ id }) => id !== 'data' && (found || (id !== 'titan' && id !== 'helium')));
   return (
     <>
-      <ul className="resource-bar" aria-label="Ressourcen">
-        {RESOURCES.map(({ id, name }) => {
+      <ul className={list.length > 7 ? 'resource-bar resource-bar--many' : 'resource-bar'} aria-label="Ressourcen" style={{ '--count': list.length }}>
+        {list.map(({ id, name }) => {
           const full = isFull(state, id);
           return (
             <li key={id}>
@@ -36,7 +39,7 @@ export function ResourceBar({ state, accent }) {
           );
         })}
       </ul>
-      <ResourceSheet id={shown} open={open} onClose={() => setOpen(false)} state={state} accent={accent} />
+      <ResourceSheet id={shown} open={open} onClose={() => setOpen(false)} state={state} setState={setState} accent={accent} />
     </>
   );
 }

@@ -1,0 +1,192 @@
+import {
+  CORE_TITAN,
+  HIGH,
+  LOW,
+  MARCH_MAX,
+  MARCH_MIN,
+  OUTER_CAP_PER_CORE,
+  RICH_FACTOR,
+  ROAD_SECONDS_PER_TILE,
+  STATION_CORE,
+  STATION_COST,
+  STATION_ENERGY,
+  STATION_MAX_LEVEL,
+  STATION_RATE,
+  STATION_SECONDS,
+  STATION_UPGRADE_COST,
+  COST,
+} from './balance.js';
+import { BUILD_SECONDS } from './buildings.js';
+import { crewBusy, freeCrew, startQueued } from './crews.js';
+import { lodeByKey } from './lodes.js';
+import { tilePath } from './paths.js';
+import { canPay, charge } from './resources.js';
+import { changeRoads, isConnected, planRoad, roadCost, roadStretch } from './roads.js';
+import { homePlot, isKnown, worldFor } from './sight.js';
+
+// Stationen auf den Fundstellen und Bauaufträge im freien Land:
+// state.stations = [{ id, lode, x, y, lvl }], state.works = [{ id, kind, start, march, buildEnd, crew,
+// paid, station, tiles }]. kind ist 'station' oder 'road', spätere Stände ergänzen weitere.
+
+export const STATION_KINDS = {
+  titan: { type: 'titanmine', name: 'Titanmine', resource: 'titan' },
+  helium: { type: 'collector', name: 'Heliumsammler', resource: 'helium' },
+};
+
+const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').lvl;
+
+export const outerCap = (state) => OUTER_CAP_PER_CORE * coreLvl(state);
+export const stationLimit = (state) => STATION_CORE.filter((level) => coreLvl(state) >= level).length;
+export const stationCore = () => STATION_CORE[0];
+/** Höchstens ein Heliumsammler, damit für alle genug da ist. */
+export const heliumLimit = () => 1;
+export const stationMaxLevel = (state) => Math.min(STATION_MAX_LEVEL, Math.ceil(coreLvl(state) / 2));
+/** Wer Straßen baut: Belegt das einen Trupp? (Ferrons Drohnen später nicht.) */
+export const roadNeedsCrew = () => true;
+
+export const lodeOf = (state, station) => lodeByKey(worldFor(state.seed), state.seed, station.lode);
+export const stationAt = (state, lodeKey) => state.stations.find((s) => s.lode === lodeKey);
+
+export function stationRate(state, station, lvl = station.lvl) {
+  const { kind, rich } = lodeOf(state, station);
+  return STATION_RATE[kind] * (rich ? RICH_FACTOR : 1) * HIGH[lvl];
+}
+export const stationUse = (state, station, lvl = station.lvl) => STATION_ENERGY * LOW[lvl];
+
+/** Ertrag einer neuen Station auf dieser Fundstelle je Stunde. */
+export const lodeRate = (lode) => STATION_RATE[lode.kind] * (lode.rich ? RICH_FACTOR : 1);
+
+export const workFor = (state, kind, stationId) => state.works.find((w) => w.kind === kind && w.station === stationId);
+
+/** Anmarsch in Sekunden vom Baufeld zu einer Stelle. */
+export function marchSeconds(state, x, y) {
+  const world = worldFor(state.seed);
+  const plot = homePlot(state, world);
+  return Math.min(MARCH_MAX, Math.max(MARCH_MIN, tilePath(world, plot, x, y).length));
+}
+
+const lodeKnown = (state, lode) => {
+  const world = worldFor(state.seed);
+  for (let dy = 0; dy < 3; dy++) {
+    for (let dx = 0; dx < 3; dx++) if (isKnown(state, world, lode.x + dx, lode.y + dy)) return true;
+  }
+  return false;
+};
+export { lodeKnown };
+
+/** Warum hier keine Station entstehen kann: 'dark', 'taken', 'core', 'helium', 'limit', 'busy', 'cost' oder null. */
+export function stationBlocker(state, lode) {
+  if (!lodeKnown(state, lode)) return 'dark';
+  if (stationAt(state, lode.key)) return 'taken';
+  if (coreLvl(state) < stationCore(state)) return 'core';
+  if (lode.kind === 'helium' && state.stations.filter((s) => lodeOf(state, s).kind === 'helium').length >= heliumLimit(state)) return 'helium';
+  if (state.stations.length >= stationLimit(state)) return 'limit';
+  if (crewBusy(state)) return 'busy';
+  if (!canPay(state.res, stationCost(state))) return 'cost';
+  return null;
+}
+
+export const stationCost = () => ({ alloy: STATION_COST });
+export const stationUpgradeCost = (state, station) => ({ alloy: STATION_UPGRADE_COST * COST[station.lvl] });
+export const stationSeconds = (station) => (station.lvl === 0 ? STATION_SECONDS : BUILD_SECONDS[station.lvl]);
+
+/** Neuer Bauauftrag draußen. work: ohne Zeiten und Trupp. */
+function addWork(state, work, x, y, seconds, now, needsCrew = true) {
+  const march = marchSeconds(state, x, y);
+  const crew = needsCrew ? freeCrew(state) : null;
+  const next = { ...work, id: state.outerId, start: now, march, buildEnd: now + (march + seconds) * 1000, crew };
+  return { ...state, outerId: state.outerId + 1, works: [...state.works, next], res: charge(state.res, work.paid) };
+}
+
+export function startStation(state, key, now) {
+  const lode = lodeByKey(worldFor(state.seed), state.seed, key);
+  if (!lode || stationBlocker(state, lode)) return state;
+  const id = state.outerId;
+  const station = { id, lode: key, x: lode.x, y: lode.y, lvl: 0 };
+  const next = { ...state, outerId: id + 1, stations: [...state.stations, station] };
+  return addWork(next, { kind: 'station', station: id, paid: stationCost(state) }, lode.x + 1, lode.y + 1, STATION_SECONDS, now);
+}
+
+/** 'working', 'max', 'core', 'busy', 'cost' oder null. */
+export function stationUpgradeBlocker(state, station) {
+  if (workFor(state, 'station', station.id)) return 'working';
+  if (station.lvl >= STATION_MAX_LEVEL) return 'max';
+  if (station.lvl >= stationMaxLevel(state)) return 'core';
+  if (crewBusy(state)) return 'busy';
+  if (!canPay(state.res, stationUpgradeCost(state, station))) return 'cost';
+  return null;
+}
+
+export function upgradeStation(state, id, now) {
+  const station = state.stations.find((s) => s.id === id);
+  if (!station || stationUpgradeBlocker(state, station)) return state;
+  const work = { kind: 'station', station: id, paid: stationUpgradeCost(state, station) };
+  return addWork(state, work, station.x + 1, station.y + 1, stationSeconds(station), now);
+}
+
+/** Auftrag abbrechen, die Kosten kommen voll zurück. Eine Station ohne Stufe verschwindet. */
+export function cancelWork(state, id, now = state.lastTick) {
+  const work = state.works.find((w) => w.id === id);
+  if (!work) return state;
+  const next = { ...state, works: state.works.filter((w) => w !== work), res: charge(state.res, work.paid, -1) };
+  if (work.kind === 'station') next.stations = state.stations.filter((s) => s.id !== work.station || s.lvl > 0);
+  startQueued(next, now);
+  return next;
+}
+
+/** Halbe Kosten aller gebauten Stufen. */
+export function leaveRefund(state, station) {
+  let alloy = station.lvl > 0 ? STATION_COST : 0;
+  for (let lvl = 1; lvl < station.lvl; lvl++) alloy += STATION_UPGRADE_COST * COST[lvl];
+  return { alloy: Math.floor(alloy / 2) };
+}
+
+/** Station aufgeben. Ein laufender Auftrag wird vorher abgebrochen. */
+export function leaveStation(state, id, now = state.lastTick) {
+  const station = state.stations.find((s) => s.id === id);
+  if (!station) return state;
+  const work = workFor(state, 'station', id);
+  const free = work ? cancelWork(state, work.id, now) : state;
+  if (!free.stations.some((s) => s.id === id)) return free;
+  return { ...free, stations: free.stations.filter((s) => s.id !== id), res: charge(free.res, leaveRefund(free, station), -1) };
+}
+
+/** Was die Straße kostet und dauert: { plan, cost, seconds, blocker }. blocker: 'path', 'connected', 'pending', 'busy', 'cost'. */
+export function roadOffer(state, stationId, points) {
+  const world = worldFor(state.seed);
+  const station = state.stations.find((s) => s.id === stationId);
+  const plan = station && planRoad(state, station, points);
+  if (!plan) return { plan: null, cost: { alloy: 0 }, seconds: 0, blocker: 'path' };
+  const cost = roadCost(world, plan.fresh);
+  const first = plan.fresh[0] ?? plan.tiles[0];
+  const march = marchSeconds(state, first % world.w, Math.floor(first / world.w));
+  const seconds = march + plan.fresh.length * ROAD_SECONDS_PER_TILE;
+  let blocker = null;
+  if (isConnected(state, station) || !plan.fresh.length) blocker = 'connected';
+  else if (workFor(state, 'road', stationId)) blocker = 'pending';
+  else if (roadNeedsCrew(state) && crewBusy(state)) blocker = 'busy';
+  else if (!canPay(state.res, cost)) blocker = 'cost';
+  return { plan, cost, seconds, march, blocker };
+}
+
+export function startRoad(state, stationId, points, now) {
+  const world = worldFor(state.seed);
+  const { plan, cost, blocker } = roadOffer(state, stationId, points);
+  if (blocker) return state;
+  const first = plan.fresh[0];
+  const work = { kind: 'road', station: stationId, tiles: plan.fresh, paid: cost };
+  const seconds = plan.fresh.length * ROAD_SECONDS_PER_TILE;
+  return addWork(state, work, first % world.w, Math.floor(first / world.w), seconds, now, roadNeedsCrew(state));
+}
+
+export function removalRefund(state, x, y) {
+  return { alloy: Math.floor(roadCost(worldFor(state.seed), roadStretch(state, x, y)).alloy / 2) };
+}
+
+/** Ein Straßenstück abreißen, die Hälfte kommt zurück. */
+export function removeRoad(state, x, y) {
+  const tiles = roadStretch(state, x, y);
+  if (!tiles.length) return state;
+  const world = worldFor(state.seed);
+  return { ...state, roads: changeRoads(world, state.roads, [], tiles), res: charge(state.res, removalRefund(state, x, y), -1) };
+}

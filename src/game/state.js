@@ -2,7 +2,7 @@ import { PENDING, START_RESOURCES } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -37,8 +37,16 @@ export function createState(seed, now) {
     probeLosses: [],
     // Einmaliger Hinweis nach der Übernahme eines alten Stands: { refund }.
     notice: null,
-    // Außenposten als eigene Basen, ab K2b.
+    // Außenposten als eigene Basen, ab K2c.
     outposts: [],
+    // Stationen auf Fundstellen, Bauaufträge im freien Land, gebaute Straßen (stations.js, roads.js).
+    stations: [],
+    works: [],
+    roads: {},
+    outerId: 1,
+    // Entdeckte Fundstellen, true = noch nicht gemeldet. Nachtbetrieb mit Helium.
+    found: {},
+    night: true,
     base: {
       w: BASE_WIDTH,
       h: BASE_HEIGHT,

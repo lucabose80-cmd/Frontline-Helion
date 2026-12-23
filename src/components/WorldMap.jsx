@@ -5,7 +5,9 @@ import { probeAt } from '../game/probes.js';
 import { isKnown, rectInSight } from '../game/sight.js';
 import { pathLength, pointAlong } from '../game/route.js';
 import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
-import { worldToBase } from '../game/ring.js';
+import { deltaY, worldToBase, wrapY } from '../game/ring.js';
+import { lodesOf } from '../game/lodes.js';
+import { roadTiles } from '../game/roads.js';
 import { clampCamera, fitCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
 import { drawWorld, HANDLE, SITE_KINDS } from '../render/drawWorld.js';
 import { FACTIONS } from '../render/figures/sprites.js';
@@ -52,7 +54,7 @@ function course(probe, now) {
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onLode, onRoad }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -64,7 +66,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const accent = FACTIONS[figures.faction].accent;
   const movers = useRef(null);
   const courses = state.probes.map((probe) => course(probe, now));
-  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, danger, follow, onUnfollow, onRouteDrag, allSight };
+  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -164,7 +166,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   useEffect(() => track(), [follow, track]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, lines, plan, danger, allSight, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.stations, state.works, lines, plan, road, danger, allSight, redraw]);
 
   useEffect(
     () => () => {
@@ -211,6 +213,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
           .filter((s) => SITE_KINDS.includes(s.kind) && known(s))
           .map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
       known: (x, y) => isKnown(state, world, x, y),
+      screenOfWorld: (x, y) => at(x, y),
       // Stellt die Stelle (dx, dy) neben dem Baufeld in die Bildmitte und gibt sie zurück.
       beside: (dx, dy, tile) => {
         const [x, y] = [home.origin.x + base.w / 2 + dx, home.origin.y + base.h / 2 + dy];
@@ -278,6 +281,13 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       setTimeout(() => onSite(aiSite(homes[other], base, world)));
       return;
     }
+    // Fundstellen und Stationen: auf den 3 × 3 Kacheln oder knapp daneben.
+    const lodes = lodesOf(world, state.seed).filter((l) => l.key in state.found);
+    const on = lodes.find((l) => point.x >= l.x && point.x < l.x + 3 && Math.abs(deltaY(world, point.y, l.y + 1.5)) < 1.5);
+    if (on) {
+      setTimeout(() => onLode(on.key));
+      return;
+    }
     let best = null;
     let bestDistance = HIT;
     for (const site of world.sites) {
@@ -288,7 +298,15 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         bestDistance = distance;
       }
     }
+    // Knapp daneben zählt die Fundstelle nur, wenn kein Ziel näher liegt.
+    const lode = lodes.find((l) => near(l.x + 1.5, l.y + 1.5) <= bestDistance);
+    if (lode) {
+      setTimeout(() => onLode(lode.key));
+      return;
+    }
+    const tileIndex = wrapY(world, Math.floor(point.y)) * world.w + Math.floor(point.x);
     if (best) setTimeout(() => onSite(best));
+    else if (onMap && roadTiles(world, state.roads).includes(tileIndex)) setTimeout(() => onRoad({ x: point.x, y: point.y }));
     else if (onMap) setTimeout(() => onGround(point));
   }
 
@@ -514,7 +532,17 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
           />
         ))}
       {view && (
-        <MoverLayer ref={movers} mapRef={mapRef} view={view} world={world} state={state} now={now} allSight={allSight} onFrame={track} />
+        <MoverLayer
+          ref={movers}
+          mapRef={mapRef}
+          view={view}
+          world={world}
+          state={state}
+          now={now}
+          allSight={allSight}
+          faction={figures.faction}
+          onFrame={track}
+        />
       )}
       {showFps && <output ref={fpsRef} className="fps" />}
       <div className="map-buttons">

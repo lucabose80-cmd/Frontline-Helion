@@ -1,4 +1,6 @@
 import {
+  FAR_PROBE_FACTOR,
+  FAR_PROBE_HELIUM,
   LOSS_MS,
   PROBE_CORE,
   PROBE_ENDURANCE,
@@ -37,7 +39,9 @@ const PATROL_MARGIN = 12;
 const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').lvl;
 
 export const probeCount = (state) => PROBE_CORE.filter((level) => coreLvl(state) >= level).length || 1;
-export const probeRange = (state) => PROBE_RANGE + PROBE_RANGE_PER_CORE * (Math.max(1, coreLvl(state)) - 1);
+/** far: Fernsonde, kostet Helium je Befehl. */
+export const probeRange = (state, far = false) =>
+  (PROBE_RANGE + PROBE_RANGE_PER_CORE * (Math.max(1, coreLvl(state)) - 1)) * (far ? FAR_PROBE_FACTOR : 1);
 export const probeEndurance = () => PROBE_ENDURANCE;
 export const flightSeconds = (tiles) => tiles * PROBE_SECONDS_PER_TILE;
 export const launchCost = (tiles) => PROBE_START_COST + PROBE_TILE_COST * tiles;
@@ -189,27 +193,32 @@ export function shiftProbes(state, ms) {
 }
 
 /** Der Weg eines neuen Befehls von from aus durch die angetippten Stellen, auf die Reichweite gekürzt. */
-export function orderRoute(state, world, from, taps) {
-  return planRoute(world, [from, ...taps.slice(0, PROBE_MAX_POINTS)], probeRange(state));
+export function orderRoute(state, world, from, taps, far = false) {
+  return planRoute(world, [from, ...taps.slice(0, PROBE_MAX_POINTS)], probeRange(state, far));
 }
 
 /** Warum keine neue Sonde starten kann: 'none', 'rebuild', 'points', 'range', 'cost' oder null. */
-export function probeBlocker(state, world, taps, now) {
+export function probeBlocker(state, world, taps, now, far = false) {
   if (!freeProbes(state, now)) return state.probes.length < probeCount(state) ? 'rebuild' : 'none';
   if (!taps.length || taps.length > PROBE_MAX_POINTS) return 'points';
   const points = planRoute(world, [homeCentre(state, world), ...taps]);
-  if (routeTiles(points) > probeRange(state)) return 'range';
+  if (routeTiles(points) > probeRange(state, far)) return 'range';
+  if (far && state.res.helium < FAR_PROBE_HELIUM) return 'helium';
   return state.res.energy < launchCost(routeTiles(points)) ? 'cost' : null;
 }
 
-export function startProbe(state, world, taps, now) {
-  if (probeBlocker(state, world, taps, now)) return state;
+export function startProbe(state, world, taps, now, far = false) {
+  if (probeBlocker(state, world, taps, now, far)) return state;
   const points = planRoute(world, [homeCentre(state, world), ...taps]);
   const tiles = routeTiles(points);
   const id = 1 + Math.max(0, ...state.probes.map((p) => p.id));
   return {
     ...state,
-    res: { ...state.res, energy: state.res.energy - launchCost(tiles) },
+    res: {
+      ...state.res,
+      energy: state.res.energy - launchCost(tiles),
+      helium: state.res.helium - (far ? FAR_PROBE_HELIUM : 0),
+    },
     probes: [...state.probes, { id, points, start: now, hits: 0, done: 0, tiles, returning: false }],
   };
 }
@@ -221,7 +230,7 @@ export function refundOf(probe, now) {
 }
 
 /** Ersetzt den Befehl einer Sonde in der Luft. route(world, from) liefert den neuen Weg. */
-function order(state, world, id, now, route, returning) {
+function order(state, world, id, now, route, returning, far = false) {
   const draft = { ...state };
   advanceProbes(draft, now);
   const probe = draft.probes.find((p) => p.id === id);
@@ -229,15 +238,18 @@ function order(state, world, id, now, route, returning) {
   const points = route(draft, probeAt(probe, now));
   const tiles = returning ? 0 : routeTiles(points);
   const energy = draft.res.energy + refundOf(probe, now) - PROBE_TILE_COST * tiles;
-  if (energy < 0 || tiles > probeRange(draft)) return state;
+  // Heimflug und Anhalten sind immer möglich, auch weit draußen.
+  if (energy < 0 || (!returning && tiles > probeRange(draft, far))) return state;
+  if (far && draft.res.helium < FAR_PROBE_HELIUM) return state;
   const next = { ...probe, points, start: now, hits: probeHits(draft, world, probe, now), done: 0, tiles, returning };
-  return { ...draft, res: { ...draft.res, energy }, probes: draft.probes.map((p) => (p.id === id ? next : p)) };
+  const helium = draft.res.helium - (far ? FAR_PROBE_HELIUM : 0);
+  return { ...draft, res: { ...draft.res, energy, helium }, probes: draft.probes.map((p) => (p.id === id ? next : p)) };
 }
 
 /** Neuer Weg ab der jetzigen Stelle. Kein Start, Treffer bleiben. */
-export function redirectProbe(state, world, id, taps, now) {
+export function redirectProbe(state, world, id, taps, now, far = false) {
   if (!taps.length || taps.length > PROBE_MAX_POINTS) return state;
-  return order(state, world, id, now, (_, from) => planRoute(world, [from, ...taps]), false);
+  return order(state, world, id, now, (_, from) => planRoute(world, [from, ...taps]), false, far);
 }
 
 export function haltProbe(state, world, id, now) {

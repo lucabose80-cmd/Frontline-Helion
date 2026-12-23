@@ -15,7 +15,12 @@ import {
   startBuildAt,
   startUpgrade,
   upgradeBlocker,
+  upgradeCost,
 } from '../../src/game/build.js';
+import { lodesOf } from '../../src/game/lodes.js';
+import { isConnected, planRoad } from '../../src/game/roads.js';
+import { deltaY } from '../../src/game/ring.js';
+import { startRoad, startStation, stationBlocker, upgradeStation } from '../../src/game/stations.js';
 import { BUILD_SECONDS, BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf } from '../../src/game/buildings.js';
 import { crewBusy, crewJobs, crewSlots } from '../../src/game/crews.js';
 import {
@@ -218,7 +223,8 @@ function options(state) {
   }
   for (const b of state.base.buildings) {
     const blocker = upgradeBlocker(state, b);
-    if (blocker === null || blocker === 'cost') list.push({ id: b.id, type: b.type, lvl: b.lvl, cost: buildCost(b.type, b.lvl) });
+    const titan = upgradeCost(state, b).titan > state.res.titan;
+    if ((blocker === null || blocker === 'cost') && !titan) list.push({ id: b.id, type: b.type, lvl: b.lvl, cost: buildCost(b.type, b.lvl) });
   }
   return list;
 }
@@ -292,18 +298,47 @@ export function knownShare(state) {
   return bits / (worldFor(state.seed).w * worldFor(state.seed).h);
 }
 
+/** Stationen bauen, sobald erlaubt, Straße dazu, sonst die Station ausbauen. */
+function outside(state, bot, rng, now) {
+  let next = state;
+  if (bot.random && rng.int(3)) return next;
+  const world = worldFor(state.seed);
+  const home = homeCentre(state, world);
+  const distance = (l) => Math.abs(l.x - home.x) + Math.abs(deltaY(world, home.y, l.y));
+  for (const station of next.stations) {
+    if (!isConnected(next, station)) next = startRoad(next, station.id, [], now);
+  }
+  const open = lodesOf(world, next.seed)
+    .filter((l) => l.key in next.found && stationBlocker(next, l) === null)
+    .sort((a, b) => (a.kind === 'helium') - (b.kind === 'helium') || distance(a) - distance(b));
+  // Nur was auch eine Straße bekommen kann.
+  for (const lode of open) {
+    const built = startStation(next, lode.key, now);
+    if (planRoad(built, built.stations.at(-1))) {
+      next = built;
+      break;
+    }
+  }
+  for (const station of next.stations) if (isConnected(next, station)) next = upgradeStation(next, station.id, now);
+  return next;
+}
+
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
   let { state: next, merges } = mergeAll(collect(state), bot, rng, now);
   let started = 0;
   const explored = explore(next, bot, rng, now);
   next = explored.state;
+  const before = next.works.length;
+  next = outside(next, bot, rng, now);
+  started += next.works.length - before;
   while (!crewBusy(next)) {
     // Kein Platz für ein großes Gebäude: umräumen.
     for (const big of ['depot', 'fabricator']) {
       if (buildBlocker(next, big, 0, 0) === 'space') next = makeRoom(next, big) ?? next;
     }
     const option = choose(next, bot, rng);
+    // Fehlt nur Titan, wird etwas anderes gebaut (options() lässt den Kern dann weg).
     if (!option || option.cost > next.res.alloy) break;
     if (bot.reserve && option.lvl > 0 && next.res.alloy - option.cost < bot.reserve * capacity(next.base)) break;
     const before = next;
@@ -403,6 +438,7 @@ export function play(name, seed, days) {
   result.merged = state.base.buildings.filter((b) => b.parts).map((b) => BUILDINGS[b.type].name);
   result.cooled = state.base.buildings.filter((b) => cooling(state.base, b) > 0).length;
   result.known = knownShare(state);
+  result.outer = `${state.stations.length} Stationen (Stufe ${state.stations.map((s) => s.lvl).join('/') || '-'}), Titan ${Math.round(state.res.titan)}, Helium ${Math.round(state.res.helium)}`;
   result.state = state;
   return result;
 }

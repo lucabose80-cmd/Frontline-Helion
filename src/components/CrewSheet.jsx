@@ -2,11 +2,18 @@ import { CREW_CORE } from '../game/balance.js';
 import { dequeue, queueSlots, secondsLeft, unlockLevel, upgradeCost } from '../game/build.js';
 import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
-import { formatAmount, formatCountdown } from './format.js';
+import { lodeOf, STATION_KINDS } from '../game/stations.js';
+import { costText, formatCountdown } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
 /** Name und Restzeit eines laufenden Auftrags. */
 export function jobTarget(state, job, now) {
+  if (job.kind === 'work') {
+    const work = state.works.find((w) => w.id === job.id);
+    const station = state.stations.find((s) => s.id === work.station);
+    const name = work.kind === 'road' || !station ? 'Straße' : STATION_KINDS[lodeOf(state, station).kind].name;
+    return { name, seconds: Math.max(0, work.buildEnd - now) / 1000 };
+  }
   const building = state.base.buildings.find((b) => b.id === job.id);
   return { name: buildingName(building.type), seconds: secondsLeft(building, now) };
 }
@@ -35,10 +42,10 @@ function Queue({ state, setState }) {
               </span>
               <button
                 type="button"
-                aria-label={`${buildingName(type)} herausnehmen, ${cost} Legierung zurück`}
+                aria-label={`${buildingName(type)} herausnehmen, ${costText(cost)} zurück`}
                 onClick={() => setState((s) => dequeue(s, id))}
               >
-                Raus (+{formatAmount(cost)})
+                Raus (+{costText(cost)})
               </button>
             </div>
           );
