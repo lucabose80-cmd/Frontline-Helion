@@ -33,9 +33,11 @@ export function RaidLine({ state, raid, now }) {
   const { strength, power, holds } = raidOutlook(state, raid);
   return (
     <>
-      <span>
-        {targetName(state, raid.target)}: Stärke {strength}, Abwehr {power}.{' '}
-        <strong className={holds ? 'good' : 'bad'}>{holds ? 'Hält' : 'Kommt durch'}</strong>
+      <span className="fact">
+        <span>
+          {targetName(state, raid.target)}: Abwehr {power} von {strength}
+        </span>{' '}
+        <strong className={holds ? 'good' : 'bad'}>{holds ? 'hält' : 'reicht nicht'}</strong>
       </span>
       <small className="muted">{arrival(state, raid, now)}</small>
     </>
@@ -102,9 +104,13 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
       {open && (
         <>
           <p className="muted">{intro}</p>
-          {cuts.slice(0, 2).map((cut) => (
-            <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
-          ))}
+          {cuts.length > 0 && (
+            <div className="list">
+              {cuts.slice(0, 2).map((cut) => (
+                <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
+              ))}
+            </div>
+          )}
           {cuts.length > 2 && <p className="muted">Und {cuts.length - 2} weitere Unterbrechungen.</p>}
           <div className="list">
             {raids.slice(0, SHOWN).map(({ raid }) => (

@@ -245,7 +245,9 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       ...state.outposts.map((o) => ({ x: o.x + o.w / 2, y: o.y + o.h / 2 })),
     ];
     const { camera } = mapRef.current;
-    const here = centres.findIndex((c) => Math.abs(c.x - camera.x) < 1 && Math.abs(deltaY(world, camera.y, c.y)) < 1);
+    // Am Rand der Welt hält die Karte vor der Mitte an.
+    const stops = centres.map((c) => clampCamera({ ...c, tile: camera.tile }, view, world));
+    const here = stops.findIndex((c) => Math.abs(c.x - camera.x) < 1 && Math.abs(deltaY(world, camera.y, c.y)) < 1);
     const next = (here + 1) % centres.length;
     if (!next) move(homeCamera(home.origin, base, view, world));
     else move(clampCamera({ ...centres[next], tile: BUILD_TILE }, view, world));

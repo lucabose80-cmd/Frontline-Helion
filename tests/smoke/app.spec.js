@@ -16,6 +16,16 @@ test.afterEach(() => {
   expect(errors).toEqual([]);
 });
 
+/** Schaut die Karte auf den Außenposten? Am Rand der Welt hält sie vor seiner Mitte an. */
+const atPost = async (page, post) => {
+  const camera = await page.evaluate(() => window.__karte.camera());
+  const { width } = await page.getByTestId('world-map').boundingBox();
+  const half = Math.min(33, width / 2 / camera.tile);
+  const x = Math.min(65 - half, Math.max(half - 1, post.x + 4));
+  const down = Math.abs(camera.y - post.y - 4) % 600;
+  return Math.abs(camera.x - x) < 2 && Math.min(down, 600 - down) < 2;
+};
+
 async function expectGoodLayout(page) {
   const { smallTargets, overflow, clipped } = await page.evaluate((min) => {
     const stage = document.querySelector('.stage');
@@ -447,7 +457,8 @@ async function waterTile(page) {
       .map(({ x, y }) => [x, y])
       .find(([x, y]) => {
         const at = window.__karte.screenOf(x, y);
-        return document.elementFromPoint(at.x, at.y)?.dataset.testid === 'world-map';
+        // Oben kann jederzeit eine Meldung erscheinen ("Titan gefunden").
+        return at.y > 160 && document.elementFromPoint(at.x, at.y)?.dataset.testid === 'world-map';
       });
   }, 'frontline-helion-save');
 }
@@ -710,19 +721,17 @@ test('Außenposten: ansehen, Turm bauen, Straße ziehen, Ring', async ({ page },
     for (const name of names) await page.getByRole('button', { name, exact: true }).click();
     await page.getByRole('dialog', { name: 'Test-Modus' }).getByRole('button', { name: 'Schließen' }).click();
   };
-  await dev('Außenposten sofort', '+1000 je Ressource');
+  // Alles aufgedeckt, damit in jeder Zufallswelt eine Straße dorthin geht.
+  await dev('Alles aufdecken', 'Außenposten sofort', '+1000 je Ressource');
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')).outposts);
   await expect.poll(async () => (await read()).length).toBe(1);
 
   // "Meine Basis" springt der Reihe nach durch Basis und Außenposten.
   const toPost = async () => {
-    const [{ y }] = await read();
+    const [target] = await read();
     for (let i = 0; i < 2; i++) {
       await page.getByRole('button', { name: 'Meine Basis' }).click();
-      const camera = await page.evaluate(() => window.__karte.camera());
-      // Nach y fragen: Am Kartenrand steht die Kamera in x neben der Mitte des Postens.
-      const off = (((camera.y - y - 4) % 600) + 600) % 600;
-      if (Math.min(off, 600 - off) < 2) return;
+      if (await atPost(page, target)) return;
     }
     throw new Error('Außenposten nicht erreicht');
   };
@@ -815,4 +824,70 @@ test('Baumenü: Infos beim Drüberfahren oder Antippen, feste Höhe, Kombi an de
   await about('Wasserrecycler').getByRole('button', { name: /^Bauen/ }).click();
   await expect(menu).toBeHidden();
   await expect(page.getByTestId('main-action')).toContainText('Wasserrecycler');
+});
+
+test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  const dev = async (...names) => {
+    await page.getByRole('button', { name: 'Test-Modus' }).click();
+    for (const name of names) await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Test-Modus' }).getByRole('button', { name: 'Schließen' }).click();
+  };
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
+  const shot = (name) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+
+  // Eine Straße zum Außenposten.
+  // Alles aufgedeckt, damit in jeder Zufallswelt eine Straße dorthin geht.
+  await dev('Alles aufdecken', 'Außenposten sofort', '+1000 je Ressource');
+  const [post] = (await read()).outposts;
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Meine Basis' }).click();
+    expect(await atPost(page, post)).toBe(true);
+  }).toPass();
+  const command = await page.evaluate(([x, y]) => window.__karte.screenOfWorld(x, y), [post.x + 3.5, post.y + 3.5]);
+  await page.mouse.click(command.x, command.y);
+  await page.getByRole('button', { name: 'Straße ziehen' }).click();
+  await page.getByRole('button', { name: 'Bauen', exact: true }).click();
+  await dev('Bau sofort fertig', '+1000 je Ressource', 'Streuner jetzt');
+
+  // Die Übersicht nennt Stärke und Abwehr.
+  const shield = page.getByRole('button', { name: /Überfälle und Abwehr/ });
+  const sheet = page.getByRole('dialog', { name: 'Überfälle und Abwehr' });
+  await shield.click();
+  await expect(sheet.locator('.raid').first()).toContainText('Abwehr 0');
+  await expectGoodLayout(page);
+  await shot('ueberfaelle');
+  await sheet.locator('.raid').first().click();
+  await expect(page.locator('.map__hint')).toContainText('Stärke');
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: 'Schließen' }).click();
+
+  // Ein Turm am vorgeschlagenen Platz.
+  await shield.click();
+  await sheet.getByRole('button', { name: /Straßenturm setzen/ }).click();
+  await expect(page.locator('.map__hint')).toContainText('Titan');
+  await expectGoodLayout(page);
+  await shot('turm-setzen');
+  await page.getByRole('button', { name: 'Hier bauen' }).click();
+  await dev('Bau sofort fertig', 'Straße beschädigen');
+  await expect.poll(async () => (await read()).roadTowers.length).toBe(1);
+
+  // Der Ring zeigt den Schaden, ein Tipp darauf führt hin.
+  const ring = page.getByRole('navigation').getByRole('button', { name: /Ring/ });
+  await expect(ring).toHaveAccessibleName(/unterbrochen/);
+  await ring.click();
+  await shot('ring-schaden');
+  await page.getByRole('navigation').getByRole('button', { name: 'Karte' }).click();
+
+  await shield.click();
+  await sheet.getByRole('button', { name: /Trupp schicken/ }).click();
+  await expect(sheet).toContainText('Ein Trupp ist unterwegs');
+  await expectGoodLayout(page);
+  await shot('trupp');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev('Bau sofort fertig');
+  await expect(ring).not.toHaveAccessibleName(/unterbrochen/);
+
+  await dev('Straße beschädigen', 'Draußen abreißen');
+  await expect.poll(async () => (await read()).cuts.length).toBe(0);
 });

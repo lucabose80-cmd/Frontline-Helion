@@ -413,6 +413,11 @@ button:disabled {
   gap: var(--gap);
 }
 
+.sheet .list + .list,
+.sheet .list + .fact {
+  margin-block-start: var(--gap);
+}
+
 .queue-row button {
   white-space: nowrap;
 }
@@ -519,7 +524,8 @@ button:disabled {
   background: #ff5a5a;
 }
 
-.raid {
+.raid.raid {
+  padding: 0.375rem 0.625rem;
   display: grid;
   gap: 0.125rem;
   text-align: start;
@@ -612,6 +618,10 @@ button[aria-pressed='true']:not(.tab) {
     gap: 1rem;
     padding-inline: 1rem;
     font-size: 1rem;
+  }
+
+  .tab__alert {
+    inset-inline: 2.25rem auto;
   }
 }
 

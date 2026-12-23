@@ -209,7 +209,7 @@ export function repairMovers({ state, camera, now, faction }) {
             const hop = team.pose === 'cheer' && !danger ? Math.abs((frame % 6) - 3) * scale : 0;
             // Geduckt: nur die obere Hälfte schaut heraus.
             const show = danger ? 0.6 : 1;
-            const [x, y] = [at.x + side * 7 * scale - w / 2, at.y + 5 * scale - h * show - hop];
+            const [x, y] = [at.x + side * (team.pose === 'walk' ? 6 : 13) * scale - w / 2, at.y + 5 * scale - h * show - hop];
             ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height * show, x, y, w, h * show);
           }
         },
@@ -218,7 +218,8 @@ export function repairMovers({ state, camera, now, faction }) {
   });
 }
 
-const BEHIND = [0, 0.7, 1.3, 1.9, 2.5];
+/** Das Rudel: [Kacheln hinter dem Ersten, Versatz x, y]. */
+const PACK = [[0, 0, 0], [0.7, -0.5, 0.2], [0.9, 0.55, -0.2], [1.7, -0.2, 0.3], [2, 0.5, 0.1]];
 
 function beast(ctx, at, tile, frame, alpha = 1) {
   const sprite = beastSprite((frame >> 1) % 2 ? 'walkA' : 'walkB');
@@ -272,15 +273,22 @@ export function raiderMovers(scene) {
         },
       });
     }
-    BEHIND.forEach((behind, n) => {
-      const p = raiderPoint(group, behind);
-      if (!seen(p) || (n && group.walked < behind)) return;
+    PACK.forEach(([behind, dx, dy], n) => {
+      const on = raiderPoint(group, behind);
+      if (!seen(on) || (n && group.walked < behind)) return;
+      const p = { x: on.x + dx, y: on.y + dy };
       out.push({
         ...p,
         paint(ctx, at, { tile }, frame) {
           if (group.fading !== null) dissolve(ctx, at, Math.max(12, tile), group.fading);
           else beast(ctx, at, tile, frame + n);
-          if (n || group.fading !== null) return;
+        },
+      });
+    });
+    if (group.fading === null && seen(front)) {
+      out.push({
+        ...front,
+        paint(ctx, at, { tile }) {
           const width = Math.max(26, tile * 1.4);
           ctx.fillStyle = LINE;
           ctx.fillRect(at.x - width / 2 - 1, at.y - tile * 0.5 - 11, width + 2, 7);
@@ -288,7 +296,7 @@ export function raiderMovers(scene) {
           ctx.fillRect(at.x - width / 2, at.y - tile * 0.5 - 10, width * group.left, 5);
         },
       });
-    });
+    }
   }
   // Durchgekommen: Sie beißen noch kurz an ihrem Ziel.
   for (const { cut, x, y } of damageAt(state, now)) {

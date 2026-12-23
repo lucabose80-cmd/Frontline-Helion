@@ -83,6 +83,6 @@ export function repairTeam(state, cut, now) {
   return back < run ? { ...pointAlong(way.points, total * (1 - back / run)), pose: 'walk', home } : null;
 }
 
-/** So viele Bewohner der Hauptbasis sind gerade als Reparaturteam unterwegs. */
+/** So viele Bewohner der Hauptbasis sind gerade als Reparaturteam unterwegs. KI-Basen haben keine cuts. */
 export const repairersAway = (state, now) =>
-  2 * state.cuts.filter((cut) => now < cut.at + SCAR_MS && repairTeam(state, cut, now)?.home).length;
+  2 * (state.cuts ?? []).filter((cut) => now < cut.at + SCAR_MS && repairTeam(state, cut, now)?.home).length;
