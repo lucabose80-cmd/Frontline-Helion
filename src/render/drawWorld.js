@@ -2,8 +2,9 @@ import { aiBaseAt } from '../game/ai.js';
 import { neighbourSectors, sectorOf, sectorRect } from '../game/explore.js';
 import { formatCountdown } from '../components/format.js';
 import { BUILDINGS } from '../game/buildings.js';
-import { deltaY, SECTOR, SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
+import { deltaY, SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
+import { FOG_PIXELS, fogImage, swirlImage } from './fog.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -13,7 +14,6 @@ const MAX_CHUNKS = 80;
 const FAR_TILE = 9;
 const FAR_PIXELS = 4;
 const SPACE = '#04060b';
-export const DARK = '#070a11';
 const ACCENT = '#4fe3ff';
 export const AI_COLORS = ['#ff7a59', '#b18cff', '#7ddc6f', '#ffd34d'];
 export const SITE_STYLES = {
@@ -219,39 +219,81 @@ function label(ctx, text, x, y, color) {
   ctx.fillText(text, x, y);
 }
 
-/**
- * Deckt unerforschte Sektoren zu. Angrenzende bekommen einen schwachen Rand und eine Beschriftung.
- * fading: Map Sektor → Deckkraft für gerade aufgedeckte.
- */
-function drawDark(ctx, world, camera, view, snap, explored, fading) {
+/** Ein Weltbild des Nebels, in y endlos, mit weichen Kanten. */
+function drawFogImage(ctx, world, image, camera, view) {
   const { tile } = camera;
-  const next = new Set(explored.flatMap((id) => neighbourSectors(world, id)).filter((id) => !explored.includes(id)));
-  const top = Math.floor((camera.y - view.height / 2 / tile) / SECTOR.h) * SECTOR.h;
+  const left = view.width / 2 - camera.x * tile;
+  const top = camera.y - view.height / 2 / tile;
   const bottom = camera.y + view.height / 2 / tile;
-  const screenX = (x) => snap(view.width / 2 + (x - camera.x) * tile);
-  const screenY = (y) => snap(view.height / 2 + (y - camera.y) * tile);
-  for (let y = top; y < bottom; y += SECTOR.h) {
-    for (let x = 0; x < world.w; x += SECTOR.w) {
-      const id = sectorOf(world, x, y);
-      const dark = !explored.includes(id);
-      const alpha = dark ? 1 : fading?.get(id);
-      if (!alpha) continue;
-      const [x0, y0] = [screenX(x), screenY(y)];
-      const [width, height] = [screenX(x + SECTOR.w) - x0, screenY(y + SECTOR.h) - y0];
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = DARK;
-      ctx.fillRect(x0, y0, width, height);
-      ctx.globalAlpha = 1;
-      if (!next.has(id)) continue;
-      ctx.strokeStyle = `${ACCENT}55`;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x0 + 3, y0 + 3, width - 6, height - 6);
-      // Die Beschriftung bleibt im sichtbaren Teil des Sektors.
-      const [left, right] = [Math.max(0, x0), Math.min(view.width, x0 + width)];
-      const [up, down] = [Math.max(0, y0), Math.min(view.height, y0 + height)];
-      if (right - left < 90 || down - up < 24) continue;
-      label(ctx, 'Unerforscht', (left + right) / 2, (up + down) / 2, '#8fa3bd');
-    }
+  for (let start = Math.floor(top / world.h) * world.h; start < bottom; start += world.h) {
+    // Nur den sichtbaren Ausschnitt, ein Kachelbruchteil mehr gegen Nähte.
+    const from = Math.max(0, Math.floor((top - start) * FOG_PIXELS) - 1);
+    const to = Math.min(image.height, Math.ceil((bottom - start) * FOG_PIXELS) + 1);
+    if (to <= from) continue;
+    const y = view.height / 2 + (start + from / FOG_PIXELS - camera.y) * tile;
+    ctx.drawImage(image, 0, from, image.width, to - from, left, y, world.w * tile, ((to - from) / FOG_PIXELS) * tile);
+  }
+}
+
+const SWIRL_TILES = 32; // Kantenlänge eines Schwaden-Bilds in Kacheln
+/** Zwei Lagen, die verschieden schnell treiben (Kacheln je Sekunde). */
+const DRIFT = [
+  { x: 0.7, y: 0.25, size: 1 },
+  { x: -0.45, y: -0.6, size: 1.7 },
+];
+/** Auflösung der Nebel-Ebene: halb reicht, er ist ohnehin weich. */
+const HAZE = 0.5;
+let haze = null;
+
+/** Treibende Schwaden, nur dort, wo ctx schon Nebel enthält. time in ms. */
+function drawDrift(ctx, camera, view, time) {
+  const { tile } = camera;
+  ctx.globalCompositeOperation = 'source-atop';
+  // Ein Muster statt einzelner Kacheln, sonst sieht man Nähte.
+  const pattern = ctx.createPattern(swirlImage(), 'repeat');
+  for (const drift of DRIFT) {
+    const size = SWIRL_TILES * drift.size * tile;
+    const offset = (speed, at) => (((time / 1000) * speed - at) * tile) % size;
+    const scale = size / swirlImage().width;
+    pattern.setTransform(new DOMMatrix([scale, 0, 0, scale, offset(drift.x, camera.x), offset(drift.y, camera.y)]));
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, view.width, view.height);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/**
+ * Nebel über Unerforschtem. Angrenzende Sektoren tragen ein kleines Fragezeichen.
+ * fading: { explored (der alte Stand), alpha }, solange sich Nebel auflöst.
+ */
+function drawFog(ctx, world, camera, view, explored, fading, time) {
+  haze ??= newCanvas(1, 1);
+  const width = Math.ceil(view.width * HAZE);
+  const height = Math.ceil(view.height * HAZE);
+  if (haze.width !== width || haze.height !== height) Object.assign(haze, { width, height });
+  const layer = haze.getContext('2d');
+  layer.setTransform(HAZE, 0, 0, HAZE, 0, 0);
+  layer.clearRect(0, 0, view.width, view.height);
+  layer.imageSmoothingEnabled = true;
+  drawFogImage(layer, world, fogImage(world, explored), camera, view);
+  if (fading) {
+    layer.globalAlpha = fading.alpha;
+    drawFogImage(layer, world, fogImage(world, fading.explored), camera, view);
+    layer.globalAlpha = 1;
+  }
+  drawDrift(layer, camera, view, time);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(haze, 0, 0, view.width, view.height);
+  ctx.imageSmoothingEnabled = false;
+  const next = new Set(explored.flatMap((id) => neighbourSectors(world, id)).filter((id) => !explored.includes(id)));
+  for (const id of next) {
+    const rect = sectorRect(world, id);
+    const at = worldToScreen(camera, view, world, rect.x + rect.w / 2, rect.y + rect.h / 2);
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, 13, 0, Math.PI * 2);
+    ctx.fillStyle = '#04060b99';
+    ctx.fill();
+    label(ctx, '?', at.x, at.y + 0.5, '#8fa3bd');
   }
 }
 
@@ -291,12 +333,12 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, explored, fading, probe, lines = [] }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, explored, fading, time = 0, probe, lines = [] }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
   drawGround(ctx, world, camera, view, snap);
-  drawDark(ctx, world, camera, view, snap, explored, fading);
+  drawFog(ctx, world, camera, view, explored, fading, time);
   for (const home of homes) {
     if (!explored.includes(home.sector)) continue;
     drawPlot(
