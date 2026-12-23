@@ -961,6 +961,29 @@ test('Aussehen je Stufe: Test-Modus schaltet weiter, weit weg bleiben die Bilder
   await expect.poll(colors).toBeGreaterThan(4);
 });
 
+test('Straße ausbauen: Stufe 2 über das Sheet, danach ein anderes Bild', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
+  await dev(page, 'Versorgungskette', '+1000 je Ressource');
+  await expect.poll(async () => Object.keys((await read()).roads).length).toBeGreaterThan(0);
+  const road = page.getByRole('dialog', { name: 'Straße' });
+  const open = async () => {
+    const at = await page.evaluate(() => window.__karte.toRoad(24));
+    await page.mouse.click(at.x, at.y);
+  };
+  await open();
+  await expect(road.getByTestId('status')).toContainText('Stufe 1 von 3');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('strasse-ausbauen.png') });
+  await road.getByRole('button', { name: /Ausbauen auf Stufe 2/ }).click();
+  await expect(road.getByText('Ausbau auf Stufe 2:')).toBeVisible();
+  await road.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Bau sofort fertig');
+  await open();
+  await expect(road.getByTestId('status')).toContainText('Stufe 2 von 3');
+  await expectGoodLayout(page);
+});
+
 test('Versorgungskette: vom Außenposten aus weiterbauen, Versorgungsweg zeigen', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));

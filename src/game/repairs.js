@@ -5,7 +5,7 @@ import { crewBusy } from './crews.js';
 import { supplyOf } from './outposts.js';
 import { teamMs } from './people.js';
 import { outpostsOf } from './places.js';
-import { activeCuts, isLinked, linkedTiles, roadStretch, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
+import { activeCuts, isLinked, linkedTiles, paceOf, roadStretch, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
 import { homePlot, worldFor } from './sight.js';
 import { addWork, marchSeconds } from './stations.js';
 import { towerSpot, towerSupply } from './towers.js';
@@ -13,7 +13,7 @@ import { towerSpot, towerSupply } from './towers.js';
 // Schäden heilen langsam von selbst, solange die Stelle versorgt ist. Ein Bautrupp macht sie ganz heil.
 
 // Je Fraktion später verschieden, deshalb nur über diese Funktionen.
-export const healPerHour = (state) => HEAL_PER_HOUR;
+export const healPerHour = (state, key) => HEAL_PER_HOUR / paceOf(state, key);
 /** Braucht eine Reparatur einen Trupp? */
 export const repairNeedsCrew = (state) => true;
 
@@ -69,11 +69,10 @@ export function heals(state, key) {
 export function healStep(draft) {
   const keys = Object.keys(draft.wear);
   if (!keys.length) return;
-  const gain = (healPerHour(draft) * STEP_MS) / HOUR_MS;
   const wear = {};
   for (const key of keys) {
     if (!structureAt(draft, key)) continue;
-    const left = draft.wear[key] + (heals(draft, key) ? gain : 0);
+    const left = draft.wear[key] + (heals(draft, key) ? (healPerHour(draft, key) * STEP_MS) / HOUR_MS : 0);
     if (left < 100) wear[key] = left;
   }
   draft.wear = wear;
@@ -82,7 +81,7 @@ export function healStep(draft) {
 /** Wann es von selbst wieder den Zustand level erreicht oder erreicht hat, null ohne Heilen. */
 export function healedAt(state, key, level = STAGE_FROM[0]) {
   if (!heals(state, key) || !(key in state.wear)) return null;
-  return state.simTime + ((level - conditionOf(state, key)) / healPerHour(state)) * HOUR_MS;
+  return state.simTime + ((level - conditionOf(state, key)) / healPerHour(state, key)) * HOUR_MS;
 }
 
 /** Leistung der schlechtesten Straßenkachel auf dem Weg zur Basis. */
@@ -116,13 +115,17 @@ export function repairWork(state, key) {
   return state.works.find((w) => w.kind === 'repair' && (w.target === key || group.includes(w.target)));
 }
 
-/** Sekunden für eine Stelle, der so viele Punkte fehlen. */
-export const repairSeconds = (state, missing) => Math.min(REPAIR_MAX_SECONDS, Math.ceil(missing / 10) * REPAIR_SECONDS);
+/** Sekunden, die ein Trupp für diese beschädigten Schlüssel braucht. Es zählt der schlechteste. */
+export function repairSeconds(state, keys) {
+  const missing = 100 - worstOf(state, keys);
+  const pace = Math.max(...keys.map((k) => paceOf(state, k)));
+  return Math.min(REPAIR_MAX_SECONDS, Math.ceil(missing / 10) * REPAIR_SECONDS) * pace;
+}
 
 /** Dauer in Sekunden mit Anmarsch. */
 export function repairTime(state, key) {
   const { x, y } = structureAt(state, key);
-  const work = repairSeconds(state, 100 - worstOf(state, repairGroup(state, key)));
+  const work = repairSeconds(state, repairGroup(state, key));
   return marchSeconds(state, x, y) + teamMs(state, work) / 1000;
 }
 
@@ -137,7 +140,7 @@ export function repairBlocker(state, key) {
 export function sendRepair(state, key, now) {
   if (repairBlocker(state, key)) return state;
   const { x, y } = structureAt(state, key);
-  const seconds = repairSeconds(state, 100 - worstOf(state, repairGroup(state, key)));
+  const seconds = repairSeconds(state, repairGroup(state, key));
   return addWork(state, { kind: 'repair', target: key, x, y, paid: {} }, x, y, seconds, now, repairNeedsCrew(state));
 }
 

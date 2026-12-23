@@ -162,6 +162,8 @@ const MIGRATIONS = {
       },
     })),
   }),
+  // Straßenstufen: Alle Straßen haben Stufe 1.
+  12: (save) => ({ ...save, v: 13, paved: [{}, {}] }),
 };
 
 export function serialize(state) {
@@ -202,6 +204,9 @@ function isValid(save) {
     save.raids !== null &&
     typeof save.roads === 'object' &&
     save.roads !== null &&
+    Array.isArray(save.paved) &&
+    save.paved.length === 2 &&
+    save.paved.every((roads) => typeof roads === 'object' && roads !== null) &&
     typeof save.found === 'object' &&
     save.found !== null &&
     typeof save.known === 'object' &&

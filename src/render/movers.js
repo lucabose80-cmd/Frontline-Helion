@@ -104,7 +104,7 @@ export function wayTo(state, world, work) {
   let way = paths.get(id);
   if (!way) {
     let { x, y } = work;
-    if (work.kind === 'road') {
+    if (work.kind === 'road' || work.kind === 'pave') {
       [x, y] = [work.tiles[0] % world.w, Math.floor(work.tiles[0] / world.w)];
     } else if (work.kind === 'station') {
       const station = state.stations.find((s) => s.id === work.station);
@@ -171,11 +171,11 @@ function crews({ state, world, now, faction }) {
     }
     // Ein Reparaturtrupp ist mit der Ankunft fertig.
     let at = way[way.length - 1];
-    if (work.kind === 'road') {
+    if (work.kind === 'road' || work.kind === 'pave') {
       const tile = work.tiles[Math.min(work.tiles.length - 1, builtSoFar(work, now).length)];
       at = { x: (tile % world.w) + 0.5, y: Math.floor(tile / world.w) + 0.5 };
     }
-    const below = { road: 0.3, post: 1.2, found: 1, station: 2.3, tower: 1, repair: 0.4 }[work.kind];
+    const below = { road: 0.3, pave: 0.3, post: 1.2, found: 1, station: 2.3, tower: 1, repair: 0.4 }[work.kind];
     out.push({ x: at.x, y: at.y + below, paint: crewPainter(faction, 'build', count) });
   }
   for (const [key, gone] of away) {

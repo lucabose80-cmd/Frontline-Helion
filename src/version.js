@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.17';
+export const APP_VERSION = '0.6.18';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.18',
+    date: '2026-12-23',
+    changes: [
+      'Straßen ausbauen: Tippe eine Straße an und baue das ganze Stück bis zur nächsten Kreuzung auf Stufe 2 (ab Kern 5) und Stufe 3 (ab Kern 8) aus',
+      'Jede Stufe sieht anders aus, auch weit herausgezoomt: erst ein zweites Lichtband, dann goldene Kanten',
+      'Ausgebaute Straßen heilen schneller. Ein schwerer Treffer unterbricht sie nur noch 15 oder 10 statt 20 Minuten',
+    ],
+  },
   {
     version: '0.6.17',
     date: '2026-12-23',

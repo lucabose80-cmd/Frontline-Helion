@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.17 · Schäden in Stufen und sichtbare Unterversorgung**, dazu Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.18 · Straßen in drei Stufen**, dazu Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -60,6 +60,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Fundstellen: Titan an den Bergen (je Heimatsektor eine, je neutralem eine reiche), Helium-3 (zwei je neutralem Sektor), 3 × 3 Kacheln, Schimmer knapp vor dem gesehenen Land, Meldung beim Entdecken | `src/game/lodes.js`, `src/render/drawOuter.js`, `MapTab.jsx` |
 | Stationen (Titanmine, Heliumsammler) bauen, ausbauen, aufgeben; Sheet an der Fundstelle | `src/game/stations.js`, `supply.js`, `LodeSheet.jsx` |
 | Straßen: Vorschlag wird ganz gezeigt, mit Finger oder Maus verbiegen (Punkt antippen löscht), bauen lassen, stückweise abreißen | `src/game/roads.js` (`planRoad`, `insertPoint`), `MapTab.jsx`, `WorldMap.jsx`, `LodeSheet.jsx` (`RoadSheet`) |
+| Straßen stückweise auf Stufe 2 und 3 ausbauen, mit eigenem Aussehen je Stufe und Fraktion | `src/game/paving.js`, `roads.js` (`roadLevel`, `paceOf`), `LodeSheet.jsx` (`Paving`), `roadArt.js` |
 | Die Leute des Bautrupps laufen aus dem Baufeld hinaus, arbeiten draußen und kommen dort wieder herein (nur Anzeige, `crowd.js`); Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
 | Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
@@ -149,6 +150,13 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Spielstand Version 7 (`stations`, `works`, `roads`, `found`, `night`). Aus Version 6: ein laufender Kernausbau ab Stufe 5 wird ohne Titan fertig, ein eingereihter kommt mit seiner Legierung zurück.
 - Kein Mangel an Titan im Playtest: Die Lager laufen voll, später die Preise für Außenposten und Waffen anpassen.
 
+## Regeln für Straßenstufen
+
+- Ausgebaut wird das ganze Stück bis zur nächsten Kreuzung, zuerst die Kacheln mit der niedrigsten Stufe. Stufe 2 ab Kern 5 für das Doppelte, Stufe 3 ab Kern 8 für das Vierfache des Preises einer neuen Kachel; 3 und 6 s je Kachel plus Anmarsch, ein Bautrupp. Die Zahlen sind Vorschläge.
+- Stufe 2 und 3 verkürzen Unterbrechung (20, 15, 10 min), Heilen und Reparatur auf drei Viertel und die Hälfte. Der Transport ist auf jeder Stufe gleich.
+- Abreißen gibt die Hälfte aller Stufen zurück, ein laufender Ausbau dort wird abgebrochen und voll erstattet.
+- `state.paved` = Straßen ab Stufe 2 und ab Stufe 3 in derselben Form wie `state.roads`. Stufe nur über `roadLevel` abfragen. Test-Modus: "Alles: nächstes Aussehen" schaltet auch die Straßen weiter.
+
 ## Regeln draußen
 
 - Sicht hat drei Stufen: in Sicht (live), gesehen (gedämpft, letzter Stand), unerforscht. Sicht geben das Baufeld (10 Kacheln) und jede Sonde (6). Allein `sight.js` entscheidet darüber.
@@ -236,7 +244,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 bis 0.6.17: Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+1. Der Inhaber spielt 0.6.10 bis 0.6.18: Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -248,6 +256,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.18 (2026-12-23): Straßen in drei Stufen ausbauen, eigenes Aussehen je Stufe, kürzere Unterbrechung. Spielstand 13.
 - 0.6.17 (2026-12-23): Schäden in vier Stufen mit Heilen und Reparatur, Unterversorgung sichtbar.
 - 0.6.16 (2026-12-23): Versorgung über Außenposten weiterleiten, Transporter laden um, Versorgungsweg auf der Karte.
 - 0.6.15 (2026-12-23): Aussehen von Gebäuden, Türmen und Stationen je Ausbaustufe, echte Gebäudebilder weit herausgezoomt.

@@ -2,7 +2,7 @@ import { PENDING, START_RESOURCES, START_STAFF } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -46,6 +46,8 @@ export function createState(seed, now) {
     stations: [],
     works: [],
     roads: {},
+    // Straßen ab Stufe 2 und ab Stufe 3 (roads.js).
+    paved: [{}, {}],
     outerId: 1,
     // Straßentürme (towers.js). Überfälle (raiders.js): nächster Aufbruch je Nest, Unterbrechungen,
     // Ruhe bis, Ergebnis seit dem letzten Blick.

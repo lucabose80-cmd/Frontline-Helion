@@ -18,7 +18,8 @@ import {
   upgradeCost,
 } from '../../src/game/build.js';
 import { lodesOf } from '../../src/game/lodes.js';
-import { isConnected, isLinked, planRoad } from '../../src/game/roads.js';
+import { paveOffer, startPaving } from '../../src/game/paving.js';
+import { isConnected, isLinked, planRoad, roadLegs } from '../../src/game/roads.js';
 import { deltaY } from '../../src/game/ring.js';
 import { startRoad, startStation, stationBlocker, upgradeStation } from '../../src/game/stations.js';
 import { BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf } from '../../src/game/buildings.js';
@@ -388,6 +389,21 @@ function defend(state, bot, rng, now) {
   return next;
 }
 
+/** Straßen ausbauen: der Chaot irgendwann, die anderen nur, wenn danach noch reichlich Legierung bleibt. */
+function pave(state, bot, rng, now) {
+  if (bot.random && rng.int(4)) return state;
+  const { w } = worldFor(state.seed);
+  for (const target of [...state.stations, ...state.outposts]) {
+    for (const [i] of roadLegs(state, target).map((leg) => leg.tiles)) {
+      if (i === undefined) continue;
+      const at = [i % w, Math.floor(i / w)];
+      const { blocker, cost } = paveOffer(state, ...at);
+      if (!blocker && (bot.random || state.res.alloy > cost.alloy * 4)) return startPaving(state, ...at, now);
+    }
+  }
+  return state;
+}
+
 /** Ein Besuch: einsammeln und alle freien Trupps belegen, solange es reicht. */
 function act(state, bot, rng, now) {
   let { state: next, merges } = mergeAll(collect(state), bot, rng, now);
@@ -397,6 +413,7 @@ function act(state, bot, rng, now) {
   const before = next.works.length;
   next = outside(next, bot, rng, now);
   next = defend(next, bot, rng, now);
+  next = pave(next, bot, rng, now);
   started += next.works.length - before;
   const posts = outposts(next, bot, rng, now);
   if (posts.state !== next) started++;

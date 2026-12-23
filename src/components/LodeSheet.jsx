@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { conditionOf, roadKey } from '../game/condition.js';
 import { lineOutput, roadOutput } from '../game/repairs.js';
+import { paveCore, paveOffer, paveWork, roadCutMinutes, ROAD_MAX_LEVEL, startPaving, stretchLevel } from '../game/paving.js';
 import { isConnected, isLinked, roadStretch, roadWay, segmentTile } from '../game/roads.js';
 import { lodeByKey } from '../game/lodes.js';
 import { worldFor } from '../game/sight.js';
@@ -187,6 +188,32 @@ export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad, onWa
   );
 }
 
+/** Ausbau des Straßenstücks auf die nächste Stufe. */
+function Paving({ at, state, setState, stretch, now }) {
+  const work = paveWork(state, stretch);
+  if (work) {
+    return <Job work={work} now={now} label={`Ausbau auf Stufe ${work.lvl}`} onCancel={() => setState((s) => cancelWork(s, work.id, Date.now()))} />;
+  }
+  const { lvl, cost, seconds, blocker } = paveOffer(state, at.x, at.y);
+  if (blocker === 'max') return <p className="muted">Höchste Stufe: Nach Treffern ist die Straße doppelt so schnell wieder heil wie am Anfang.</p>;
+  const note = {
+    core: `Stufe ${lvl} gibt es ab Kern ${paveCore(state, lvl)}.`,
+    busy: NOTES.busy(),
+    cost: `Es fehlen ${costText(lacking(state.res, cost))}.`,
+  }[blocker];
+  return (
+    <>
+      <p className="muted">
+        Stufe {lvl} sieht anders aus und heilt schneller. Ein schwerer Treffer unterbricht sie nur noch {roadCutMinutes(state, lvl)} Minuten.
+      </p>
+      {note && <p className="muted">{note}</p>}
+      <button type="button" className="wide" disabled={blocker !== null} onClick={() => setState((s) => startPaving(s, at.x, at.y, Date.now()))}>
+        Ausbauen auf Stufe {lvl} · {costText(cost)} · <span className="nowrap">{formatDuration(seconds)}</span>
+      </button>
+    </>
+  );
+}
+
 /** Sheet zu einem angetippten Straßenstück. at: { x, y } oder null. */
 export function RoadSheet({ at, state, setState, now, onClose }) {
   const stretch = at ? roadStretch(state, at.x, at.y) : [];
@@ -196,10 +223,11 @@ export function RoadSheet({ at, state, setState, now, onClose }) {
       {tiles > 0 && (
         <>
           <Condition id={worstTile(state, stretch)} state={state} setState={setState} now={now} />
-          <p>
-            Dieses Stück ist {tiles} {tiles === 1 ? 'Kachel' : 'Kacheln'} lang. Reißt du es ab, ist alles dahinter von der
-            Basis getrennt.
+          <p data-testid="status">
+            Stufe {stretchLevel(state, stretch)} von {ROAD_MAX_LEVEL}, {tiles} {tiles === 1 ? 'Kachel' : 'Kacheln'} lang. Reißt du
+            das Stück ab, ist alles dahinter von der Basis getrennt.
           </p>
+          <Paving at={at} state={state} setState={setState} stretch={stretch} now={now} />
           <button
             type="button"
             className="wide"

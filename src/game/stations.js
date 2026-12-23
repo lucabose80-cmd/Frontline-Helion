@@ -4,6 +4,7 @@ import {
   LOW,
   MARCH_MAX,
   MARCH_MIN,
+  PAVE_COST,
   OUTER_CAP_PER_CORE,
   RICH_FACTOR,
   STATION_CORE,
@@ -21,14 +22,14 @@ import { lodeByKey } from './lodes.js';
 import { tilePath } from './paths.js';
 import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
-import { changeRoads, isLinked, planRoad, roadCost, roadLegs, roadSecondsPerTile, roadStretch, roadTarget, stationRect } from './roads.js';
+import { changeRoads, isLinked, planRoad, roadCost, roadLegs, roadLevel, roadSecondsPerTile, roadStretch, roadTarget, stationRect } from './roads.js';
 import { deltaY } from './ring.js';
 import { homePlot, isKnown, worldFor } from './sight.js';
 
 // Stationen auf den Fundstellen und Bauaufträge im freien Land:
 // state.stations = [{ id, lode, x, y, lvl }], state.works = [{ id, kind, start, march, buildEnd, crew,
 // paid, station, tiles }]. kind ist 'station', 'road', 'found'
-// (outposts.js), 'tower' (towers.js) oder 'repair' (raiders.js), spätere Stände ergänzen weitere.
+// (outposts.js), 'tower' (towers.js), 'pave' (paving.js) oder 'repair' (raiders.js), spätere Stände ergänzen weitere.
 
 export const STATION_KINDS = {
   titan: { type: 'titanmine', name: 'Titanmine', resource: 'titan' },
@@ -216,14 +217,24 @@ export function startRoad(state, stationId, points, now, from = null) {
   return addWork(state, work, first % world.w, Math.floor(first / world.w), seconds, now, roadNeedsCrew(state));
 }
 
+/** Halbe Kosten des Stücks mit allen gebauten Stufen. */
 export function removalRefund(state, x, y) {
-  return { alloy: Math.floor(roadCost(state, roadStretch(state, x, y)).alloy / 2) };
+  const alloy = roadStretch(state, x, y).reduce((sum, i) => {
+    const factor = PAVE_COST.slice(0, roadLevel(state, i)).reduce((a, b) => a + b, 0);
+    return sum + roadCost(state, [i]).alloy * factor;
+  }, 0);
+  return { alloy: Math.floor(alloy / 2) };
 }
 
-/** Ein Straßenstück abreißen, die Hälfte kommt zurück. */
-export function removeRoad(state, x, y) {
-  const tiles = roadStretch(state, x, y);
-  if (!tiles.length) return state;
+/** Ein Straßenstück abreißen, die Hälfte kommt zurück. Ein laufender Ausbau dort wird vorher abgebrochen. */
+export function removeRoad(before, x, y, now = before.lastTick) {
+  const tiles = roadStretch(before, x, y);
+  if (!tiles.length) return before;
+  const here = new Set(tiles);
+  const state = before.works
+    .filter((w) => w.kind === 'pave' && w.tiles.some((i) => here.has(i)))
+    .reduce((s, w) => cancelWork(s, w.id, now), before);
   const world = worldFor(state.seed);
-  return { ...state, roads: changeRoads(world, state.roads, [], tiles), res: charge(state.res, removalRefund(state, x, y), -1) };
+  const without = (roads) => changeRoads(world, roads, [], tiles);
+  return { ...state, roads: without(state.roads), paved: state.paved.map(without), res: charge(state.res, removalRefund(state, x, y), -1) };
 }

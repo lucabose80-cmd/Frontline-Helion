@@ -282,6 +282,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     setPanel(null);
     if (job.kind === 'work') {
       const work = state.works.find((w) => w.id === job.id);
+      if (work.kind === 'pave') return onView({ x: (work.tiles[0] % world.w) + 0.5, y: Math.floor(work.tiles[0] / world.w) + 0.5, tile: 24 });
       if (work.kind === 'tower' || work.kind === 'repair') return onView({ x: work.x, y: work.y, tile: 24 });
       if (work.kind === 'found') return onView({ x: work.x + 4, y: work.y + 4, tile: 24 });
       const station = state.stations.find((s) => s.id === work.station);

@@ -8,6 +8,7 @@ import { coilOf, produce } from './economy.js';
 import { jobSeconds } from './buildings.js';
 import { outpostRect, raiseOutpost } from './outposts.js';
 import { mapBuildings, outpostsOf } from './places.js';
+import { pave } from './paving.js';
 import { finishRepair, healStep } from './repairs.js';
 import { advanceProbes, shiftProbes } from './probes.js';
 import { raidStep, shiftRaids, skipRaids } from './raiders.js';
@@ -45,6 +46,8 @@ function finishWork(draft, id) {
     draft.known = reveal(draft.known, world, { x: Math.floor(work.x), y: Math.floor(work.y), w: 1, h: 1, r: TOWER_SIGHT });
   } else if (work.kind === 'repair') {
     finishRepair(draft, work.target, work.buildEnd);
+  } else if (work.kind === 'pave') {
+    draft.paved = pave(draft, work.tiles, work.lvl);
   } else if (work.kind === 'road') {
     draft.roads = changeRoads(world, draft.roads, work.tiles);
     for (const i of work.tiles) {

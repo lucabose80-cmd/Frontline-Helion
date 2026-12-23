@@ -1,4 +1,4 @@
-import { ROAD_COST, ROAD_SECONDS_PER_TILE } from './balance.js';
+import { ROAD_COST, ROAD_REPAIR, ROAD_SECONDS_PER_TILE } from './balance.js';
 import { lodesOf, LODE_SIZE } from './lodes.js';
 import { flood } from './paths.js';
 import { deltaY, MAX_PLOT, ownHomeIndex, SEGMENT, TERRAIN_TYPES, wrapY } from './ring.js';
@@ -6,6 +6,7 @@ import { homePlot, isKnown, worldFor } from './sight.js';
 
 // Straßen: state.roads = { [segment]: sortierte Kachelnummern y × 64 + x im Segment }. Verbunden ist,
 // was eine lückenlose Kette (nicht schräg) zum Rand der Hauptbasis hat, auch über Stationen.
+// state.paved = [Straßen ab Stufe 2, Straßen ab Stufe 3], beide in derselben Form wie state.roads.
 // Innen wird mit Weltnummern y × 64 + x gerechnet.
 
 /** Legierung je neuer Straßenkachel und Geländeart (Nummer wie in TERRAIN_TYPES). */
@@ -27,6 +28,27 @@ export const worldTile = (world, { seg, tile }) => world.segmentIds.indexOf(seg)
 export function segmentTile(world, i) {
   const size = SEGMENT.h * world.w;
   return { seg: world.segmentIds[Math.floor(i / size)], tile: i % size };
+}
+
+const levelSets = new WeakMap();
+
+/** Stufe einer Straßenkachel (Weltnummer), 1 bis 3. */
+export function roadLevel(state, i) {
+  let lvl = 1;
+  for (const roads of state.paved ?? []) {
+    let tiles = levelSets.get(roads);
+    if (!tiles) levelSets.set(roads, (tiles = new Set(roadTiles(worldFor(state.seed), roads))));
+    if (tiles.has(i)) lvl++;
+  }
+  return lvl;
+}
+
+/** Wie lange Unterbrechung, Heilen und Reparatur auf dieser Stufe dauern, 1 = wie auf Stufe 1. */
+export const roadRepairTime = (state, lvl) => ROAD_REPAIR[lvl - 1];
+/** Dasselbe für einen Schlüssel aus condition.js. Nur Straßen haben ein eigenes Tempo. */
+export function paceOf(state, key) {
+  const [kind, seg, tile] = key.split(':');
+  return kind === 'road' ? roadRepairTime(state, roadLevel(state, worldTile(worldFor(state.seed), { seg: Number(seg), tile: Number(tile) }))) : 1;
 }
 
 /** roads um die Weltnummern add ergänzt bzw. um remove verkleinert. */

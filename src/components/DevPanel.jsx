@@ -12,6 +12,7 @@ import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '..
 import { conditionOf, roadKey } from '../game/condition.js';
 import { raidCore, raidPlan, strike, walkMs } from '../game/raiders.js';
 import { roadTiles, roadWay, segmentTile } from '../game/roads.js';
+import { pave, ROAD_MAX_LEVEL, stretchLevel } from '../game/paving.js';
 import { placeRecipe } from './devRecipes.js';
 import { foundBlocker, outpostCore, outpostCost, outpostLimit, startFounding } from '../game/outposts.js';
 import { distance, homePlot, worldFor } from '../game/sight.js';
@@ -134,7 +135,7 @@ const supplyAt = (percent) => (state) => ({ ...state, supply: Object.fromEntries
 
 /** Stationen, Straßen und Aufträge draußen ohne Rückgabe entfernen. */
 function clearOutside(state) {
-  const next = { ...state, stations: [], works: [], roads: {}, outposts: [], supply: {}, roadTowers: [], cuts: [], wear: {}, raids: {}, raidNews: null, raidLog: [], raidWarned: {} };
+  const next = { ...state, stations: [], works: [], roads: {}, paved: [{}, {}], outposts: [], supply: {}, roadTowers: [], cuts: [], wear: {}, raids: {}, raidNews: null, raidLog: [], raidWarned: {} };
   startQueued(next, next.lastTick);
   return next;
 }
@@ -153,6 +154,13 @@ function raiseCore(state) {
   return next;
 }
 
+/** Alle Straßen eine Stufe höher, nach der letzten wieder Stufe 1. */
+function nextRoads(state) {
+  const tiles = roadTiles(worldFor(state.seed), state.roads);
+  const lvl = stretchLevel(state, tiles) + 1;
+  return lvl > ROAD_MAX_LEVEL ? [{}, {}] : pave(state, tiles, lvl);
+}
+
 /** Alles, was Stufen hat, springt zum nächsten Aussehen, nach dem letzten wieder zum ersten. */
 function nextLooks(state) {
   const up = (type) => (b) => (b.lvl === 0 ? b : { ...b, lvl: nextLook(type ?? b.type, b.lvl) ?? 1 });
@@ -164,6 +172,7 @@ function nextLooks(state) {
     // Türme und Stationen wechseln bei denselben Stufen wie ein Geschützturm.
     roadTowers: base.roadTowers.map(up('turret')),
     stations: base.stations.map(up('turret')),
+    paved: nextRoads(base),
   };
 }
 

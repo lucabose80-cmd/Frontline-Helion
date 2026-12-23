@@ -25,7 +25,7 @@ import { supplyOf, towerDamage, towerRange } from './outposts.js';
 import { flood } from './paths.js';
 import { outpostsOf } from './places.js';
 import { deltaY, ownHomeIndex } from './ring.js';
-import { rectTiles, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
+import { paceOf, rectTiles, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
 import { isKnown, plotRect, aiHomes, worldFor } from './sight.js';
 import { towerSpot, towerSpots, towerSupply, withTower } from './towers.js';
 
@@ -38,7 +38,8 @@ const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').l
 // Je Fraktion später verschieden, deshalb nur über diese Funktionen.
 export const raidReach = (state) => RAID_REACH;
 export const raidStrength = (state) => RAID_STRENGTH_PER_CORE * coreLvl(state);
-export const cutMs = (state) => CUT_MS;
+/** Wie lange ein schwerer Treffer die Versorgung unterbricht. Ausgebaute Straßen sind schneller frei. */
+export const cutMs = (state, target) => CUT_MS * paceOf(state, targetKey(target));
 /** Schaden am Ziel, wenn dieser Anteil der Stärke durchkommt. */
 export const hitDamage = (state, rest) => HIT_BASE + HIT_REST * rest;
 /** Schaden an jedem Turm, der mitgekämpft hat. */
@@ -255,7 +256,7 @@ export function strike(draft, target, at, by, rest = 1, from = undefined) {
   if (target.kind === 'outpost') {
     const supply = Math.max(SUPPLY_MIN, (draft.supply[target.id] ?? 100) - RAID_SUPPLY_LOSS);
     draft.supply = { ...draft.supply, [target.id]: supply };
-  } else if (stageAt(draft, hit) === 3) until = at + cutMs(draft);
+  } else if (stageAt(draft, hit) === 3) until = at + cutMs(draft, target);
   draft.cuts = [...draft.cuts.filter((c) => c.key !== key), { ...target, key, at, by, until }];
 }
 

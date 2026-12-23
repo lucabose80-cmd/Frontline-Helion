@@ -178,7 +178,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   useEffect(() => track(), [follow, replay, track]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, founding, towerGhost, ranges, lines, plan, road, danger, allSight, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.paved, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, founding, towerGhost, ranges, lines, plan, road, danger, allSight, redraw]);
 
   useEffect(
     () => () => {
@@ -225,6 +225,14 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
           .filter((s) => SITE_KINDS.includes(s.kind) && known(s))
           .map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
       known: (x, y) => isKnown(state, world, x, y),
+      // Stellt die Mitte einer Straße in die Bildmitte.
+      toRoad: (tile) => {
+        const tiles = roadTiles(world, state.roads);
+        const i = tiles[tiles.length >> 1];
+        const [x, y] = [(i % world.w) + 0.5, Math.floor(i / world.w) + 0.5];
+        move(clampCamera({ x, y, tile }, view, world));
+        return at(x, y);
+      },
       screenOfWorld: (x, y) => at(x, y),
       // Stellt die Stelle (dx, dy) neben dem Baufeld in die Bildmitte und gibt sie zurück.
       beside: (dx, dy, tile) => {
