@@ -121,7 +121,7 @@ test('Bauen mit 2 Tipps, Spielstand überlebt Neuladen', async ({ page }, testIn
   await page.goto('/?dev=1');
   // (3, 6) liegt in der freien Zone neben dem Kommandokern.
   await tapTile(page, testInfo.project.use, 3, 6);
-  const sheet = page.getByRole('dialog', { name: 'Boden' });
+  const sheet = page.getByRole('dialog', { name: 'Bauen auf Boden' });
   await expect(sheet).toBeVisible();
   await expectGoodLayout(page);
   expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
@@ -355,6 +355,7 @@ test('Bauen kostet Legierung, Einsammeln bringt neue', async ({ page }, testInfo
 test('Depot platzieren, ein Gebäude versetzen und zurücknehmen', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
   await tapTile(page, testInfo.project.use, 3, 6);
+  await page.getByRole('dialog').getByRole('button', { name: 'Industrie' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Speicherdepot/ }).click();
   const build = page.getByRole('button', { name: 'Hier bauen' });
   await expect(build).toBeEnabled();
@@ -422,6 +423,8 @@ test('Leute: Knopf, Sheet, Zuzug und Hunger', async ({ page }, testInfo) => {
   await sheet.getByRole('button', { name: 'Schließen' }).click();
   await tapTile(page, testInfo.project.use, 3, 6);
   await expect(page.getByRole('dialog')).toContainText('Deine Leute hungern');
+  expect(await noScroll(page.getByRole('dialog'))).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('hunger-bauen.png') });
 });
 
 test('Ressource antippen zeigt Herkunft und Verbrauch', async ({ page }) => {
@@ -452,7 +455,8 @@ async function waterTile(page) {
 test('Gesperrte Karte, Kühlpumpe auf Wasser', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
   await tapTile(page, testInfo.project.use, 3, 6);
-  const menu = page.getByRole('dialog', { name: 'Boden' });
+  const menu = page.getByRole('dialog', { name: 'Bauen auf Boden' });
+  await menu.getByRole('button', { name: 'Industrie' }).click();
   const locked = menu.getByRole('button', { name: /Fabrikator/ });
   await expect(locked).toContainText('ab Kern 3');
   await expect(locked).toBeDisabled();
@@ -470,7 +474,7 @@ test('Gesperrte Karte, Kühlpumpe auf Wasser', async ({ page }, testInfo) => {
   }
   const [x, y] = water1;
   await tapTile(page, testInfo.project.use, x, y);
-  const water = page.getByRole('dialog', { name: 'Kühlwasser' });
+  const water = page.getByRole('dialog', { name: 'Bauen auf Wasser' });
   await water.getByRole('button', { name: /Kühlpumpe/ }).click();
   await dev(page, 'Bau sofort fertig');
   await tapTile(page, testInfo.project.use, x, y);
@@ -484,14 +488,15 @@ test('Ausbau einreihen und herausnehmen, Spule laden und zünden', async ({ page
   const use = testInfo.project.use;
   await page.goto('/?dev=1');
   await dev(page, ...Array(3).fill('Kern +1 Stufe'), 'Lager füllen', '+1000 je Ressource');
-  const build = async (name, x, y) => {
+  const build = async (name, x, y, group = 'Versorgung') => {
     await tapTile(page, use, x, y);
+    await page.getByRole('dialog').getByRole('button', { name: group }).click();
     await page.getByRole('dialog').getByRole('button', { name }).click();
   };
-  await build(/Fabrikator/, 3, 8);
+  await build(/Fabrikator/, 3, 8, 'Industrie');
   await page.getByRole('button', { name: 'Hier bauen' }).click();
   await dev(page, 'Bau sofort fertig');
-  await build(/Überladungsspule/, 8, 5);
+  await build(/Überladungsspule/, 8, 5, 'Industrie');
   await dev(page, 'Bau sofort fertig');
   await build(/Wohnturm/, 3, 5);
   await dev(page, 'Bau sofort fertig');
@@ -711,11 +716,13 @@ test('Außenposten: ansehen, Turm bauen, Straße ziehen, Ring', async ({ page },
 
   // "Meine Basis" springt der Reihe nach durch Basis und Außenposten.
   const toPost = async () => {
-    const [{ x }] = await read();
+    const [{ y }] = await read();
     for (let i = 0; i < 2; i++) {
       await page.getByRole('button', { name: 'Meine Basis' }).click();
       const camera = await page.evaluate(() => window.__karte.camera());
-      if (Math.abs(camera.x - x - 4) < 1) return;
+      // Nach y fragen: Am Kartenrand steht die Kamera in x neben der Mitte des Postens.
+      const off = (((camera.y - y - 4) % 600) + 600) % 600;
+      if (Math.min(off, 600 - off) < 2) return;
     }
     throw new Error('Außenposten nicht erreicht');
   };
@@ -735,8 +742,14 @@ test('Außenposten: ansehen, Turm bauen, Straße ziehen, Ring', async ({ page },
 
   // Auf einer freien Bodenkachel einen Turm setzen.
   await toPost();
-  const free = post.tiles.findIndex((t, i) => t.t === 'ground' && (i % 8 < 3 || i % 8 > 4));
-  const tile = await screen(free % 8, Math.floor(free / 8));
+  // Nicht unter den Knöpfen der Karte: Das Gelände ist zufällig, der Bildschirm klein.
+  const free = post.tiles.map((t, i) => ({ ...t, i })).filter(({ t, i }) => t === 'ground' && (i % 8 < 3 || i % 8 > 4));
+  let tile;
+  for (const { i } of free) {
+    tile = await screen(i % 8, Math.floor(i / 8));
+    const open = ({ x, y }) => document.elementFromPoint(x, y)?.dataset.testid === 'world-map';
+    if (await page.evaluate(open, tile)) break;
+  }
   await page.mouse.click(tile.x, tile.y);
   const menu = page.getByRole('dialog');
   await menu.getByRole('button', { name: /Geschützturm/ }).click();
@@ -748,4 +761,58 @@ test('Außenposten: ansehen, Turm bauen, Straße ziehen, Ring', async ({ page },
   await page.getByRole('navigation').getByRole('button', { name: 'Ring' }).click();
   await expectGoodLayout(page);
   await page.screenshot({ path: testInfo.outputPath('ring.png') });
+});
+
+test('Baumenü: Infos beim Drüberfahren oder Antippen, feste Höhe, Kombi an der Stelle', async ({ page }, testInfo) => {
+  const use = testInfo.project.use;
+  await page.goto('/?dev=1');
+  for (const [x, y] of [[3, 5], [4, 5]]) {
+    await tapTile(page, use, x, y);
+    await page.getByRole('dialog').getByRole('button', { name: /^Wohnturm/ }).click();
+    await dev(page, 'Bau sofort fertig');
+    // Ab Kern 3 sind vier Wohntürme erlaubt.
+    await dev(page, 'Kern +1 Stufe');
+  }
+  await tapTile(page, use, 3, 6);
+  const menu = page.getByRole('dialog', { name: 'Bauen auf Boden' });
+  const about = (name) => menu.getByRole('region', { name: `Über ${name}` });
+  const look = async (name) => {
+    const card = menu.getByRole('button', { name: new RegExp(`^${name}`) });
+    // force: Gesperrte Karten gelten für Playwright als nicht bedienbar.
+    await (use.hasTouch ? card.tap({ force: true }) : card.hover({ force: true }));
+    await expect(about(name)).toBeVisible();
+  };
+  const height = () => menu.evaluate((el) => el.getBoundingClientRect().height);
+
+  await look('Hydrokultur');
+  const before = await height();
+  await expect(about('Hydrokultur')).toContainText('Lässt sich nicht verschmelzen');
+  await look('Wohnturm');
+  await expect(about('Wohnturm')).toContainText('Hier stehen dann 3 von 4 richtig.');
+  await look('Kühlpumpe');
+  await expect(about('Kühlpumpe').getByRole('button')).toHaveText('Steht nur auf Wasser. Tippe dort eine Kachel an.');
+  await page.screenshot({ path: testInfo.outputPath('versorgung.png') });
+
+  await menu.getByRole('button', { name: 'Industrie' }).click();
+  await look('Nanoschmelze');
+  await expect(about('Nanoschmelze')).toContainText('Kombi: Großschmelze');
+  await look('Überladungsspule');
+  await expect(about('Überladungsspule').getByRole('button')).toContainText('Ab Kern 4');
+  await page.screenshot({ path: testInfo.outputPath('industrie.png') });
+  for (const [group, text] of [['Verteidigung', 'Türme und Mauern'], ['Armee', 'Kaserne']]) {
+    await menu.getByRole('button', { name: group }).click();
+    await expect(menu).toContainText(text);
+    await expectGoodLayout(page);
+  }
+  await page.screenshot({ path: testInfo.outputPath('armee.png') });
+  expect(await height()).toBe(before);
+  expect(await noScroll(menu)).toBe(true);
+  await expectGoodLayout(page);
+
+  // Bis hier wurde nichts gebaut; erst der Knopf (oder mit der Maus die Karte) baut.
+  await menu.getByRole('button', { name: 'Versorgung' }).click();
+  await look('Wasserrecycler');
+  await about('Wasserrecycler').getByRole('button', { name: /^Bauen/ }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.getByTestId('main-action')).toContainText('Wasserrecycler');
 });

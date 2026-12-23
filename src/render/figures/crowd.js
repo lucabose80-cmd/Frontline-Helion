@@ -99,7 +99,13 @@ function wanderTarget(crowd) {
 
 function walkTo(crowd, figure, target) {
   figure.target = target;
-  figure.path = findPath(crowd.graph, figure.node, target);
+  // Mitten auf einer Kante erst den nächsten Knoten erreichen.
+  if (figure.off > 0 && figure.path.length) {
+    figure.path = [figure.path[0], ...findPath(crowd.graph, figure.path[0], target)];
+  } else {
+    figure.off = 0;
+    figure.path = findPath(crowd.graph, figure.node, target);
+  }
 }
 
 function newFigure(crowd) {
@@ -271,11 +277,7 @@ export function syncCrowd(crowd, state, { now = Infinity, exits = {} } = {}) {
       : crowd.graph.open[figure.target]
         ? figure.target
         : wanderTarget(crowd);
-    // Mitten auf einer Kante erst den nächsten Knoten erreichen.
-    if (figure.off > 0) {
-      figure.target = target;
-      figure.path = [figure.path[0], ...findPath(crowd.graph, figure.path[0], target)];
-    } else walkTo(crowd, figure, target);
+    walkTo(crowd, figure, target);
   }
   return crowd;
 }
