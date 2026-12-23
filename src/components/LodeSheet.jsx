@@ -27,6 +27,7 @@ import {
 import { lacking } from '../game/resources.js';
 import { teamMs } from '../game/people.js';
 import { costText, formatCountdown, formatDuration } from './format.js';
+import { SupplyWay } from './Outposts.jsx';
 import { CutRow } from './Raids.jsx';
 import { Sheet } from './Sheet.jsx';
 
@@ -86,7 +87,7 @@ function Empty({ state, lode, act }) {
   );
 }
 
-function Station({ state, setState, station, lode, now, act, onRoad }) {
+function Station({ state, setState, station, lode, now, act, onRoad, onWay }) {
   const [leaving, setLeaving] = useState(false);
   const build = workFor(state, 'station', station.id);
   const road = workFor(state, 'road', station.id);
@@ -125,6 +126,7 @@ function Station({ state, setState, station, lode, now, act, onRoad }) {
       )}
       {build && <Job work={build} now={now} label={station.lvl ? 'Ausbau' : 'Station'} onCancel={cancel(build)} />}
       {road && <Job work={road} now={now} label="Straße" onCancel={cancel(road)} />}
+      {station.lvl > 0 && <SupplyWay state={state} target={station} onShow={onWay} />}
       {!linked && !road && (
         <button type="button" className="wide" onClick={() => onRoad(station.id)}>
           Straße ziehen
@@ -154,7 +156,7 @@ function Station({ state, setState, station, lode, now, act, onRoad }) {
 }
 
 /** Sheet zu einer Fundstelle, mit oder ohne Station. */
-export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad }) {
+export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad, onWay }) {
   const lode = lodeKey && lodeByKey(worldFor(state.seed), state.seed, lodeKey);
   const station = lode && stationAt(state, lode.key);
   const title = !lode ? '' : station ? STATION_KINDS[lode.kind].name : lodeName(lode);
@@ -166,7 +168,7 @@ export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad }) {
     <Sheet open={Boolean(lode)} onClose={onClose} title={title}>
       {lode &&
         (station ? (
-          <Station key={station.id} state={state} setState={setState} station={station} lode={lode} now={now} act={act} onRoad={onRoad} />
+          <Station key={station.id} state={state} setState={setState} station={station} lode={lode} now={now} act={act} onRoad={onRoad} onWay={onWay} />
         ) : (
           <Empty state={state} lode={lode} act={act} />
         ))}

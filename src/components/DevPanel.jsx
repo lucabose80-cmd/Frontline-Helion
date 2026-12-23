@@ -8,7 +8,7 @@ import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
 import { routeTiles } from '../game/probes.js';
 import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
-import { outerCap } from '../game/stations.js';
+import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '../game/stations.js';
 import { CUT_MS } from '../game/balance.js';
 import { raidCore, raidPlan, strike, walkMs } from '../game/raiders.js';
 import { roadTiles, roadWay, segmentTile } from '../game/roads.js';
@@ -18,6 +18,7 @@ import { distance, homePlot, worldFor } from '../game/sight.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending, startKnown } from '../game/state.js';
 import { finishBuild, shiftTime, tick } from '../game/time.js';
+import { nextLook } from '../render/stages.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { ChipSheet } from './Sheet.jsx';
 import { newColony } from './useGame.js';
@@ -40,9 +41,10 @@ function revealLodes(state, world, now) {
 }
 
 /**
- * Kern mindestens 5, Lager voll, die nächste passende Stelle aufdecken und dort sofort gründen.
+ * Kern mindestens 5, Lager voll, die nächste passende Stelle aufdecken und dort sofort gründen, mit
+ * gap Kacheln Abstand zu anderen Außenposten.
  */
-function foundNow(state, world, now) {
+function foundNow(state, world, now, gap = 0) {
   let next = state;
   while (coreLevel(next.base) < outpostCore(next)) next = raiseCore(next);
   if (next.outposts.length >= outpostLimit(next)) return next;
@@ -54,6 +56,7 @@ function foundNow(state, world, now) {
   spots.sort((a, b) => distance(world, home, a) - distance(world, home, b));
   const known = next.known;
   for (const { x, y } of spots) {
+    if (next.outposts.some((o) => distance(world, o, { x, y, w: 8, h: 8 }) < gap)) continue;
     const seen = { ...next, known: revealRect(known, world, { x, y, w: 8, h: 8 }) };
     // Beschäftigte Trupps stören im Test-Modus nicht.
     const blocker = foundBlocker(seen, x, y);
@@ -61,6 +64,24 @@ function foundNow(state, world, now) {
     if (blocker === null) return finishBuild(startFounding(seen, x, y, now), now);
   }
   return state;
+}
+
+/** Basis, zwei Außenposten und eine Titanmine als Kette, jede Straße geht vom vorigen Ort aus. */
+function relayNow(state, world, now) {
+  let next = revealAll({ ...clearOutside(state), res: { ...state.res } }, world);
+  while (outpostLimit(next) < 2) next = raiseCore(next);
+  next = foundNow(foundNow(next, world, now), world, now, 14);
+  if (next.outposts.length < 2) return state;
+  const rich = (s) => ({ ...s, res: { ...s.res, alloy: s.res.alloy + 5000 } });
+  const [near, far] = next.outposts;
+  next = finishBuild(startRoad(rich(next), near.id, [], now), now);
+  next = finishBuild(startRoad(rich(next), far.id, [], now, near.id), now);
+  const lode = lodesOf(world, next.seed)
+    .filter((l) => l.kind === 'titan' && stationBlocker(next, l) === null)
+    .sort((a, b) => distance(world, far, a) - distance(world, far, b))[0];
+  if (!lode) return next;
+  next = finishBuild(startStation(rich(next), lode.key, now), now);
+  return finishBuild(startRoad(rich(next), stationAt(next, lode.key).id, [], now, far.id), now);
 }
 
 /** Nächster Überfall kommt in höchstens 80 s an. Hebt dafür den Kern. */
@@ -118,6 +139,20 @@ function raiseCore(state) {
   // Neue oder frei gewordene Trupps greifen sofort in die Warteschlange.
   startQueued(next, next.lastTick);
   return next;
+}
+
+/** Alles, was Stufen hat, springt zum nächsten Aussehen, nach dem letzten wieder zum ersten. */
+function nextLooks(state) {
+  const up = (type) => (b) => (b.lvl === 0 ? b : { ...b, lvl: nextLook(type ?? b.type, b.lvl) ?? 1 });
+  const base = clearQueue(state);
+  return {
+    ...base,
+    base: { ...base.base, buildings: base.base.buildings.map(up()) },
+    outposts: base.outposts.map((o) => ({ ...o, buildings: o.buildings.map(up()) })),
+    // Türme und Stationen wechseln bei denselben Stufen wie ein Geschützturm.
+    roadTowers: base.roadTowers.map(up('turret')),
+    stations: base.stations.map(up('turret')),
+  };
 }
 
 function fillCoil(state) {
@@ -189,6 +224,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => foundNow(s, world, Date.now()))}>
           Außenposten sofort
         </button>
+        <button type="button" onClick={() => setState((s) => relayNow(s, world, Date.now()))}>
+          Versorgungskette
+        </button>
         <button type="button" onClick={() => setState((s) => ({ ...s, outposts: [], supply: {}, works: s.works.filter((w) => w.kind !== 'found'), cuts: s.cuts.filter((c) => c.kind !== 'outpost') }))}>
           Außenposten entfernen
         </button>
@@ -218,6 +256,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState(raiseCore)}>
           Kern +1 Stufe
+        </button>
+        <button type="button" onClick={() => setState(nextLooks)}>
+          Alles: nächstes Aussehen
         </button>
         <button type="button" onClick={() => setState((s) => ({ ...s, people: { ...s.people, staff: s.people.staff + 5 } }))}>
           +5 Leute
