@@ -6,7 +6,8 @@ import { lodeOf, STATION_KINDS, workFor } from '../game/stations.js';
 import { badge } from './badge.js';
 import { worldToScreen } from './camera.js';
 import { drawRoadTile } from './roadArt.js';
-import { drawSite } from './siteArt.js';
+import { drawSite, stagedKind } from './siteArt.js';
+import { outsideStage } from './stages.js';
 
 // Was draußen gebaut oder gefunden ist: Straßen, Fundstellen, Stationen.
 
@@ -102,7 +103,7 @@ export function drawSites(ctx, { state, world, camera, view, now, time }) {
     if (!at) continue;
     const lode = lodeOf(state, station);
     const work = workFor(state, 'station', station.id);
-    const { type } = STATION_KINDS[lode.kind];
+    const type = stagedKind(STATION_KINDS[lode.kind].type, outsideStage(station.lvl));
     if (station.lvl === 0) {
       // Die Fundstelle bleibt sichtbar, darüber wächst die Station.
       drawSite(ctx, lode.kind, at.x, at.y, width, 16);

@@ -6,7 +6,8 @@ export const SITE_ART_SIZE = 32;
 export const SITE_ICON_SIZE = 16;
 /** Fundstellen und Stationen sind 3 × 3 Kacheln groß. */
 const LARGE = { titan: 48, helium: 48, titanmine: 48, collector: 48 };
-export const artSize = (kind) => LARGE[kind] ?? SITE_ART_SIZE;
+const baseKind = (kind) => kind.replace(/@\d$/, '');
+export const artSize = (kind) => LARGE[baseKind(kind)] ?? SITE_ART_SIZE;
 
 const LINE = '#0a0e17';
 const SHADOW = '#05070d';
@@ -56,6 +57,80 @@ function grid(size) {
     for (const [x, y] of edge) set(LINE, x, y);
   };
   return { cells, set, rect, oval, poly, outline };
+}
+
+const GOLD = '#ffd34d';
+
+function bigMine({ set, rect, oval, poly, outline }, last) {
+  oval(SHADOW, 24, 38, 23, 9);
+  poly('#55637d', [[2, 30], [46, 30], [46, 42], [2, 42]]);
+  rect('#8595ad', 2, 27, 44, 8);
+  rect(last ? GOLD : '#c3cfdf', 2, 27, 44, 1);
+  for (const x of [3, 19]) {
+    poly(last ? '#e8b23a' : '#d9953f', [[x, 28], [x + 6, 4], [x + 10, 4], [x + 16, 28], [x + 12, 28], [x + 8, 10], [x + 4, 28]]);
+    rect('#ffd08a', x + 5, 3, 6, 3);
+    rect('#8a5a20', x + 4, 20, 8, 2);
+    rect(last ? '#4fe3ff' : '#c3cfdf', x + 7, 9, 3, 23);
+    if (last) rect('#ffffff', x + 8, 9, 1, 23);
+    poly('#8595ad', [[x + 6, 31], [x + 11, 31], [x + 8.5, 37]]);
+  }
+  rect('#3f4d68', 34, 13, 11, 18);
+  rect('#6f86a3', 34, 9, 11, 6);
+  if (last) rect(GOLD, 34, 9, 11, 1);
+  poly('#7f93b3', [[30, 42], [37, 32], [45, 42]]);
+  outline();
+  for (const y of [17, 22, 27]) for (const x of [36, 41]) rect('#ffe9a0', x, y, 2, 3);
+  for (const x of [11, 27]) rect('#ff5a5a', x, 1, 2, 2);
+  for (const x of [5, 10, 15, 20]) rect('#ffe45c', x, 38, 2, 2);
+  for (const [x, y] of [[35, 38], [38, 35], [40, 39]]) rect(last ? '#ffffff' : '#cfe0f5', x, y, 3, 2);
+  set('#4fe3ff', 39, 11);
+}
+
+function bigCollector({ set, rect, oval, poly, outline }, last) {
+  oval(SHADOW, 24, 38, 23, 9);
+  rect('#55637d', 2, 32, 44, 11);
+  rect('#8595ad', 2, 29, 44, 7);
+  rect(last ? GOLD : '#c3cfdf', 2, 29, 44, 1);
+  rect('#6f86a3', 20, 9, 8, 23);
+  poly('#8ba3bd', [[14, 10], [34, 10], [30, 3], [18, 3]]);
+  for (const [x, y, r] of [[10, 15, 7], [38, 15, 7], [10, 28, 8], [38, 28, 8]]) {
+    oval(last ? GOLD : '#6f86a3', x, y, r, r);
+    oval('#8ba3bd', x, y, r - 1, r - 1);
+    oval('#c3d4e8', x - 2, y - 2, r / 2, r / 2);
+  }
+  outline();
+  oval('#ff7ad9', 24, 6, last ? 7 : 5, 2.5);
+  rect('#ffffff', 22, 5, 4, 1);
+  for (const x of [7, 35]) for (const y of [17, 31]) rect(last ? '#ffb3ec' : '#ff7ad9', x, y, 6, 2);
+  for (const y of [12, 16, 20, 24]) rect(last ? '#ffffff' : '#ffb3ec', 22, y, 4, 2);
+  for (const x of [5, 11, 17, 30, 36, 42]) set('#ffe45c', x, 40);
+}
+
+function bigPillar({ set, rect, oval, poly, outline }, last) {
+  const w = last ? 4 : 2;
+  oval(SHADOW, 16, 28, 9 + w, 3);
+  if (last) {
+    for (const x of [5, 27]) {
+      poly('#eef6ff', [[x - 3, 28], [x - 2, 19], [x + 2, 19], [x + 3, 28]]);
+      poly('#4fe3ff', [[x, 9], [x + 3, 13], [x, 17], [x - 3, 13]]);
+    }
+  }
+  poly('#9fb4cc', [[8 - w, 26], [24 + w, 26], [22 + w, 30], [10 - w, 30]]);
+  poly('#eef6ff', [[9 - w, 25], [23 + w, 25], [22 + w, 28], [10 - w, 28]]);
+  poly('#eef6ff', [[12 - w / 2, 25], [14 - w / 4, 11], [18 + w / 4, 11], [20 + w / 2, 25]]);
+  poly('#9fb4cc', [[17, 25], [16.5, 11], [18 + w / 4, 11], [20 + w / 2, 25]]);
+  poly('#4fe3ff', [[16, 0], [20 + w / 2, 5], [16, 10], [12 - w / 2, 5]]);
+  outline();
+  poly('#c8f7ff', [[16, 1], [16, 9], [13 - w / 2, 5]]);
+  rect('#4fe3ff', 14, 14, w > 2 ? 4 : 3, 10);
+  rect('#e8fbff', 15, 14, 1, 10);
+  rect(last ? GOLD : '#4fe3ff', 11, 17, 10, 1);
+  rect(last ? GOLD : '#4fe3ff', 10, 22, 12, 1);
+  if (last) {
+    rect(GOLD, 6, 25, 20, 1);
+    rect('#ffffff', 15, 4, 2, 2);
+  }
+  for (const x of [11, 20]) set('#4fe3ff', x, 27);
 }
 
 const ART = {
@@ -122,6 +197,9 @@ const ART = {
     for (const x of [5, 9, 13]) rect('#ffe45c', x, 37, 2, 2);
     for (const [x, y] of [[35, 37], [38, 39], [34, 39]]) rect('#cfe0f5', x, y, 2, 2);
   },
+  // Ausbau: zweiter Bohrturm und größere Halle, am Ende mit Goldkanten und glühendem Bohrer.
+  'titanmine@1': (g) => bigMine(g, false),
+  'titanmine@2': (g) => bigMine(g, true),
 
   // Heliumsammler: zwei Kugeltanks und ein Ansaugturm mit leuchtendem Kopf.
   collector({ set, rect, oval, poly, outline }) {
@@ -145,6 +223,9 @@ const ART = {
     for (const y of [15, 19, 23]) rect('#ffb3ec', 23, y, 2, 2);
     for (const x of [6, 12, 34, 40]) set('#ffe45c', x, 39);
   },
+  // Ausbau: höherer Ansaugturm und vier Tanks, am Ende mit Goldkanten und leuchtendem Gas.
+  'collector@1': (g) => bigCollector(g, false),
+  'collector@2': (g) => bigCollector(g, true),
 
   // Sonde: flacher Flugkörper mit leuchtendem Auge und zwei Positionslichtern.
   probe({ set, rect, oval, poly, outline }) {
@@ -177,6 +258,9 @@ const ART = {
     rect('#e8fbff', 15, 14, 1, 10);
     for (const x of [11, 20]) set('#4fe3ff', x, 27);
   },
+  // Ausbau: breiterer Pfeiler mit Lichtringen, am Ende mit zwei Nebenkristallen.
+  'tower-aurora@1': (g) => bigPillar(g, false),
+  'tower-aurora@2': (g) => bigPillar(g, true),
   // Drohnennest: dunkler Korb mit roten Waben, Drohnen schwirren darum.
   'tower-ferron'({ set, rect, oval, poly, outline }) {
     oval(SHADOW, 16, 28, 11, 3);
@@ -799,6 +883,54 @@ const ICONS = {
     ],
   },
 };
+
+/** Ausgebaute kleine Fassung: andere Farben und einzelne neue Zeilen. */
+const grown = (kind, colors, rows = {}) => ({
+  colors: { ...ICONS[kind].colors, ...colors },
+  rows: ICONS[kind].rows.map((row, y) => rows[y] ?? row),
+});
+const TWIN = {
+  0: '.....kkk.kkk....',
+  1: '....kyyykyyyk...',
+  2: '....kokokokok...',
+  3: '....kokokokok...',
+  4: '...koksokoksokk.',
+  5: '...koksokoksoksk',
+};
+ICONS['titanmine@1'] = grown('titanmine', {}, TWIN);
+ICONS['titanmine@2'] = grown('titanmine', { o: '#ffd34d', y: '#ffffff', s: '#4fe3ff' }, TWIN);
+const TANKS = {
+  1: '....kkkkkkkk....',
+  2: '.kkkkppppppkkkk.',
+  3: 'klsskkksskkklssk',
+  4: 'kssskkkpskkksssk',
+};
+ICONS['collector@1'] = grown('collector', {}, TANKS);
+ICONS['collector@2'] = grown('collector', { g: '#ffd34d', p: '#ffb3ec' }, TANKS);
+ICONS['tower-aurora@1'] = grown('tower-aurora', {}, {
+  6: '.....kwwbbk.....',
+  7: '.....kcccck.....',
+  8: '.....kwcbbk.....',
+  9: '.....kwcbbk.....',
+  10: '....kwwcbbbk....',
+  11: '....kcccccck....',
+});
+ICONS['tower-aurora@2'] = grown('tower-aurora', { g: '#ffd34d' }, {
+  4: '..k...kcck...k..',
+  5: '.kck..kkkk..kck.',
+  6: 'kcwckkwwbbkkcwck',
+  7: '.kck.kggggk.kck.',
+  8: '..k..kwcbbk..k..',
+  9: '.kwk.kwcbbk.kwk.',
+  10: '.kwkkwwcbbbkkwk.',
+  11: '.kwkkggggggkkwk.',
+  12: 'kkkkkkkkkkkkkkkk',
+  13: 'kwwwwwwwwbbbbbbk',
+  14: 'kkkkkkkkkkkkkkkk',
+});
+
+/** Name des Bildes für eine Ausbaustufe (stage ab 0). Ohne eigenes Bild bleibt es beim ersten. */
+export const stagedKind = (kind, stage) => (stage && ART[`${kind}@${stage}`] ? `${kind}@${stage}` : kind);
 
 /** Zellen eines großen Bildes (Farbe oder null), null ohne Bild. */
 export function sitePixels(kind) {

@@ -7,7 +7,8 @@ import { SEGMENT, wrapY } from '../game/ring.js';
 import { dimImage } from './dim.js';
 import { drawDrift, drawSymbol, segmentImages } from './drawWorld.js';
 import { FOG_PIXELS, fogImage } from './fog.js';
-import { drawSite } from './siteArt.js';
+import { drawSite, stagedKind } from './siteArt.js';
+import { outsideStage } from './stages.js';
 import { lodesOf } from '../game/lodes.js';
 import { roadTiles } from '../game/roads.js';
 import { ROAD_MARK } from './roadArt.js';
@@ -177,7 +178,7 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
   }
   for (const station of state.stations) {
     const p = ringPoint(geometry, world, station.x + 1.5, station.y + 1.5);
-    drawSite(ctx, STATION_KINDS[lodeOf(state, station).kind].type, p.x, p.y, 16, 16);
+    drawSite(ctx, stagedKind(STATION_KINDS[lodeOf(state, station).kind].type, outsideStage(station.lvl)), p.x, p.y, 16, 16);
   }
   for (const { origin, own, color, index } of homes) {
     if (!own && state.seen[index] === undefined) continue;
