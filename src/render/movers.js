@@ -3,7 +3,7 @@ import { patrolAt, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
 import { tilePath } from '../game/paths.js';
 import { pathLength, pointAlong } from '../game/route.js';
-import { activeCuts, isConnected, isLinked, roadWay, tilePoints, worldTile } from '../game/roads.js';
+import { activeCuts, isConnected, isLinked, roadLegs, tilePoints, worldTile } from '../game/roads.js';
 import { dutyOf, patrolTiles } from '../game/raiders.js';
 import { battleMovers, defendingPosts } from './effects/drawBattle.js';
 import { damageMovers, repairMovers } from './effects/drawRaids.js';
@@ -14,6 +14,8 @@ import { worldToScreen } from './camera.js';
 import { beastSprite, figureSprite } from './figures/sprites.js';
 import { drawTruck } from './roadArt.js';
 import { drawSite } from './siteArt.js';
+import { buildingAt } from '../game/build.js';
+import { deltaY } from '../game/ring.js';
 import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
 import { outpostsOf } from '../game/places.js';
 
@@ -231,69 +233,126 @@ function guards(scene) {
 }
 
 const CARGO = { titan: '#cfe0f5', helium: '#ff7ad9' };
+const SUPPLY = '#7ddc6f';
 const TRUCK_SPEED = 1.5; // Kacheln je Sekunde
 const routes = new WeakMap();
 
 /**
- * Weg der Transporter zu einem Ziel mit der Stelle, vor der sie sich stauen (blocked, in Kacheln),
- * wenn die Straße unterbrochen ist.
+ * Alle Teilstrecken, auf denen gefahren wird: { from, to, points, out, cargo, gap, waits }. An jedem
+ * Außenposten und jeder Station wird umgeladen, deshalb pendeln die Transporter nur zwischen zwei Orten.
+ * out: Nachschub fährt hinaus, cargo: Farben der Fracht nach Hause. gap: Kachel der Unterbrechung oder -1.
+ * waits: Die Kette ist schon weiter vorn unterbrochen, hier steht alles.
  */
-function truckRoute(state, world, target) {
+function supplyLegs(state, world) {
   const cuts = activeCuts(state);
-  const key = `${target.id}/${cuts.map((c) => c.key).join()}`;
-  let known = routes.get(state.roads);
-  if (!known) routes.set(state.roads, (known = new Map()));
-  let route = known.get(key);
-  if (!route || route.stations !== state.stations || route.outposts !== state.outposts) {
-    const tiles = roadWay(state, target);
-    const broken = new Set(cuts.filter((c) => c.kind === 'road').map((c) => worldTile(world, c)));
-    const gap = isConnected(state, target) ? -1 : tiles.findIndex((i) => broken.has(i));
-    const { stations, outposts } = state;
-    if (known.size >= 64) known.clear();
-    known.set(key, (route = { points: tilePoints(world, tiles), blocked: gap, stations, outposts }));
+  const key = cuts.map((c) => c.key).join();
+  const known = routes.get(state.roads);
+  if (known?.key === key && known.stations === state.stations && known.outposts === state.outposts) return known.legs;
+  const broken = new Set(cuts.filter((c) => c.kind === 'road').map((c) => worldTile(world, c)));
+  const legs = new Map();
+  for (const target of [...state.stations, ...state.outposts]) {
+    if (target.lvl === 0 || !isLinked(state, target)) continue;
+    const connected = isConnected(state, target);
+    const way = roadLegs(state, target);
+    const gaps = way.map(({ tiles }) => (connected ? -1 : tiles.findIndex((i) => broken.has(i))));
+    const first = gaps.findIndex((gap) => gap >= 0);
+    // Eine getroffene Station ruht, ihre Straße ist frei.
+    if (!connected && first < 0) continue;
+    way.forEach(({ from, to, tiles }, n) => {
+      const id = `${from}/${to}/${tiles[0]}/${tiles.length}`;
+      let leg = legs.get(id);
+      if (!leg) {
+        const points = tilePoints(world, tiles);
+        legs.set(id, (leg = { from, to, points, out: false, cargo: [], gap: gaps[n], waits: first >= 0 && n > first }));
+      }
+      // Von einem abgeschnittenen Ziel kommt nur auf den Strecken hinter der Lücke noch etwas an.
+      if (!connected && n < first) return;
+      if (target.buildings) leg.out = true;
+      else {
+        const color = CARGO[lodeOf(state, target).kind];
+        if (!leg.cargo.includes(color)) leg.cargo.push(color);
+      }
+    });
   }
-  return route;
+  const { stations, outposts } = state;
+  routes.set(state.roads, { key, stations, outposts, legs: [...legs.values()] });
+  return routes.get(state.roads).legs;
 }
 
-/** Transporter pendeln auf der Straße, einer je 15 Kacheln, beladen auf dem Heimweg. */
+/** Rotes Ausrufezeichen über einem wartenden Transporter. */
+function halt(ctx, p, tile) {
+  const unit = Math.max(1, Math.round(tile / 10));
+  ctx.fillStyle = '#04060b';
+  ctx.fillRect(p.x - 2 * unit, p.y - 10 * unit, 4 * unit, 7 * unit);
+  ctx.fillStyle = '#ff5a5a';
+  ctx.fillRect(p.x - unit, p.y - 9 * unit, 2 * unit, 3 * unit);
+  ctx.fillRect(p.x - unit, p.y - 5 * unit, 2 * unit, unit);
+}
+
+/** Transporter pendeln auf jeder Teilstrecke, einer je 15 Kacheln: hin mit Nachschub, zurück mit Fracht. */
 function trucks({ state, world, camera, now, faction }) {
   if (camera.tile < 6) return [];
-  return [...state.stations, ...state.outposts].flatMap((station) => {
-    // Außenposten haben keine Stufe, ihnen wird Nachschub gebracht.
-    if (station.lvl === 0 || !isLinked(state, station)) return [];
-    const { points: route, blocked } = truckRoute(state, world, station);
-    // Eine getroffene Station ruht, ihre Straße ist frei.
-    if (!route.length || (blocked < 0 && !isConnected(state, station))) return [];
-    const length = Math.max(1, pathLength(route));
+  return supplyLegs(state, world).flatMap(({ to, points, out, cargo, gap, waits }) => {
+    const length = Math.max(1, pathLength(points));
     const count = Math.max(1, Math.floor(length / 15));
-    const post = Boolean(station.buildings);
-    const color = post ? '#7ddc6f' : CARGO[lodeOf(state, station).kind];
     return Array.from({ length: count }, (_, n) => {
-      const phase = ((now / 1000) * TRUCK_SPEED + (n * 2 * length) / count + station.id * 7) % (2 * length);
-      const home = phase > length;
+      const phase = ((now / 1000) * TRUCK_SPEED + (n * 2 * length) / count + to * 7) % (2 * length);
+      let home = phase > length;
       let d = home ? 2 * length - phase : phase;
-      const waits = blocked >= 0;
-      // Vor der Lücke stauen sie sich von beiden Seiten.
-      if (waits) d = n % 2 && blocked + 1 < length ? Math.min(length, blocked + 1 + n * 0.4) : Math.max(0, blocked - 1 - n * 0.4);
-      const at = pointAlong(route, d);
+      if (waits) {
+        // Ohne Nachschub von vorn stehen sie leer am Umschlagplatz.
+        home = false;
+        d = Math.min(length, n * 0.8);
+      } else if (gap >= 0) {
+        // Vor der Lücke stauen sie sich von beiden Seiten.
+        home = n % 2 === 1 && gap + 1 < length;
+        d = home ? Math.min(length, gap + 1 + n * 0.4) : Math.max(0, gap - 1 - n * 0.4);
+      }
+      const load = home ? (cargo[n % cargo.length] ?? null) : out && !waits ? SUPPLY : null;
       return {
-        ...at,
+        ...pointAlong(points, d),
         paint(ctx, p, { tile }) {
-          drawTruck(ctx, faction, p, tile, home !== post ? color : null);
-          const unit = Math.max(1, Math.round(tile / 10));
-          if (!waits || n > 1) return;
-          ctx.fillStyle = '#04060b';
-          ctx.fillRect(p.x - 2 * unit, p.y - 10 * unit, 4 * unit, 7 * unit);
-          ctx.fillStyle = '#ff5a5a';
-          ctx.fillRect(p.x - unit, p.y - 9 * unit, 2 * unit, 3 * unit);
-          ctx.fillRect(p.x - unit, p.y - 5 * unit, 2 * unit, unit);
+          drawTruck(ctx, faction, p, tile, load);
+          if ((waits || gap >= 0) && n < 2) halt(ctx, p, tile);
         },
       };
     });
   });
 }
 
-const KINDS = [trucks, repairMovers, guards, crews, patrols, battleMovers, damageMovers, losses, probes];
+/** Platz für Kisten: im Außenposten neben dem Anfang der Straße, steht dort etwas, auf der Straße. */
+function depotSpot(world, post, start) {
+  const x = Math.min(post.w - 1, Math.max(0, Math.floor(start.x) - post.x));
+  const y = Math.min(post.h - 1, Math.max(0, Math.floor(deltaY(world, post.y, start.y))));
+  return buildingAt(post, x, y) ? start : { x: post.x + x + 0.5, y: post.y + y + 0.5 };
+}
+
+/** Kisten am Umschlagplatz: wo die Straße an einem Außenposten weiterführt. */
+function depots({ state, world, camera }) {
+  if (camera.tile < 14) return [];
+  return supplyLegs(state, world)
+    .map((leg) => ({ ...leg, post: state.outposts.find((o) => o.id === leg.from) }))
+    .filter(({ post }) => post)
+    .map(({ post, points, out, cargo, waits }) => ({
+      ...depotSpot(world, post, points[0]),
+      paint(ctx, p, { tile }) {
+        const u = tile / 16;
+        const crate = (color, x, y) => {
+          ctx.fillStyle = '#04060b';
+          ctx.fillRect(p.x + x * u, p.y + y * u, 6 * u, 6 * u);
+          ctx.fillStyle = color;
+          ctx.fillRect(p.x + (x + 1) * u, p.y + (y + 1) * u, 4 * u, 4 * u);
+          ctx.fillStyle = '#04060b';
+          ctx.fillRect(p.x + (x + 1) * u, p.y + (y + 2.5) * u, 4 * u, u);
+        };
+        // Unterbrochen: Die Vorräte sind weg, nur leere graue Kisten stehen da.
+        const colors = [...(out ? [SUPPLY, SUPPLY] : []), ...cargo];
+        colors.slice(0, 3).forEach((color, n) => crate(waits ? '#5a6478' : color, [-7, 0, -4][n], [0, 0, -6][n]));
+      },
+    }));
+}
+
+const KINDS = [depots, trucks, repairMovers, guards, crews, patrols, battleMovers, damageMovers, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {

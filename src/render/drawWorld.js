@@ -9,6 +9,7 @@ import { drawSite } from './siteArt.js';
 import { drawHints, drawRoads, drawSites } from './drawOuter.js';
 import { drawFloor, drawFoundings } from './drawOutposts.js';
 import { isConnected, isLinked } from '../game/roads.js';
+import { targetName } from '../game/stations.js';
 import { drawDamage, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
 import { drawBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
@@ -379,8 +380,8 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     drawPlot(ctx, camera, view, world, outpost, outpost, {
       color: accent,
       name: isConnected(state, outpost)
-        ? 'Außenposten'
-        : `Außenposten: ${isLinked(state, outpost) ? 'Straße unterbrochen' : 'abgeschnitten'}`,
+        ? targetName(state, outpost.id)
+        : `${targetName(state, outpost.id)}: ${isLinked(state, outpost) ? 'Straße unterbrochen' : 'abgeschnitten'}`,
       selected: selected?.place === outpost.id ? selected : null,
       ghost: ghost?.place === outpost.id ? ghost : null,
       now,

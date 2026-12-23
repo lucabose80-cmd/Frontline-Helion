@@ -13,11 +13,11 @@ import {
 } from '../game/outposts.js';
 import { OUTPOST_SECONDS, SUPPLY_DOWN } from '../game/balance.js';
 import { deltaY } from '../game/ring.js';
-import { isConnected, isLinked } from '../game/roads.js';
+import { behind, isConnected, isLinked, roadLegs } from '../game/roads.js';
 import { lacking } from '../game/resources.js';
 import { teamMs } from '../game/people.js';
 import { homePlot, worldFor } from '../game/sight.js';
-import { marchSeconds, workFor } from '../game/stations.js';
+import { marchSeconds, relayTargets, targetName, workFor } from '../game/stations.js';
 import { costText, formatDuration } from './format.js';
 import { Sheet } from './Sheet.jsx';
 
@@ -91,14 +91,54 @@ export function GroundSheet({ at, state, onClose, onProbe, onFound }) {
   );
 }
 
+/** Zeile mit den Orten, über die etwas versorgt wird; antippen zeigt den Weg auf der Karte. */
+export function SupplyWay({ state, target, onShow }) {
+  const legs = roadLegs(state, target);
+  if (!legs.length) return null;
+  const names = [null, ...legs.map((leg) => leg.to)].map((id) => targetName(state, id));
+  return (
+    <button type="button" className="wide" data-testid="supply-way" onClick={() => onShow(target.id)}>
+      Versorgungsweg: {names.join(' › ')}
+    </button>
+  );
+}
+
+/** Straße von diesem Außenposten aus weiterführen. */
+function Relay({ state, outpost, onRoad }) {
+  const [open, setOpen] = useState(false);
+  const targets = relayTargets(state, outpost).slice(0, 4);
+  if (!targets.length) return <p className="muted">Von hier geht die Versorgung weiter, sobald du eine Station oder einen weiteren Außenposten baust.</p>;
+  if (!open) {
+    return (
+      <button type="button" className="wide" onClick={() => setOpen(true)}>
+        Von hier weiterleiten
+      </button>
+    );
+  }
+  return (
+    <>
+      <p className="muted">Straße von hier nach:</p>
+      <div className="button-grid">
+        {targets.map(({ id, linked }) => (
+          <button type="button" key={id} onClick={() => onRoad(id, outpost.id)}>
+            {targetName(state, id)}
+            {linked && ' (zweiter Weg)'}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /** Teil des Leitstand-Sheets: Abwehr, Versorgung, Verbrauch, Weg und Aufgeben. */
-export function OutpostInfo({ state, outpost, onRoad, onLeave }) {
+export function OutpostInfo({ state, outpost, onRoad, onLeave, onWay }) {
   const [leaving, setLeaving] = useState(false);
   const connected = isConnected(state, outpost);
   const linked = isLinked(state, outpost);
   const supply = supplyOf(state, outpost);
   const use = outpostUse(state, outpost);
   const pending = workFor(state, 'road', outpost.id);
+  const after = behind(state, outpost).map((id) => targetName(state, id));
   return (
     <>
       <p className="fact">
@@ -122,6 +162,14 @@ export function OutpostInfo({ state, outpost, onRoad, onLeave }) {
         </button>
       )}
       {pending && <p className="muted">Die Straße wird gebaut.</p>}
+      <SupplyWay state={state} target={outpost} onShow={onWay} />
+      {after.length > 0 && (
+        <p className="fact">
+          <span>Leitet weiter an</span> <span>{after.join(', ')}</span>
+        </p>
+      )}
+      {linked && <Relay state={state} outpost={outpost} onRoad={onRoad} />}
+      {leaving && after.length > 0 && <p className="muted">Dann ist auch abgeschnitten: {after.join(', ')}.</p>}
       <button type="button" className="wide" onClick={() => (leaving ? onLeave() : setLeaving(true))}>
         {leaving ? `Wirklich aufgeben (+${costText(leaveOutpostRefund(state, outpost))})` : 'Außenposten aufgeben'}
       </button>
