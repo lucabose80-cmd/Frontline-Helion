@@ -54,17 +54,18 @@ export function SiteSheet({ world, plot, site, now, onView, onRoute, onClose }) 
           <p>
             Entfernung: <strong>{tiles} Kacheln</strong>, Reisezeit {formatTravel(tiles * TRAVEL_SECONDS_PER_TILE)}
           </p>
-          <button type="button" className="wide" onClick={() => onRoute(site, info.name)}>
-            Weg zeigen
-          </button>
-          {site.kind === 'ai' && (
-            <>
-              <AiDetails layout={site.home.ai} now={now} />
+          {site.kind === 'ai' && <AiDetails layout={site.home.ai} now={now} />}
+          {/* Nebeneinander, damit das Sheet auch auf kleinen Handys nicht scrollt. */}
+          <div className={site.kind === 'ai' ? 'button-grid' : undefined}>
+            <button type="button" className="wide" onClick={() => onRoute(site, info.name)}>
+              Weg zeigen
+            </button>
+            {site.kind === 'ai' && (
               <button type="button" className="wide" onClick={() => onView({ x: site.x, y: site.y, tile: 28 })}>
                 Auf der Karte ansehen
               </button>
-            </>
-          )}
+            )}
+          </div>
           {info.stage && <p className="muted">Kommt in Etappe {info.stage}</p>}
         </>
       )}
