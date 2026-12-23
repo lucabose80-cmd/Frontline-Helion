@@ -27,9 +27,13 @@ export function buildSites(state, now = state.lastTick) {
   });
 }
 
+/** Trupps, die gerade draußen auf der Karte bauen. */
+const awayCrews = (state) => (state.works ?? []).map((w) => w.crew).filter((crew) => crew !== null);
+
 /** Ändert sich genau dann, wenn Wege und Rollen neu bestimmt werden müssen. */
 export function sceneKey(state) {
-  return state.base.buildings.map((b) => `${b.id}:${b.x},${b.y},${b.lvl},${b.buildEnd !== null ? 1 : 0}`).join(';');
+  const own = state.base.buildings.map((b) => `${b.id}:${b.x},${b.y},${b.lvl},${b.buildEnd !== null ? 1 : 0}`).join(';');
+  return `${own}/${awayCrews(state).join()}`;
 }
 
 const pick = (crowd, list) => list[crowd.rng.int(list.length)];
@@ -104,8 +108,10 @@ export function syncCrowd(crowd, state) {
   // Je Trupp eigene Figuren, damit niemand zwischen Baustellen springt.
   // Kleine Basen (KI) zeigen nur einen Trupp.
   const crews = Math.min(crewSlots(state), Math.max(1, Math.floor(crowd.limit / (2 * CREW_SIZE))));
-  crowd.figures = crowd.figures.filter((f) => f.role !== 'crew' || f.crew < crews);
+  const outside = new Set(awayCrews(state));
+  crowd.figures = crowd.figures.filter((f) => f.role !== 'crew' || (f.crew < crews && !outside.has(f.crew)));
   for (let crew = 0; crew < crews; crew++) {
+    if (outside.has(crew)) continue;
     const have = crowd.figures.filter((f) => f.role === 'crew' && f.crew === crew).length;
     for (let slot = have; slot < CREW_SIZE; slot++) crowd.figures.push(newFigure(crowd, 'crew', slot, crew));
   }

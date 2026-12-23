@@ -1,6 +1,7 @@
 import { LIMITED, PENDING } from '../game/balance.js';
 import { capacity, collect, isFull, stored } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
+import { outerCap } from '../game/stations.js';
 import { formatAmount } from './format.js';
 import { PixelIcon } from './PixelIcon.jsx';
 import { Sheet } from './Sheet.jsx';
@@ -15,7 +16,9 @@ export function StoreSheet({ open, onClose, state, setState }) {
         <>
           <ul className="store">
             {RESOURCES.map(({ id, name }) => {
-              const limited = LIMITED.includes(id);
+              const outer = id === 'titan' || id === 'helium';
+              const limited = LIMITED.includes(id) || outer;
+              const max = outer ? outerCap(state) : cap;
               const pending = Math.floor(state.pending[id] ?? 0);
               return (
                 <li key={id} className={`store__row resource--${id}`} data-testid={`store-${id}`}>
@@ -23,11 +26,11 @@ export function StoreSheet({ open, onClose, state, setState }) {
                   <span>{name}</span>
                   <span className="store__amount">
                     {formatAmount(state.res[id])}
-                    {limited && ` / ${formatAmount(cap)}`}
+                    {limited && ` / ${formatAmount(max)}`}
                     {isFull(state, id) && ' · voll'}
                     {pending >= 1 && <small> +{formatAmount(pending)} im Ausgang</small>}
                   </span>
-                  {limited && <meter className="store__bar" min="0" max={cap} value={Math.min(cap, stored(state, id))} aria-label={name} />}
+                  {limited && <meter className="store__bar" min="0" max={max} value={Math.min(max, stored(state, id))} aria-label={name} />}
                 </li>
               );
             })}

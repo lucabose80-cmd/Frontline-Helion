@@ -15,6 +15,8 @@ import {
   STREAK_STEPS,
 } from './balance.js';
 import { BUILDINGS, roleOf } from './buildings.js';
+import { outerCap } from './stations.js';
+import { supplyStep } from './supply.js';
 
 // Produktion und Lager. Gerechnet wird in festen Schritten von 10 s, online wie offline.
 
@@ -37,6 +39,7 @@ export function stored(state, id) {
 }
 
 export function isFull(state, id) {
+  if (id === 'titan' || id === 'helium') return state.res[id] >= outerCap(state) - EPSILON;
   return LIMITED.includes(id) && stored(state, id) >= capacity(state.base) - EPSILON;
 }
 
@@ -214,6 +217,7 @@ export function produce(draft, report, ledger) {
   run('hydro');
   run('smelter');
   countStreaks(draft, smooth);
+  supplyStep(draft, ledger);
 }
 
 /** Serienbetrieb fortschreiben. Ersetzt draft.base nur, wenn sich wirklich etwas ändert. */
@@ -256,8 +260,9 @@ export function nominalUse(building) {
  * oder null (Kern, Wohnturm, Depot). Rechnet den nächsten Schritt auf einer Kopie vor.
  */
 /** Kopie für eine Vorschau auf den nächsten Schritt. */
-function preview({ base, res, pending, simTime, charge, boostUntil }) {
-  return { base, res: { ...res }, pending: { ...pending }, simTime: simTime + STEP_MS, charge, boostUntil };
+function preview(state) {
+  const { res, pending, simTime } = state;
+  return { ...state, res: { ...res }, pending: { ...pending }, simTime: simTime + STEP_MS };
 }
 
 export function buildingStatuses(state) {

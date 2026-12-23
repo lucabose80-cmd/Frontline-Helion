@@ -1,4 +1,4 @@
-import { BASE_SIGHT, PROBE_SECONDS_PER_TILE, PROBE_SIGHT } from './balance.js';
+import { BASE_SIGHT, PROBE_SECONDS_PER_TILE, PROBE_SIGHT, ROAD_SIGHT, STATION_SIGHT } from './balance.js';
 import { aiSlots } from './ai.js';
 import { createWorld, deltaY, ownHomeIndex, plotOrigin, SEGMENT, SOLO_SEGMENTS, wrapY } from './ring.js';
 import { pointAlong } from './route.js';
@@ -116,13 +116,37 @@ export function revealRect(known, world, rect) {
   return mark(known, world, tilesWithin(world, rect, 0));
 }
 
+const roadRects = new WeakMap();
+/** Straßenkacheln zu waagerechten Stücken zusammengefasst, damit es wenige Sichtquellen bleiben. */
+function roadSight(world, roads) {
+  let rects = roadRects.get(roads);
+  if (!rects) {
+    rects = [];
+    for (const [segment, tiles] of Object.entries(roads)) {
+      const top = world.segmentIds.indexOf(Number(segment)) * SEGMENT.h;
+      for (const tile of tiles) {
+        const x = tile % SEGMENT.w;
+        const y = top + Math.floor(tile / SEGMENT.w);
+        const last = rects[rects.length - 1];
+        if (last && last.y === y && last.x + last.w === x) last.w++;
+        else rects.push({ x, y, w: 1, h: 1, r: ROAD_SIGHT });
+      }
+    }
+    roadRects.set(roads, rects);
+  }
+  return rects;
+}
+
 /** Was gerade Sicht gibt: [{ x, y, w, h, r }]. Spätere Stände tragen sich hier ein. */
 export function sightSources(state, world, now) {
   const probes = state.probes.map((probe) => {
     const at = pointAlong(probe.points, (now - probe.start) / (PROBE_SECONDS_PER_TILE * 1000));
     return { x: at.x, y: at.y, w: 0, h: 0, r: probeSight(state) };
   });
-  return [{ ...homePlot(state, world), r: baseSight(state) }, ...probes];
+  const stations = (state.stations ?? [])
+    // Die eigene Baustelle sieht man immer, mehr erst, wenn die Station steht.
+    .map(({ x, y, lvl }) => ({ x, y, w: 3, h: 3, r: lvl > 0 ? STATION_SIGHT : 1 }));
+  return [{ ...homePlot(state, world), r: baseSight(state) }, ...stations, ...roadSight(world, state.roads ?? {}), ...probes];
 }
 
 export function inSight(state, world, x, y, now) {

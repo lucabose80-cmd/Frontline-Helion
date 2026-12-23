@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { addResources, createResources, RESOURCES } from '../../src/game/resources.js';
 
 describe('Ressourcen', () => {
-  it('startet mit sieben Ressourcen auf 0', () => {
-    expect(RESOURCES).toHaveLength(7);
-    expect(Object.values(createResources())).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  it('startet mit neun Ressourcen auf 0', () => {
+    expect(RESOURCES).toHaveLength(9);
+    expect(Object.values(createResources())).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
 
   it('verrechnet Änderungen, ohne den alten Stand zu verändern', () => {

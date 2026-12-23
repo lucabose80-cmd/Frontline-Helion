@@ -4,6 +4,9 @@
 
 export const SITE_ART_SIZE = 32;
 export const SITE_ICON_SIZE = 16;
+/** Fundstellen und Stationen sind 3 × 3 Kacheln groß. */
+const LARGE = { titan: 48, helium: 48, titanmine: 48, collector: 48 };
+export const artSize = (kind) => LARGE[kind] ?? SITE_ART_SIZE;
 
 const LINE = '#0a0e17';
 const SHADOW = '#05070d';
@@ -56,6 +59,93 @@ function grid(size) {
 }
 
 const ART = {
+  // Titan: helle, kantige Metalladern, die aus dunklem Geröll ragen.
+  titan({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 24, 34, 21, 11);
+    oval('#4a4553', 23, 32, 19, 10);
+    oval('#5d5766', 20, 29, 12, 6);
+    const spike = (x, y, w, h) => {
+      poly('#7f93b3', [[x, y], [x + w / 2, y - h], [x + w, y], [x + w / 2, y + 3]]);
+      poly('#cfe0f5', [[x, y], [x + w / 2, y - h], [x + w / 2, y + 3]]);
+    };
+    spike(8, 29, 10, 17);
+    spike(26, 27, 12, 21);
+    spike(17, 36, 11, 15);
+    spike(33, 37, 8, 10);
+    outline();
+    for (const [x, y] of [[12, 16], [31, 10], [22, 24], [36, 29]]) {
+      rect('#ffffff', x, y, 2, 2);
+      set('#ffffff', x + 2, y - 1);
+    }
+    for (const [x, y] of [[6, 36], [13, 40], [29, 40], [42, 31]]) rect('#8d869a', x, y, 3, 2);
+  },
+
+  // Helium-3: aufgerissener Boden mit leuchtenden Gasschloten und Blasen.
+  helium({ set, rect, oval, outline }) {
+    oval(SHADOW, 24, 34, 21, 11);
+    oval('#4b3f5e', 24, 32, 20, 11);
+    const vent = (x, y, r) => {
+      oval('#6d5a86', x, y, r, r * 0.6);
+      oval('#2a1f3d', x, y, r * 0.65, r * 0.38);
+      oval('#ff7ad9', x, y, r * 0.4, r * 0.22);
+    };
+    vent(15, 30, 9);
+    vent(32, 27, 8);
+    vent(27, 37, 7);
+    outline();
+    for (const [x, y, r] of [[15, 21, 3.2], [18, 12, 2.2], [32, 18, 3], [29, 9, 1.8], [27, 29, 2], [37, 11, 1.4]]) {
+      oval('#c65ab0', x, y, r, r);
+      oval('#ffb3ec', x - 0.5, y - 0.5, r * 0.65, r * 0.65);
+      set('#ffffff', Math.round(x - 1), Math.round(y - 1));
+    }
+    for (const [x, y] of [[8, 36], [40, 34], [20, 41]]) rect('#ff7ad9', x, y, 3, 1);
+  },
+
+  // Titanmine: Plattform, Bohrturm, Förderband und Erzhaufen.
+  titanmine({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 24, 37, 22, 10);
+    poly('#55637d', [[3, 30], [45, 30], [45, 41], [3, 41]]);
+    rect('#8595ad', 3, 27, 42, 8);
+    rect('#c3cfdf', 3, 27, 42, 1);
+    poly('#d9953f', [[9, 28], [15, 4], [20, 4], [26, 28], [22, 28], [17.5, 10], [13, 28]]);
+    rect('#ffd08a', 14, 3, 7, 3);
+    rect('#8a5a20', 13, 20, 9, 2);
+    rect('#c3cfdf', 16, 10, 3, 22);
+    poly('#8595ad', [[15, 31], [20, 31], [17.5, 37]]);
+    rect('#3f4d68', 29, 17, 13, 14);
+    rect('#6f86a3', 29, 14, 13, 5);
+    rect('#2f3b54', 23, 24, 8, 4);
+    poly('#7f93b3', [[31, 40], [37, 33], [44, 40]]);
+    outline();
+    for (const x of [31, 35, 39]) rect('#ffe9a0', x, 22, 2, 3);
+    rect('#ff5a5a', 17, 1, 2, 2);
+    for (const x of [5, 9, 13]) rect('#ffe45c', x, 37, 2, 2);
+    for (const [x, y] of [[35, 37], [38, 39], [34, 39]]) rect('#cfe0f5', x, y, 2, 2);
+  },
+
+  // Heliumsammler: zwei Kugeltanks und ein Ansaugturm mit leuchtendem Kopf.
+  collector({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 24, 37, 22, 10);
+    rect('#55637d', 3, 32, 42, 10);
+    rect('#8595ad', 3, 29, 42, 7);
+    rect('#c3cfdf', 3, 29, 42, 1);
+    rect('#6f86a3', 21, 12, 6, 20);
+    poly('#8ba3bd', [[17, 12], [31, 12], [28, 6], [20, 6]]);
+    for (const x of [11, 37]) {
+      oval('#8ba3bd', x, 24, 9, 9);
+      oval('#c3d4e8', x - 2, 21, 5, 5);
+      rect('#55637d', x - 6, 31, 2, 5);
+      rect('#55637d', x + 4, 31, 2, 5);
+    }
+    rect('#55637d', 16, 26, 16, 3);
+    outline();
+    oval('#ff7ad9', 24, 8, 4, 2.5);
+    rect('#ffffff', 23, 7, 2, 1);
+    for (const x of [8, 34]) rect('#ff7ad9', x, 26, 6, 2);
+    for (const y of [15, 19, 23]) rect('#ffb3ec', 23, y, 2, 2);
+    for (const x of [6, 12, 34, 40]) set('#ffe45c', x, 39);
+  },
+
   // Sonde: flacher Flugkörper mit leuchtendem Auge und zwei Positionslichtern.
   probe({ set, rect, oval, poly, outline }) {
     poly('#6f86a3', [[2, 14], [10, 12], [10, 21], [4, 22]]);
@@ -241,6 +331,90 @@ const ART = {
 
 // Kleine Fassung, Zeichen für Zeichen. "." ist frei, "k" die Kontur.
 const ICONS = {
+  titan: {
+    colors: { l: '#cfe0f5', m: '#7f93b3', d: '#4a4553' },
+    rows: [
+      '................',
+      '..........k.....',
+      '.........klk....',
+      '.....k...klmk...',
+      '....klk.klmmk...',
+      '....klmkklmmk...',
+      '...klmmkklmmk...',
+      '...klmmkklmmkk..',
+      '..kklmmkklmmklk.',
+      '.kdklmmkklmmklmk',
+      '.kddklkkklkklmmk',
+      'kddddkklmkddklkk',
+      'kdddddklmmkdddk.',
+      '.kkddddkkddddk..',
+      '...kkkkkkkkkk...',
+      '................',
+    ],
+  },
+  helium: {
+    colors: { p: '#ff7ad9', l: '#ffb3ec', d: '#4b3f5e', m: '#6d5a86' },
+    rows: [
+      '................',
+      '....kk..........',
+      '...klpk....kk...',
+      '...kppk...klpk..',
+      '....kk....kppk..',
+      '..........kkk...',
+      '.....kk.........',
+      '....klpk........',
+      '....kkkk..kkk...',
+      '..kkmmmkkkmmmkk.',
+      '.kmpppmdmmpppmmk',
+      'kdmmmmddddmmmmdk',
+      'kddddmpppmdddddk',
+      '.kkddddmmddddkk.',
+      '...kkkkkkkkkk...',
+      '................',
+    ],
+  },
+  titanmine: {
+    colors: { o: '#d9953f', y: '#ffd08a', s: '#8595ad', d: '#3f4d68', w: '#ffe9a0', l: '#cfe0f5' },
+    rows: [
+      '.....kkk........',
+      '....kyyyk.......',
+      '....kokok.......',
+      '....kokok.......',
+      '...koksokkkkkk..',
+      '...koksokkssssk.',
+      '...kooooookdwdk.',
+      '..koksksokkdddk.',
+      '..kokksskokdwdk.',
+      '.kokkkskkkokdddk',
+      'kssssssssssssssk',
+      'kssssssssssklksk',
+      'kddddddddddklldk',
+      'kddddddddddddddk',
+      '.kkkkkkkkkkkkkk.',
+      '................',
+    ],
+  },
+  collector: {
+    colors: { s: '#8ba3bd', l: '#c3d4e8', d: '#55637d', p: '#ff7ad9', g: '#8595ad' },
+    rows: [
+      '................',
+      '......kkkk......',
+      '.....kppppk.....',
+      '......kssk......',
+      '..kkk.kpsk.kkk..',
+      '.klssk.ss.klssk.',
+      'klssssksskllsssk',
+      'kssssskpskssssdk',
+      'ksppssksskspppsk',
+      '.ksssk.ss.kssdk.',
+      '.gkkkgkkkkgkkkg.',
+      'kggggggggggggggk',
+      'kddddddddddddddk',
+      '.kkkkkkkkkkkkkk.',
+      '................',
+      '................',
+    ],
+  },
   probe: {
     colors: { l: '#c3d4e8', m: '#8ba3bd', d: '#6f86a3', c: '#4fe3ff', y: '#ffe45c', r: '#ff5a5a' },
     rows: [
@@ -393,7 +567,7 @@ const ICONS = {
 /** Zellen eines großen Bildes (Farbe oder null), null ohne Bild. */
 export function sitePixels(kind) {
   if (!ART[kind]) return null;
-  const g = grid(SITE_ART_SIZE);
+  const g = grid(artSize(kind));
   ART[kind](g);
   return g.cells;
 }
@@ -434,7 +608,7 @@ const ICON_MIN = 24;
 export function drawSite(ctx, kind, x, y, width, min = ICON_MIN) {
   const ratio = ctx.getTransform().a || 1;
   const big = width >= BIG_FROM;
-  const size = big ? SITE_ART_SIZE : SITE_ICON_SIZE;
+  const size = big ? artSize(kind) : SITE_ICON_SIZE;
   const step = Math.max(1, Math.round((Math.max(width, min) * ratio) / size)) / ratio;
   const image = sprite(`${kind}/${size}`, size, () => (big ? sitePixels(kind) : siteIconPixels(kind)));
   const snap = (v) => Math.round(v * ratio) / ratio;

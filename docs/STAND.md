@@ -2,13 +2,13 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.6 · Sonden und Kriegsnebel** (K2a2). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.7 · Stationen und Versorgungswege** (K2b). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
 | Feature | Dateien |
 | --- | --- |
-| Ressourcenleiste mit 7 Ressourcen und Kurzzahlen | `src/game/resources.js`, `src/components/ResourceBar.jsx`, `format.js` |
+| Ressourcenleiste mit Kurzzahlen (6, ab der ersten Fundstelle 8 mit Titan und Helium; Daten nur im Lager) | `src/game/resources.js`, `src/components/ResourceBar.jsx`, `format.js` |
 | Fünf Tabs (Karte, Ring, Truppen, Forschung, Mehr), am PC zwei Spalten | `src/components/tabs.js`, `TabBar.jsx`, `TabContent.jsx`, `src/styles.css` |
 | Chip plus Bottom-Sheet, erstes Beispiel "Neuigkeiten" | `src/components/Sheet.jsx` |
 | Pixel-Symbole (8 × 8) | `src/components/PixelIcon.jsx` |
@@ -56,7 +56,26 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Ring-Tab mit denselben drei Stufen und den Sonden | `drawRing.js`, `RingTab.jsx` |
 | Außer Sicht gedämpft (Entwurf A), KI-Basen im zuletzt gesehenen Stand, ohne Figuren und Patrouillen | `src/render/dim.js`, `sight.js`, `SiteSheet.jsx` |
 | Meldung nach einem Abschuss mit Sprung zur Stelle | `MapTab.jsx` |
+| Fundstellen: Titan an den Bergen (je Heimatsektor eine, je neutralem eine reiche), Helium-3 (zwei je neutralem Sektor), 3 × 3 Kacheln, Schimmer knapp vor dem gesehenen Land, Meldung beim Entdecken | `src/game/lodes.js`, `src/render/drawOuter.js`, `MapTab.jsx` |
+| Stationen (Titanmine, Heliumsammler) bauen, ausbauen, aufgeben; Sheet an der Fundstelle | `src/game/stations.js`, `supply.js`, `LodeSheet.jsx` |
+| Straßen selbst ziehen (Zwischenpunkte antippen), bauen lassen, stückweise abreißen | `src/game/roads.js`, `useRouteMode.js`, `LodeSheet.jsx` (`RoadSheet`) |
+| Bautrupp läuft sichtbar hin, arbeitet und läuft zurück; Transporter pendeln auf den Straßen; alles auch im Ring-Tab | `src/render/movers.js`, `drawOuter.js`, `drawRing.js` |
+| Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
+| Test-Modus: Fundstellen aufdecken, Draußen abreißen, 12 Stunden weg ("Bau sofort fertig" gilt auch draußen) | `DevPanel.jsx` |
 | Test-Modus: Alles aufdecken, Karte wieder dunkel, Sonde sofort am Ziel, Sonde unverwundbar, Schussfelder zeigen, Alles in Sicht, Segment andocken | `DevPanel.jsx` |
+
+## Regeln für Stationen und Straßen
+
+- Station: 200 Legierung, 5 min plus Anmarsch (1 s je Kachel, 5 bis 90 s), belegt einen Bautrupp. Eine ab Kern 3, zwei ab Kern 5 (je Außenposten später eine mehr), höchstens ein Heliumsammler.
+- Ausbau bis Stufe 5, höchstens halbe Kernstufe (aufgerundet). Grundkosten 80 Legierung. Ertrag je Stunde auf Stufe 1: Titan 3 (reich 6), Helium 4, mal `HIGH[Stufe]`. Verbrauch 8 Energie mal `LOW[Stufe]` aus dem Hauptlager, nach der Basis.
+- Ohne Straße liefert sie nichts. Verbunden ist, was eine lückenlose Kette (nicht schräg) zur Hauptbasis hat, auch über eine andere Station.
+- Straße: je Kachel Boden 4, Fels und Kristall 8, Wasser 16 Legierung, 1 s je Kachel plus Anmarsch. Nur über gesehenes Land, nicht durch Baufelder, Ziele oder Fundstellen. Abbrechen gibt alles zurück, Abreißen und Aufgeben die Hälfte.
+- Titan und Helium: Lager je 100 mal Kernstufe, direkt ins Lager. Der Kern kostet ab Stufe 5 auch 100, 200, 350, 550, 800 Titan (`upgradeCost` liefert je Rohstoff).
+- Nachtbetrieb: Nach 8 h weg zählt jede weitere Stunde, solange Helium da ist (5 je Stunde), höchstens 4. Abschaltbar im Helium-Sheet. Fernsonde: 20 Helium, doppelte Reichweite je Befehl.
+- Sicht: Station 5 Kacheln (Baustelle 1), Straße 2.
+- Aufträge draußen stehen in `works` (`kind` offen: später Außenposten, Türme, Mauern).
+- Spielstand Version 7 (`stations`, `works`, `roads`, `found`, `night`). Aus Version 6: ein laufender Kernausbau ab Stufe 5 wird ohne Titan fertig, ein eingereihter kommt mit seiner Legierung zurück.
+- Noch greift niemand Straßen an (K2d). Kein Mangel an Titan im Playtest: Die Lager laufen voll, später die Preise für Außenposten und Waffen anpassen.
 
 ## Regeln draußen
 
@@ -138,9 +157,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.6: Macht das Steuern Spaß? Verliert man zu oft oder zu selten eine Sonde? Ist das gesehene Land gut zu erkennen?
-2. Zum Nachstellen nach dem Spielen: Tempo (3 s), Haltbarkeit (6), Sichtweite (6), Reichweite (60).
-3. Erst nach der Abnahme: K2b Stationen und Versorgungswege.
+1. Der Inhaber spielt 0.6.7: Lohnt sich das Erkunden jetzt? Ist das Straßenziehen am Handy angenehm?
+2. Erst nach der Abnahme: K2c Außenposten.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -151,6 +169,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.7 (2026-12-23): K2b, Fundstellen, Stationen, selbst gezogene Straßen, Transporter, Nachtbetrieb, Fernsonde.
 - 0.6.6 (2026-12-23): K2a2 Teil 2: drei Nebelstufen (in Sicht, gesehen, unerforscht), auch im Ring-Tab.
 - 0.6.5 (2026-12-23): K2a2 Teil 1: Sonden fliegen selbst gesteckte Wege und können abgeschossen werden, Patrouillen der Kreaturen.
 - 0.6.4 (2026-12-23): Pixelbilder für die Ziele auf der Karte.

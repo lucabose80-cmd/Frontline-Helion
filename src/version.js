@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.6';
+export const APP_VERSION = '0.6.7';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.7',
+    date: '2026-12-23',
+    changes: [
+      'Draußen gibt es Titan an den Bergen und Helium-3 im offenen Land. Baue eine Station darauf und ziehe eine Straße zur Basis, dann bringen Transporter die Fracht heim',
+      'Der Kommandokern braucht ab Stufe 6 auch Titan',
+      'Helium-3 lässt die Basis bis 12 statt 8 Stunden weiterlaufen und schickt Fernsonden',
+      '"Daten" stehen jetzt im Lager statt in der Ressourcenleiste',
+    ],
+  },
   {
     version: '0.6.6',
     date: '2026-12-23',

@@ -1,4 +1,6 @@
-import { LIMITED } from '../game/balance.js';
+import { LIMITED, NIGHT_HELIUM_PER_HOUR } from '../game/balance.js';
+import { outerCap, STATION_KINDS } from '../game/stations.js';
+import { PixelIcon } from './PixelIcon.jsx';
 import { countOf } from '../game/build.js';
 import { BUILDINGS, buildingName } from '../game/buildings.js';
 import { capacity, isBoosting, isFull, resourceFlow, stored } from '../game/economy.js';
@@ -20,13 +22,15 @@ function signed(value) {
   return `${value < 0 ? '−' : '+'}${text}`;
 }
 
+const station = (type) => Object.values(STATION_KINDS).find((k) => k.type === type);
+
 function Rows({ list, base, accent }) {
   return list.map(({ type, perHour }) => (
     <p key={type} className="flow">
-      <BuildingIcon type={type} accent={accent} />
+      {station(type) ? <PixelIcon id={station(type).resource} size={24} /> : <BuildingIcon type={type} accent={accent} />}
       <span>
-        {type === 'core' ? '' : `${base.buildings.filter((b) => b.type === type && b.lvl > 0).length} × `}
-        {buildingName(type)}
+        {type === 'core' || station(type) ? '' : `${base.buildings.filter((b) => b.type === type && b.lvl > 0).length} × `}
+        {station(type)?.name ?? buildingName(type)}
       </span>
       <span>{signed(perHour)}</span>
     </p>
@@ -34,33 +38,41 @@ function Rows({ list, base, accent }) {
 }
 
 /** Was vom Lagerstand zu erwarten ist, wenn alles so weiterläuft. */
-function outlook(state, id, net) {
+function outlook(state, id, net, cap) {
   if (isFull(state, id)) return 'Lager voll: Mehr passt gerade nicht hinein.';
-  if (net > 0.05) return `Lager voll in ${formatTravel(((capacity(state.base) - stored(state, id)) / net) * 3600)}.`;
+  if (net > 0.05) return `Lager voll in ${formatTravel(((cap - stored(state, id)) / net) * 3600)}.`;
   if (net < -0.05) return `Reicht noch ${formatTravel((stored(state, id) / -net) * 3600)}.`;
   return null;
 }
 
 /** Sheet zu einer Ressource: Zugänge, Verbrauch und Summe je Stunde. */
-export function ResourceSheet({ id, open, onClose, state, accent }) {
+export function ResourceSheet({ id, open, onClose, state, setState, accent }) {
   const { name } = RESOURCES.find((r) => r.id === id);
   const { base } = state;
   const { income, spending, net } = resourceFlow(state, id);
-  const limited = LIMITED.includes(id);
+  const outer = id === 'titan' || id === 'helium';
+  const limited = LIMITED.includes(id) || outer;
+  const cap = outer ? outerCap(state) : capacity(base);
   const maker = Object.keys(BUILDINGS).find((type) => BUILDINGS[type].out === id);
   const waiting = Math.floor(state.pending[id] ?? 0);
-  const note = limited && outlook(state, id, net);
+  const note = limited && outlook(state, id, net, cap);
   return (
     <Sheet open={open} onClose={onClose} title={name}>
       {open && (
         <>
           <p>
             Im Lager: <strong>{formatAmount(state.res[id])}</strong>
-            {limited && ` von ${formatAmount(capacity(base))}`}
+            {limited && ` von ${formatAmount(cap)}`}
             {waiting >= 1 && `, dazu ${formatAmount(waiting)} zum Einsammeln`}
           </p>
           {LATER[id] && <p className="muted">{LATER[id]}</p>}
-          {limited && isBoosting(state) && <p>Zündung läuft: Die Produktion zählt gerade dreifach.</p>}
+          {outer && <p className="muted">Kommt nur von Stationen auf Fundstellen draußen.</p>}
+          {id === 'helium' && (
+            <button type="button" className="wide" aria-pressed={state.night} onClick={() => setState((s) => ({ ...s, night: !s.night }))}>
+              Nachtbetrieb {state.night ? 'an' : 'aus'}: bis 12 statt 8 h, {NIGHT_HELIUM_PER_HOUR} Helium je Stunde
+            </button>
+          )}
+          {limited && !outer && isBoosting(state) && <p>Zündung läuft: Die Produktion zählt gerade dreifach.</p>}
           {limited && (
             <>
               <h2>Kommt rein je Stunde</h2>
