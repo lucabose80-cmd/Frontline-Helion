@@ -10,7 +10,7 @@ import { drawGates, drawHints, drawRoads, drawSites } from './drawOuter.js';
 import { drawEmblem } from './emblem.js';
 import { FACTIONS } from './figures/sprites.js';
 import { drawFloor, drawFoundings } from './drawOutposts.js';
-import { FAR_PIXELS, groundChunk, hasChunk, isPlainGround, placeFloor, segmentImage } from './ground.js';
+import { FAR_PIXELS, groundChunk, hasChunk, GROUND_PIXELS, isPlainGround, placeFloor, RIM, segmentImage } from './ground.js';
 import { dimOf, stageAt } from '../game/condition.js';
 import { supplyOf } from '../game/outposts.js';
 import { isConnected, isLinked } from '../game/roads.js';
@@ -140,10 +140,21 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
     }
     if (floor) drawFloor(ctx, base, tile);
   } else {
-    const image = placeFloor(base, look, floor);
+    const { image, over } = placeFloor(world, base, origin, look, floor);
+    const inner = [RIM * GROUND_PIXELS, RIM * GROUND_PIXELS, base.w * GROUND_PIXELS, base.h * GROUND_PIXELS];
     // Kleiner als gezeichnet wird geglättet, sonst fielen die Fugen ungleich weg.
-    ctx.imageSmoothingEnabled = rect.width * (ctx.getTransform().a || 1) < image.width;
-    ctx.drawImage(image, 0, 0, rect.width, rect.height);
+    ctx.imageSmoothingEnabled = rect.width * (ctx.getTransform().a || 1) < inner[2];
+    ctx.drawImage(image, ...inner, 0, 0, rect.width, rect.height);
+    if (tile >= FAR_TILE) {
+      // Die Grenze liegt auf dem Boden: Kristalle und Felsen stehen davor, Gebäude auch.
+      frame(ctx, { ...rect, x: 0, y: 0 }, color);
+      ctx.beginPath();
+      ctx.rect(-1, -1, rect.width + 2, rect.height + 2);
+      ctx.save();
+      ctx.clip();
+      ctx.drawImage(over, -RIM * tile, -RIM * tile, rect.width + 2 * RIM * tile, rect.height + 2 * RIM * tile);
+      ctx.restore();
+    }
     ctx.imageSmoothingEnabled = false;
   }
   for (const building of base.buildings) {
@@ -166,9 +177,16 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
     ctx.fillStyle = `${color}22`;
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
   }
-  frame(ctx, rect, color);
+  if (tile < FAR_TILE || isPlainGround()) frame(ctx, rect, color);
   // Weit weg sagt das Wappen, wem die Basis gehört.
   drawName(ctx, name, rect, color, tile < 12 && emblem);
+}
+
+/** Die Erde rings um ein Baufeld, mit allem, was über seine Grenze ragt. */
+function drawSurroundings(ctx, camera, view, world, place, origin, look, post) {
+  const size = { w: place.w + 2 * RIM, h: place.h + 2 * RIM };
+  const rect = plotOnScreen(camera, view, world, { x: origin.x - RIM, y: origin.y - RIM }, size);
+  if (rect) ctx.drawImage(placeFloor(world, place, origin, look, post).image, rect.x, rect.y, rect.width, rect.height);
 }
 
 /** Schaden und Unterversorgung der Gebäude eines Orts. dimmed(building): wie dunkel. */
@@ -326,21 +344,29 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawStars(ctx, view);
   const missing = drawGround(ctx, world, camera, view, snap);
   const outer = { state, world, camera, view, now, time, look };
+  const shown = homes.flatMap((home) => {
+    const seen = home.own ? null : lastSeen(state, home.index);
+    if (!home.own && seen === null) return [];
+    // Außer Sicht bleibt die Basis so stehen, wie man sie zuletzt sah.
+    const live = home.own || allSight || rectInSight(state, world, { ...home.origin, w: base.w, h: base.h }, now);
+    const at = live ? now : seen;
+    return { ...home, at, plot: home.own ? base : aiBaseAt(home.ai, at).base };
+  });
+  if (camera.tile >= FAR_TILE && !isPlainGround()) {
+    for (const { own, plot, origin, faction } of shown) drawSurroundings(ctx, camera, view, world, plot, origin, own ? look : faction, false);
+    for (const outpost of state.outposts) drawSurroundings(ctx, camera, view, world, outpost, outpost, look, true);
+  }
   drawTrails(ctx, outer);
   drawRoads(ctx, { ...outer, preview: road });
   drawSites(ctx, outer);
   drawTowers(ctx, outer);
-  for (const home of homes) {
-    const seen = home.own ? null : lastSeen(state, home.index);
-    if (seen === null) continue;
-    // Außer Sicht bleibt die Basis so stehen, wie man sie zuletzt sah.
-    const live = allSight || rectInSight(state, world, { ...home.origin, w: base.w, h: base.h }, now);
-    const at = live ? now : seen;
-    drawPlot(ctx, camera, view, world, aiBaseAt(home.ai, at).base, home.origin, {
+  for (const home of shown) {
+    if (home.own) continue;
+    drawPlot(ctx, camera, view, world, home.plot, home.origin, {
       color: home.color,
       look: home.faction,
       name: `KI-Basis · ${FACTIONS[home.faction].name}`,
-      now: at,
+      now: home.at,
       emblem: { look: home.faction },
     });
   }

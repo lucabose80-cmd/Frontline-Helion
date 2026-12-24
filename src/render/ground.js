@@ -116,9 +116,10 @@ const POST_PLATES = Object.fromEntries(
 
 /**
  * Malt w × h Kacheln ab (left, top) als Farbwerte. typeAt(x, y): Gelände einer Kachel, px: Pixel je Kachel,
- * plate: Bodenplatten statt Erde. Ufer und Ränder laufen weich über die Kachelgrenzen.
+ * plate: Bodenplatten statt Erde, rim: ringsum so viele Kacheln ohne Platten. Ufer und Ränder laufen weich
+ * über die Kachelgrenzen.
  */
-export function groundPixels({ typeAt, left, top, w, h, px = GROUND_PIXELS, plate = null }) {
+export function groundPixels({ typeAt, left, top, w, h, px = GROUND_PIXELS, plate = null, rim = 0 }) {
   const { soil, dust, crack } = noises();
   const out = new Uint32Array(w * px * h * px);
   const step = GROUND_PIXELS / px;
@@ -133,6 +134,7 @@ export function groundPixels({ typeAt, left, top, w, h, px = GROUND_PIXELS, plat
   const kind = (x, y) => around[(y + 1) * (w + 2) + x + 1];
   for (let ty = 0; ty < h; ty++) {
     for (let tx = 0; tx < w; tx++) {
+      const plated = plate && tx >= rim && ty >= rim && tx < w - rim && ty < h - rim;
       let wet = false;
       let wild = false;
       for (let dy = -1; dy < 2; dy++) {
@@ -168,8 +170,8 @@ export function groundPixels({ typeAt, left, top, w, h, px = GROUND_PIXELS, plat
             color = water < 0.45 ? FOAM : tone(SEA, Math.min(0.99, (water - 0.4) * 1.7), raster);
             if (water > 0.52 && gy % 5 === 0 && soil[((gy * 3) % 240) * 240 + ((gx + gy * 7) % 240)] > 0.6) color = RIPPLE;
           } else if (water > 0.24) color = tone(SHORE, (water - 0.24) * 6, raster);
-          else if (plate && nature < 0.4) {
-            const [x, y] = [tx * GROUND_PIXELS + Math.floor((i + 0.5) * step), ty * GROUND_PIXELS + Math.floor((j + 0.5) * step)];
+          else if (plated && nature < 0.4) {
+            const [x, y] = [(tx - rim) * GROUND_PIXELS + Math.floor((i + 0.5) * step), (ty - rim) * GROUND_PIXELS + Math.floor((j + 0.5) * step)];
             const cut = nature > 0.33 ? 1 : plate.cut(x, y);
             const cell = hash(Math.floor(x / plate.size), Math.floor(y / plate.size), 9);
             color = cut === 1 ? plate.seam : cut === 2 ? plate.edge : tone(plate.tones, 0.3 + cell * 0.35 + (v - 0.5) * 0.9, raster);
@@ -210,10 +212,10 @@ export function thingsOn(typeAt, x, y) {
   if (type === 'crystal') return [{ art: `kristall${pick(ROCKS.kristall, 6)}`, ...near(-0.25, -0.5) }];
   if (type === 'ruin') return [{ art: `ruine${pick(ROCKS.ruine, 7)}`, ...near(-0.25, -0.5) }];
   if (type !== 'ground') return [];
-  // Freier Boden: hier und da Kiesel, Büschel und Leuchtpflanzen, nie am Wasser.
+  // Freier Boden: hier und da Kiesel, Sträucher und Leuchtpflanzen, nie am Wasser.
   const roll = hash(x, y, 8);
-  if (roll > 0.8 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => typeAt(x + dx, y + dy) === 'water')) return [];
-  const art = roll < 0.5 ? `kiesel${pick(ROCKS.kiesel, 9)}` : roll < 0.7 ? 'gras' : 'leucht';
+  if (roll > 0.64 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => typeAt(x + dx, y + dy) === 'water')) return [];
+  const art = roll < 0.5 ? `kiesel${pick(ROCKS.kiesel, 9)}` : roll < 0.57 ? `strauch${pick(ROCKS.strauch, 16)}` : 'leucht';
   return [{ art, x: x + pick(9, 10) / 16, y: y + pick(9, 11) / 16 }];
 }
 
@@ -224,12 +226,28 @@ const FAR_COLORS = {
   ruin: ['#a8966f', '#8a7a5c', '#6d5f49', '#3b3328'],
 };
 
-/** Ein Bild mit Boden und allem, was darauf steht. plate: Bodenplatten, dann ohne Kiesel und Pflanzen. */
-function paint({ typeAt, left, top, w, h, px = GROUND_PIXELS, plate = null }) {
+/** Felsen, Kristalle und alles andere, was in das Stück ragt. shown(x, y): nur, was auf diesen Kacheln steht. */
+function drawThings(ctx, { typeAt, left, top, w, h, turn = (y) => y }, shown = () => true) {
+  const px = GROUND_PIXELS;
+  for (let y = top - 1; y < top + h + OVERHANG; y++) {
+    // Hinter dem Ende des Rings steht dasselbe wie an seinem Anfang.
+    const row = turn(y);
+    for (let x = left - OVERHANG; x < left + w + OVERHANG; x++) {
+      if (!shown(x, y)) continue;
+      for (const thing of thingsOn(typeAt, x, row)) {
+        ctx.drawImage(spriteOf(thing.art), Math.round((thing.x - left) * px), Math.round((thing.y + y - row - top) * px));
+      }
+    }
+  }
+}
+
+/** Ein Bild mit Boden und allem, was darauf steht. Auf Bodenplatten (plate) liegen keine Kiesel und Pflanzen. */
+function paint(area) {
+  const { typeAt, left, top, w, h, px = GROUND_PIXELS, plate = null, rim = 0 } = area;
   const canvas = Object.assign(document.createElement('canvas'), { width: w * px, height: h * px });
   const ctx = canvas.getContext('2d');
   const image = ctx.createImageData(w * px, h * px);
-  new Uint32Array(image.data.buffer).set(groundPixels({ typeAt, left, top, w, h, px, plate }));
+  new Uint32Array(image.data.buffer).set(groundPixels({ typeAt, left, top, w, h, px, plate, rim }));
   ctx.putImageData(image, 0, 0);
   if (px < GROUND_PIXELS) {
     // Zu klein für Bilder: Nachbarn gleicher Art wachsen zusammen, oben hell, unten dunkel, der Umriss ausgefranst.
@@ -252,14 +270,8 @@ function paint({ typeAt, left, top, w, h, px = GROUND_PIXELS, plate = null }) {
     }
     return canvas;
   }
-  for (let y = -1; y < h + OVERHANG; y++) {
-    for (let x = -OVERHANG; x < w + OVERHANG; x++) {
-      for (const thing of thingsOn(typeAt, left + x, top + y)) {
-        if (plate && typeAt(left + x, top + y) === 'ground') continue;
-        ctx.drawImage(spriteOf(thing.art), Math.round((thing.x - left) * px), Math.round((thing.y - top) * px));
-      }
-    }
-  }
+  const inside = (x, y) => x >= left + rim && y >= top + rim && x < left + w - rim && y < top + h - rim;
+  drawThings(ctx, area, (x, y) => !plate || !inside(x, y) || typeAt(x, y) !== 'ground');
   return canvas;
 }
 
@@ -311,7 +323,7 @@ export function groundChunk(world, cx, cy) {
   else {
     const [left, top] = [cx * CHUNK, cy * CHUNK];
     const [w, h] = [Math.min(CHUNK, world.w - left), Math.min(CHUNK, world.h - top)];
-    canvas = plain ? paintPlain(worldType(world), left, top, w, h, GROUND_PIXELS) : paint({ typeAt: worldType(world), left, top, w, h });
+    canvas = plain ? paintPlain(worldType(world), left, top, w, h, GROUND_PIXELS) : paint({ typeAt: worldType(world), left, top, w, h, turn: (y) => wrapY(world, y) });
   }
   // Zuletzt benutzte stehen hinten, die ältesten fliegen raus.
   chunks.set(key, canvas);
@@ -329,14 +341,29 @@ export function drawGroundTile(ctx, world, i, at, tile) {
 
 const floors = new WeakMap();
 
-/** Boden eines Baufelds mit den Platten seiner Fraktion. post: Außenposten. */
-export function placeFloor(place, look, post) {
+/** So viele Kacheln Erde ringsum gehören zum Bild eines Baufelds. */
+export const RIM = 2;
+
+/**
+ * Boden eines Baufelds samt RIM Kacheln Erde ringsum: { image, over }. image trägt innen die Platten der
+ * Fraktion, over nur, was über die Grenze ragt. Innen gilt das Gelände des Orts, außen das der Welt, so werden
+ * Felsen, Kristalle und Seen an der Grenze nicht abgeschnitten. origin: Ecke in der Welt, post: Außenposten.
+ */
+export function placeFloor(world, place, origin, look, post) {
   if (!floors.has(place.tiles)) floors.set(place.tiles, new Map());
   const images = floors.get(place.tiles);
-  const key = `${look}/${post}`;
+  const key = `${look}/${post}/${origin.x},${origin.y}`;
   if (!images.has(key)) {
-    const typeAt = (x, y) => (x < 0 || y < 0 || x >= place.w || y >= place.h ? 'ground' : place.tiles[y * place.w + x].t);
-    images.set(key, paint({ typeAt, left: 0, top: 0, w: place.w, h: place.h, plate: (post ? POST_PLATES : PLATES)[look] }));
+    const outside = worldType(world);
+    const inside = (x, y) => x >= origin.x && x < origin.x + place.w && wrapY(world, y - origin.y) < place.h;
+    const typeAt = (x, y) => (inside(x, y) ? place.tiles[wrapY(world, y - origin.y) * place.w + x - origin.x].t : outside(x, y));
+    const [w, h] = [place.w + 2 * RIM, place.h + 2 * RIM];
+    // Eine Runde weiter, damit oben am Ring nichts negativ wird.
+    const area = { typeAt, left: origin.x - RIM, top: origin.y - RIM + world.h, w, h, rim: RIM, turn: (y) => wrapY(world, y) };
+    const over = Object.assign(document.createElement('canvas'), { width: w * GROUND_PIXELS, height: h * GROUND_PIXELS });
+    const near = (x, y) => [-2, -1, 0, 1, 2].some((dy) => [-2, -1, 0, 1, 2].some((dx) => inside(x + dx, y + dy) !== inside(x, y)));
+    drawThings(over.getContext('2d'), area, (x, y) => near(x, y) && (typeAt(x, y) !== 'ground' || !inside(x, y)));
+    images.set(key, { image: paint({ ...area, plate: (post ? POST_PLATES : PLATES)[look] }), over });
   }
   return images.get(key);
 }

@@ -179,6 +179,11 @@ export const TEST_LIST = [
         steps: ['Aurora', 'Ferron', 'Vanta', 'Kael'].map((name) => dev(name)),
       },
       {
+        id: 'ground-border',
+        text: 'Am Rand der Basis entlangwischen: Wird dort noch etwas abgeschnitten? Erkennst du die Ruinen (Mauerreste) und die grünen Sträucher?',
+        steps: [go('home', 'Zur Basis')],
+      },
+      {
         id: 'ground-far',
         text: 'Weit herauszoomen und wieder hinein, dann schnell wischen: Läuft es auf deinem Handy flüssig? Kurz darf der Boden grob sein, dann wird er fein. Passt er auch im Ring-Tab?',
         steps: [dev('Alles aufdecken')],

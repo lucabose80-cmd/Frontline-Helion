@@ -34,6 +34,14 @@ describe('Boden', () => {
     expect(new Set(images).size).toBe(4);
   });
 
+  it('malt den Rand eines Baufelds wie die Karte daneben', () => {
+    const plate = PLATES.kael;
+    const around = groundPixels({ typeAt, left: 14, top: 14, w: 8, h: 8, plate, rim: 2 });
+    const map = groundPixels({ typeAt, left: 14, top: 14, w: 8, h: 8 });
+    for (const [x, y] of [[0, 0], [1, 4], [7, 7]]) expect(tileOf(around, 8, x, y)).toEqual(tileOf(map, 8, x, y));
+    expect(tileOf(around, 8, 4, 4)).not.toEqual(tileOf(map, 8, 4, 4));
+  });
+
   it('zeigt jede Kachel, auf der man nicht bauen kann', () => {
     const covered = new Set();
     for (let y = 0; y < 60; y++) {
@@ -54,6 +62,6 @@ describe('Boden', () => {
 
   it('kennt zu jeder Form ein Bild', () => {
     for (const [name, count] of Object.entries(ROCKS)) for (let n = 0; n < count; n++) expect(thingPixels(name + n).cells.some(Boolean)).toBe(true);
-    for (const plant of ['gras', 'leucht']) expect(thingPixels(plant).cells.some(Boolean)).toBe(true);
+    expect(thingPixels('leucht').cells.some(Boolean)).toBe(true);
   });
 });
