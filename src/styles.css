@@ -276,6 +276,27 @@ small {
   padding: var(--gap);
 }
 
+/* Regler und Tempo beim Rückblick. */
+.replay {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: var(--gap) var(--gap) 0;
+}
+
+.replay input {
+  flex: 1;
+  min-inline-size: 0;
+  block-size: 2.75rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.replay button {
+  min-inline-size: 3.5rem;
+  min-block-size: 2.75rem;
+}
+
 /* Einmaliger Hinweis nach der Übernahme eines alten Stands. */
 .map__notice {
   position: absolute;

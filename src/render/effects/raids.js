@@ -23,7 +23,7 @@ export function outlookOf(state, raid) {
 
 /**
  * Alle Trupps unterwegs: [{ raid, points, walked (Kacheln), step (Wegkachel), left (Anteil Stärke),
- * over, fading (0 bis 1, sonst null), outlook }].
+ * over, fading (0 bis 1, sonst null), fallen (je Gefallenem Stelle und Alter in ms), outlook }].
  */
 export function raidersAt(state, now) {
   if (!raidsActive(state)) return [];
@@ -37,6 +37,22 @@ export function raidersAt(state, now) {
   });
 }
 
+/** Größe eines Rudels. Der Erste hält bis zuletzt durch. */
+export const PACK_SIZE = 5;
+
+/** Wo auf dem Weg (in Kacheln) nacheinander ein Streuner fällt: je ein Fünftel ihrer Stärke. */
+function fallenOf({ damage, strength }, end) {
+  const out = [];
+  for (let k = 1; k < PACK_SIZE; k++) {
+    const need = (strength * k) / PACK_SIZE;
+    const n = damage.findIndex((d) => d >= need);
+    if (n < 0 || n > end) break;
+    const before = n ? damage[n - 1] : 0;
+    out.push(Math.min(end, n + (need - before) / (damage[n] - before)));
+  }
+  return out;
+}
+
 /** Ein Trupp age ms nach dem Aufbruch, wenn er tile ms je Kachel braucht. */
 function groupAt(state, raid, outlook, age, tile) {
   const last = raid.tiles.length - 1;
@@ -46,6 +62,7 @@ function groupAt(state, raid, outlook, age, tile) {
   const step = Math.floor(walked);
   const before = step ? outlook.damage[step - 1] : 0;
   const dealt = before + (outlook.damage[step] - before) * (walked === end ? 1 : walked - step);
+  const fallen = fallenOf(outlook, end).map((at) => ({ at, age: walked >= at ? (walked - at) * tile + Math.max(0, over) : -1 }));
   return {
     raid,
     points: tilePoints(worldFor(state.seed), raid.tiles),
@@ -55,22 +72,39 @@ function groupAt(state, raid, outlook, age, tile) {
     // Zeit seit dem Ende des Wegs, negativ, solange sie laufen.
     over,
     fading: outlook.holds && over >= 0 ? over / FADE_MS : null,
+    fallen,
     outlook,
   };
 }
 
-const REPLAY_TILE = 450; // ms je Kachel beim Abspielen
+const REPLAY_TILE = 700; // ms je Kachel beim Abspielen
 const REPLAY_START = 600; // ms, bis es losgeht
-const REPLAY_END = 7000; // ms Nachspiel: Auflösen oder Einschlag und Schaden
+const REPLAY_END = [9500, 4500]; // ms Nachspiel: Einschlag und Abzug, oder Auflösen
+const REPLAY_LEAD = 6; // Kacheln Anmarsch vor dem ersten Schuss
 
-/** Kacheln am Anfang des Wegs, die man nicht kennt. Dort beginnt das Abspielen erst später. */
-export const replayFrom = (state, entry) => Math.max(0, entry.tiles.length - knownWay(state, entry).length);
+/**
+ * Mit welcher Wegkachel das Abspielen beginnt: im gesehenen Land und kurz vor dem ersten Schuss. Fiel
+ * die Entscheidung noch im Dunkeln, beginnt es früher, damit man sie sieht.
+ */
+export function replayFrom(state, entry) {
+  const end = replayEnd(entry);
+  const shot = entry.fire.findIndex((here) => here.length);
+  const known = entry.tiles.length - knownWay(state, entry).length;
+  return Math.max(0, Math.min(Math.max(known, (shot < 0 ? end : shot) - REPLAY_LEAD), end - REPLAY_LEAD));
+}
 
 const replayEnd = (entry) => (entry.holds ? entry.fallsAt : entry.tiles.length - 1);
 
 /** Dauer in ms. */
 export const replayMs = (state, entry) =>
-  REPLAY_START + Math.max(0, replayEnd(entry) - replayFrom(state, entry)) * REPLAY_TILE + REPLAY_END;
+  REPLAY_START + Math.max(0, replayEnd(entry) - replayFrom(state, entry)) * REPLAY_TILE + REPLAY_END[entry.holds ? 1 : 0];
+
+/**
+ * Wie weit ein Rückblick ist (ms). replay: { entry, start (Uhrzeit), at (ms, bei denen er da stand), speed }.
+ * Am Ende bleibt er stehen.
+ */
+export const replayElapsed = (state, { entry, start, at, speed }, now) =>
+  Math.min(replayMs(state, entry), Math.max(0, at + (now - start) * speed));
 
 /** Wer je Wegkachel schoss, mit demselben Objekt für denselben Verteidiger. */
 function shootersOf(entry) {
@@ -80,7 +114,7 @@ function shootersOf(entry) {
 
 /** Ein vergangener Überfall, elapsed ms nach Beginn des Abspielens, wie ein Eintrag von raidersAt. */
 export function replayAt(state, entry, elapsed) {
-  const from = Math.min(replayFrom(state, entry), replayEnd(entry));
+  const from = replayFrom(state, entry);
   return groupAt(state, entry, { ...entry, ...entry.wear, shooters: shootersOf(entry) }, from * REPLAY_TILE + Math.max(0, elapsed - REPLAY_START), REPLAY_TILE);
 }
 
@@ -88,8 +122,9 @@ export const raiderPoint = ({ points, walked }, behind = 0) => pointAlong(points
 
 /** So lange nagen Durchgekommene an ihrem Ziel, danach ist es kaputt. */
 export const BREAK_MS = 2500;
-/** So lange bleiben sie nach dem Durchbruch noch zu sehen. */
-export const BITE_MS = 15000;
+/** Dann ziehen die Überlebenden ab, bis sie nicht mehr zu sehen sind. */
+export const LEAVE_MS = 4000;
+export const BITE_MS = 8000;
 
 /** Trupps, die gerade durchgebrochen sind. Die Regeln haben sie schon abgerechnet. */
 function justThrough(state, now) {
@@ -103,7 +138,7 @@ function justThrough(state, now) {
 
 /** Alle Kämpfe, die zu zeigen sind: der abgespielte oder die laufenden. */
 export const battlesAt = ({ state, now, replay }) =>
-  replay ? [replayAt(state, replay.entry, now - replay.start)] : [...raidersAt(state, now), ...justThrough(state, now)];
+  replay ? [replayAt(state, replay.entry, replayElapsed(state, replay, now))] : [...raidersAt(state, now), ...justThrough(state, now)];
 
 /** Schießen hier Leute und kein Turm? Wachstuben sind zwei Kacheln breit, Streifen haben viele Stellen. */
 export const isSquad = ({ rects }) => rects.length > 1 || rects[0].w === 2;
@@ -166,12 +201,13 @@ const REACH = 1.7; // Kacheln Abstand beim Kämpfen
 
 /**
  * Wo die Wachen einer Wachstube oder Streife gerade kämpfen: { x, y, share (0 daheim, 1 am Feind), back }.
- * Sie laufen den Streunern entgegen, begleiten sie und gehen danach zurück.
+ * Sie laufen den Streunern entgegen, begleiten sie und gehen danach zurück. spot: wo die Wache sonst
+ * gerade Streife liefe, sonst gilt ihre Wachstube.
  */
-export function squadAt(state, group, { gun, from, to, firing }) {
+export function squadAt(state, group, { gun, from, to, firing }, spot = null) {
   const world = worldFor(state.seed);
   const first = group.points[from];
-  const home = gun.rects
+  const home = spot ? { x: spot.x, y: first.y + deltaY(world, first.y, spot.y) } : gun.rects
     .map((r) => ({ x: r.x + r.w / 2, y: first.y + deltaY(world, first.y, r.y + r.h / 2) + (r.w > 1 ? 1 : 0) }))
     .reduce((a, b) => (Math.hypot(b.x - first.x, b.y - first.y) < Math.hypot(a.x - first.x, a.y - first.y) ? b : a));
   const there = raiderPoint(group);
@@ -180,6 +216,8 @@ export function squadAt(state, group, { gun, from, to, firing }) {
   let share = Math.min(1, (group.walked - from) / RUSH);
   if (!firing) share = Math.max(0, Math.min(share, 1 - (group.walked - to - 1) / RUSH));
   if (group.fading !== null) share *= Math.max(0, 1 - group.fading);
+  // Sind die Streuner abgezogen, gehen die Wachen heim.
+  if (!group.outlook.holds && group.over > LEAVE_MS) share *= Math.max(0, 1 - (group.over - LEAVE_MS) / (BITE_MS - LEAVE_MS));
   const go = share * reach;
-  return { x: home.x + (there.x - home.x) * go, y: home.y + (there.y - home.y) * go, share, back: !firing || group.fading !== null };
+  return { x: home.x + (there.x - home.x) * go, y: home.y + (there.y - home.y) * go, share, back: !firing || group.fading !== null || group.over > LEAVE_MS };
 }

@@ -8,7 +8,7 @@ import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
 import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { lodesOf } from '../game/lodes.js';
 import { roadTiles } from '../game/roads.js';
-import { raiderPoint, replayAt } from '../render/effects/raids.js';
+import { raiderPoint, replayAt, replayElapsed } from '../render/effects/raids.js';
 import { towerSpot } from '../game/towers.js';
 import { OUTPOST_SIZE } from '../game/balance.js';
 import { clampCamera, fitCamera, homeCamera, pan, screenToWorld, settle, worldToScreen, zoomAt } from '../render/camera.js';
@@ -63,7 +63,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const fpsRef = useRef(null);
   const frameRef = useRef(0);
   const inertiaRef = useRef(null);
-  const freeRef = useRef(null); // Beginn des Rückblicks, dem die Karte nicht mehr folgt, weil man sie verschoben hat
+  const freeRef = useRef(null); // Rückblick, dem die Karte nicht mehr folgt, weil man sie verschoben hat
   const sceneRef = useRef(null);
   const [view, setView] = useState(null);
   const layers = useRef(new Map()); // Figuren-Ebenen je Heimatplatz
@@ -164,9 +164,9 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     const { camera } = mapRef.current;
     if (!size || !camera) return;
     if (shown) {
-      if (shown.start === freeRef.current) return;
+      if (shown.id === freeRef.current) return;
       // Nah genug, dass man Treffer und Schäden erkennt.
-      const { x, y } = raiderPoint(replayAt(game, shown.entry, Date.now() - shown.start));
+      const { x, y } = raiderPoint(replayAt(game, shown.entry, replayElapsed(game, shown, Date.now())));
       move(clampCamera({ x, y, tile: Math.max(camera.tile, BUILD_TILE) }, size, ring));
       return;
     }
@@ -499,7 +499,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
         gesture.drag = true;
         gesture.tap = false;
         sceneRef.current.onUnfollow();
-        freeRef.current = sceneRef.current.replay?.start;
+        freeRef.current = sceneRef.current.replay?.id;
         move(pan(mapRef.current.camera, size, ring, point.x - gesture.start.x, point.y - gesture.start.y));
       } else {
         move(pan(mapRef.current.camera, size, ring, point.x - previous.x, point.y - previous.y));

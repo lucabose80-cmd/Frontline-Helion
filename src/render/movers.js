@@ -4,8 +4,8 @@ import { homePlot, inSight } from '../game/sight.js';
 import { tilePath } from '../game/paths.js';
 import { pathLength, pointAlong } from '../game/route.js';
 import { activeCuts, isConnected, isLinked, roadLegs, tilePoints, worldTile } from '../game/roads.js';
-import { dutyOf, patrolTiles } from '../game/raiders.js';
 import { battleMovers, defendingPosts } from './effects/drawBattle.js';
+import { guardSpots } from './effects/patrol.js';
 import { damageMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
@@ -188,44 +188,21 @@ function crews({ state, world, now, faction }) {
   return out;
 }
 
-const PATROL_SPEED = 1.2; // Kacheln je Sekunde
-const beats = new WeakMap();
-
-/** Strecke der Streife als Punkte, oder null, wenn die Wachen am Posten stehen. */
-function beatOf(state, world, post, now) {
-  const guard = post.buildings.find((b) => b.type === 'guard' && b.lvl > 0);
-  if (!guard || dutyOf(guard, now) !== 'road') return null;
-  const known = beats.get(post);
-  if (known?.roads === state.roads && known.stations === state.stations) return known.points;
-  const points = tilePoints(world, patrolTiles(state, post, guard.lvl));
-  beats.set(post, { roads: state.roads, stations: state.stations, points });
-  return points;
-}
-
-/** Wachen stehen vor dem Leitstand ihres Außenpostens oder laufen als Streife die Straße ab. */
+/** Wachen gehen im Außenposten ihre Runde oder laufen als Streife die Straße ab. */
 function guards(scene) {
   const { state, world, camera, faction, now } = scene;
   if (camera.tile < 14) return [];
-  // Wer gerade kämpft, steht nicht zugleich am Posten.
+  // Wer gerade kämpft, geht nicht zugleich Streife.
   const fighting = defendingPosts(scene);
   const { guards: count } = figureShares(state);
   return outpostsOf(state)
     .filter((post) => !fighting.has(post.id))
-    .flatMap((post) => {
-      const beat = beatOf(state, world, post, now);
-      return [2.4, 5.6].map((dx, i) => {
-        if (!beat?.length) return { x: post.x + dx, y: post.y + 5.6 };
-        const length = Math.max(1, pathLength(beat));
-        const phase = ((now / 1000) * PATROL_SPEED + i * length) % (2 * length);
-        return { ...pointAlong(beat, phase > length ? 2 * length - phase : phase), walks: true };
-      });
-    })
+    .flatMap((post) => guardSpots(state, world, post, now))
     .slice(0, count)
-    .map((at, n) => ({
+    .map((at) => ({
       ...at,
       paint(ctx, p, { tile }, frame) {
-        const pose = at.walks ? ((frame >> 1) % 2 ? 'walkA' : 'walkB') : 'stand';
-        const sprite = figureSprite(faction, pose, n % 2 === 1);
+        const sprite = figureSprite(faction, (frame >> 1) % 2 ? 'walkA' : 'walkB', at.left);
         const scale = tile / 16;
         ctx.drawImage(sprite, p.x - (sprite.width * scale) / 2, p.y - sprite.height * scale, sprite.width * scale, sprite.height * scale);
       },
