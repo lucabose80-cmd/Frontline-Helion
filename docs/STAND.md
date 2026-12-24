@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.25 · Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick**, dazu Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.27 · Unterbrochene Straßen je Fraktion eigen gezeichnet**, dazu Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), dazu Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -43,6 +43,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Eigene Gebäudenamen je Fraktion | `src/game/names.js`, `src/components/look.js` (`useLook`) |
 | Straßenenden: Platz unter jeder angebundenen Station, Tor in Basis und Außenposten; eine Straße mündet je Bauwerk einmal | `drawOuter.js` (`roadGates`, `drawGates`), `roadArt.js` (`drawYard`, `drawGate`) |
 | Einfahrten der Stationen je Fraktion und Richtung (vorn, Seite, hinten) mit Gang zum Gebäude, Züge fahren darunter durch. Neue Stationen brauchen nichts Eigenes | `dockArt.js`, `drawOuter.js` (`docksOf`), `movers.js` (`docks`) |
+| Unterbrochene Straße (Schadensstufe 3) je Fraktion mit eigenen Trümmern, eigenem Rauch oder Funken, gilt auch im Rückblick | `roadBreak.js`, `roadArt.js` (`tileImage`) |
 | Transporter als Züge, Zahl der Fahrzeuge nach Straßenstufe (das schwächste Stück der Strecke zählt) | `src/render/truckArt.js`, `movers.js` (`trucks`) |
 | Wappen je Fraktion auf der Ringkarte (mit Legende) und über Basen weit herausgezoomt | `src/render/emblem.js`, `drawRing.js`, `RingTab.jsx` |
 | Ressource in der Leiste antippen: Zugänge, Verbrauch und Summe je Stunde nach Gebäudetyp | `economy.js` (`resourceFlow`), `ResourceSheet.jsx` |
@@ -297,6 +298,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.27 (2026-12-24): Unterbrochene Straßen je Fraktion eigen, statt Krater mit Flamme. Nur Darstellung.
 - 0.6.25 (2026-12-24): Spähtrupp, Rudel und Horde, wachsende Stärke, Schaden am Angriffsort, drehende Geschütze, beschrifteter Rückblick. Spielstand 15.
 - 0.6.24 (2026-12-24): Straßen schließen aus jeder Richtung an Stationen an, eigene Einfahrten je Fraktion. Nur Darstellung.
 - 0.6.23 (2026-12-24): Versorgung draußen verständlich: Bedarf, Ankunft, Zeit bis voll, Übersicht im Lager.

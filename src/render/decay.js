@@ -128,7 +128,7 @@ function filter(image, stage, dim, seed, flat) {
   return out;
 }
 
-/** Straßenkachel: erst fehlende Platten, dann ein Loch, zuletzt ein Krater über die ganze Breite. */
+/** Straßenkachel: erst fehlende Platten, dann ein Loch. Ganz zerrissen zeichnet sie roadBreak.js. */
 export function decayRoad(image, stage, tile) {
   if (!stage) return image;
   const variant = tile % VARIANTS;
@@ -136,7 +136,7 @@ export function decayRoad(image, stage, tile) {
 }
 
 function crater(image, stage, seed) {
-  const out = filter(image, Math.min(stage, 2), stage === 3 ? 2 : 0, seed, true);
+  const out = filter(image, stage, 0, seed, true);
   const ctx = out.getContext('2d');
   if (stage === 1) {
     // Einzelne Platten sind ausgebrochen.
@@ -147,12 +147,12 @@ function crater(image, stage, seed) {
     }
     return out;
   }
-  const r = stage === 3 ? 6.5 : 3;
-  const [cx, cy] = stage === 3 ? [8, 8] : [6 + 4 * hash(seed, 1), 6 + 4 * hash(seed, 2)];
+  const r = 3;
+  const [cx, cy] = [6 + 4 * hash(seed, 1), 6 + 4 * hash(seed, 2)];
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
     const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) + 1.6 * hash(x >> 1, y >> 1, seed);
     if (d > r + 1) continue;
-    ctx.fillStyle = d > r ? '#6b5a4a' : d > r - 1.5 ? '#3a3038' : hash(x, y, seed) < 0.12 && stage === 3 ? '#ff7a1a' : '#0a0e17';
+    ctx.fillStyle = d > r ? '#6b5a4a' : d > r - 1.5 ? '#3a3038' : '#0a0e17';
     ctx.fillRect(x, y, 1, 1);
   }
   return out;
