@@ -108,22 +108,24 @@ export const BOOST_FACTOR = 3;
 // Serienbetrieb der Großschmelze: je volle Stunde ohne Stocken eine Stufe mehr Ertrag.
 export const STREAK_BONUS = 0.05;
 export const STREAK_STEPS = 2;
+// Stoßbetrieb: auf Tipp eine Zeit lang mehr Ertrag, dann Pause (gezählt ab dem Tipp).
+export const BURST_BONUS = 0.35;
+export const BURST_MS = 2 * HOUR_MS;
+export const BURST_EVERY_MS = 12 * HOUR_MS;
+/** Nachglühen: So lange läuft sie höchstens ohne Kristall und Energie weiter, und so viel Glut sammelt sie im Betrieb. */
+export const GLOW_MS = 4 * HOUR_MS;
+export const GLOW_GAIN = 0.15;
+/** Abzweigung: Kristall je überschüssiger Energie bei voller Ladung. */
+export const SIPHON = 0.25;
+/** Unterschlupf: So viel schneller ziehen Leute zu. */
+export const WELCOME_SPEED = 2;
 
-// Sonden fliegen selbst gesteckte Wege und decken auf, was sie dabei sehen.
+// Sonden fliegen selbst gesteckte Wege und decken auf, was sie dabei sehen. Werte je Art: PROBES in factions.js.
 export const PROBE_CORE = [1, 4, 7]; // Kernstufe, ab der es 1, 2, 3 Sonden gibt
-export const PROBE_START_COST = 40;
-export const PROBE_TILE_COST = 2;
-export const PROBE_SECONDS_PER_TILE = 3;
 export const PROBE_RANGE = 60; // Kacheln je Befehl
 export const PROBE_RANGE_PER_CORE = 15;
 export const PROBE_MAX_POINTS = 8;
-export const PROBE_SIGHT = 6;
 export const BASE_SIGHT = 10;
-/** So viele Kacheln unter Beschuss bringen eine Sonde herunter. */
-export const PROBE_ENDURANCE = 6;
-export const PROBE_REBUILD_MS = 10 * 60000;
-/** So lange nach dem letzten Befehl kehrt eine stehende Sonde heim. */
-export const PROBE_RETURN_MS = 8 * HOUR_MS;
 /** So lange bleibt die Absturzstelle markiert. */
 export const LOSS_MS = 24 * HOUR_MS;
 /** Schussweiten in Kacheln. */
@@ -241,3 +243,6 @@ export const PATROL_TILES = 12;
 export const PATROL_TILES_PER_LEVEL = 4;
 /** Umschalten zwischen Posten und Streife. */
 export const DUTY_MS = 5 * 60000;
+/** Gegenschlag: So lange braucht die Wache zum Nest und noch einmal zurück, und so oft kann jede los. */
+export const SORTIE_MS = 15 * 60000;
+export const SORTIE_EVERY_MS = 12 * HOUR_MS;

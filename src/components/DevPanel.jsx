@@ -1,10 +1,10 @@
-import { LIMITED, WAVE_ORDER } from '../game/balance.js';
+import { GLOW_MS, LIMITED, STREAK_STEPS, WAVE_ORDER } from '../game/balance.js';
 import { buildableIn, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
 import { activeCoil, capacity, coilCapacity } from '../game/economy.js';
-import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
+import { stepMs } from '../game/flight.js';
 import { routeTiles } from '../game/probes.js';
 import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
@@ -272,11 +272,16 @@ function nextLooks(state) {
 
 function fillCoil(state) {
   const coil = activeCoil(state.base);
-  return coil ? { ...state, charge: coilCapacity(coil) } : state;
+  return coil ? { ...state, charge: coilCapacity(state, coil) } : state;
+}
+
+/** Zähler der Großschmelzen setzen. */
+function meltState(state, counters) {
+  return { ...state, base: { ...state.base, buildings: state.base.buildings.map((b) => (b.type === 'megasmelter' ? { ...b, ...counters } : b)) } };
 }
 
 function probeArrives(state, now) {
-  const probes = state.probes.map((p) => ({ ...p, start: Math.min(p.start, now - routeTiles(p.points) * PROBE_SECONDS_PER_TILE * 1000) }));
+  const probes = state.probes.map((p) => ({ ...p, start: Math.min(p.start, now - routeTiles(p.points) * stepMs(p)) }));
   return tick({ ...state, probes }, now);
 }
 
@@ -420,6 +425,12 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => ({ ...s, boostUntil: 0 }))}>
           Zündung beenden
         </button>
+        <button type="button" onClick={() => setState((s) => meltState(s, { burstMs: 0, glowMs: GLOW_MS, streakMs: STREAK_STEPS * HOUR }))}>
+          Großschmelze aufladen
+        </button>
+        <button type="button" onClick={() => setState((s) => ({ ...s, sorties: [] }))}>
+          Gegenschlag bereit
+        </button>
         <button type="button" onClick={() => setState(clearQueue)}>
           Reihe leeren
         </button>
@@ -471,7 +482,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
           </button>
         ))}
       </div>
-      <h2 className="dev-head">Fraktion: Aussehen und Regeln draußen</h2>
+      <h2 className="dev-head">Fraktion: Aussehen und Regeln</h2>
       <div className="button-grid">
         {Object.entries(FACTIONS).map(([id, { name }]) => (
           <button type="button" key={id} aria-pressed={state.faction === id} onClick={() => setState((s) => ({ ...s, faction: id, raidNews: null }))}>

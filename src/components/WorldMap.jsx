@@ -4,7 +4,7 @@ import { sectorRect } from '../game/explore.js';
 import { probeAt } from '../game/probes.js';
 import { isKnown, rectInSight } from '../game/sight.js';
 import { pathLength, pointAlong } from '../game/route.js';
-import { PROBE_SECONDS_PER_TILE } from '../game/balance.js';
+import { livingAt, stepMs } from '../game/flight.js';
 import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { lodesOf } from '../game/lodes.js';
 import { roadTiles } from '../game/roads.js';
@@ -42,8 +42,8 @@ function fogInView({ view, world, state }, camera) {
 
 /** Was vor einer Sonde noch liegt. */
 function course(probe, now) {
-  const done = (now - probe.start) / (PROBE_SECONDS_PER_TILE * 1000);
-  if (done >= pathLength(probe.points)) return [];
+  const done = (now - probe.start) / stepMs(probe);
+  if (done < 0 || done >= pathLength(probe.points)) return [];
   let passed = 0;
   let i = 1;
   while (i < probe.points.length && passed + pathLength(probe.points.slice(i - 1, i + 1)) <= done) {
@@ -299,8 +299,8 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     };
     // Sonden zuerst, sie fliegen auch über dem Baufeld.
     const probe = state.probes.find((p) => {
-      const at = probeAt(p, Date.now());
-      return near(at.x, at.y) <= HIT;
+      const now = Date.now();
+      return [probeAt(p, now), ...livingAt(p, now)].some((at) => near(at.x, at.y) <= HIT);
     });
     // Erst nach diesem Ereignis öffnen, sonst schließt "closedby" das neue Sheet gleich wieder.
     if (probe) {

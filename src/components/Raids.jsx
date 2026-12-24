@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { isDamaged } from '../render/effects/damage.js';
-import { DUTY_MS, HOME_RAID_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
+import { DUTY_MS, HOME_RAID_MS, RAID_MS, RAID_WARN_MS, SORTIE_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
 import { buildingName } from '../game/buildings.js';
 import { gunOf } from '../game/guns.js';
+import { sortieOf } from '../game/sortie.js';
+import { rulesOf } from '../game/factions.js';
 import { dutyOf, nestKnown, outlookWith, raidCore, raidLoot, raidOutlook, raidPlan, raidsActive, replays, switchDuty, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
@@ -44,7 +46,7 @@ export function RaidLine({ state, raid, now }) {
         <span>
           {WAVES[wave].name} auf {raidTarget(state, raid.target, look)}: Abwehr {power} von {strength}
         </span>{' '}
-        <strong className={holds ? 'good' : 'bad'}>{holds ? 'hält' : 'reicht nicht'}</strong>
+        <strong className={holds ? 'good' : 'bad'}>{strength === 0 ? 'fällt aus' : holds ? 'hält' : 'reicht nicht'}</strong>
       </span>
       <small className="muted">
         {arrival(state, raid, now)}
@@ -260,6 +262,18 @@ export function warningText(state, { raid, arrive }, now) {
   return `${WAVES[wave].name} auf dem Weg zu ${{ road: 'deiner Straße', station: 'deiner Station', outpost: 'deinem Außenposten', base: 'deiner Hauptbasis' }[raid.target.kind]}, da in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.`;
 }
 
+/** Ist die Wache beim Gegenschlag, wann kommt sie zurück? Sonst, wie man sie losschickt. */
+export function SortieNote({ state, building, now }) {
+  if (!rulesOf(state).sortie) return null;
+  const sortie = sortieOf(state, building.id, now);
+  if (!sortie) return <p className="muted">Gegenschlag: Tippe ein Nest an, das dich überfällt.</p>;
+  return (
+    <p>
+      Beim Gegenschlag, zurück in <strong>{formatCountdown((sortie.start + 2 * SORTIE_MS - now) / 1000)}</strong>
+    </p>
+  );
+}
+
 /** Was die Wachstube tut: am Posten bleiben oder die Straße ablaufen. */
 export function GuardDuty({ state, building, now, onDuty }) {
   const wanted = building.duty ?? 'post';
@@ -267,6 +281,7 @@ export function GuardDuty({ state, building, now, onDuty }) {
   const names = { post: 'Posten', road: 'Straße' };
   return (
     <>
+      <SortieNote state={state} building={building} now={now} />
       <p className="muted">
         {guardText(state, building.lvl)} {current === 'road' ? 'Gerade laufen sie die Straße ab.' : 'Gerade schützen sie den Außenposten.'}
         {current !== wanted && ` Wechsel zu "${names[wanted]}" in ${formatCountdown((building.dutyAt - now) / 1000)}.`}
@@ -283,7 +298,8 @@ export function GuardDuty({ state, building, now, onDuty }) {
 }
 
 /** Text der Meldung nach Überfällen. */
-export function raidNewsText({ won, lost, loot }) {
+export function raidNewsText({ won, lost, loot, off = 0 }) {
+  if (off) return [`Nach deinem Gegenschlag ${off === 1 ? 'fiel 1 Überfall' : `fielen ${off} Überfälle`} aus.`, won + lost > 0 && raidNewsText({ won, lost, loot })].filter(Boolean).join(' ');
   const gain = loot ? ` Beute: ${costText(loot)}.` : '';
   const count = (n) => `${n} ${n === 1 ? 'Überfall' : 'Überfälle'}`;
   if (!lost) return `${count(won)} abgewehrt.${gain}`;

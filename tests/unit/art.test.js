@@ -9,6 +9,7 @@ import { factionPixels } from '../../src/render/factionArt.js';
 import { SITE_KINDS } from '../../src/render/drawWorld.js';
 import { buildingStage, nextLook, outsideStage, stageCount } from '../../src/render/stages.js';
 import { stationArt, towerArt } from '../../src/render/towerArt.js';
+import { PROBE_ART } from '../../src/render/probeArt.js';
 import { artSize, SITE_ICON_SIZE, sitePixels, siteIconPixels } from '../../src/render/siteArt.js';
 
 const RIVALS = ['ferron', 'vanta', 'kael'];
@@ -79,7 +80,7 @@ const BASE_KINDS = RIVALS.flatMap((look) => ['titanmine', 'collector', 'tower'].
 const STAGED = ['titanmine', 'collector', 'tower-aurora', ...BASE_KINDS].flatMap((kind) => [`${kind}@1`, `${kind}@2`]);
 const OUTER = [...STAGED, ...BASE_KINDS, 'titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris', 'tower-aurora', 'crater', 'flame', 'wrench'];
 
-it.each([...SITE_KINDS, ...OUTER])('%s hat ein großes und ein kleines Pixelbild', (kind) => {
+it.each([...SITE_KINDS, ...OUTER, ...Object.keys(PROBE_ART)])('%s hat ein großes und ein kleines Pixelbild', (kind) => {
   for (const [cells, size] of [[sitePixels(kind), artSize(kind)], [siteIconPixels(kind), SITE_ICON_SIZE]]) {
     expect(cells).toHaveLength(size * size);
     // Jede belegte Zelle hat eine Farbe, sonst fehlt ein Zeichen in der Farbtabelle.

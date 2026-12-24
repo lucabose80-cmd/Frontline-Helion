@@ -2,6 +2,9 @@ import {
   BOOST_FACTOR,
   BOOST_MIN,
   CHARGE_CAP,
+  BURST_BONUS,
+  BURST_EVERY_MS,
+  BURST_MS,
   STREAK_BONUS,
   COOLING,
   CORE_CAP,
@@ -30,16 +33,21 @@ import { mergeBlocker, mergeBuildings, mergeOptions, splitBlocker, splitBuilding
 import {
   boostSeconds,
   buildingStatus,
+  canBurst,
   canIgnite,
   coilCapacity,
   cooling,
   coolingPartners,
+  effectOf,
   ignite,
   isBoosting,
+  isBursting,
   nominalOutput,
   nominalUse,
+  startBurst,
   streakBonus,
 } from '../game/economy.js';
+import { mergeText } from './factionText.js';
 import { factionName } from '../game/names.js';
 import { RESOURCES } from '../game/resources.js';
 import { BuildMenu } from './BuildMenu.jsx';
@@ -55,7 +63,7 @@ import { LOW } from '../game/balance.js';
 import { housing, roomsOf, sizeFactor, teamMs } from '../game/people.js';
 import { crewSlots } from '../game/crews.js';
 import { OutpostInfo } from './Outposts.jsx';
-import { GuardDuty } from './Raids.jsx';
+import { GuardDuty, SortieNote } from './Raids.jsx';
 import { switchDuty } from '../game/raiders.js';
 import { fighterOf, leaveOutpost, postUse } from '../game/outposts.js';
 import { guardText, gunText, HOME_GUARDS } from './fightText.js';
@@ -97,7 +105,7 @@ function figuresOf(state, base, building) {
     depot: ['Lagerplatz', DEPOT_CAP, ''],
     fabricator: ['Plätze in der Warteschlange', QUEUE_SLOTS, ''],
     coil: ['Fasst Energie', CHARGE_CAP, ''],
-    plasmaplant: ['Fasst Energie', CHARGE_CAP.map((cap) => cap * BUILDINGS.plasmaplant.charges), ''],
+    plasmaplant: ['Fasst Energie', CHARGE_CAP.map((_, lvl) => coilCapacity(state, { ...building, lvl })), ''],
     pump: ['Kühlt um', COOLING.map((share) => share * 100), ' %'],
   }[building.type];
   if (table) {
@@ -120,8 +128,48 @@ function roomEffect(state, building) {
   return `Sind nach dem Ausbau alle eingezogen, dauert der nächste Bau ${gain} % kürzer.`;
 }
 
+/** Die eigene Wirkung einer Großschmelze und wie weit sie damit ist. */
+function Melting({ state, building, onBurst }) {
+  const effect = effectOf(state, building);
+  if (effect === 'streak') {
+    return (
+      <p>
+        {streakBonus(building) > 0
+          ? `Serienbetrieb: +${percent(streakBonus(building))} Legierung.`
+          : `Serienbetrieb: +${percent(STREAK_BONUS)} nach einer Stunde ohne Stocken.`}
+      </p>
+    );
+  }
+  if (effect === 'afterglow') {
+    return (
+      <>
+        <p className="muted">{mergeText(state, building.type)}</p>
+        <p className="fact">
+          <span>Glut reicht für</span> <span>{formatDuration(Math.floor((building.glowMs ?? 0) / 60000) * 60)}</span>
+        </p>
+      </>
+    );
+  }
+  if (effect !== 'burst') return null;
+  const wait = building.burstMs ?? 0;
+  return (
+    <>
+      {isBursting(building) && (
+        <p>
+          Stoßbetrieb: +{percent(BURST_BONUS)} Legierung, noch <strong>{formatCountdown((wait - BURST_EVERY_MS + BURST_MS) / 1000)}</strong>
+        </p>
+      )}
+      {!isBursting(building) && (
+        <button type="button" className="wide" disabled={!canBurst(state, building)} onClick={onBurst}>
+          {wait > 0 ? `Stoßbetrieb wieder in ${formatDuration(Math.ceil(wait / 60000) * 60)}` : `Stoßbetrieb · +${percent(BURST_BONUS)} für ${BURST_MS / 3600000} h`}
+        </button>
+      )}
+    </>
+  );
+}
+
 /** Was nur Kühlung, Spule und Warteschlange zu sagen haben. */
-function Special({ state, building, now, onIgnite }) {
+function Special({ state, building, now, onIgnite, onBurst }) {
   const { base } = state;
   if (building.type === 'pump' && building.lvl > 0) {
     const count = coolingPartners(base, 'pump', building.x, building.y).length;
@@ -138,17 +186,11 @@ function Special({ state, building, now, onIgnite }) {
     return (
       <>
         {cooled > 0 && <p>Gekühlt: +{percent(cooled)} Legierung.</p>}
-        {building.type === 'megasmelter' && (
-          <p>
-            {streakBonus(building) > 0
-              ? `Serienbetrieb: +${percent(streakBonus(building))} Legierung.`
-              : `Serienbetrieb: +${percent(STREAK_BONUS)} nach einer Stunde ohne Stocken.`}
-          </p>
-        )}
+        <Melting state={state} building={building} onBurst={onBurst} />
       </>
     );
   }
-  if (building.type === 'arcology') return <p className="muted">{BUILDINGS.arcology.bonus}</p>;
+  if (building.type === 'arcology') return <p className="muted">{mergeText(state, building.type)}</p>;
   if (building.type === 'fabricator') {
     return (
       <p className="muted">
@@ -158,10 +200,12 @@ function Special({ state, building, now, onIgnite }) {
     );
   }
   if (BUILDINGS[building.type].charges && building.lvl > 0) {
-    const cap = coilCapacity(building);
+    const cap = coilCapacity(state, building);
     const charge = Math.min(cap, state.charge);
+    const effect = effectOf(state, building);
     return (
       <>
+        {effect && <p className="muted">{mergeText(state, building.type)}</p>}
         <p className="fact">
           <span>Ladung (nur Überschuss)</span>{' '}
           <span data-testid="charge">
@@ -173,7 +217,7 @@ function Special({ state, building, now, onIgnite }) {
           <p>
             Zündung läuft: noch <strong>{formatCountdown(boostSeconds(state, now))}</strong>
           </p>
-        ) : (
+        ) : effect === 'auto' ? null : (
           <button type="button" className="wide" disabled={!canIgnite(state)} onClick={onIgnite}>
             Zünden · {BOOST_FACTOR}-fach für {BOOST_MIN[building.lvl]} min
           </button>
@@ -192,7 +236,7 @@ function Merge({ state, building, onMerge }) {
   if (option?.ready) {
     return (
       <div className="merge">
-        <p>{BUILDINGS[option.type].bonus} Ausbauen geht dann in einem Zug.</p>
+        <p>{mergeText(state, option.type)} Ausbauen geht dann in einem Zug.</p>
         {mergeBlocker(state, option) === 'crew' && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
         <button
           type="button"
@@ -226,7 +270,7 @@ function Merge({ state, building, onMerge }) {
   );
 }
 
-function BuildingDetails({ state, setState, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onWay, onLeave, onDuty }) {
+function BuildingDetails({ state, setState, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onBurst, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onWay, onLeave, onDuty }) {
   const look = useLook();
   const base = placeById(state, place);
   const home = place === HOME;
@@ -251,8 +295,9 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
       {building.type === 'command' && working && fighterOf(state, 'command') && <p className="muted">{guardText(state, building.lvl)}</p>}
       {building.type === 'guard' && working && !fighterOf(state, 'guard') && <p className="muted">Ruht: Deine Wachen starten {home ? 'vom Kern' : 'vom Leitstand'} aus.</p>}
       {!home && building.type === 'guard' && working && fighterOf(state, 'guard') && <GuardDuty state={state} building={building} now={now} onDuty={onDuty} />}
+      {home && building.type === 'guard' && working && <SortieNote state={state} building={building} now={now} />}
       {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}
-      <Special state={state} building={building} now={now} onIgnite={onIgnite} />
+      <Special state={state} building={building} now={now} onIgnite={onIgnite} onBurst={onBurst} />
     </>
   );
   if (building.buildEnd !== null) {
@@ -397,6 +442,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           onUpgrade={() => act((s) => startUpgrade(s, building.id, Date.now()))}
           onCancel={() => act((s) => cancelBuild(s, building.id, Date.now()))}
           onIgnite={() => act(ignite)}
+          onBurst={() => act((s) => startBurst(s, building.id))}
           onQueue={() => act((s) => enqueue(s, building.id))}
           onUnqueue={() => act((s) => dequeue(s, building.id))}
           onMerge={({ type, ids }) => act((s) => mergeBuildings(s, type, ids, Date.now()))}

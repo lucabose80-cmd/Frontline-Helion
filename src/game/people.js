@@ -10,9 +10,11 @@ import {
   TEAM_TIME,
   TIME_MAX,
   WATER_HEAD,
+  WELCOME_SPEED,
 } from './balance.js';
 import { BUILDINGS } from './buildings.js';
 import { crewSlots } from './crews.js';
+import { rulesOf } from './factions.js';
 
 // Die Leute der Basis: state.people = { staff, arrivalMs, hungry }. staff sind die Arbeitskräfte.
 // Sie bauen alle, aufgeteilt auf die Bautrupps. Zuzug, Essen und Trinken sind getrennte Schritte,
@@ -57,9 +59,13 @@ export function teamTime(state) {
 /** Dauer einer Bauarbeit von seconds Sekunden mit dem jetzigen Trupp, in ms. Immer hierüber. */
 export const teamMs = (state, seconds) => Math.round(seconds * teamTime(state)) * 1000;
 
-/** Nahrung je Stunde. Wer in der Arkologie wohnt, isst weniger. */
+/** Fertige Arkologien, wenn sie bei dieser Fraktion so wirken (merge in factions.js). */
+const arcologies = (state, effect) =>
+  rulesOf(state).merge.arcology === effect ? state.base.buildings.filter((b) => b.type === 'arcology' && !b.merging) : [];
+
+/** Nahrung je Stunde. Sparsame Arkologien senken sie. */
 export function foodUse(state) {
-  const room = state.base.buildings.filter((b) => b.type === 'arcology').reduce((sum, b) => sum + roomsOf(b), 0);
+  const room = arcologies(state, 'thrift').reduce((sum, b) => sum + roomsOf(b), 0);
   const staff = residents(state);
   return (staff - Math.min(room, staff) * (1 - ARCOLOGY_FOOD)) * FOOD_HEAD;
 }
@@ -78,11 +84,14 @@ function consume(draft, id, perHour, ledger) {
 export const drink = (draft, ledger) => consume(draft, 'water', waterUse(draft), ledger);
 export const eat = (draft, ledger) => consume(draft, 'food', foodUse(draft), ledger);
 
+/** So viel schneller als üblich ziehen Leute zu. */
+const arrivalSpeed = (state) => (arcologies(state, 'welcome').length ? WELCOME_SPEED : 1);
+
 /** Zuzug: Solange ein Platz frei ist und niemand hungert, kommt nach und nach jemand. */
 export function arrive(draft, fed) {
   const people = { ...draft.people, hungry: !fed };
   if (fed && people.staff < housing(draft.base)) {
-    people.arrivalMs += STEP_MS;
+    people.arrivalMs += STEP_MS * arrivalSpeed(draft);
     if (people.arrivalMs >= ARRIVAL_MIN_BASE * 60000) {
       people.staff += 1;
       people.arrivalMs = 0;
@@ -94,5 +103,5 @@ export function arrive(draft, fed) {
 /** Millisekunden bis zum nächsten Zuzug, null wenn gerade niemand kommt. */
 export function arrivalIn(state) {
   const { staff, arrivalMs, hungry } = state.people;
-  return !hungry && staff < housing(state.base) ? ARRIVAL_MIN_BASE * 60000 - arrivalMs : null;
+  return !hungry && staff < housing(state.base) ? (ARRIVAL_MIN_BASE * 60000 - arrivalMs) / arrivalSpeed(state) : null;
 }

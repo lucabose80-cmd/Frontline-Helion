@@ -615,11 +615,11 @@ test('Sonde: Weg ins Dunkle stecken, losfliegen, umlenken, Weg zeigen', async ({
   await page.waitForFunction(() => window.__karte);
   await dev(page, 'Sonde unverwundbar');
   // Ein Tipp ins Dunkle setzt den ersten Punkt.
-  const first = await page.evaluate(() => window.__karte.beside(0, -30, 8));
+  const first = await page.evaluate(() => window.__karte.beside(0, -25, 8));
   expect(await page.evaluate((p) => window.__karte.known(p.x, p.y), first)).toBe(false);
   await press(page, use, first.screen);
   const hint = page.getByRole('status');
-  await expect(hint).toContainText('30 von 60 Kacheln · 100 Energie · 1 min 30 s');
+  await expect(hint).toContainText('25 von 60 Kacheln · 100 Energie · 50 s');
   await expectGoodLayout(page);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(page.getByRole('button', { name: 'Losfliegen' })).toBeDisabled();
@@ -629,7 +629,7 @@ test('Sonde: Weg ins Dunkle stecken, losfliegen, umlenken, Weg zeigen', async ({
   await expect(page.getByTestId('main-action')).toContainText('Sonde: noch');
 
   await page.getByRole('button', { name: 'Sonde', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Sonde' });
+  const sheet = page.getByRole('dialog', { name: 'Lichtsonde' });
   await expect(sheet).toContainText('Unterwegs');
   await expectGoodLayout(page);
   expect(await noScroll(sheet)).toBe(true);

@@ -1,7 +1,7 @@
-import { BASE_SIGHT, PROBE_SECONDS_PER_TILE, PROBE_SIGHT, ROAD_SIGHT, STATION_SIGHT, OUTPOST_SIGHT, OUTPOST_SIZE, TOWER_SIGHT } from './balance.js';
+import { BASE_SIGHT, ROAD_SIGHT, STATION_SIGHT, OUTPOST_SIGHT, OUTPOST_SIZE, TOWER_SIGHT } from './balance.js';
 import { aiSlots } from './ai.js';
 import { createWorld, deltaY, ownHomeIndex, plotOrigin, SEGMENT, SOLO_SEGMENTS, wrapY } from './ring.js';
-import { pointAlong } from './route.js';
+import { livingAt, typeOf } from './flight.js';
 import { BASE_HEIGHT, BASE_WIDTH } from './terrain.js';
 
 // Die einzige Stelle, die über Sicht entscheidet. Drei Stufen: unerforscht, gesehen (bleibt auf dem
@@ -33,7 +33,6 @@ export const homePlot = (state, world) => plotRect(world, ownHomeIndex(state.see
 export const aiHomes = (seed) => aiSlots(ownHomeIndex(seed), SOLO_SEGMENTS.length * 4);
 
 export const baseSight = () => BASE_SIGHT;
-export const probeSight = () => PROBE_SIGHT;
 
 /** Abstand eines Rechtecks (ein Punkt ist eines ohne Breite) zu einem anderen, in y um den Ring. */
 export function distance(world, a, b) {
@@ -139,10 +138,7 @@ function roadSight(world, roads) {
 
 /** Was gerade Sicht gibt: [{ x, y, w, h, r }]. Spätere Stände tragen sich hier ein. */
 export function sightSources(state, world, now) {
-  const probes = state.probes.map((probe) => {
-    const at = pointAlong(probe.points, (now - probe.start) / (PROBE_SECONDS_PER_TILE * 1000));
-    return { x: at.x, y: at.y, w: 0, h: 0, r: probeSight(state) };
-  });
+  const probes = state.probes.flatMap((probe) => livingAt(probe, now).map(({ x, y }) => ({ x, y, w: 0, h: 0, r: typeOf(probe).sight })));
   const stations = (state.stations ?? [])
     // Die eigene Baustelle sieht man immer, mehr erst, wenn die Station steht.
     .map(({ x, y, lvl }) => ({ x, y, w: 3, h: 3, r: lvl > 0 ? STATION_SIGHT : 1 }));

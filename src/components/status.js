@@ -3,6 +3,7 @@ import { BUILDINGS, roleOf } from '../game/buildings.js';
 /** Ein Satz je Gebäudestatus. */
 export function statusText(status, type) {
   if (status === 'running') return 'Läuft.';
+  if (status === 'glow') return 'Läuft aus eigener Glut weiter.';
   if (status === 'full') {
     return roleOf(type) === 'reactor' ? 'Energielager voll: Überschuss verfällt.' : 'Steht: Lager voll.';
   }

@@ -1,7 +1,7 @@
 import { PENDING, START_RESOURCES } from './balance.js';
 import { BUILDINGS, jobSeconds } from './buildings.js';
 import { roadKey } from './condition.js';
-import { FACTION_IDS } from './factions.js';
+import { FACTION_IDS, PROBES } from './factions.js';
 import { housing } from './people.js';
 import { mapBuildings } from './places.js';
 import { startQueued } from './crews.js';
@@ -176,6 +176,15 @@ const MIGRATIONS = {
   }),
   // Türme und Wachen in der Hauptbasis.
   15: (save) => ({ ...save, v: 16, homeSupply: { energy: 100, food: 100 }, notice: { ...save.notice, home: true } }),
+  // Sonden je Fraktion: Wer schon fliegt, fliegt nach den alten Regeln zu Ende. Gegenschläge.
+  16: (save) => ({
+    ...save,
+    v: 17,
+    probes: save.probes.map((p) => ({ ...p, kind: 'scout', hits: [p.hits], side: { x: 0, y: 0 }, leapt: null })),
+    probeLosses: save.probeLosses.map((l) => ({ ...l, kind: 'scout' })),
+    sorties: [],
+    notice: { ...save.notice, probes: true },
+  }),
 };
 
 export function serialize(state) {
@@ -233,7 +242,9 @@ function isValid(save) {
     typeof save.seen === 'object' &&
     save.seen !== null &&
     Array.isArray(save.probes) &&
-    save.probes.every((p) => Array.isArray(p.points) && p.points.length > 0 && Number.isFinite(p.start)) &&
+    save.probes.every((p) => Array.isArray(p.points) && p.points.length > 0 && Number.isFinite(p.start) && p.kind in PROBES && Array.isArray(p.hits) && Number.isFinite(p.side?.x)) &&
+    Array.isArray(save.sorties) &&
+    save.sorties.every((s) => Number.isFinite(s.start) && Number.isFinite(s.power)) &&
     Array.isArray(save.probeReady) &&
     Array.isArray(save.probeLosses) &&
     Number.isFinite(save.charge) &&

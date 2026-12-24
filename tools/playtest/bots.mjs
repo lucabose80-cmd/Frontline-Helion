@@ -29,30 +29,38 @@ import { BUILDABLE, BUILDINGS, MAX_LEVEL, RECIPES, roleOf } from '../../src/game
 import { crewBusy, crewJobs, crewSlots } from '../../src/game/crews.js';
 import {
   buildingStatuses,
+  canBurst,
   capacity,
   collect,
   cooling,
   coolingPartners,
   ignite,
   isFull,
+  startBurst,
 } from '../../src/game/economy.js';
 import { mergeBuildings, mergeOptions, splitBuilding } from '../../src/game/merge.js';
-import { FACTION_IDS } from '../../src/game/factions.js';
+import { startSortie } from '../../src/game/sortie.js';
+import { FACTION_IDS, probeType, rulesOf } from '../../src/game/factions.js';
 import { createRng } from '../../src/game/rng.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
 import {
+  canLeap,
   dangerFields,
   freeProbes,
   homeCentre,
+  launchCost,
+  leapProbe,
   orderRoute,
   probeBlocker,
+  probeHits,
   recallProbe,
   routeDanger,
   routeTiles,
   startProbe,
 } from '../../src/game/probes.js';
 import { housing, teamSize, teamTime } from '../../src/game/people.js';
+import { stepMs, typeOf } from '../../src/game/flight.js';
 import { pathLength } from '../../src/game/route.js';
 import { isKnown, worldFor } from '../../src/game/sight.js';
 import { defense, foundBlocker, outpostCost, outpostLimit, startFounding, supplyOf } from '../../src/game/outposts.js';
@@ -267,9 +275,17 @@ function choose(state, bot, rng) {
   return all.sort((a, b) => late(a) - late(b) || a.lvl - b.lvl || (a.type === 'core') - (b.type === 'core') || rank(a) - rank(b))[0];
 }
 
-/** So viele unbekannte Kacheln liegen am Weg (grob abgetastet). */
+/** So viele unbekannte Kacheln liegen am Weg (grob abgetastet), bei Abwurfsonden ringsum. */
 function unknownAlong(state, world, points) {
   let count = 0;
+  const { fall, sight } = probeType(state);
+  if (fall) {
+    const [{ x, y }] = points;
+    for (let dy = -sight; dy <= sight; dy += 4) {
+      for (let dx = -sight; dx <= sight; dx += 4) if (x + dx >= 0 && x + dx < world.w && dx * dx + dy * dy <= sight * sight && !isKnown(state, world, x + dx, y + dy)) count++;
+    }
+    return count;
+  }
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]];
     const steps = Math.ceil(pathLength([a, b]) / 4);
@@ -282,15 +298,33 @@ function unknownAlong(state, world, points) {
   return count;
 }
 
+/** Ein zufälliger Weg, für Abwurfsonden eine zufällige Stelle auf gesehenem Land. */
+function plan(state, world, home, rng) {
+  const { probe: kind } = rulesOf(state);
+  const spot = () => ({ x: 1 + rng.int(62), y: home.y - 60 + rng.int(121) });
+  if (probeType(state).fall) {
+    let at = spot();
+    for (let n = 0; n < 50 && !isKnown(state, world, at.x, at.y); n++) at = spot();
+    return { kind, points: [at, at], route: [at] };
+  }
+  const points = orderRoute(state, world, home, [spot(), spot()]);
+  return { kind, points, route: points.slice(1) };
+}
+
 /**
  * Sonden: Stehende holt der Bot heim. Der Bauer probiert ein paar Wege und nimmt den mit dem meisten
- * Neuland, ohne bekannte Schussfelder. Der Chaot fliegt blind.
+ * Neuland, ohne bekannte Schussfelder. Der Chaot fliegt blind. Springt die Sonde, dann unter Beschuss.
  */
 function explore(state, bot, rng, now) {
   const world = worldFor(state.seed);
   let next = state;
   for (const probe of state.probes) {
-    const done = (now - probe.start) / 3000 >= pathLength(probe.points);
+    if (canLeap(probe, now) && probeHits(next, world, probe, now).some((hits) => hits > 0)) {
+      next = leapProbe(next, world, probe.id, now);
+      continue;
+    }
+    // Eine Abwurfsonde kommt nicht heim, sie bleibt, bis sie gebraucht wird oder ihre Zeit um ist.
+    const done = !typeOf(probe).fall && (now - probe.start) / stepMs(probe) >= pathLength(probe.points);
     if (done && !probe.returning) next = recallProbe(next, world, probe.id, now);
   }
   let sent = 0;
@@ -299,12 +333,10 @@ function explore(state, bot, rng, now) {
     const danger = dangerFields(next, world, now);
     let best = null;
     for (let n = 0; n < (bot.random ? 1 : 12); n++) {
-      const taps = [1, 2].map(() => ({ x: 1 + rng.int(62), y: home.y - 60 + rng.int(121) }));
-      const points = orderRoute(next, world, home, taps);
-      if (!bot.random && routeDanger(world, points, danger)) continue;
-      const route = points.slice(1);
+      const { kind, points, route } = plan(next, world, home, rng);
+      if (!bot.random && routeDanger(world, points, danger, kind)) continue;
       if (probeBlocker(next, world, route, now)) continue;
-      const gain = bot.random ? 1 : unknownAlong(next, world, points) / (40 + 2 * routeTiles(points));
+      const gain = bot.random ? 1 : unknownAlong(next, world, points) / launchCost(next, routeTiles(points));
       if (gain > (best?.gain ?? 0)) best = { route, gain };
     }
     if (!best) break;
@@ -454,6 +486,9 @@ function act(state, bot, rng, now) {
   }
   next = fillQueue(next, bot, rng);
   let boosts = 0;
+  for (const b of next.base.buildings) if (canBurst(next, b)) next = startBurst(next, b.id);
+  // Gegenschlag auf jedes Nest, das durchkäme.
+  for (const raid of raidPlan(next)) if (!raidOutlook(next, raid).holds) next = startSortie(next, raid.nest, now);
   if (!bot.random || rng.int(2)) {
     const lit = ignite(next);
     if (lit !== next) boosts = 1;
@@ -504,7 +539,7 @@ export function play(name, seed, days, faction = FACTION_IDS[0], open = false) {
         for (const raid of state.raidLog.filter((r) => r.at > seenRaid && r.target.kind === 'base')) result[raid.holds ? 'homeWon' : 'homeLost']++;
         seenRaid = Math.max(seenRaid, ...state.raidLog.map((r) => r.at));
         if (state.raidNews) {
-          result.raidsWon += state.raidNews.won;
+          result.raidsWon += state.raidNews.won + (state.raidNews.off ?? 0);
           result.raidsLost += state.raidNews.lost;
           state = { ...state, raidNews: null };
         }

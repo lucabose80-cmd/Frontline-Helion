@@ -1,7 +1,8 @@
 import { towerSpot } from '../game/towers.js';
 import { drawMark, MARKS, marksAt } from './effects/drawRaids.js';
 import { raiderPoint, raidersAt } from './effects/raids.js';
-import { probeAt } from '../game/probes.js';
+import { livingAt, probeAt } from '../game/flight.js';
+import { PROBE_LOOKS } from './probeArt.js';
 import { inSight, isKnown } from '../game/sight.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
 import { drawEmblem } from './emblem.js';
@@ -59,6 +60,41 @@ export function ringMarks(geometry, world, state) {
     else same.count++;
   }
   return marks;
+}
+
+/** Zeichen einer Sonde, an der Form zu unterscheiden. */
+function drawProbeMark(ctx, { x, y }, { kind }, drones) {
+  const { color } = PROBE_LOOKS[kind];
+  ctx.fillStyle = `${color}44`;
+  ctx.beginPath();
+  ctx.arc(x, y, 8, 0, Math.PI * 2);
+  ctx.fill();
+  const box = (left, top, w, h) => {
+    ctx.fillStyle = '#04060b';
+    ctx.fillRect(x + left - 1, y + top - 1, w + 2, h + 2);
+    ctx.fillStyle = color;
+    ctx.fillRect(x + left, y + top, w, h);
+  };
+  if (kind === 'pair') for (let i = 0; i < drones; i++) box(i * 7 - 6, -2, 5, 5);
+  else if (kind === 'shadow') box(-6, -1, 12, 3);
+  else if (kind === 'drop') {
+    for (const [size, fill] of [[7, '#04060b'], [5, color]]) {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(x, y - size);
+      ctx.lineTo(x + size, y + size * 0.8);
+      ctx.lineTo(x - size, y + size * 0.8);
+      ctx.fill();
+    }
+  } else {
+    box(-3, -3, 6, 6);
+    if (kind !== 'light') return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 
 export function drawRing(ctx, { world, homes, base, view, geometry, state, time = 0, now, allSight, look = 'aurora' }) {
@@ -190,13 +226,7 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
   }
   for (const probe of state.probes) {
     const at = probeAt(probe, now);
-    const p = ringPoint(geometry, world, at.x, at.y);
-    ctx.fillStyle = '#4fe3ff55';
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#e8fbff';
-    ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    drawProbeMark(ctx, ringPoint(geometry, world, at.x, at.y), probe, livingAt(probe, now).length);
   }
   for (const group of raidersAt(state, now)) {
     const at = raiderPoint(group);
