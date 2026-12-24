@@ -2,6 +2,7 @@
 // Fraktionswahl die allgemeinen Namen. Quelle: FRAKTIONEN-PLAN.md, Abschnitt 11.
 export const FACTION_NAMES = {
   ferron: {
+    plasma: 'Stachelturm',
     habitat: 'Drohnenstock',
     core: 'Schwarmkern',
     drill: 'Fräsdrohne',
@@ -18,6 +19,7 @@ export const FACTION_NAMES = {
     collector: 'Heliumsauger',
   },
   vanta: {
+    plasma: 'Dornturm',
     core: 'Schattenkern',
     habitat: 'Schlupfwinkel',
     hydro: 'Pilzkeller',
@@ -37,6 +39,7 @@ export const FACTION_NAMES = {
     smelter: 'Schwarzmarkt',
   },
   kael: {
+    plasma: 'Geschützstand',
     core: 'Sturmkern',
     habitat: 'Wohncontainer',
     recycler: 'Feldfilter',

@@ -17,19 +17,19 @@ import { recipeAt, recipeOf } from '../game/buildInfo.js';
 import { BUILDINGS, buildingName, MAX_LEVEL, roleOf } from '../game/buildings.js';
 import { cooling, coolingPartners, nominalOutput, nominalUse } from '../game/economy.js';
 import { factionName } from '../game/names.js';
+import { postUse } from '../game/outposts.js';
 import { roomsOf, teamMs } from '../game/people.js';
 import { HOME, placeById } from '../game/places.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatDuration } from './format.js';
 import { useLook } from './look.js';
-import { guardText, gunText } from './fightText.js';
+import { guardText, gunText, HOME_GUARDS } from './fightText.js';
 import { HUNGRY_NOTE } from './PeopleSheet.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
 
 const GROUPS = { supply: 'Versorgung', industry: 'Industrie', defense: 'Verteidigung', army: 'Armee' };
 /** Was in einem Reiter steht, solange es dafür noch keine Gebäude gibt. */
 const COMING = {
-  defense: 'Türme und Mauern für die Basis kommen in einer späteren Version. Geschütztürme gibt es schon in Außenposten.',
   army: 'Kaserne und Truppen kommen in einer späteren Version.',
 };
 const TERRAIN = { ground: 'Boden', rock: 'Fels', water: 'Wasser' };
@@ -53,7 +53,7 @@ function offerOf(state, base, tile, place, id) {
   const leader = place === HOME ? 'Kern' : 'Leitstand';
   // Kurz auf der Karte, ganz auf dem Knopf. Für Geld und Trupps reicht der Knopf.
   const [short, reason] = {
-    locked: [`ab Kern ${unlockLevel(id)}`, `Ab Kern ${unlockLevel(id)}. Baue zuerst den Kommandokern aus.`],
+    locked: [`ab Kern ${unlockLevel(id, place)}`, `Ab Kern ${unlockLevel(id, place)}. Baue zuerst den Kommandokern aus.`],
     limit: ['alle gebaut', limitGrows(state, id, base) ? `Mehr davon gibt es mit höherem ${leader}.` : 'Mehr davon gibt es nicht.'],
     terrain: [`auf ${terrainName(id)}`, `Steht nur auf ${terrainName(id)}. Tippe dort eine Kachel an.`],
     space: ['kein Platz', 'Passt hier nicht. Wähle eine freiere Stelle.'],
@@ -82,13 +82,14 @@ function MergeMark() {
 }
 
 /** Erzeugung und Verbrauch auf Stufe 1, an der Stelle samt Kristallader und Kühlung. */
-function Rates({ id, base, anchor }) {
+function Rates({ id, state, base, anchor }) {
   const def = BUILDINGS[id];
   const out = def.out && {
     id: def.out,
     perHour: anchor ? nominalOutput({ type: id, lvl: 1, ...anchor }, base).perHour : def.rate * def.factor[1],
   };
-  const use = nominalUse({ type: id, lvl: 1 });
+  const guarding = Object.entries(postUse(state, id)).map(([res, perHour]) => ({ id: res, perHour }));
+  const use = [...nominalUse({ type: id, lvl: 1 }), ...guarding];
   const extra = {
     habitat: `+${roomsOf({ type: 'habitat', lvl: 1 })} Wohnplätze`,
     depot: `+${DEPOT_CAP[1]} Lagerplatz`,
@@ -241,9 +242,9 @@ function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
       </header>
       <p>
         {factionName(look, id) && `${buildingName(id)}: `}
-        {id === 'turret' ? gunText(state, 1) : id === 'guard' ? guardText(state, 1) : BUILDINGS[id].what}
+        {id === 'turret' || id === 'plasma' ? gunText(state, 1) : id === 'guard' ? `${guardText(state, 1)}${place === HOME ? ` ${HOME_GUARDS}` : ''}` : BUILDINGS[id].what}
       </p>
-      <Rates id={id} base={base} anchor={anchor} />
+      <Rates id={id} state={state} base={base} anchor={anchor} />
       <Neighbours id={id} base={base} anchor={anchor} />
       {place === HOME && <Combine id={id} base={base} anchor={anchor} accent={accent} />}
       <button type="button" className="wide about__go" disabled={!ready} onClick={onBuild}>

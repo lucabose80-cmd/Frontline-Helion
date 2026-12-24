@@ -16,6 +16,8 @@ import {
 } from './balance.js';
 import { BUILDINGS, roleOf } from './buildings.js';
 import { outerCap } from './stations.js';
+import { homeNeed, homeUse } from './homeguard.js';
+import { outputOf } from './condition.js';
 import { supplyStep } from './supply.js';
 import { arrive, drink, eat } from './people.js';
 
@@ -172,7 +174,8 @@ export function produce(draft, report, ledger) {
     if (!def.out || building.lvl < 1) continue;
     const full = isFull(draft, def.out);
     report?.set(building.id, full ? 'full' : 'running');
-    const share = def.factor[building.lvl] * HOURS;
+    // Beschädigt leistet und verbraucht es weniger.
+    const share = def.factor[building.lvl] * HOURS * outputOf(draft, `base:${building.id}`);
     if (roleOf(building.type) === 'reactor') supply('energy', building.type, def.rate * share);
     else if (full) book(def.out, building.type, 0);
     else {
@@ -181,13 +184,19 @@ export function produce(draft, report, ledger) {
     }
   }
 
+  // Türme und Wachen der Basis brauchen auch Energie.
+  const guards = homeUse(draft);
+  const guarding = homeNeed(guards);
+  demand += guarding.energy * HOURS;
+
   // Reicht die Energie nicht, laufen alle mit demselben Anteil.
   const power = demand > draft.res.energy ? draft.res.energy / demand : 1;
   take(draft, 'energy', demand * power);
   for (const { building, def, share } of ledger ? working : []) {
     if (def.use.energy) book('energy', building.type, -def.use.energy * share * power);
   }
-  if (power < 1 - EPSILON) for (const { building } of working) report?.set(building.id, 'energy');
+  for (const { type, id, perHour } of ledger ? guards : []) if (id === 'energy') book(id, type, -perHour * HOURS * power);
+  if (power < 1 - EPSILON) for (const { building } of [...working, ...guards.filter(({ id }) => id === 'energy')]) report?.set(building.id, 'energy');
 
   /** Großschmelzen, die diesen Schritt ohne Stocken durchliefen. */
   const smooth = new Set();
@@ -219,6 +228,16 @@ export function produce(draft, report, ledger) {
   const drunk = drink(draft, ledger);
   run('hydro');
   const fed = eat(draft, ledger);
+  // Erst die Leute, dann die Wachen.
+  const rations = Math.min(1, stored(draft, 'food') / (guarding.food * HOURS || 1));
+  take(draft, 'food', guarding.food * HOURS * rations);
+  for (const { building, type, id, perHour } of guards) {
+    if (id !== 'food') continue;
+    book(id, type, -perHour * HOURS * rations);
+    if (rations < 1 - EPSILON) report?.set(building.id, 'food');
+  }
+  const supplied = { energy: power * 100, food: guarding.food ? rations * 100 : 100 };
+  if (supplied.energy !== draft.homeSupply.energy || supplied.food !== draft.homeSupply.food) draft.homeSupply = supplied;
   run('smelter');
   arrive(draft, drunk && fed);
   countStreaks(draft, smooth);

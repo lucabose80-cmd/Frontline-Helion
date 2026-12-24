@@ -23,3 +23,5 @@ const GUARDS = {
 
 export const gunText = (state, lvl) => `Reicht ${gunOf(state).range} Kacheln weit. ${GUNS[gunOf(state).kind](hitText(gunOf(state).kind, lvl))}`;
 export const guardText = (state, lvl) => GUARDS[guardOf(state).kind](hitText(guardOf(state).kind, lvl));
+/** Zusatz für Wachen in der Hauptbasis. */
+export const HOME_GUARDS = 'Zu Hause laufen sie immer zu der Seite, die angegriffen wird.';

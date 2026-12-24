@@ -167,6 +167,8 @@ const MIGRATIONS = {
   12: (save) => ({ ...save, v: 13, paved: [{}, {}] }),
   // Regeln je Fraktion: Alle spielen bis zur Wahl die erste. Der Hinweis erklärt, was sich ändert.
   13: (save) => ({ ...save, v: 14, faction: FACTION_IDS[0], towersDark: false, notice: { ...save.notice, faction: true } }),
+  // Türme und Wachen in der Hauptbasis.
+  14: (save) => ({ ...save, v: 15, homeSupply: { energy: 100, food: 100 }, notice: { ...save.notice, home: true } }),
 };
 
 export function serialize(state) {
@@ -185,6 +187,8 @@ function isValid(save) {
     typeof save.people.hungry === 'boolean' &&
     FACTION_IDS.includes(save.faction) &&
     typeof save.towersDark === 'boolean' &&
+    Number.isFinite(save.homeSupply?.energy) &&
+    Number.isFinite(save.homeSupply.food) &&
     Array.isArray(save.queue) &&
     Array.isArray(save.outposts) &&
     save.outposts.every((o) => Array.isArray(o.tiles) && o.tiles.length === o.w * o.h && o.buildings?.every((b) => b.type in BUILDINGS)) &&

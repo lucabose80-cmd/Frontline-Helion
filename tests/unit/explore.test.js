@@ -36,7 +36,7 @@ describe('Übernahme aus 0.6.0', () => {
     expect(loaded.v).toBe(SAVE_VERSION);
     expect(loaded.outposts).toEqual([]);
     expect(loaded.res.alloy).toBe(saved.res.alloy + 200);
-    expect(loaded.notice).toEqual({ refund: 200, energy: 0, people: true, raids: true, faction: true });
+    expect(loaded.notice).toEqual({ refund: 200, energy: 0, people: true, raids: true, faction: true, home: true });
     expect(loaded.probes).toEqual([]);
     expect(loaded.base).toEqual(saved.base);
     expect(tick(loaded, saved.lastTick + HOUR).outposts).toEqual([]);

@@ -126,7 +126,7 @@ describe('Übernahme aus 0.6.9', () => {
     const loaded = parseSave(JSON.stringify(old));
     expect(loaded.v).toBe(SAVE_VERSION);
     expect(loaded.people).toEqual({ staff: 18, arrivalMs: 0, hungry: false });
-    expect(loaded.notice).toEqual({ people: true, raids: true, faction: true });
+    expect(loaded.notice).toEqual({ people: true, raids: true, faction: true, home: true });
     expect(byId(loaded, 2)).toMatchObject({ buildEnd: 400000, buildMs: BUILD_SECONDS[3] * 1000 });
     const done = byId(tick(loaded, 400000), 2);
     expect(done).toMatchObject({ lvl: 4, buildEnd: null });

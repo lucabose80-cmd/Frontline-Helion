@@ -216,7 +216,7 @@ describe('Zuletzt gesehen und Spielstand', () => {
     expect(loaded.explored).toBeUndefined();
     expect(loaded.probe).toBeUndefined();
     expect(loaded.res.energy).toBeCloseTo(saved.res.energy + 160, 5);
-    expect(loaded.notice).toEqual({ refund: 0, energy: 160, people: true, raids: true, faction: true });
+    expect(loaded.notice).toEqual({ refund: 0, energy: 160, people: true, raids: true, faction: true, home: true });
     for (const id of saved.explored) {
       const [segment, index] = id.split(':').map(Number);
       expect(isKnown(loaded, world, (index % 2) * 32, segment * 120 + Math.floor(index / 2) * 40)).toBe(true);

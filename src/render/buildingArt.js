@@ -147,16 +147,45 @@ const ART = {
     p(WHITE, 6, heavy ? 9 : 8, 2, 1);
   },
 
+  // Prismenturm: schlanke weiße Säule, oben ein Dreieckskristall, der nach allen Seiten strahlt.
+  plasma({ p }, accent, stage) {
+    const trim = stage === 3 ? GOLD : LIGHT;
+    const top = [5, 3, 1, 0][stage];
+    const size = [6, 8, 8, 10][stage];
+    p(LINE, stage > 1 ? 2 : 3, 12, stage > 1 ? 12 : 10, 4);
+    p(DARK, stage > 1 ? 3 : 4, 13, stage > 1 ? 10 : 8, 2);
+    p(trim, stage > 1 ? 3 : 4, 13, stage > 1 ? 10 : 8, 1);
+    p(LINE, 5, top + 4, 6, 10 - top);
+    p(WHITE, 6, top + 4, 2, 9 - top);
+    p(STEEL, 8, top + 4, 2, 9 - top);
+    if (stage > 0) p(accent, 6, 11, 4, 1);
+    // Der Kristall, Zeile für Zeile breiter
+    for (let row = 0; row < size; row++) {
+      const half = 1 + Math.floor((row * (size / 2)) / size);
+      p(LINE, 8 - half - 1, top + row, half * 2 + 2, 1);
+      p(accent, 8 - half, top + row, half * 2, 1);
+      p(WHITE, 8 - half, top + row, Math.max(1, half - 1), 1);
+    }
+    p(LINE, 8 - size / 2 - 1, top + size, size + 2, 1);
+    p('#a8f1ff', 8, top + size - 2, 1, 1);
+    if (stage > 1) {
+      for (const x of [2, 12]) {
+        p(LINE, x, 9, 2, 5);
+        p(stage === 3 ? GOLD : accent, x, 9, 2, 2);
+      }
+    }
+  },
+
   // Wachstube: flache Kaserne mit Satteldach, Tür und Fahne.
   guard({ p, box }, accent, stage) {
     const flag = (x, y) => {
       p(LINE, x, y, 3, 12);
       p(LIGHT, x + 1, y + 1, 1, 10);
-      p(accent, x + 3, y + 1, stage === 2 ? 6 : 10, 6);
-      p(WHITE, x + 3, y + 1, stage === 2 ? 6 : 10, 1);
+      p(accent, x + 3, y + 1, stage > 1 ? 6 : 10, 6);
+      p(WHITE, x + 3, y + 1, stage > 1 ? 6 : 10, 1);
     };
     const top = stage ? 9 : 15;
-    box(stage ? 2 : 4, top, stage ? 28 : 24, 31 - top, stage ? 10 : 8, '#8a5a3c', stage === 2 ? GOLD : '#d39a6a', '#54382a');
+    box(stage ? 2 : 4, top, stage ? 28 : 24, 31 - top, stage ? 10 : 8, '#8a5a3c', stage > 1 ? GOLD : '#d39a6a', '#54382a');
     for (let y = top + 3; y < 20; y += 3) p('#6e4630', stage ? 3 : 5, y, stage ? 26 : 22, 1);
     p(LINE, 13, stage ? 22 : 24, 7, stage ? 9 : 7);
     p(DEEP, 14, stage ? 23 : 25, 5, stage ? 8 : 6);
@@ -177,6 +206,12 @@ const ART = {
     }
     flag(4, 0);
     flag(18, 0);
+    if (stage < 3) return;
+    // Leuchtendes Tor und Lichtband auf dem Dach
+    p(accent, 12, 10, 8, 2);
+    p(WHITE, 14, 10, 4, 1);
+    p(accent, 14, 23, 5, 1);
+    for (const x of [13, 19]) p(GOLD, x, 23, 1, 8);
   },
 
   // Schmaler, hoher Turm mit vielen hellen Fenstern.

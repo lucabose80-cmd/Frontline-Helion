@@ -94,7 +94,7 @@ export const FAR_PROBE_FACTOR = 2;
 // Kühlpumpe, Fabrikator und Überladungsspule. Index = Stufe, 0 = im Bau.
 
 /** Kernstufe, ab der ein Typ gebaut werden kann. Fehlt ein Typ: ab Kern 1. */
-export const MIN_CORE = { pump: 2, fabricator: 3, coil: 4, arcology: 3, megasmelter: 3, plasmaplant: 4 };
+export const MIN_CORE = { pump: 2, fabricator: 3, coil: 4, arcology: 3, megasmelter: 3, plasmaplant: 4, plasma: 4, guard: 4 };
 /** So viel mehr Legierung gewinnt eine gekühlte Schmelze. */
 export const COOLING = [0, 0.15, 0.17, 0.19, 0.21, 0.23, 0.25, 0.28, 0.31, 0.35, 0.4];
 /** Plätze in der Warteschlange des Fabrikators. */
@@ -150,7 +150,9 @@ export const OUTPOST_MIN_GROUND = 40;
 export const OUTPOST_GAP = 2;
 export const OUTPOST_SIGHT = 8;
 /** Verbrauch je Stunde auf Stufe 1, aus dem Hauptlager. Den der Wachen nennt factions.js. */
-export const OUTPOST_USE = { turret: { energy: 6 } };
+export const OUTPOST_USE = { turret: { energy: 6 }, plasma: { energy: 6 } };
+/** Ohne Wachstube starten die Wachen zu Hause vom Kern, so viele Stufen unter ihm. */
+export const CORE_GUARD_LESS = 2;
 /** Versorgung in Prozent: so weit sinkt sie, so schnell steigt und fällt sie je Stunde. */
 export const SUPPLY_MIN = 25;
 export const SUPPLY_UP = 60;
