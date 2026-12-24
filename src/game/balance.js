@@ -171,7 +171,7 @@ export const RAID_PEACE_MS = 24 * HOUR_MS;
 export const RAID_WARN_MS = 30 * 60000;
 /** So viele Überfälle lassen sich noch einmal abspielen. */
 export const RAID_LOG = 6;
-export const RAID_SECONDS_PER_TILE = 10;
+export const RAID_SECONDS_PER_TILE = 4;
 export const RAID_STRENGTH_PER_CORE = 10;
 /** Angriffe auf die Hauptbasis: Abstand, Ruhe vor dem ersten und Grundstärke mal Kernstufe im Quadrat (Zahl und Stufe der Türme wachsen beide mit). */
 export const HOME_RAID_MS = 12 * HOUR_MS;
@@ -190,12 +190,12 @@ export const SCAR_MS = 24 * HOUR_MS;
 export const RAID_SUPPLY_LOSS = 10;
 /**
  * Wellen: share Anteil der Grundstärke, size Streuner, force Wucht der Schäden, hits so viele Bauwerke
- * trifft ein Durchbruch.
+ * trifft ein Durchbruch, solo Anteil der Welle, den ein einzelner Verteidiger höchstens schafft (1: alles).
  */
 export const WAVES = [
-  { name: 'Spähtrupp', share: 0.7, size: 4, force: 0.7, hits: 1 },
-  { name: 'Rudel', share: 1.1, size: 8, force: 1, hits: 2 },
-  { name: 'Horde', share: 1.7, size: 14, force: 1.4, hits: 3 },
+  { name: 'Spähtrupp', share: 0.7, size: 4, force: 0.7, hits: 1, solo: 1 },
+  { name: 'Rudel', share: 1.1, size: 8, force: 1, hits: 2, solo: 0.6 },
+  { name: 'Horde', share: 1.7, size: 14, force: 1.4, hits: 3, solo: 0.4 },
 ];
 /** In dieser Folge schickt jedes Nest seine Wellen (Nummern in WAVES). */
 export const WAVE_ORDER = [1, 0, 1, 2];

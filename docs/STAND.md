@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.27 · Unterbrochene Straßen je Fraktion eigen gezeichnet**, dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), dazu Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.28 · Unterbrochene Straßen je Fraktion eigen gezeichnet**, dazu Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -126,8 +126,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Regeln für Überfälle
 
-- Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln (Vanta 14), jedes alle 6 h, auf dem kürzesten Weg, 10 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
-- Wellen (`WAVES`, `WAVE_ORDER`): Jedes Nest schickt im Wechsel Rudel (8 Streuner, 1,1-fach), Spähtrupp (4, 0,7-fach), Rudel, Horde (14, 1,7-fach), je Nest versetzt, nie zuerst eine Horde. `raidWaves` zählt je Nest mit.
+- Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln (Vanta 14), jedes alle 6 h, auf dem kürzesten Weg, 4 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
+- Wellen (`WAVES`, `WAVE_ORDER`): Jedes Nest schickt im Wechsel Rudel (8 Streuner, 1,1-fach), Spähtrupp (4, 0,7-fach), Rudel, Horde (14, 1,7-fach), je Nest versetzt, nie zuerst eine Horde. `raidWaves` zählt je Nest mit. Draußen schafft ein einzelner Verteidiger höchstens 60 % eines Rudels und 40 % einer Horde, bei Aurora das Anderthalbfache (`solo` in `WAVES` und `factions.js`, `soloOf`). Zu Hause gilt das nicht.
 - Grundstärke 10 × Kernstufe, dazu 4 % je Station und Außenposten bis höchstens 40 % (`raidStrength(state, raid)`), weniger bei befestigter Straße. Türme und Wachen schaden je nach Fraktion verschieden, mal Versorgung. Reicht es, passiert nichts.
 - Sonst nimmt das Ziel Schaden, siehe "Regeln für Schäden". Ein Außenposten verliert dazu 10 Punkte Versorgung.
 - Verbunden: `isLinked` heißt, die Straße liegt; `isConnected` heißt, sie ist gerade frei.
@@ -135,12 +135,13 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Versorgung des Turms: die des besten Außenpostens an seiner Straße, nur mit Stationen 100 %, ohne Verbindung zur Basis 25 %.
 - Wachen: "Posten" oder "Straße" (12 Kacheln der Straße, +4 je Stufe), wirkt nach 5 min.
 - Zeit und Herkunft zeigt die Übersicht nur, wenn man das Nest gesehen hat. In den letzten 30 min vor der Ankunft kennt man die Zeit immer.
-- Rückblick: Die letzten 6 Überfälle liegen mit Weg, Schaden und Verteidigern im Spielstand (`raidLog`). Abgespielt wird nur, was im gesehenen Land lag. Er beginnt 6 Kacheln vor dem ersten Schuss und bleibt am Ende stehen.
+- Rückblick: Die letzten 6 Überfälle liegen mit Weg, Schaden und Verteidigern im Spielstand (`raidLog`). Abgespielt wird nur, was im gesehenen Land lag. Er beginnt rund 4 s vor dem ersten Schuss und bleibt am Ende stehen. Kurze Kämpfe laufen langsamer ab, bis 2,2 s je Kachel (`replayTile`). Der neueste kommt zuerst, nur Überfälle der jetzigen Fraktion (`replays`).
 - Meldung bei geschlossenem Spiel gibt es im Browser nicht. Mit der App (Capacitor, Etappe 9) lassen sich Überfälle beim Schließen als lokale Benachrichtigung vorplanen, ohne Server.
 - Wachen sind heute Bewohner. Sobald es Armeen gibt (Etappe 4), stehen dort Soldaten.
 - Neue Gebäude, auch Kombis, brauchen für jede Nummer aus `stageCount` ein eigenes Bild; ein Test prüft das. Ab wann ein Bild wechselt, steht nur in `stages.js`. Bilder kommen immer über `buildingSprite`, `drawSite` oder `drawRoadTile`.
 - Werte für Türme, Überfälle und Straßen kommen aus Funktionen mit `state` (z. B. `towerCost`, `raidStrength`, `roadTileCosts`, `towerArt`), damit sie je Fraktion verschieden sein können. `towerArt(look, tower)` und `drawRoadTile(ctx, style, …)` bekommen das Aussehen als Parameter. Grundwerte stehen in `balance.js`, Abweichungen in `factions.js`.
 - Seit Spielstand Version 10 (`roadTowers`, `raids`, `cuts`, `raidPeace`, `raidNews`), Version 11: `roadTowers[].lvl`, `raidLog`, `raidWarned`. Türme aus Version 10 behalten die Stufe, die sie vom Leitstand hatten.
+- Bot-Playtest 14 Tage (0.6.27), eine Welt, sorgfältiger Bot (abgewehrt/durchgekommen, mit Hauptbasis): Aurora 60/38, Ferron 81/57, Vanta 66/30, Kael 70/22. Stationen leisten dabei 97 bis 99 %.
 - Bot-Playtest 14 Tage (0.6.17): ganz ohne Abwehr sind Stationen 8 bis 10 % der Zeit unterbrochen und leisten im Schnitt 87 %, mit Abwehr höchstens 4 % und 99 bis 100 %.
 
 ## Regeln für die Verteidigung der Hauptbasis
@@ -220,7 +221,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 - Eine Sonde bleibt am Ziel stehen und kehrt 8 h nach dem letzten Befehl heim. Zurückrufen ist ein Heimflug, auf dem sie getroffen werden kann.
 - 6 Kacheln unter Beschuss (im Stand je 3 s) bringen sie herunter. Treffer heilen erst zu Hause. Ersatz nach 10 min, die Absturzstelle bleibt 24 h markiert.
 - Es schießen Stellungen und Bosse (5 Kacheln), KI-Basen (4 um das Baufeld) und Patrouillen (4). Nester nicht.
-- Patrouille: 3 Kreaturen auf fester Runde Nest, Stellung, Stellung, 45 s je Kachel, allein aus der Uhrzeit.
+- Patrouille: 3 Kreaturen auf fester Runde Nest, Stellung, Stellung, 45 s je Kachel, allein aus der Uhrzeit. Um eigene Außenposten und Stationen läuft sie mit 2,5 Kacheln Abstand herum (`patrolSpot`). Die drei Tiere laufen sichtbar um die Mitte (`roam` in `movers.js`, nur Anzeige).
 - Weg, Startzeit und Welt legen das Ergebnis fest (kein Zufall). Sonden rechnen auch offline, unabhängig vom 8-Stunden-Deckel der Wirtschaft.
 - Spielstand Version 6 (`known`, `seen`, `probes`, `probeReady`, `probeLosses`). Aus Version 5: erkundete Sektoren gelten als gesehen, eine laufende Sektorsonde wird erstattet. Aus 0.6.0 weiter wie bisher: Kosten der Außenposten voll zurück.
 
@@ -301,7 +302,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
+1. Der Inhaber spielt 0.6.27: Sind die Überfälle jetzt lang und stark genug, sieht man alle Verteidiger mit ihrer eigenen Art? Aus 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
 2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen jetzt aus jeder Richtung natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 3. Erst nach der Abnahme: Kreaturen um Nester und wandernder Boss (H2), Belagerung durch den Boss (H3), K2e Mauern und Berge, dann K2f schwere Waffen.
 
@@ -314,7 +315,8 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
-- 0.6.27 (2026-12-24): Unterbrochene Straßen je Fraktion eigen, statt Krater mit Flamme. Nur Darstellung.
+- 0.6.28 (2026-12-24): Unterbrochene Straßen je Fraktion eigen, statt Krater mit Flamme. Nur Darstellung.
+- 0.6.27 (2026-12-24): Patrouillen lebendig und mit Abstand zu eigenen Bauten, große Wellen nur gemeinsam zu halten, Rückblick länger, neuester zuerst, mit Beute. Spielstand bleibt 16.
 - 0.6.26 (2026-12-24): H1, Hauptbasis verteidigen: Plasmaturm, Wachstube, Angriffe aus dem Nest, Beute, je Fraktion verschieden. Spielstand 16.
 - 0.6.25 (2026-12-24): Spähtrupp, Rudel und Horde, wachsende Stärke, Schaden am Angriffsort, drehende Geschütze, beschrifteter Rückblick. Spielstand 15.
 - 0.6.24 (2026-12-24): Straßen schließen aus jeder Richtung an Stationen an, eigene Einfahrten je Fraktion. Nur Darstellung.

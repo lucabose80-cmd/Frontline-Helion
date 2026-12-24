@@ -1,5 +1,5 @@
 import { probeAt, probeEndurance, probeHits, shooterAt } from '../game/probes.js';
-import { patrolAt, patrolsNear } from '../game/patrols.js';
+import { patrolSpot, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
 import { tilePath } from '../game/paths.js';
 import { pathLength, pointAlong } from '../game/route.js';
@@ -27,22 +27,42 @@ import { outpostsOf } from '../game/places.js';
 
 const EXPLOSION = 2000; // ms
 
-/** Drei Kreaturen hintereinander auf ihrer Runde. */
-function patrols({ state, world, camera, view, now, allSight }) {
+/** Drei Kreaturen auf ihrer Runde: Sie laufen um die Mitte herum, halten an und schnüffeln. */
+function patrols({ state, world, camera, view, now, allSight, replay }) {
+  // Der Rückblick zeigt nur, wer damals dabei war.
+  if (replay) return [];
   const margin = Math.max(view.width, view.height) / camera.tile / 2 + 6;
   return patrolsNear(world, camera.x, camera.y, margin).flatMap((patrol) =>
     [0, 1, 2].flatMap((n) => {
-      const p = patrolAt(patrol, now - n * 45000);
+      const middle = patrolSpot(state, world, patrol, now);
+      const { dx, dy, moving } = roam(n, now);
+      const p = { x: middle.x + dx, y: middle.y + dy };
       if (!allSight && !inSight(state, world, p.x, p.y, now)) return [];
       const paint = (ctx, at, { tile }, frame) => {
-        const sprite = beastSprite((frame >> 2) % 2 ? 'walkA' : 'walkB');
+        const sprite = beastSprite(moving && (frame >> 1) % 2 ? 'walkB' : 'walkA');
+        const sniff = !moving && (frame + n * 7) % 20 < 6 ? ((frame >> 1) % 2) * Math.max(1, tile / 16) : 0;
         const width = Math.max(14, tile * 1.2);
         const height = (width * sprite.height) / sprite.width;
-        ctx.drawImage(sprite, at.x - width / 2, at.y - height / 2, width, height);
+        ctx.drawImage(sprite, at.x - width / 2, at.y - height / 2 + sniff, width, height);
       };
       return [{ x: p.x, y: p.y, paint }];
     }),
   );
+}
+
+/** Wohin die n-te Kreatur vom Mittelpunkt ihrer Patrouille gerade läuft, in Kacheln. */
+export function roam(n, now) {
+  const span = 2600 + n * 700;
+  const turn = Math.floor(now / span);
+  const spot = (k) => {
+    const angle = (n / 3) * Math.PI * 2 + ((k * 73 + n * 31) % 10) * 0.25;
+    const far = 0.7 + ((k * 37 + n * 17) % 7) * 0.18;
+    return [Math.cos(angle) * far, Math.sin(angle) * far];
+  };
+  const [ax, ay] = spot(turn);
+  const [bx, by] = spot(turn + 1);
+  const share = Math.min(1, (now % span) / 1500);
+  return { dx: ax + (bx - ax) * share, dy: ay + (by - ay) * share, moving: share < 1 };
 }
 
 function losses({ state, now }) {
