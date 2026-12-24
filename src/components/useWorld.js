@@ -3,7 +3,7 @@ import { AI_COLORS } from '../render/drawWorld.js';
 import { aiLayout, aiSlots } from '../game/ai.js';
 import { createWorld, ownHomeIndex, plotOrigin, SOLO_SEGMENTS } from '../game/ring.js';
 
-// Passend zu AI_COLORS: rot, violett, grün, gelb.
+// In der Reihenfolge von AI_COLORS.
 const AI_FACTIONS = ['kael', 'vanta', 'aurora', 'ferron'];
 
 /** Die Welt wird nicht gespeichert, sondern einmal je Seed erzeugt. */

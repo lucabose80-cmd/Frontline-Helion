@@ -23,6 +23,8 @@ export function useOverlay(world, plot) {
       setShown({ hint, lines, ...more });
       setFit({ points: lines.flatMap(({ points }) => points) });
     },
+    /** Etwas am Gezeigten ändern, ohne die Karte zu bewegen. */
+    update: (more) => setShown((before) => before && { ...before, ...more }),
     showRoute(x, y, name) {
       const { length, points } = tilePath(world, plot, x, y);
       setShown({

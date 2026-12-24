@@ -46,6 +46,7 @@ import { RESOURCES } from '../game/resources.js';
 import { CrewSheet, jobTarget } from './CrewSheet.jsx';
 import { flightLeft, ProbeSheet } from './ProbeSheet.jsx';
 import { useRouteMode } from './useRouteMode.js';
+import { ReplayBar } from './ReplayBar.jsx';
 import { useOverlay } from './useOverlay.js';
 import { formatAmount, formatCountdown } from './format.js';
 import { PixelIcon } from './PixelIcon.jsx';
@@ -356,7 +357,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     const entry = list[index];
     const way = tilePoints(world, knownWay(state, entry));
     overlay.showLines(replayText(state, entry, index, list.length, now), [{ points: way.length > 1 ? way : [way[0], way[0]], color: RAID_COLOR }], {
-      replay: { entry, start: Date.now(), list, index },
+      replay: { id: `${entry.id}/${Date.now()}`, entry, start: Date.now(), at: 0, speed: overlay.shown?.replay?.speed ?? 1, list, index },
     });
   }
 
@@ -597,6 +598,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           <p className="map__hint" role="status">
             {overlay.shown.hint}
           </p>
+          {overlay.shown.replay && (
+            <ReplayBar state={state} replay={overlay.shown.replay} onChange={(replay) => overlay.update({ replay })} />
+          )}
           <div className="map__row">
             {overlay.shown.replay && (
               <>

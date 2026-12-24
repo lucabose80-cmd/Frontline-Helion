@@ -276,6 +276,27 @@ small {
   padding: var(--gap);
 }
 
+/* Regler und Tempo beim Rückblick. */
+.replay {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: var(--gap) var(--gap) 0;
+}
+
+.replay input {
+  flex: 1;
+  min-inline-size: 0;
+  block-size: 2.75rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.replay button {
+  min-inline-size: 3.5rem;
+  min-block-size: 2.75rem;
+}
+
 /* Einmaliger Hinweis nach der Übernahme eines alten Stands. */
 .map__notice {
   position: absolute;
@@ -303,6 +324,31 @@ small {
   font-size: 0.875rem;
   text-align: center;
   pointer-events: none;
+}
+.map__hint--inside {
+  inset-block-end: 0;
+}
+.map__hint p {
+  margin: 0;
+}
+.ring-legend {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin: 0 0 0.25rem;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+}
+.ring-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.ring-legend canvas {
+  inline-size: 22px;
+  block-size: 22px;
+  image-rendering: pixelated;
 }
 
 .map__row button {
@@ -844,6 +890,10 @@ button.pick[aria-pressed='true'] {
 }
 /* Kleine Handys (iPhone SE): alles ohne Scrollen. */
 @media (max-height: 600px) {
+  /* Sonst läge der Text auf dem Ring. */
+  .map__hint--inside p {
+    display: none;
+  }
   .sheet:has(.build-menu) {
     --target: 2.5rem;
     --gap: 0.4rem;

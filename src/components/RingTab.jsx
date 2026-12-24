@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { deltaY } from '../game/ring.js';
+import { EMBLEM_SIZE, emblemSprite } from '../render/emblem.js';
+import { FACTIONS } from '../render/figures/sprites.js';
 import { drawRing, ringGeometry, ringMarks, ringPick } from '../render/drawRing.js';
 
 const JUMP_TILE = 12;
 const MARK_TILE = 24;
 const MARK_HIT = 20; // px um ein Schadenszeichen
 const DRIFT_FRAME = 250; // ms je Bild
+
+/** Wappen einer Fraktion für die Legende. */
+function Emblem({ look }) {
+  const ref = useRef(null);
+  useEffect(() => ref.current.getContext('2d').drawImage(emblemSprite(look), 0, 0), [look]);
+  return <canvas ref={ref} width={EMBLEM_SIZE} height={EMBLEM_SIZE} aria-hidden="true" />;
+}
 
 export function RingTab({ world, homes, home, state, now, allSight, look, onJump }) {
   const { base } = state;
@@ -91,7 +100,16 @@ export function RingTab({ world, homes, home, state, now, allSight, look, onJump
           onClick={onClick}
         />
       </div>
-      <p className="map__hint muted">Tippe auf den Ring, um dorthin zu springen. K ist deine Basis, Gedämpftes ist außer Sicht, Dunkles unerforscht.</p>
+      <div className="map__hint map__hint--inside muted">
+        <ul className="ring-legend" aria-label="Wappen der Fraktionen">
+          {Object.entries(FACTIONS).map(([id, { name }]) => (
+            <li key={id}>
+              <Emblem look={id} /> {name}
+            </li>
+          ))}
+        </ul>
+        <p>Tippe auf den Ring, um dorthin zu springen. Weiß umrandet ist deine Basis, Gedämpftes ist außer Sicht, Dunkles unerforscht.</p>
+      </div>
     </section>
   );
 }

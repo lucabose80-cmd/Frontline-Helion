@@ -3,16 +3,17 @@ import { patrolAt, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
 import { tilePath } from '../game/paths.js';
 import { pathLength, pointAlong } from '../game/route.js';
-import { activeCuts, isConnected, isLinked, roadLegs, tilePoints, worldTile } from '../game/roads.js';
-import { dutyOf, patrolTiles } from '../game/raiders.js';
+import { activeCuts, isConnected, isLinked, roadLegs, roadLevel, roadTarget, stationRect, tilePoints, worldTile } from '../game/roads.js';
+import { ROAD_MAX_LEVEL } from '../game/paving.js';
 import { battleMovers, defendingPosts } from './effects/drawBattle.js';
+import { guardSpots } from './effects/patrol.js';
 import { damageMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
 import { builtSoFar } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { beastSprite, figureSprite } from './figures/sprites.js';
-import { drawTruck } from './roadArt.js';
+import { drawTrain, trainLength } from './truckArt.js';
 import { drawSite } from './siteArt.js';
 import { buildingAt } from '../game/build.js';
 import { deltaY } from '../game/ring.js';
@@ -188,44 +189,21 @@ function crews({ state, world, now, faction }) {
   return out;
 }
 
-const PATROL_SPEED = 1.2; // Kacheln je Sekunde
-const beats = new WeakMap();
-
-/** Strecke der Streife als Punkte, oder null, wenn die Wachen am Posten stehen. */
-function beatOf(state, world, post, now) {
-  const guard = post.buildings.find((b) => b.type === 'guard' && b.lvl > 0);
-  if (!guard || dutyOf(guard, now) !== 'road') return null;
-  const known = beats.get(post);
-  if (known?.roads === state.roads && known.stations === state.stations) return known.points;
-  const points = tilePoints(world, patrolTiles(state, post, guard.lvl));
-  beats.set(post, { roads: state.roads, stations: state.stations, points });
-  return points;
-}
-
-/** Wachen stehen vor dem Leitstand ihres Außenpostens oder laufen als Streife die Straße ab. */
+/** Wachen gehen im Außenposten ihre Runde oder laufen als Streife die Straße ab. */
 function guards(scene) {
   const { state, world, camera, faction, now } = scene;
   if (camera.tile < 14) return [];
-  // Wer gerade kämpft, steht nicht zugleich am Posten.
+  // Wer gerade kämpft, geht nicht zugleich Streife.
   const fighting = defendingPosts(scene);
   const { guards: count } = figureShares(state);
   return outpostsOf(state)
     .filter((post) => !fighting.has(post.id))
-    .flatMap((post) => {
-      const beat = beatOf(state, world, post, now);
-      return [2.4, 5.6].map((dx, i) => {
-        if (!beat?.length) return { x: post.x + dx, y: post.y + 5.6 };
-        const length = Math.max(1, pathLength(beat));
-        const phase = ((now / 1000) * PATROL_SPEED + i * length) % (2 * length);
-        return { ...pointAlong(beat, phase > length ? 2 * length - phase : phase), walks: true };
-      });
-    })
+    .flatMap((post) => guardSpots(state, world, post, now))
     .slice(0, count)
-    .map((at, n) => ({
+    .map((at) => ({
       ...at,
       paint(ctx, p, { tile }, frame) {
-        const pose = at.walks ? ((frame >> 1) % 2 ? 'walkA' : 'walkB') : 'stand';
-        const sprite = figureSprite(faction, pose, n % 2 === 1);
+        const sprite = figureSprite(faction, (frame >> 1) % 2 ? 'walkA' : 'walkB', at.left);
         const scale = tile / 16;
         ctx.drawImage(sprite, p.x - (sprite.width * scale) / 2, p.y - sprite.height * scale, sprite.width * scale, sprite.height * scale);
       },
@@ -235,7 +213,7 @@ function guards(scene) {
 const CARGO = { titan: '#cfe0f5', helium: '#ff7ad9' };
 const SUPPLY = '#7ddc6f';
 const TRUCK_SPEED = 1.5; // Kacheln je Sekunde
-const TRUCK_SIZE = 1.5; // größer als maßstäblich, damit man Fracht und Richtung sieht
+const DOCK = 0.8; // so viele Kacheln fährt ein Zug ins Bauwerk
 const TRUCK_GAP = 9; // Kacheln je Transporter
 const routes = new WeakMap();
 
@@ -265,7 +243,10 @@ function supplyLegs(state, world) {
       let leg = legs.get(id);
       if (!leg) {
         const points = tilePoints(world, tiles);
-        legs.set(id, (leg = { from, to, points, out: false, cargo: [], gap: gaps[n], waits: first >= 0 && n > first }));
+        const [start, end] = [from, to].map((at) => (at === null ? homePlot(state, world) : stationRect(roadTarget(state, at))));
+        points.unshift(within(world, start, points[0]));
+        points.push(within(world, end, points[points.length - 1]));
+        legs.set(id, (leg = { from, to, tiles, points, out: false, cargo: [], gap: gaps[n], waits: first >= 0 && n > first }));
       }
       // Von einem abgeschnittenen Ziel kommt nur auf den Strecken hinter der Lücke noch etwas an.
       if (!connected && n < first) return;
@@ -281,6 +262,13 @@ function supplyLegs(state, world) {
   return routes.get(state.roads).legs;
 }
 
+/** Ein kleines Stück ins Bauwerk hinein: Dort verschwinden die Züge und kommen wieder heraus. */
+function within(world, rect, { x, y }) {
+  const top = y - deltaY(world, rect.y, y);
+  const inside = { x: Math.min(rect.x + rect.w - 0.5, Math.max(rect.x + 0.5, x)), y: Math.min(top + rect.h - 0.5, Math.max(top + 0.5, y)) };
+  return { x: x + (inside.x - x) * DOCK, y: y + (inside.y - y) * DOCK };
+}
+
 /** Rotes Ausrufezeichen über einem wartenden Transporter. */
 function halt(ctx, p, tile) {
   const unit = Math.max(1, Math.round(tile / 10));
@@ -294,9 +282,12 @@ function halt(ctx, p, tile) {
 /** Transporter pendeln auf jeder Teilstrecke, einer je TRUCK_GAP Kacheln: hin mit Nachschub, zurück mit Fracht. */
 function trucks({ state, world, camera, now, faction }) {
   if (camera.tile < 6) return [];
-  return supplyLegs(state, world).flatMap(({ to, points, out, cargo, gap, waits }) => {
+  return supplyLegs(state, world).flatMap(({ to, tiles, points, out, cargo, gap, waits }) => {
     const length = Math.max(1, pathLength(points));
     const count = Math.max(1, Math.round(length / TRUCK_GAP));
+    // Das schwächste Stück der Strecke bestimmt, was darauf fahren kann.
+    const lvl = tiles.reduce((least, i) => Math.min(least, roadLevel(state, i)), ROAD_MAX_LEVEL);
+    const queue = trainLength(faction, lvl) + 0.8;
     return Array.from({ length: count }, (_, n) => {
       const phase = ((now / 1000) * TRUCK_SPEED + (n * 2 * length) / count + to * 7) % (2 * length);
       let home = phase > length;
@@ -304,17 +295,30 @@ function trucks({ state, world, camera, now, faction }) {
       if (waits) {
         // Ohne Nachschub von vorn stehen sie leer am Umschlagplatz.
         home = false;
-        d = Math.min(length, n * 1.2);
+        d = Math.min(length, DOCK + n * queue + queue - 0.8);
       } else if (gap >= 0) {
         // Vor der Lücke stauen sie sich von beiden Seiten.
-        home = n % 2 === 1 && gap + 1 < length;
-        d = home ? Math.min(length, gap + 1 + n * 0.6) : Math.max(0, gap - 1 - n * 0.6);
+        const hole = DOCK + gap;
+        home = n % 2 === 1 && gap + 1 < tiles.length;
+        d = home ? Math.min(length, hole + 1 + (n >> 1) * queue) : Math.max(0, hole - 1 - (n >> 1) * queue);
       }
       const load = home ? (cargo[n % cargo.length] ?? null) : out && !waits ? SUPPLY : null;
+      const head = pointAlong(points, d);
+      const way = home ? -1 : 1;
       return {
-        ...pointAlong(points, d),
-        paint(ctx, p, { tile }) {
-          drawTruck(ctx, faction, p, tile * TRUCK_SIZE, load);
+        ...head,
+        paint(ctx, p, { tile }, frame) {
+          const place = (back) => {
+            const at = d - way * back;
+            // Was noch oder schon im Bauwerk ist, sieht man nicht.
+            if (at < 0.3 || at > length - 0.3) return null;
+            const here = pointAlong(points, at);
+            const [a, b] = [pointAlong(points, at - 0.05), pointAlong(points, at + 0.05)];
+            const [dx, dy] = [(b.x - a.x) * way, (b.y - a.y) * way];
+            const dir = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy) || 1];
+            return { x: p.x + (here.x - head.x) * tile, y: p.y + (here.y - head.y) * tile, dir };
+          };
+          drawTrain(ctx, faction, { lvl, load, frame }, place, tile);
           if ((waits || gap >= 0) && n < 2) halt(ctx, p, tile);
         },
       };
@@ -322,11 +326,15 @@ function trucks({ state, world, camera, now, faction }) {
   });
 }
 
-/** Platz für Kisten: im Außenposten neben dem Anfang der Straße, steht dort etwas, auf der Straße. */
+/** Platz für Kisten: im Außenposten neben dem Tor der Straße, ist dort nichts frei, im Tor selbst. */
 function depotSpot(world, post, start) {
   const x = Math.min(post.w - 1, Math.max(0, Math.floor(start.x) - post.x));
   const y = Math.min(post.h - 1, Math.max(0, Math.floor(deltaY(world, post.y, start.y))));
-  return buildingAt(post, x, y) ? start : { x: post.x + x + 0.5, y: post.y + y + 0.5 };
+  // Kommt die Straße von der Seite, liegen die Kisten darüber oder darunter, sonst links oder rechts.
+  const sideways = Math.floor(start.x) !== post.x + x;
+  const free = [1, -1].map((n) => (sideways ? [x, y + n] : [x + n, y])).find(([a, b]) => a >= 0 && b >= 0 && a < post.w && b < post.h && !buildingAt(post, a, b));
+  const [a, b] = free ?? [x, y];
+  return { x: post.x + a + 0.5, y: post.y + b + 0.5 };
 }
 
 /** Kisten am Umschlagplatz: wo die Straße an einem Außenposten weiterführt. */
@@ -336,9 +344,9 @@ function depots({ state, world, camera }) {
     .map((leg) => ({ ...leg, post: state.outposts.find((o) => o.id === leg.from) }))
     .filter(({ post }) => post)
     .map(({ post, points, out, cargo, waits }) => ({
-      ...depotSpot(world, post, points[0]),
+      ...depotSpot(world, post, points[1]),
       paint(ctx, p, { tile }) {
-        const u = (tile / 16) * 1.5;
+        const u = tile / 16;
         const crate = (color, x, y) => {
           ctx.fillStyle = '#04060b';
           ctx.fillRect(p.x + x * u, p.y + y * u, 6 * u, 6 * u);

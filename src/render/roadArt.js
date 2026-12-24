@@ -175,39 +175,97 @@ export function drawRoadTile(ctx, style, at, tile, links, water, n) {
   ctx.drawImage(decayRoad(tileImage(style, links, water, n % 4), style.stage, n), at.x - tile / 2, at.y - tile / 2, tile, tile);
 }
 
-/** Transporter je Fraktion um (x, y). cargo: Farbe der Ladung oder null, wenn er leer fährt. */
-export function drawTruck(ctx, look, p, tile, cargo) {
-  const u = Math.max(1, tile / 16);
-  const box = (color, x, y, w, h) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(p.x + x * u, p.y + y * u, w * u, h * u);
-  };
-  if (look === 'aurora') {
-    box(LINE, -4, -5, 8, 10);
-    box('#ffffff', -3, -4, 6, 8);
-    box('#4fe3ff', -2, -2, 4, 3);
-  } else if (look === 'ferron') {
-    for (const [x, y] of [[-6, -7], [3, -10], [0, -3]]) {
-      box(LINE, x - 1, y - 1, 7, 5);
-      box('#b9a58a', x, y, 5, 3);
-      box('#ff4040', x + 2, y + 1, 1, 1);
+// Platz unter einer Station, 48 × 48, aus demselben Belag wie die Straße. e: Pixel vom Rand nach innen.
+const YARD = {
+  aurora({ e, x, y, lvl }) {
+    if (e < 1) return hex('#4fe3ff', 0.3);
+    if (e < 2) return '#5f7f9f';
+    if (e < 3) return ['#eef6ff', '#4fe3ff', '#ffd34d'][lvl - 1];
+    return x % 8 === 7 || y % 8 === 7 ? '#8fa9c4' : '#b4c8de';
+  },
+  // Kein Boden, nur ein markierter Landeplatz mit Bojen an den Ecken.
+  ferron({ e, x, y, lvl }) {
+    const m = Math.abs(Math.abs(x - 23.5) - 15) + Math.abs(Math.abs(y - 23.5) - 15);
+    if (m < 2) return lvl === 3 ? '#ffd34d' : '#ff4040';
+    if (m < 3.5) return '#dbe4f0';
+    if (m < 4.5) return LINE;
+    if (e >= 2 && e < 3 && ((x + y) >> 2) % 2) return '#ff6a4a';
+    if (lvl > 1 && e >= 5 && e < 6 && (lvl === 3 || (x + y) % 4 < 2)) return '#ff4040';
+    return hex('#ff4040', 0.1);
+  },
+  // Ausgefranster Schatten, aus dem es violett schimmert.
+  vanta({ e, x, y, lvl }) {
+    const deep = e - (hash(x >> 1, y >> 1, 9) % 5);
+    if (deep < 0) return null;
+    if (deep < 1) return '#3d2f63';
+    if (deep < 2 && lvl > 1) return lvl === 3 && hash(x, y) % 4 === 0 ? '#ffd34d' : '#8d5fd6';
+    return hash(x, y, 5) % 23 === 0 ? '#5a3f92' : '#0b0714';
+  },
+  kael({ e, x, y, lvl }) {
+    if (e < 1) return LINE;
+    if (e < 3) return ((x + y) >> 2) % 2 ? '#ff9a2e' : '#26220f';
+    const [plate, seam] = lvl === 3 ? ['#5b6472', '#3a414d'] : ['#4b5530', '#343d1c'];
+    return x % 12 === 0 || y % 12 === 0 ? seam : plate;
+  },
+};
+/** So weit reicht der Straßenbelag auf den Platz, in Pixeln. */
+const RAMP = 13;
+
+/** Farbe eines Pixels des Platzes. gates: [{ dir (von der Straße zum Platz), at (Kachel 0 bis 2 an der Seite) }]. */
+export function yardColor(look, lvl, gates, x, y) {
+  const [cx, cy] = [Math.abs(x - 23.5), Math.abs(y - 23.5)];
+  // Rechteck mit runden Ecken
+  const [qx, qy] = [Math.max(0, cx - 11), Math.max(0, cy - 11)];
+  const e = 12.5 - Math.sqrt(qx * qx + qy * qy);
+  for (const { dir: [dx, dy], at } of gates) {
+    const along = dx ? (dx > 0 ? x : 47 - x) : dy > 0 ? y : 47 - y;
+    const d = Math.abs((dx ? y : x) - (at * 16 + 7.5)) - 0.5 + 1e-6;
+    const width = look === 'vanta' ? 4 : 7;
+    if (along < RAMP && d < width) {
+      const color = SURFACE[look]({ d, t: (dx ? x : y) % 16, x: x % 16, y: y % 16, i: 1, water: false, lvl: look === 'ferron' ? 1 : lvl });
+      if (color) return color;
     }
-  } else if (look === 'vanta') {
-    ctx.globalAlpha = 0.6;
-    box('#2c2148', -3, -4, 6, 8);
-    box('#ffd34d', -2, -1, 1, 1);
-    box('#ffd34d', 1, -1, 1, 1);
-    ctx.globalAlpha = 1;
-  } else {
-    box(LINE, -5, -6, 10, 12);
-    box('#8b9a52', -4, -5, 8, 10);
-    box('#3d4722', -4, -5, 1, 10);
-    box('#3d4722', 3, -5, 1, 10);
-    box('#ff9a2e', -2, -3, 4, 4);
   }
-  if (cargo) {
-    box(LINE, -4, 0, 8, 7);
-    box(cargo, -3, 1, 6, 5);
+  return e < 0 ? null : YARD[look]({ e, x, y, lvl });
+}
+
+const yards = new Map();
+/** Platz unter einer 3 × 3 Station mit Mitte at. style wie bei drawRoadTile. */
+export function drawYard(ctx, { look, lit, lvl = 1 }, at, tile, gates) {
+  const key = `${look}/${lvl}/${lit}/${gates.map((g) => `${g.dir}:${g.at}`).sort().join('|')}`;
+  if (!yards.has(key)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 48;
+    const pen = canvas.getContext('2d');
+    for (let y = 0; y < 48; y++) {
+      for (let x = 0; x < 48; x++) {
+        const lively = yardColor(look, lvl, gates, x, y);
+        const color = lively && !lit ? unlit(lively) : lively;
+        if (!color) continue;
+        pen.fillStyle = color;
+        pen.fillRect(x, y, 1, 1);
+      }
+    }
+    yards.set(key, canvas);
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(yards.get(key), at.x - tile * 1.5, at.y - tile * 1.5, tile * 3, tile * 3);
+}
+
+const POST = { aurora: ['#ffffff', '#4fe3ff'], ferron: ['#b9a58a', '#ff4040'], vanta: ['#4a3d6e', '#ffd34d'], kael: ['#8b9a52', '#ff9a2e'] };
+/** Zwei Pfosten am Rand eines Baufelds. at: Mitte der Straße auf dem Rand, dir: Richtung der Straße. */
+export function drawGate(ctx, look, at, tile, [dx]) {
+  const u = tile / 16;
+  const [body, light] = POST[look];
+  for (const side of [-1, 1]) {
+    const [x, y] = [at.x + (dx ? 0 : side * 8 * u), at.y + (dx ? side * 8 * u : 0)];
+    const box = (color, px, py, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x + px * u, y + py * u, w * u, h * u);
+    };
+    box(LINE, -3, -5, 6, 9);
+    box(body, -2, -4, 4, 7);
+    box(light, -1, -3, 2, 2);
   }
 }
 

@@ -47,7 +47,8 @@ export function buildGraph(base) {
   }
 
   const graph = { w: base.w, h: base.h, cols, next, reachable: [], open: new Array(count).fill(false) };
-  const core = base.buildings.find((b) => b.type === 'core');
+  // Im Außenposten beginnt es am Leitstand.
+  const core = base.buildings.find((b) => b.type === 'core') ?? base.buildings[0];
   const start = core.y * cols + core.x;
   graph.open[start] = true;
   graph.reachable.push(start);

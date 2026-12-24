@@ -13,7 +13,8 @@ import { startRoad, startStation } from '../../src/game/stations.js';
 import { ringGeometry, ringMarks } from '../../src/render/drawRing.js';
 import { damageAt, isDamaged, repairersAway, repairTeam } from '../../src/render/effects/damage.js';
 import { tick } from '../../src/game/time.js';
-import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, beforeRaid, gunCondition, replayMs, squadAt } from '../../src/render/effects/raids.js';
+import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, beforeRaid, gunCondition, replayMs, replayElapsed, squadAt } from '../../src/render/effects/raids.js';
+import { battleMovers } from '../../src/render/effects/drawBattle.js';
 import { unlit } from '../../src/render/roadArt.js';
 import { startTower } from '../../src/game/towers.js';
 import { figureShares } from '../../src/render/figures/crowd.js';
@@ -84,14 +85,22 @@ describe('Schäden', () => {
   });
 });
 
+/** Ein verlorener Überfall auf einen Stand ohne Abwehr. */
+function lostRaid() {
+  const before = { ...damaged(), cuts: [] };
+  const state = tick({ ...before, raids: Object.fromEntries(raidPlan(before).map((r, i) => [r.nest, i ? 1e12 : 0])) }, 3600000);
+  return { state, entry: state.raidLog[0] };
+}
+
 describe('Rückblick', () => {
   it('spielt den ganzen Überfall in Sekunden ab und beginnt erst im bekannten Land', () => {
     let state = damaged();
     const [raid] = raidPlan(state);
     state = tick({ ...state, cuts: [], raids: Object.fromEntries(raidPlan(state).map((r, i) => [r.nest, i ? 1e12 : 0])) }, 3600000);
     const [entry] = state.raidLog;
-    expect(replayFrom(state, entry)).toBe(0);
-    expect(replayAt(state, entry, 0).walked).toBe(0);
+    // Der lange Anmarsch vorher wird übersprungen.
+    expect(replayFrom(state, entry)).toBe(raid.tiles.length - 7);
+    expect(replayAt(state, entry, 0).walked).toBe(raid.tiles.length - 7);
     const end = replayAt(state, entry, replayMs(state, entry));
     expect(end.walked).toBe(raid.tiles.length - 1);
     expect(end.over).toBeGreaterThan(0);
@@ -100,6 +109,39 @@ describe('Rückblick', () => {
     const last = raid.tiles.at(-1);
     const dark = { ...state, known: revealRect({}, world, { x: last % world.w, y: Math.floor(last / world.w), w: 1, h: 1 }) };
     expect(replayAt(dark, entry, 0).walked).toBeGreaterThan(0);
+  });
+
+  it('läuft schneller, springt und bleibt am Ende stehen', () => {
+    const { state, entry } = lostRaid();
+    const replay = { entry, start: 1000, at: 500, speed: 4 };
+    expect(replayElapsed(state, replay, 1000)).toBe(500);
+    expect(replayElapsed(state, replay, 1100)).toBe(900);
+    expect(replayElapsed(state, replay, 1e9)).toBe(replayMs(state, entry));
+  });
+
+  it('zeigt am Ende keine Streuner mehr, weder nach Abwehr noch nach Durchbruch', () => {
+    const { state, entry } = lostRaid();
+    const world = worldFor(1);
+    const moversAt = (log, at) =>
+      battleMovers({ state, world, faction: 'aurora', camera: { tile: 26 }, view: {}, now: 0, replay: { entry: log, start: 0, at, speed: 1 } });
+    for (const holds of [true, false]) {
+      const log = { ...entry, holds, fallsAt: holds ? entry.tiles.length - 2 : -1 };
+      const end = replayMs(state, log);
+      // Übrig bleiben die Türme und die Zeichen am Ziel, sonst steht dort niemand mehr.
+      const late = moversAt(log, end).length;
+      expect(late).toBeLessThan(moversAt(log, end - (holds ? 4000 : 6000)).length);
+      expect(late).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('lässt die Streuner nacheinander fallen, je nach Schaden', () => {
+    const { state, entry } = lostRaid();
+    const steps = Array.from({ length: 40 }, (_, n) => replayAt(state, { ...entry, strength: 50, damage: entry.damage.map((_, i) => i * 4) }, n * 300));
+    const dead = steps.map((group) => group.fallen.filter(({ age }) => age >= 0).length);
+    expect(dead.every((n, i) => !i || n >= dead[i - 1])).toBe(true);
+    expect(dead.at(-1)).toBeGreaterThan(1);
+    // Wer gefallen ist, wird älter und löst sich auf.
+    expect(steps.at(-1).fallen[0].age).toBeGreaterThan(2500);
   });
 });
 
@@ -153,9 +195,9 @@ describe('Kampf', () => {
       return { ...here, gap: Math.hypot(here.x - foe.x, here.y - foe.y) };
     };
     expect(at(600).share).toBe(0);
-    expect(at(600 + 3 * 450)).toMatchObject({ share: 1, back: false });
-    expect(at(600 + 3 * 450).gap).toBeLessThan(2);
-    const home = at(600 + 4 * 450 + 2500);
+    expect(at(600 + 3 * 700)).toMatchObject({ share: 1, back: false });
+    expect(at(600 + 3 * 700).gap).toBeLessThan(2);
+    const home = at(600 + 4 * 700 + 2500);
     expect(home).toMatchObject({ share: 0, back: true, x: post.x + 1 });
   });
 });

@@ -1,12 +1,13 @@
 import { dimOf, stageAt } from '../game/condition.js';
 import { lodesOf } from '../game/lodes.js';
-import { TERRAIN_TYPES } from '../game/ring.js';
+import { buildingAt } from '../game/build.js';
+import { TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { isConnected, isLinked, neighbours, openTiles, rectTiles, roadLevel, roadTiles, stationRect, worldTile } from '../game/roads.js';
 import { homePlot, isKnown } from '../game/sight.js';
 import { lodeOf, STATION_KINDS, workFor } from '../game/stations.js';
 import { badge } from './badge.js';
 import { worldToScreen } from './camera.js';
-import { drawRoadTile } from './roadArt.js';
+import { drawGate, drawRoadTile, drawYard } from './roadArt.js';
 import { drawSite } from './siteArt.js';
 import { stationArt } from './towerArt.js';
 
@@ -42,6 +43,32 @@ function directions(world, i, has) {
     });
 }
 
+/**
+ * Wo Straßen in ein Bauwerk münden: [{ tile, inside (Kachel im Bauwerk), dir (hinein) }]. Läuft eine Straße
+ * nur daran entlang, gibt es trotzdem nur einen Anschluss: an ihrem Ende, sonst in der Mitte.
+ */
+export function roadGates(world, rect, has) {
+  const cells = new Set(rectTiles(world, rect));
+  const touching = new Map();
+  for (const inside of cells) {
+    for (const tile of neighbours(world, inside)) {
+      if (!cells.has(tile) && has(tile)) touching.set(tile, { tile, inside, dir: directions(world, tile, (j) => j === inside)[0] });
+    }
+  }
+  const gates = [];
+  for (const [first] of touching) {
+    if (!touching.has(first)) continue;
+    // Zusammenhängende Kacheln am Rand gehören zu einer Straße.
+    const run = [first];
+    for (let n = 0; n < run.length; n++) for (const j of neighbours(world, run[n])) if (touching.has(j) && !run.includes(j)) run.push(j);
+    run.sort((a, b) => a - b);
+    const ends = run.filter((i) => neighbours(world, i).filter(has).length <= 1);
+    for (const i of ends.length ? ends : [run[run.length >> 1]]) gates.push(touching.get(i));
+    for (const i of run) touching.delete(i);
+  }
+  return gates;
+}
+
 /** Schadensstufe je Weltkachel, nur die beschädigten Straßen. */
 export function roadStages(state, world) {
   const out = new Map();
@@ -54,18 +81,63 @@ export function roadStages(state, world) {
 
 /** Zeichnet einzelne Straßenkacheln: (Weltkachel, lit, stage, lvl). Gibt die Stelle am Bildschirm zurück. */
 export function roadPainter(ctx, { state, world, camera, view, look }, road, planned = new Set()) {
-  // Die Straße läuft sichtbar in Basis und Stationen hinein.
-  const ends = new Set(rectTiles(world, homePlot(state, world)));
-  for (const station of [...state.stations, ...state.outposts]) rectTiles(world, stationRect(station)).forEach((i) => ends.add(i));
-  const joins = (j) => road.has(j) || planned.has(j) || ends.has(j);
+  const has = (j) => road.has(j) || planned.has(j);
+  // Die Straße läuft sichtbar in Basis, Stationen und Außenposten hinein.
+  const mouths = new Map();
+  for (const rect of [homePlot(state, world), ...[...state.stations, ...state.outposts].map(stationRect)]) {
+    for (const { tile, dir } of roadGates(world, rect, has)) mouths.set(tile, [...(mouths.get(tile) ?? []), dir]);
+  }
   return (i, lit, stage = 0, lvl = roadLevel(state, i)) => {
     const at = onScreen(camera, view, world, i);
     if (!at) return null;
     const water = TERRAIN_TYPES[world.terrain[i]] === 'water';
     const [x, y] = [i % world.w, Math.floor(i / world.w)];
-    drawRoadTile(ctx, { look, lit, stage, lvl }, at, camera.tile, directions(world, i, joins), water, x + y);
+    drawRoadTile(ctx, { look, lit, stage, lvl }, at, camera.tile, [...directions(world, i, has), ...(mouths.get(i) ?? [])], water, x + y);
     return at;
   };
+}
+
+/** Plätze unter den angebundenen Stationen. */
+function drawYards(ctx, { state, world, camera, view, look }, road, open) {
+  for (const station of state.stations) {
+    const at = worldToScreen(camera, view, world, station.x + 1.5, station.y + 1.5);
+    const reach = camera.tile * 2;
+    if (at.x < -reach || at.y < -reach || at.x > view.width + reach || at.y > view.height + reach) continue;
+    const gates = roadGates(world, stationRect(station), (i) => road.has(i));
+    if (!gates.length) continue;
+    const spots = gates.map(({ inside, dir }) => ({
+      dir,
+      at: dir[0] ? wrapY(world, Math.floor(inside / world.w) - station.y) : (inside % world.w) - station.x,
+    }));
+    const lvl = Math.max(...gates.map(({ tile }) => roadLevel(state, tile)));
+    drawYard(ctx, { look, lit: gates.some(({ tile }) => open.has(tile)), lvl }, at, camera.tile, spots);
+  }
+}
+
+/** Tore in ein Baufeld (Basis oder Außenposten), nach dem Baufeld gezeichnet. */
+export function drawGates(ctx, scene, place, rect) {
+  const { state, world, camera, view, look } = scene;
+  const road = new Set(roadTiles(world, state.roads));
+  if (!road.size) return;
+  const open = openTiles(state);
+  for (const { tile, inside, dir } of roadGates(world, rect, (i) => road.has(i))) {
+    const at = onScreen(camera, view, world, inside);
+    if (!at) continue;
+    const style = { look, lit: open.has(tile), lvl: roadLevel(state, tile) };
+    const [x, y] = [(inside % world.w) - rect.x, wrapY(world, Math.floor(inside / world.w) - rect.y)];
+    // Der Rahmen des Baufelds bleibt im Tor offen: Sein äußerer Strich verschwindet unter der Straße.
+    const [ex, ey] = [at.x - (dir[0] * camera.tile) / 2, at.y - (dir[1] * camera.tile) / 2];
+    ctx.save();
+    ctx.beginPath();
+    const [cw, ch] = dir[0] ? [2, camera.tile] : [camera.tile, 2];
+    ctx.rect(ex - cw / 2 - dir[0], ey - ch / 2 - dir[1], cw, ch);
+    ctx.clip();
+    drawRoadTile(ctx, style, { x: at.x - dir[0] * camera.tile, y: at.y - dir[1] * camera.tile }, camera.tile, [dir], false, 1);
+    ctx.restore();
+    // Das letzte Stück liegt schon drinnen, außer dort steht etwas.
+    if (!buildingAt(place, x, y)) drawRoadTile(ctx, style, at, camera.tile, [[-dir[0], -dir[1]]], false, 1);
+    if (camera.tile >= 10) drawGate(ctx, look, { x: ex, y: ey }, camera.tile, dir);
+  }
 }
 
 export function drawRoads(ctx, scene) {
@@ -80,6 +152,7 @@ export function drawRoads(ctx, scene) {
   const draw = roadPainter(ctx, scene, road, planned);
   // Beim Ausbau wechselt eine Kachel nach der anderen ihr Aussehen.
   const paved = new Map(state.works.filter((w) => w.kind === 'pave').flatMap((w) => builtSoFar(w, now).map((i) => [i, w.lvl])));
+  drawYards(ctx, scene, road, open);
   for (const i of road) draw(i, open.has(i), stages.get(i), paved.get(i));
   for (const i of planned) {
     if (road.has(i)) continue;
