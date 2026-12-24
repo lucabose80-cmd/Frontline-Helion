@@ -1,6 +1,6 @@
 import { aiBaseAt } from '../game/ai.js';
 import { isKnown, lastSeen, rectInSight } from '../game/sight.js';
-import { SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
+import { SEGMENT, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawDim } from './dim.js';
@@ -10,6 +10,7 @@ import { drawGates, drawHints, drawRoads, drawSites } from './drawOuter.js';
 import { drawEmblem } from './emblem.js';
 import { FACTIONS } from './figures/sprites.js';
 import { drawFloor, drawFoundings } from './drawOutposts.js';
+import { FAR_PIXELS, groundChunk, hasChunk, isPlainGround, placeFloor, segmentImage } from './ground.js';
 import { dimOf, stageAt } from '../game/condition.js';
 import { supplyOf } from '../game/outposts.js';
 import { isConnected, isLinked } from '../game/roads.js';
@@ -19,11 +20,8 @@ import { drawHits, drawRanges, drawTowerGhost, drawTowers } from './effects/draw
 import { drawBuilding, drawFarBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
-const CHUNK_TILE = 16; // Pixel je Kachel im Block
-const MAX_CHUNKS = 80;
 /** Unter dieser Kachelgröße reichen die Segmentbilder. */
 const FAR_TILE = 9;
-const FAR_PIXELS = 4;
 const SPACE = '#04060b';
 const ACCENT = '#4fe3ff';
 /** Fremde Basen tragen die Farbe ihrer Fraktion: Kael, Vanta, Aurora, Ferron. */
@@ -39,55 +37,15 @@ function newCanvas(width, height) {
   return canvas;
 }
 
-function paintTerrain(world, left, top, w, h, s) {
-  const canvas = newCanvas(w * s, h * s);
-  const ctx = canvas.getContext('2d');
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const type = TERRAIN_TYPES[world.terrain[(top + y) * world.w + left + x]];
-      drawTerrain(ctx, type, x * s, y * s, s, left + x + top + y);
-    }
-  }
-  return canvas;
-}
+/** So lange (ms) darf ein Bild neue Blöcke malen. Der Rest kommt in den nächsten Bildern, solange steht dort das grobe Bild. */
+const PAINT_MS = 10;
 
-const segmentCache = new WeakMap();
-
-/** Ein Bild je Segment mit 4 px je Kachel. Karte (weit) und Ring-Tab teilen sich diese. */
-export function segmentImages(world) {
-  let images = segmentCache.get(world);
-  if (!images) {
-    images = world.segmentIds.map((_, i) =>
-      paintTerrain(world, 0, i * SEGMENT.h, SEGMENT.w, SEGMENT.h, FAR_PIXELS),
-    );
-    segmentCache.set(world, images);
-  }
-  return images;
-}
-
-const chunkCache = new WeakMap();
-
-function chunk(world, cx, cy) {
-  let chunks = chunkCache.get(world);
-  if (!chunks) chunkCache.set(world, (chunks = new Map()));
-  const key = cy * 64 + cx;
-  let canvas = chunks.get(key);
-  if (canvas) chunks.delete(key);
-  else {
-    const left = cx * CHUNK;
-    const top = cy * CHUNK;
-    canvas = paintTerrain(world, left, top, Math.min(CHUNK, world.w - left), Math.min(CHUNK, world.h - top), CHUNK_TILE);
-  }
-  // Zuletzt benutzte stehen hinten, die ältesten fliegen raus.
-  chunks.set(key, canvas);
-  if (chunks.size > MAX_CHUNKS) chunks.delete(chunks.keys().next().value);
-  return canvas;
-}
-
-/** Gelände als Blöcke oder Segmentbilder, in y endlos wiederholt. */
+/** Gelände als Blöcke oder Segmentbilder, in y endlos wiederholt. Gibt zurück, ob noch Blöcke fehlen. */
 function drawGround(ctx, world, camera, view, snap) {
   const { tile } = camera;
   const far = tile < FAR_TILE;
+  const begin = performance.now();
+  let missing = false;
   const blockH = far ? SEGMENT.h : CHUNK;
   const left = view.width / 2 - camera.x * tile;
   const topWorld = camera.y - view.height / 2 / tile;
@@ -103,13 +61,22 @@ function drawGround(ctx, world, camera, view, snap) {
     const y0 = screenY(start);
     const height = screenY(start + rows) - y0;
     if (far) {
-      ctx.drawImage(segmentImages(world)[block], screenX(0), y0, screenX(world.w) - screenX(0), height);
+      ctx.drawImage(segmentImage(world, block), screenX(0), y0, screenX(world.w) - screenX(0), height);
     } else {
       for (let cx = 0; cx * CHUNK < world.w; cx++) {
         const x0 = screenX(cx * CHUNK);
         const x1 = screenX(Math.min(world.w, (cx + 1) * CHUNK));
         if (x1 < 0 || x0 > view.width) continue;
-        ctx.drawImage(chunk(world, cx, block), x0, y0, x1 - x0, height);
+        if (hasChunk(world, cx, block) || performance.now() - begin < PAINT_MS) ctx.drawImage(groundChunk(world, cx, block), x0, y0, x1 - x0, height);
+        else {
+          missing = true;
+          const segment = Math.floor((block * CHUNK) / SEGMENT.h);
+          const from = block * CHUNK - segment * SEGMENT.h;
+          // An der Segmentgrenze reicht das Bild nicht für den ganzen Block, der Rest folgt gleich.
+          const part = Math.min(rows, SEGMENT.h - from);
+          const across = Math.min(CHUNK, world.w - cx * CHUNK);
+          ctx.drawImage(segmentImage(world, segment), cx * CHUNK * FAR_PIXELS, from * FAR_PIXELS, across * FAR_PIXELS, part * FAR_PIXELS, x0, y0, x1 - x0, (height * part) / rows);
+        }
       }
     }
     y = start + rows;
@@ -119,6 +86,7 @@ function drawGround(ctx, world, camera, view, snap) {
   ctx.fillStyle = ACCENT;
   ctx.fillRect(screenX(0) - 3, 0, 3, view.height);
   ctx.fillRect(screenX(world.w), 0, 3, view.height);
+  return missing;
 }
 
 function drawStars(ctx, view) {
@@ -158,18 +126,26 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, stalled, ghost, now, extras, floor = false, emblem }) {
+function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, selected = null, stalled, ghost, now, extras, floor = false, emblem }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
   const { tile } = camera;
   ctx.save();
   ctx.translate(rect.x, rect.y);
-  for (let y = 0; y < base.h; y++) {
-    for (let x = 0; x < base.w; x++) {
-      drawTerrain(ctx, base.tiles[y * base.w + x].t, x * tile, y * tile, tile, origin.x + x + origin.y + y);
+  if (isPlainGround()) {
+    for (let y = 0; y < base.h; y++) {
+      for (let x = 0; x < base.w; x++) {
+        drawTerrain(ctx, base.tiles[y * base.w + x].t, x * tile, y * tile, tile, origin.x + x + origin.y + y);
+      }
     }
+    if (floor) drawFloor(ctx, base, tile);
+  } else {
+    const image = placeFloor(base, look, floor);
+    // Kleiner als gezeichnet wird geglättet, sonst fielen die Fugen ungleich weg.
+    ctx.imageSmoothingEnabled = rect.width * (ctx.getTransform().a || 1) < image.width;
+    ctx.drawImage(image, 0, 0, rect.width, rect.height);
+    ctx.imageSmoothingEnabled = false;
   }
-  if (floor) drawFloor(ctx, base, tile);
   for (const building of base.buildings) {
     if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id), extras);
     else drawFarBuilding(ctx, building, tile, color, extras?.worn);
@@ -341,13 +317,14 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
 
 /**
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
- * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
+ * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze. Gibt true zurück, wenn der Boden noch
+ * nicht überall fein gemalt ist: Dann gleich noch einmal zeichnen.
  */
 export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, look = 'aurora', state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road, founding, ranges = [], hits = [], towerGhost }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
-  drawGround(ctx, world, camera, view, snap);
+  const missing = drawGround(ctx, world, camera, view, snap);
   const outer = { state, world, camera, view, now, time, look };
   drawTrails(ctx, outer);
   drawRoads(ctx, { ...outer, preview: road });
@@ -361,6 +338,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     const at = live ? now : seen;
     drawPlot(ctx, camera, view, world, aiBaseAt(home.ai, at).base, home.origin, {
       color: home.color,
+      look: home.faction,
       name: `KI-Basis · ${FACTIONS[home.faction].name}`,
       now: at,
       emblem: { look: home.faction },
@@ -392,6 +370,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   const own = homes.find((h) => h.own);
   drawPlot(ctx, camera, view, world, base, own.origin, {
     color: accent,
+    look,
     name: 'Deine Basis',
     emblem: { look, own: true },
     selected: selected && !selected.place ? selected : null,
@@ -404,6 +383,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   for (const outpost of state.outposts) {
     drawPlot(ctx, camera, view, world, outpost, outpost, {
       color: accent,
+      look,
       name: isConnected(state, outpost)
         ? `${targetName(state, outpost.id)}${supplyOf(state, outpost) < 99.5 ? ` · ${Math.round(supplyOf(state, outpost))} % versorgt` : ''}`
         : `${targetName(state, outpost.id)}: ${isLinked(state, outpost) ? 'Straße unterbrochen' : 'abgeschnitten'}`,
@@ -423,4 +403,5 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawCourses(ctx, camera, view, world, courses);
   drawDanger(ctx, camera, view, world, danger);
   if (plan) drawPlan(ctx, camera, view, world, plan, !road);
+  return missing;
 }

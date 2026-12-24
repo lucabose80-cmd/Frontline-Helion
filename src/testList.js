@@ -164,4 +164,25 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.41',
+    title: 'Neuer Boden',
+    points: [
+      {
+        id: 'ground-look',
+        text: 'Über die Karte wischen: Gefallen dir Erde, Seen, Felsen und Kristalle? Mit „Alter Boden“ kannst du vergleichen, nochmal drücken schaltet zurück.',
+        steps: [dev('Alles aufdecken'), dev('Alter Boden'), dev('Alter Boden', { off: true, label: 'Neuer Boden' })],
+      },
+      {
+        id: 'ground-plates',
+        text: 'Bodenplatten: Erkennt man bei jeder Fraktion, wo man bauen kann, und heben sich Gebäude und Figuren gut ab?',
+        steps: ['Aurora', 'Ferron', 'Vanta', 'Kael'].map((name) => dev(name)),
+      },
+      {
+        id: 'ground-far',
+        text: 'Weit herauszoomen und wieder hinein, dann schnell wischen: Läuft es auf deinem Handy flüssig? Kurz darf der Boden grob sein, dann wird er fein. Passt er auch im Ring-Tab?',
+        steps: [dev('Alles aufdecken')],
+      },
+    ],
+  },
 ];

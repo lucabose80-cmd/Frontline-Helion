@@ -73,6 +73,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const courses = state.probes.map((probe) => course(probe, now));
   sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, look: figures.faction, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, onRoadInsert, onRoadRemove, founding, onFounding, towerGhost, ranges, hits, replay };
 
+  const drawRef = useRef(null);
   const draw = useCallback(() => {
     frameRef.current = 0;
     const scene = sceneRef.current;
@@ -90,10 +91,12 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     // Bei "Bewegung reduzieren" steht der Nebel.
     const time = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : performance.now();
-    drawWorld(ctx, { ...scene, camera: map.camera, ratio, time });
+    if (drawWorld(ctx, { ...scene, camera: map.camera, ratio, time })) frameRef.current = requestAnimationFrame(() => drawRef.current());
     for (const layer of layers.current.values()) layer.place();
     movers.current?.place();
   }, [mapRef]);
+
+  drawRef.current = draw;
 
   const redraw = useCallback(() => {
     if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
@@ -188,7 +191,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   }, [follow, mapRef, move]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.paved, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, founding, towerGhost, ranges, hits, lines, plan, road, danger, allSight, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.paved, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, founding, towerGhost, ranges, hits, lines, plan, road, danger, allSight, figures.plainGround, redraw]);
 
   useEffect(
     () => () => {
