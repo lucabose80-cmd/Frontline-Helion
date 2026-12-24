@@ -33,8 +33,8 @@ export const FACTIONS = {
   kael: {
     name: 'Kael',
     accent: '#ff7a59',
-    // Breite Panzerung, Schulterplatten, oranges Visier
-    palette: { o: '#0a0e17', a: '#8a3b32', b: '#c9c2bd', v: '#ff9a2e' },
+    // Breite Panzerung im Oliv der Gebäude, Schulterplatten aus Stahl, oranges Visier
+    palette: { o: '#0a0e17', a: '#7f8d46', b: '#a3adbb', v: '#ff9a2e' },
     body: ['..ooo..', '..aaa..', '..vvv..', 'bbaaabb', 'bbaaabb', 'o.aaa.o', '..aaa..'],
     legs: { stand: ['.aa.aa.', '.oo.oo.'], walkA: ['.aa.aa.', 'oo...oo'], walkB: ['..aaa..', '..ooo..'] },
   },
