@@ -66,10 +66,13 @@ function createBoss(world, site) {
   return { key: site.key, area, points, length, clear: 4, stops: at, period, offset: (segment * 17 + number * 7) * 60000 };
 }
 
-/** Wo ein Boss zur Zeit now ist: { x, y, resting, left (ms bis zum Aufbruch oder zur nächsten Rast), home }. */
+/**
+ * Wo ein Boss zur Zeit now ist: { x, y, resting, left (ms bis zum Aufbruch oder zur nächsten Rast), home }.
+ * state.bossShift (ms) stellt nur der Test-Modus, um einen Boss zu wecken.
+ */
 export function bossAt(state, world, boss, now) {
   const { stops, length, period } = boss;
-  let t = (((now + boss.offset) % period) + period) % period;
+  let t = (((now + boss.offset + (state.bossShift ?? 0)) % period) + period) % period;
   for (let k = 0; ; k++) {
     if (t < BOSS_REST_MS) return { ...detourSpot(state, world, boss, stops[k]), resting: true, left: BOSS_REST_MS - t, home: k === 0 };
     t -= BOSS_REST_MS;
