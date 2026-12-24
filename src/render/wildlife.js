@@ -4,7 +4,7 @@ import { raidPlan, raidsActive, waveOf } from '../game/raiders.js';
 import { deltaY, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { inSight, isKnown } from '../game/sight.js';
 import { worldToScreen } from './camera.js';
-import { beastSize, drawBeast } from './figures/beast.js';
+import { broodOf, drawBeast } from './figures/beast.js';
 import { drawSite } from './siteArt.js';
 
 // Kreaturen um die Nester und die wandernden Bosse. Reine Anzeige aus der Uhrzeit.
@@ -39,7 +39,7 @@ function groundAround(world, site) {
 }
 
 /**
- * Was die n-te Kreatur am Nest gerade tut: { x, y, pose }. Sie läuft ein Stück um das Nest, dann frisst,
+ * Was die n-te Kreatur am Nest gerade tut: { x, y, pose, left (Blick nach links) }. Sie läuft ein Stück um das Nest, dann frisst,
  * schläft oder schaut sie eine Weile. pose: 'walk', 'eat', 'sleep', 'look'.
  */
 export function nestBeast(world, site, n, now) {
@@ -61,6 +61,7 @@ export function nestBeast(world, site, n, now) {
   return {
     x: from.x + (to.x - from.x) * share,
     y: from.y + (to.y - from.y) * share,
+    left: to.x < from.x,
     pose: moving ? 'walk' : (herd ? ['eat', 'look', 'sleep', 'eat'] : ['look', 'eat', 'look', 'look'])[pick(seed, turn + 500, 4)],
   };
 }
@@ -80,7 +81,7 @@ export function packBeast(world, site, { nest, size, start }, k, now) {
   const grow = Math.min(1, (now - born) / HATCH_MS);
   if (!spot || grow === 1) return spot && { ...spot, grow };
   const [x, y] = [site.x + 1, site.y + 1.4];
-  return { x: x + (spot.x - x) * grow, y: y + (spot.y - y) * grow, pose: 'walk', grow };
+  return { x: x + (spot.x - x) * grow, y: y + (spot.y - y) * grow, pose: 'walk', left: spot.x < x, grow };
 }
 
 /** Rudel, die sich an diesem Nest gerade sammeln: [{ nest, wave (Nummer in WAVES), size, start }]. */
@@ -94,28 +95,30 @@ export function gathering(state, site, now) {
 
 /**
  * Wo das k-te Tier eines laufenden Rudels ist: Es bricht von seinem Platz am Nest auf, sobald es an der
- * Reihe ist, und reiht sich ein. on: sein Platz im Zug, behind: Kacheln hinter dem Ersten.
+ * Reihe ist, und reiht sich ein. on: sein Platz im Zug { x, y, left }, behind: Kacheln hinter dem Ersten.
  */
 export function marching(world, { nest, size, start }, k, { on, behind, walked }, now) {
   const share = Math.min(1, Math.max(0, walked - behind) / JOIN);
   const site = share < 1 && world.sites.find((s) => s.key === nest.replace('home/', ''));
   const from = site && packBeast(world, site, { nest, size, start }, k, now);
   if (!from) return { ...on, pose: 'walk' };
-  return { x: from.x + (on.x - from.x) * share, y: from.y + deltaY(world, from.y, on.y) * share, pose: share ? 'walk' : from.pose };
+  const left = share ? on.x < from.x : from.left;
+  return { x: from.x + (on.x - from.x) * share, y: from.y + deltaY(world, from.y, on.y) * share, left, pose: share ? 'walk' : from.pose };
 }
 const JOIN = 2; // Wegkacheln, bis eines im Zug läuft
 
-/** Eine Kreatur am Nest, Nummer n ihrer Gruppe. shift versetzt die Bewegungen, grow: wie weit sie geschlüpft ist. */
-function paintBeast(ctx, at, tile, frame, { n, shift, pose, grow = 1, size = 1 }) {
+/** Eine Kreatur am Nest. look: wie bei drawBeast, shift versetzt die Bewegungen. */
+function paintBeast(ctx, at, tile, frame, { shift, ...look }) {
+  const { pose, left } = look;
   const dot = Math.max(1, Math.round(tile / 14));
-  // Beim Fressen nickt sie, im Schlaf atmet sie.
-  const dip = pose === 'eat' ? ((frame + shift * 3) >> 1) % 2 : pose === 'sleep' ? ((frame + shift * 5) >> 3) % 2 : 0;
-  const { width, height } = drawBeast(ctx, { x: at.x, y: at.y + dip * dot }, tile, frame, { n, pose, size: size * (0.35 + 0.65 * grow) });
+  // Im Schlaf atmet sie.
+  const dip = pose === 'sleep' ? ((frame + shift * 5) >> 3) % 2 : 0;
+  const { width, height } = drawBeast(ctx, { x: at.x, y: at.y + dip * dot }, tile, frame, look);
   if (pose === 'eat') {
     ctx.fillStyle = '#c9e86a';
-    ctx.fillRect(at.x - dot * 2, at.y + height / 2, dot * 4, dot);
+    ctx.fillRect(at.x + (left ? -1 : 1) * width * 0.42 - dot * 2, at.y + height * 0.38, dot * 4, dot);
   }
-  if (pose === 'sleep' && tile >= 16) snore(ctx, at.x + width * 0.4, at.y - height * 0.5, dot, frame + shift * 9);
+  if (pose === 'sleep' && tile >= 16) snore(ctx, at.x + (left ? -0.4 : 0.25) * width, at.y - height * 0.3, dot, frame + shift * 9);
 }
 
 /** Zwei aufsteigende z. */
@@ -137,13 +140,14 @@ export function nestMovers({ state, world, camera, view, now, allSight, replay }
   return world.sites
     .filter((s) => s.kind === 'nest' && Math.abs(s.x - camera.x) < wide && Math.abs(deltaY(world, camera.y, s.y)) < high)
     .flatMap((site) => {
+      const brood = broodOf(site.key);
       const herd = Array.from({ length: HERD }, (_, n) => ({ n, shift: n, beast: nestBeast(world, site, n, now) }));
       const packs = gathering(state, site, now).flatMap((pack) =>
-        Array.from({ length: pack.size }, (_, k) => ({ n: k, shift: firstOf(pack.nest) + k, beast: packBeast(world, site, pack, k, now), size: beastSize(pack.wave, k) })),
+        Array.from({ length: pack.size }, (_, k) => ({ n: k, shift: firstOf(pack.nest) + k, beast: packBeast(world, site, pack, k, now), wave: pack.wave })),
       );
       return [...herd, ...packs].flatMap(({ beast, ...more }) => {
         if (!beast || !isKnown(state, world, beast.x, beast.y) || (!allSight && !inSight(state, world, beast.x, beast.y, now))) return [];
-        return [{ x: beast.x, y: beast.y, paint: (ctx, at, { tile }, frame) => paintBeast(ctx, at, tile, frame, { ...more, ...beast }) }];
+        return [{ x: beast.x, y: beast.y, paint: (ctx, at, { tile }, frame) => paintBeast(ctx, at, tile, frame, { brood, ...more, ...beast }) }];
       });
     });
 }

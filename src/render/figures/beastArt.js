@@ -213,7 +213,7 @@ export const BEASTS = {
       p.oval(ACID[1], 17.5, 15.5 + z - hop, 4, 2.8);
       p.oval(c.d, 6, 17.5, 4, 3);
       p.rect(c.d, 4, 19, 7 - 2 * hop, 2);
-      p.rect(c.d, 12 + hop, 17, 2, 4); p.rect(c.d, 12 + hop, 20, 4, 1);
+      p.rect(c.d, 12 + s, 17, 2, 4); p.rect(c.d, 12 + s, 20, 4, 1);
       p.outline();
       p.rect(LINE, 16, 13 + z - hop + (bite ? 2 : 0), 7, 1);
       for (const [x, y] of [[4, 11], [8, 9], [6, 14], [11, 12]]) { p.rect(ACID[0], x, y + z - hop, 2, 2); p.set(ACID[1], x, y + z - hop); }

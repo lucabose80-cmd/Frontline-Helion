@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.36';
+export const APP_VERSION = '0.6.38';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.38',
+    date: '2026-12-24',
+    changes: [
+      'Neue Gegner, so fein gezeichnet wie Nest und Boss: Manche Nester brüten Insekten (Hetzer, Stecher, Speier, Panzerkäfer), andere Bestien (Reißer, Schwinge, Giftkröte, Rammbock). Genau diese greifen dich dann auch an',
+      'Jede Horde hat einen eigenen, größeren Anführer',
+      'Kreaturen schauen in ihre Laufrichtung, beißen sichtbar zu und laufen im Angriff mit mehr Abstand',
+      'Test-Modus: „Zum Insekten-Nest“ und „Zum Bestien-Nest“',
+    ],
+  },
   {
     version: '0.6.36',
     date: '2026-12-24',
