@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { raidingAurora } from './states.js';
+import { TEST_LIST } from '../../src/testList.js';
 import oldSave from '../unit/fixtures/save-0.6.0.json' with { type: 'json' };
 
 const TABS = ['Karte', 'Ring', 'Truppen', 'Forschung', 'Mehr'];
@@ -1270,4 +1271,74 @@ test('Aurora: Stoßbetrieb und Gegenschlag', async ({ page }, testInfo) => {
   await expect(sheet).toContainText('fällt aus');
   await expectGoodLayout(page);
   await page.screenshot({ path: testInfo.outputPath('gegenschlag.png') });
+});
+
+test('Testliste: beim Spielen abhaken, Notiz schreiben, Ergebnis kopieren', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /^Testliste/ })).toHaveCount(0);
+
+  await page.goto('/?dev=1');
+  await page.getByRole('button', { name: /^Testliste 0\// }).click();
+  await page.getByRole('button', { name: 'Punkt für Punkt beim Spielen zeigen' }).click();
+  const strip = page.getByRole('region', { name: 'Aktueller Testpunkt' });
+  await expect(strip).toContainText('1.');
+  await expectGoodLayout(page);
+
+  // Passt springt weiter, Passt nicht bleibt für die Notiz stehen.
+  await strip.getByRole('button', { name: 'Passt', exact: true }).click();
+  await expect(strip.locator('p b')).toHaveText('2.');
+  await strip.getByRole('button', { name: 'Passt nicht' }).click();
+  await strip.getByRole('textbox').fill('Zahl fehlt');
+  await expectGoodLayout(page);
+
+  // Der Punkt steht auch im offenen Test-Modus.
+  await page.getByRole('button', { name: 'Test-Modus' }).click();
+  await expect(page.getByRole('dialog', { name: 'Test-Modus' }).locator('.test-current')).toContainText('2.');
+  await page.getByRole('dialog', { name: 'Test-Modus' }).getByRole('button', { name: 'Schließen' }).click();
+
+  await page.reload();
+  await strip.getByRole('button', { name: 'Liste' }).click();
+  await page.getByRole('dialog', { name: 'Testliste' }).getByRole('button', { name: 'Ergebnis kopieren' }).click();
+  await expect(page.getByText('Kopiert.')).toBeVisible();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('1 passen, 1 passen nicht');
+  expect(text).toContain('Notiz: Zahl fehlt');
+  expect(text).toContain('Passt: 1\n');
+});
+
+test('Testliste: Schritte auslösen, der nächste Knopf leuchtet', async ({ page }) => {
+  await page.goto('/?dev=1');
+  // Jeder Schritt nennt einen Knopf, den es im Test-Modus gibt.
+  const names = await page.locator('.dev-chips .button-grid button').allTextContents();
+  const wanted = TEST_LIST.flatMap(({ points }) => points.flatMap((p) => p.steps ?? [])).map((s) => s.dev).filter(Boolean);
+  expect(wanted.filter((name) => !names.includes(name))).toEqual([]);
+
+  const test = async (id) => {
+    const nr = TEST_LIST.flatMap(({ points }) => points).findIndex((p) => p.id === id) + 1;
+    await page.getByRole('button', { name: /^(Testliste|Liste)/ }).click();
+    await page.getByRole('button', { name: `Punkt ${nr} im Spiel testen` }).click();
+  };
+  const strip = page.getByRole('region', { name: 'Aktueller Testpunkt' });
+
+  await test('away-notice');
+  await expect(strip.locator('.test-glow')).toHaveText('Lager halb voll');
+  await strip.getByRole('button', { name: 'Lager halb voll' }).click();
+  await expect(strip.locator('.test-glow')).toHaveText('1 Stunde weg');
+  await strip.getByRole('button', { name: '1 Stunde weg' }).click();
+  await expect(page.locator('.map__notice')).toHaveAttribute('data-test-glow', '');
+  await expectGoodLayout(page);
+
+  await test('boss-ring');
+  await expect(page.locator('.tab[data-test-glow]')).toHaveText('Ring');
+
+  // Dieser Knopf ließ das Spiel in 0.6.32 abstürzen.
+  await test('melt-burst');
+  await strip.getByRole('button', { name: 'Großschmelze aufladen' }).click();
+  await expect(strip).toBeVisible();
+
+  // Was den Spielstand umbaut, fragt erst nach.
+  await test('nest-pack');
+  await strip.getByRole('button', { name: 'Rudel sammelt sich' }).click();
+  await expect(strip.getByRole('button', { name: 'Wirklich? Rudel sammelt sich' })).toBeVisible();
 });

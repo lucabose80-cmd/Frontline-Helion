@@ -73,7 +73,7 @@ small {
 /* Aufteilung: oben Ressourcen, Mitte Inhalt, unten Tabs */
 .app {
   display: grid;
-  grid-template: 'top' auto 'stage' minmax(0, 1fr) 'tabs' auto / minmax(0, 1fr);
+  grid-template: 'top' auto 'stage' minmax(0, 1fr) 'test' auto 'tabs' auto / minmax(0, 1fr);
   block-size: 100vh;
   block-size: 100dvh;
 }
@@ -180,11 +180,15 @@ small {
   overflow: hidden;
 }
 
-.stage--full > .chip--dev {
+.dev-chips {
+  display: flex;
+  gap: var(--gap);
+}
+
+.stage--full > .dev-chips {
   position: absolute;
   z-index: 2;
   inset: var(--gap) auto auto var(--gap);
-  background: var(--panel);
 }
 
 .map {
@@ -735,7 +739,153 @@ button:disabled {
 
 .chip--dev {
   border-color: var(--dev);
+  background: var(--panel);
   color: var(--dev);
+}
+
+/* Testliste: Leiste über den Tabs und Liste im Sheet */
+.test-strip {
+  grid-area: test;
+  display: grid;
+  gap: var(--gap);
+  padding: var(--gap);
+  border-block-start: 1px solid var(--dev);
+  background: var(--panel);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.test-strip__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--target);
+  gap: var(--gap);
+  align-items: start;
+}
+
+.test-strip__short {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--target);
+}
+
+.test-strip__body:not([hidden]) {
+  display: grid;
+  gap: var(--gap);
+}
+
+.test-steps {
+  display: flex;
+  gap: var(--gap);
+  overflow-x: auto;
+  /* Platz für den Leuchtrand. */
+  margin: -4px;
+  padding: 4px;
+  scrollbar-width: none;
+}
+
+.test-steps button {
+  flex: none;
+  padding-inline: 0.75rem;
+  border-color: var(--dev);
+}
+
+/* Das ist als Nächstes dran. Eigene Umrandung, damit sich nichts verschiebt. */
+.test-glow,
+[data-test-glow] {
+  outline: 3px solid var(--dev);
+  outline-offset: -1px;
+  animation: test-glow 1s ease-in-out infinite alternate;
+}
+
+.test-aim {
+  position: fixed;
+  z-index: 3;
+  inline-size: 4rem;
+  block-size: 4rem;
+  translate: -50% -50%;
+  outline: 3px solid var(--dev);
+  pointer-events: none;
+  animation: test-glow 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes test-glow {
+  to {
+    outline-color: rgb(255 180 84 / 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .test-glow,
+  [data-test-glow],
+  .test-aim {
+    animation: none;
+  }
+}
+
+.test-strip__row {
+  display: grid;
+  grid-template-columns: var(--target) 1fr 1.3fr 1fr var(--target);
+  gap: var(--gap);
+}
+
+.test-strip__row button {
+  padding: 0;
+}
+
+.test-strip textarea,
+.sheet textarea {
+  display: block;
+  inline-size: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: inherit;
+  /* Unter 16 px zoomt das iPhone beim Tippen hinein. */
+  font: 1rem/1.3 system-ui, sans-serif;
+  resize: none;
+}
+
+.test-warn {
+  color: var(--dev);
+}
+
+.test-ok[aria-pressed='true'] {
+  border-color: #7ddc6f;
+  background: #1d3a24;
+}
+
+.test-bad[aria-pressed='true'] {
+  border-color: #ff8a8a;
+  background: #43202a;
+}
+
+.sheet .test-current {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--dev);
+  border-radius: 4px;
+}
+
+.sheet .test-points {
+  display: grid;
+  gap: var(--gap);
+  padding: 0;
+  list-style: none;
+}
+
+.test-points li {
+  padding-block-end: 0.75rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.test-points textarea,
+.test-copy {
+  margin-block-start: var(--gap);
+}
+
+.test-copy .wide {
+  border-color: var(--accent);
 }
 
 .sheet {
@@ -814,10 +964,11 @@ button[aria-pressed='true']:not(.tab) {
 /* PC: dieselbe Oberfläche in zwei Spalten */
 @media (min-width: 900px) {
   .app {
-    grid-template: 'stage top' auto 'stage tabs' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
+    grid-template: 'stage top' auto 'stage test' auto 'stage tabs' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
   }
 
   .top,
+  .test-strip,
   .tab-bar {
     border-inline-start: 1px solid var(--line);
   }

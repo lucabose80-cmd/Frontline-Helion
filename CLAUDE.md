@@ -26,6 +26,7 @@ Online-Idle-Spiel fürs Handy im Hochformat. React + Vite, reines CSS, später F
 1. `APP_VERSION` und `CHANGELOG` in `src/version.js` hochzählen, `package.json` (und Lockfile) auf dieselbe Version.
 2. `docs/STAND.md` fortschreiben: Features, Dateien, Regeln, offene Punkte, eine Zeile im Änderungsverlauf.
 3. `npm test` grün; bei Änderungen an der Oberfläche auch `npm run test:smoke`; bei Spiellogik der Bot-Playtest (ab Etappe 2).
+4. `src/testList.js` pflegen: neue Testpunkte für den Nutzer anhängen, abgenommene löschen (Regeln stehen oben in der Datei). Das ist die Abhakliste im Test-Modus.
 
 ## Architektur
 
