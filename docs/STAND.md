@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.24 · Einfahrten an den Stationen aus jeder Richtung**, dazu Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.25 · Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick**, dazu Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -77,6 +77,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
 | Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über den Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`), `towerArt.js`, `siteArt.js` |
 | Kampf live und im Rückblick: Streuner fallen einzeln und lösen sich auf, Bruch des Ziels, danach Abzug; Speisalven, Risse und Ruß; die Karte läuft beim Rückblick mit | `effects/drawBattle.js`, `effects/raids.js` (`groupAt`, `fallen`, `engaged`, `squadAt`) |
+| Geschütze im Außenposten drehen sich in 16 Richtungen, je Fraktion eigener Sockel und Kopf; ohne Feind suchen sie die Umgebung ab. Ein neues drehbares Gebäude braucht einen Eintrag in `PARTS` und `extras.aimed` | `render/aimedArt.js`, `effects/aim.js` (`paintAimed`, `idleTurrets`), `drawBase.js` |
+| Beschriftung im Rückblick: Welle und Kraft, Ziel in Klammern, Namen der feuernden Abwehr, Schaden in Prozent, ein Satz zum Geschehen | `drawBattle.js` (`aimMark`, `defenderMark`), `ReplayBar.jsx` (`replayPhase`) |
 | Eigene Angriffsbilder je Fraktion für Straßenturm, Geschütz und Wachen | `effects/attacks.js` (`ATTACKS`) |
 | Wachen gehen im Außenposten ihre Runde oder laufen die Straße ab | `effects/patrol.js` (`guardSpots`), `movers.js` (`guards`) |
 | Streuner mit Kraftbalken, Feuer der Abwehr, Krater, Rauch, Risse, zwei Leute flicken, Transporter stauen sich; weit weg und im Ring Zeichen (antippen springt hin), Punkt am Ring-Tab | `src/render/effects/`, `towerArt.js`, `movers.js`, `drawRing.js` |
@@ -84,7 +86,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Warnung 30 min vor der Ankunft auf der Karte, Punkt am Karten-Tab, am PC auch als Browser-Meldung (Mehr) | `raiders.js` (`raidWarning`), `useRaidAlarm.js` |
 | Schäden in vier Stufen und Unterversorgung als Filter über jedes fertige Bild (jede Ausbaustufe, Fraktion, Kombi) | `src/render/decay.js`, eingehängt in `drawSite`, `drawBuilding`, `drawFarBuilding`, `drawRoadTile` |
 | Zustand, Heilen, Reparieren; Anzeige mit "Trupp schicken" in allen Fenstern | `src/game/condition.js`, `repairs.js`, `src/components/Condition.jsx` |
-| Test-Modus: Streuner jetzt, Überfall in 25 min, Überfall zum Ansehen (baut Außenposten, Geschütze, Wachstube und Turm dazu, danach liegt ein Rückblick bereit), Straße oder Station beschädigen, Alles beschädigen (auch die Hauptbasis), Alles reparieren ("Bau sofort fertig" gilt auch für Türme und Trupps) | `DevPanel.jsx` |
+| Test-Modus: Streuner jetzt, Überfall in 25 min, Überfall zum Ansehen (baut Außenposten, Geschütze, Wachstube und Turm dazu, danach liegt ein Rückblick bereit), Horde zum Ansehen (dasselbe mit der stärksten Welle, möglichst mit Durchbruch), Straße oder Station beschädigen, Alles beschädigen (auch die Hauptbasis), Alles reparieren ("Bau sofort fertig" gilt auch für Türme und Trupps) | `DevPanel.jsx` |
 | Leute: Wohnplätze, Zuzug, Essen und Trinken, Truppgröße und Bauzeit; Knopf und Sheet "Leute" | `src/game/people.js`, `src/components/PeopleSheet.jsx` |
 | Es gibt nur Bewohner als Figuren: Sie werden zum Bautrupp, gehen hinaus und kommen zurück; Wachen im Außenposten | `figures/crowd.js` (`figureShares`, `assignCrews`), `movers.js` |
 | Test-Modus: +5 Leute, Wohnplätze füllen, Nahrung leer | `DevPanel.jsx` |
@@ -121,8 +123,9 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 ## Regeln für Überfälle
 
 - Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln (Vanta 14), jedes alle 6 h, auf dem kürzesten Weg, 10 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
-- Stärke 10 × Kernstufe, weniger bei befestigter Straße. Türme und Wachen schaden je nach Fraktion verschieden, mal Versorgung. Reicht es, passiert nichts.
-- Sonst nimmt das Ziel Schaden, siehe "Regeln für Schäden". Ein Außenposten verliert dazu 5 Punkte Versorgung.
+- Wellen (`WAVES`, `WAVE_ORDER`): Jedes Nest schickt im Wechsel Rudel (8 Streuner, 1,1-fach), Spähtrupp (4, 0,7-fach), Rudel, Horde (14, 1,7-fach), je Nest versetzt, nie zuerst eine Horde. `raidWaves` zählt je Nest mit.
+- Grundstärke 10 × Kernstufe, dazu 4 % je Station und Außenposten bis höchstens 40 % (`raidStrength(state, raid)`), weniger bei befestigter Straße. Türme und Wachen schaden je nach Fraktion verschieden, mal Versorgung. Reicht es, passiert nichts.
+- Sonst nimmt das Ziel Schaden, siehe "Regeln für Schäden". Ein Außenposten verliert dazu 10 Punkte Versorgung.
 - Verbunden: `isLinked` heißt, die Straße liegt; `isConnected` heißt, sie ist gerade frei.
 - Straßenturm: ab Kern 4, höchstens Kern minus 3 (mal Anteil der Fraktion), Grundpreis 150 Legierung und 20 Titan, 2 min plus Anmarsch, höchstens 2 Kacheln neben Straße oder Station, Sicht 6. Jeder Turm hat eine eigene Stufe, höchstens die halbe Kernstufe (aufgerundet, bis 5). Ausbau 300, 600, 1.050, 1.800 Legierung und 40, 80, 140, 240 Titan, 4 bis 30 min; so lange schießt er mit der alten Stufe. Abriss gibt die Hälfte von allem zurück.
 - Versorgung des Turms: die des besten Außenpostens an seiner Straße, nur mit Stationen 100 %, ohne Verbindung zur Basis 25 %.
@@ -163,14 +166,14 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 ## Regeln für Schäden
 
 - Zustand 0 bis 100 % je Straßenkachel, Station, Straßenturm und Gebäude (`state.wear`, nur was nicht heil ist). Ab 75 % heil, darunter angeschlagen (leistet 90 %), unter 50 % beschädigt (80 %), unter 25 % schwer beschädigt (60 %). Nie wird etwas zerstört.
-- Ein Überfall, der durchkommt, nimmt dem Ziel 10 Punkte plus 30 mal den Anteil seiner Stärke, der übrig ist. Beim Außenposten trifft es das Gebäude am Ende des Wegs. Türme, die geschossen haben, verlieren 10 (abgewehrt) oder 20 Punkte, Leute nichts.
+- Ein Überfall, der durchkommt, nimmt dem Ziel 15 Punkte plus 35 mal den Anteil seiner Stärke, der übrig ist, mal Wucht der Welle (0,7 / 1 / 1,4). Rudel treffen bis zu 2, Horden bis zu 3 Bauwerke, die weiteren halb so stark und nur im Umkreis von 5 Kacheln, nie mehr, als Streuner übrig sind (`outlook.hits`). Zum Außenposten laufen sie bis an ein Gebäude heran. Türme und Geschütze verlieren 15 (abgewehrt) oder 25 Punkte mal Wucht, aber nur, wenn die Streuner auf 3 Kacheln herankommen. Leute verlieren nichts.
 - Wird eine Straße oder Station schwer beschädigt getroffen, ist sie 20 min unterbrochen: Was dahinter liegt, liefert nicht.
 - Leistung wirkt auf Ertrag und Nachschub (`lineOutput`: Stelle mal schlechteste Straßenkachel auf dem Weg) und auf die Stärke der Verteidiger (Versorgung mal Leistung, nie unter 25 %).
 - Von selbst heilen 5 Punkte je Stunde, nur mit Verbindung zur Basis, Türme und Außenposten ab 50 % Versorgung. Ein Bautrupp braucht Anmarsch plus 1 min je 10 fehlende Punkte (höchstens 10 min), kostet nichts und macht das ganze Straßenstück oder den ganzen Außenposten heil.
 - Unterversorgung macht nur dunkel (unter 75 % halb, unter 50 % ganz), keinen Schaden. In der Basis gehen die Lichter aus, wenn Energie, Wasser oder Kristall fehlt.
 - Die Hauptbasis greift noch niemand an: Schäden dort zeigt nur der Test-Modus, sie haben noch keine Wirkung (Etappe 4b).
 - Neue Bauwerke brauchen kein Schadensbild, nur einen Schlüssel in `structureAt` und den Filter beim Zeichnen.
-- Seit Spielstand Version 12 (`wear`, `raidLog[].wear`). Ältere Stände kommen heil an.
+- Seit Spielstand Version 12 (`wear`, `raidLog[].wear`). Ältere Stände kommen heil an. Version 15: `raidWaves`, `raidLog[].wave`, `size`, `wear.hits`.
 
 ## Regeln für Stationen und Straßen
 
@@ -281,7 +284,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.22 und 0.6.23: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
+1. Der Inhaber spielt 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
 2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen jetzt aus jeder Richtung natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 3. Erst nach der Abnahme: Verteidigung der Hauptbasis (H1), K2e Mauern und Berge, dann K2f schwere Waffen.
 
@@ -294,6 +297,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.25 (2026-12-24): Spähtrupp, Rudel und Horde, wachsende Stärke, Schaden am Angriffsort, drehende Geschütze, beschrifteter Rückblick. Spielstand 15.
 - 0.6.24 (2026-12-24): Straßen schließen aus jeder Richtung an Stationen an, eigene Einfahrten je Fraktion. Nur Darstellung.
 - 0.6.23 (2026-12-24): Versorgung draußen verständlich: Bedarf, Ankunft, Zeit bis voll, Übersicht im Lager.
 - 0.6.22 (2026-12-24): E1, eigene Regeln je Fraktion für Türme, Wachen und Straßen, im Test-Modus für alle vier spielbar. Spielstand 14.

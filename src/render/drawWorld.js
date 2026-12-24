@@ -399,7 +399,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
       selected: selected?.place === outpost.id ? selected : null,
       ghost: ghost?.place === outpost.id ? ghost : null,
       now,
-      extras: { worn: wornLook(state, 'post', () => dimOf(supplyOf(state, outpost))) },
+      extras: { aimed: true, worn: wornLook(state, 'post', () => dimOf(supplyOf(state, outpost))) },
       floor: true,
     });
     drawGates(ctx, outer, outpost, outpost);

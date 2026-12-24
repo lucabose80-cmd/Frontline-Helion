@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CUT_MS } from '../../src/game/balance.js';
 import { finishBuild } from '../../src/game/time.js';
 import { lodesOf } from '../../src/game/lodes.js';
-import { bestTowerSpot, raidOutlook, raidPlan, strike } from '../../src/game/raiders.js';
+import { bestTowerSpot, raidOutlook, raidPlan, strike, waveOf } from '../../src/game/raiders.js';
 import { conditionOf } from '../../src/game/condition.js';
 import { healedAt, sendRepair } from '../../src/game/repairs.js';
 import { crewSlots } from '../../src/game/crews.js';
@@ -16,7 +16,8 @@ import { tick } from '../../src/game/time.js';
 import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, beforeRaid, gunCondition, replayMs, replayElapsed, squadAt } from '../../src/render/effects/raids.js';
 import { battleMovers } from '../../src/render/effects/drawBattle.js';
 import { unlit } from '../../src/render/roadArt.js';
-import { startTower } from '../../src/game/towers.js';
+import { startTower, towerSpots } from '../../src/game/towers.js';
+import { replayPhase } from '../../src/components/ReplayBar.jsx';
 import { figureShares } from '../../src/render/figures/crowd.js';
 
 /** Titanstation im Heimatsektor mit Straße, in der Mitte schwer beschädigt. */
@@ -130,7 +131,7 @@ describe('Rückblick', () => {
       // Übrig bleiben die Türme und die Zeichen am Ziel, sonst steht dort niemand mehr.
       const late = moversAt(log, end).length;
       expect(late).toBeLessThan(moversAt(log, end - (holds ? 4000 : 6000)).length);
-      expect(late).toBeLessThanOrEqual(4);
+      expect(late).toBeLessThanOrEqual(5);
     }
   });
 
@@ -149,9 +150,11 @@ describe('Kampf', () => {
   /** Der Stand nach einem Überfall durch die Reichweite eines Turms, dazu der Eintrag des Rückblicks. */
   function fought() {
     const state = { ...damaged(), cuts: [] };
-    const tower = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
-    const plan = raidPlan(tower);
-    const hit = plan.findIndex((raid) => raidOutlook(tower, raid).shooters.flat().length > 0);
+    const plan = raidPlan(state);
+    // Schaden nimmt ein Turm nur, wenn sie an ihn herankommen.
+    const worn = (s) => plan.findIndex((raid) => raidOutlook(s, raid).shooters.flat().some((d) => d.wear[1] < d.wear[0]));
+    const tower = towerSpots(state).map((spot) => finishBuild(startTower(state, spot, 0), 0)).find((s) => worn(s) >= 0);
+    const hit = worn(tower);
     const raids = Object.fromEntries(plan.map((r, i) => [r.nest, i === hit ? 0 : 1e12]));
     const after = tick({ ...tower, raids }, 3600000);
     return { state: after, entry: after.raidLog[0], id: after.roadTowers[0].id };
@@ -161,7 +164,9 @@ describe('Kampf', () => {
     const { state, entry, id } = fought();
     const now = conditionOf(state, `tower:${id}`);
     expect(now).toBeLessThan(100);
-    expect(entry.wear.guns[0]).toEqual([100, entry.holds ? 90 : 80]);
+    // Seit dem Kampf ist schon ein wenig nachgeflickt.
+    expect(entry.wear.guns[0][0]).toBe(100);
+    expect(entry.wear.guns[0][1]).toBeLessThanOrEqual(now);
     expect(conditionOf(beforeRaid(state, entry), `tower:${id}`)).toBe(100);
     const at = (ms) => {
       const group = replayAt(state, entry, ms);
@@ -171,6 +176,25 @@ describe('Kampf', () => {
     expect(at(replayMs(state, entry))).toBe(entry.wear.guns[0][1]);
     const steps = Array.from({ length: 100 }, (_, n) => at(n * 300)).filter((c) => c !== undefined);
     expect(steps.every((c, n) => !n || c <= steps[n - 1])).toBe(true);
+  });
+
+  it('sagt im Rückblick, was passiert, und stellt vorher alles Getroffene heil hin', () => {
+    const state = { ...damaged(), cuts: [], wear: {} };
+    const [raid] = raidPlan(state);
+    const horde = [0, 1, 2, 3].map((n) => ({ ...state, raidWaves: { [raid.nest]: n } })).find((s) => waveOf(s, raid.nest) === 2);
+    const after = tick({ ...horde, raids: Object.fromEntries(raidPlan(horde).map((r) => [r.nest, r === raid || r.nest === raid.nest ? 0 : 1e12])) }, 3600000);
+    const [entry] = after.raidLog;
+    expect(entry).toMatchObject({ wave: 2, size: 14, holds: false });
+    expect(entry.wear.hits.length).toBeGreaterThan(1);
+    for (const { key, hit } of entry.wear.hits) {
+      expect(conditionOf(after, key)).toBeLessThan(100);
+      expect(conditionOf(beforeRaid(after, entry), key)).toBe(hit[0]);
+    }
+    const total = replayMs(after, entry);
+    const said = Array.from({ length: 101 }, (_, n) => replayPhase(after, 'aurora', entry, (total * n) / 100));
+    expect(said[0]).toBe('Horde rückt an, 14 Streuner.');
+    expect(said.some((text) => text.startsWith('Horde ist durch und greift an: '))).toBe(true);
+    expect(said.at(-1)).toMatch(/^Getroffen: (.+, .+|\d × .+)\.$/);
   });
 
   it('zeigt nach einem Durchbruch noch kurz, wie die Streuner am Ziel nagen', () => {

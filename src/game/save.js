@@ -167,6 +167,13 @@ const MIGRATIONS = {
   12: (save) => ({ ...save, v: 13, paved: [{}, {}] }),
   // Regeln je Fraktion: Alle spielen bis zur Wahl die erste. Der Hinweis erklärt, was sich ändert.
   13: (save) => ({ ...save, v: 14, faction: FACTION_IDS[0], towersDark: false, notice: { ...save.notice, faction: true } }),
+  // Wellen: Alte Überfälle waren gleich groß und trafen nur ihr Ziel.
+  14: (save) => ({
+    ...save,
+    v: 15,
+    raidWaves: {},
+    raidLog: save.raidLog.map((r) => ({ ...r, wave: 1, size: 5, wear: { ...r.wear, hits: r.holds ? [] : [{ key: r.wear.key, hit: r.wear.hit }] } })),
+  }),
 };
 
 export function serialize(state) {
@@ -200,7 +207,9 @@ function isValid(save) {
     typeof save.wear === 'object' &&
     save.wear !== null &&
     Object.values(save.wear).every(Number.isFinite) &&
-    save.raidLog.every((r) => Array.isArray(r.wear?.hit) && Array.isArray(r.wear.guns)) &&
+    save.raidLog.every((r) => Array.isArray(r.wear?.hit) && Array.isArray(r.wear.hits) && Array.isArray(r.wear.guns)) &&
+    typeof save.raidWaves === 'object' &&
+    save.raidWaves !== null &&
     typeof save.raidWarned === 'object' &&
     save.raidWarned !== null &&
     Array.isArray(save.cuts) &&

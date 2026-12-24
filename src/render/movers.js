@@ -6,6 +6,7 @@ import { pathLength, pointAlong } from '../game/route.js';
 import { activeCuts, isConnected, isLinked, roadLegs, roadLevel, roadTarget, stationRect, tilePoints, worldTile } from '../game/roads.js';
 import { ROAD_MAX_LEVEL } from '../game/paving.js';
 import { battleMovers, defendingPosts } from './effects/drawBattle.js';
+import { idleTurrets } from './effects/aim.js';
 import { guardSpots } from './effects/patrol.js';
 import { damageMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
@@ -371,7 +372,7 @@ function depots({ state, world, camera }) {
     }));
 }
 
-const KINDS = [depots, trucks, docks, repairMovers, guards, crews, patrols, battleMovers, damageMovers, losses, probes];
+const KINDS = [depots, trucks, docks, repairMovers, idleTurrets, guards, crews, patrols, battleMovers, damageMovers, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {
@@ -379,6 +380,11 @@ export function drawMovers(ctx, scene, frame) {
   ctx.clearRect(0, 0, view.width, view.height);
   ctx.imageSmoothingEnabled = false;
   let any = false;
+  // Im Rückblick tritt alles zurück, was nicht kämpft.
+  if (scene.replay) {
+    ctx.fillStyle = '#04060b70';
+    ctx.fillRect(0, 0, view.width, view.height);
+  }
   for (const kind of KINDS) {
     for (const item of kind(scene)) {
       const at = worldToScreen(camera, view, world, item.x, item.y);

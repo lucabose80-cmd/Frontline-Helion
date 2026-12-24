@@ -1,4 +1,4 @@
-import { LIMITED } from '../game/balance.js';
+import { LIMITED, WAVE_ORDER, WAVES } from '../game/balance.js';
 import { buildableIn, coreLevel, countLimit, dequeue, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
@@ -10,7 +10,7 @@ import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
 import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '../game/stations.js';
 import { conditionOf, roadKey } from '../game/condition.js';
-import { bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs } from '../game/raiders.js';
+import { bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
 import { startTower } from '../game/towers.js';
 import { activeCuts, isLinked, roadTiles, roadWay, segmentTile } from '../game/roads.js';
 import { pave, ROAD_MAX_LEVEL, stretchLevel } from '../game/paving.js';
@@ -101,11 +101,14 @@ function warnNow(state) {
   return { ...next, raids: Object.fromEntries(raidPlan(next).map((raid) => [raid.nest, next.simTime + 25 * 60000 - walkMs(raid)])) };
 }
 
+/** Zählerstand, bei dem dieses Nest als Nächstes eine Horde schickt. */
+const hordeAt = (state, nest) => WAVE_ORDER.findIndex((_, n) => waveOf({ ...state, raidWaves: { [nest]: n } }, nest) === WAVES.length - 1);
+
 /**
  * Ein Überfall zum Ansehen: Außenposten mit Straße, Geschütze, Wachstube und Straßenturm dazu,
- * dann ist eben einer vorbei. Vorhandenes bleibt stehen.
+ * dann ist eben einer vorbei. Vorhandenes bleibt stehen. Mit horde kommt die stärkste Welle.
  */
-function raidShow(state, world, now) {
+function raidShow(state, world, now, horde = false) {
   let next = state.outposts.length ? state : foundNow(state, world, now);
   if (!next.outposts.length) return state;
   const { id } = next.outposts[0];
@@ -125,9 +128,13 @@ function raidShow(state, world, now) {
   }
   const spot = next.roadTowers.length ? null : bestTowerSpot(next);
   if (spot !== null) step((s) => startTower(s, spot, now));
-  // Der Überfall, bei dem am längsten geschossen wird.
-  const shots = (raid) => raidOutlook(next, raid).shooters.flat().length;
-  const [raid] = raidPlan(next).sort((a, b) => shots(b) - shots(a));
+  if (horde) next = { ...next, raidWaves: Object.fromEntries(raidPlan(next).map(({ nest }) => [nest, hordeAt(next, nest)])) };
+  // Der Überfall, bei dem am längsten geschossen wird, bei einer Horde lieber einer, der durchkommt.
+  const rank = (raid) => {
+    const { shooters, holds } = raidOutlook(next, raid);
+    return shooters.flat().length + (horde && !holds ? 1000 : 0);
+  };
+  const [raid] = raidPlan(next).sort((a, b) => rank(b) - rank(a));
   if (!raid) return next;
   return shiftTime({ ...next, raidPeace: 0, raids: { ...next.raids, [raid.nest]: next.simTime + 30000 - walkMs(raid) } }, 60000, now);
 }
@@ -174,7 +181,7 @@ const supplyAt = (percent) => (state) => ({ ...state, supply: Object.fromEntries
 
 /** Stationen, Straßen und Aufträge draußen ohne Rückgabe entfernen. */
 function clearOutside(state) {
-  const next = { ...state, stations: [], works: [], roads: {}, paved: [{}, {}], outposts: [], supply: {}, roadTowers: [], cuts: [], wear: {}, raids: {}, raidNews: null, raidLog: [], raidWarned: {} };
+  const next = { ...state, stations: [], works: [], roads: {}, paved: [{}, {}], outposts: [], supply: {}, roadTowers: [], cuts: [], wear: {}, raids: {}, raidNews: null, raidLog: [], raidWarned: {}, raidWaves: {} };
   startQueued(next, next.lastTick);
   return next;
 }
@@ -304,6 +311,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => raidShow(s, world, Date.now()))}>
           Überfall zum Ansehen
+        </button>
+        <button type="button" onClick={() => setState((s) => raidShow(s, world, Date.now(), true))}>
+          Horde zum Ansehen
         </button>
         <button type="button" onClick={() => setState((s) => hit(s, 'road'))}>
           Straße beschädigen

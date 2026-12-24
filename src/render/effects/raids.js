@@ -37,14 +37,14 @@ export function raidersAt(state, now) {
   });
 }
 
-/** Größe eines Rudels. Der Erste hält bis zuletzt durch. */
-export const PACK_SIZE = 5;
-
-/** Wo auf dem Weg (in Kacheln) nacheinander ein Streuner fällt: je ein Fünftel ihrer Stärke. */
-function fallenOf({ damage, strength }, end) {
+/**
+ * Wo auf dem Weg (in Kacheln) nacheinander ein Streuner fällt: jeder trägt den gleichen Teil ihrer Stärke.
+ * Der Erste hält bis zuletzt durch.
+ */
+function fallenOf({ damage, strength, size }, end) {
   const out = [];
-  for (let k = 1; k < PACK_SIZE; k++) {
-    const need = (strength * k) / PACK_SIZE;
+  for (let k = 1; k < size; k++) {
+    const need = (strength * k) / size;
     const n = damage.findIndex((d) => d >= need);
     if (n < 0 || n > end) break;
     const before = n ? damage[n - 1] : 0;
@@ -211,7 +211,7 @@ export function turretOn(state, world, { x, y }) {
 /** Der Stand, wie er vor einem abgespielten Überfall war: Der Schaden entsteht vor den Augen. */
 export function beforeRaid(state, entry) {
   const world = worldFor(state.seed);
-  const wear = { ...state.wear, [entry.wear.key]: entry.wear.hit[0] };
+  const wear = { ...state.wear, [entry.wear.key]: entry.wear.hit[0], ...Object.fromEntries(entry.wear.hits.map(({ key, hit }) => [key, hit[0]])) };
   entry.guns.forEach((rects, n) => {
     if (!entry.wear.guns[n]) return;
     const tower = towerOn(state, world, rects[0]);

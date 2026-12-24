@@ -62,6 +62,7 @@ import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
 import { beforeRaid } from '../render/effects/raids.js';
 import { raidAlert, raidNewsText, RaidSheet, replayText, warningText, TowerBar, TowerSheet } from './Raids.jsx';
+import { WAVES } from '../game/balance.js';
 import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning, towerHits } from '../game/raiders.js';
 import { towerCore, towerSpotBlocker } from '../game/towers.js';
 import { FoundBar, GroundSheet } from './Outposts.jsx';
@@ -362,9 +363,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   /** Den gesehenen Teil eines Überfalls einzeichnen. */
   function showRaid(raid) {
     setPanel(null);
-    const { strength, power, holds } = raidOutlook(state, raid);
+    const { strength, power, holds, wave } = raidOutlook(state, raid);
     const way = tilePoints(world, knownWay(state, raid));
-    const text = `Stärke ${strength}, Abwehr ${power}: ${holds ? 'hält' : 'kommt durch'}.`;
+    const text = `${WAVES[wave].name}: Stärke ${strength}, Abwehr ${power}: ${holds ? 'hält' : 'kommt durch'}.`;
     // Nur das letzte Stück gesehen: Der Rest liegt im Dunkeln.
     const hidden = way.length < raid.tiles.length ? ' Der Rest des Wegs ist unerforscht.' : '';
     overlay.showLines(text + hidden, [{ points: way.length > 1 ? way : [way[0], way[0]], color: RAID_COLOR }]);
@@ -624,7 +625,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             {overlay.shown.hint}
           </p>
           {overlay.shown.replay && (
-            <ReplayBar state={state} replay={overlay.shown.replay} onChange={(replay) => overlay.update({ replay })} />
+            <ReplayBar state={state} look={figures.faction} replay={overlay.shown.replay} onChange={(replay) => overlay.update({ replay })} />
           )}
           <div className="map__row">
             {overlay.shown.replay && (

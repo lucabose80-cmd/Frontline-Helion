@@ -940,6 +940,7 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await page.locator('.map__notice').click();
   await expect(page.locator('.map__hint')).toContainText('Überfall 1 von');
   await expect(page.getByRole('button', { name: 'Nochmal' })).toBeVisible();
+  await expect(page.locator('.replay p')).toHaveText(/^(Spähtrupp|Rudel|Horde) rückt an|^Es verteidigen: /);
   // Die Karte geht nah heran und läuft mit.
   await expect.poll(() => page.evaluate(() => window.__karte.camera().tile)).toBeGreaterThanOrEqual(24);
   await expectGoodLayout(page);
@@ -950,6 +951,7 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   const slider = page.getByRole('slider', { name: 'Stelle im Überfall' });
   await slider.press('End');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Ende');
+  await expect(page.locator('.replay p')).toHaveText(/^Getroffen: |abgewehrt/);
   await slider.press('Home');
   await expect(slider).not.toHaveAttribute('aria-valuetext', 'Ende');
   await page.getByRole('button', { name: 'Schließen' }).click();
@@ -961,6 +963,9 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   // Aurora darf nur halb so viele Türme bauen.
   await dev('Überfall zum Ansehen');
   await expect.poll(async () => (await read()).outposts[0].buildings.map((b) => b.type).sort().join()).toBe('command,guard,turret');
+
+  await dev('Horde zum Ansehen');
+  await expect.poll(async () => (await read()).raidLog.at(-1).wave).toBe(2);
 
   await dev('Straße beschädigen', 'Draußen abreißen');
   await expect.poll(async () => (await read()).cuts.length).toBe(0);

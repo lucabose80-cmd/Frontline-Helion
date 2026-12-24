@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { conditionOf } from '../../src/game/condition.js';
-import { repairBlocker, sendRepair } from '../../src/game/repairs.js';
-import { RAID_MS } from '../../src/game/balance.js';
+import { deltaY } from '../../src/game/ring.js';
+import { repairBlocker, sendRepair, structureAt } from '../../src/game/repairs.js';
+import { RAID_MS, WAVES } from '../../src/game/balance.js';
 import { startBuild } from '../../src/game/build.js';
 import { crewSlots } from '../../src/game/crews.js';
 import { lodesOf } from '../../src/game/lodes.js';
@@ -19,6 +20,7 @@ import {
   strike,
   switchDuty,
   walkMs,
+  waveOf,
 } from '../../src/game/raiders.js';
 import { changeRoads, isConnected, isLinked, neighbours, planRoad, roadTiles } from '../../src/game/roads.js';
 import { FACTION_IDS } from '../../src/game/factions.js';
@@ -116,21 +118,21 @@ describe('Überfälle', () => {
     const [raid] = raidPlan(fresh);
     const { key } = raidOutlook(fresh, raid);
     const once = tick(fresh, 11 * MINUTE);
-    expect(conditionOf(once, key)).toBeCloseTo(60, 0);
-    expect(once.cuts[0].until).toBe(once.cuts[0].at);
+    expect(conditionOf(once, key)).toBeCloseTo(raidOutlook(fresh, raid).hit[1], 0);
+    expect(once.cuts.at(-1).until).toBe(once.cuts.at(-1).at);
     expect(isConnected(once, once.stations[0])).toBe(true);
-    const state = { ...fresh, wear: { [key]: 60 } };
+    const state = { ...fresh, wear: { [key]: 40 } };
     const [station] = state.stations;
     const hit = tick(state, 11 * MINUTE);
     expect(hit.raidNews).toEqual({ won: 0, lost: 1 });
-    expect(hit.cuts).toHaveLength(1);
-    expect(hit.cuts[0]).toMatchObject({ at: 10 * MINUTE, until: 30 * MINUTE });
+    expect(hit.cuts.at(-1)).toMatchObject({ key, at: 10 * MINUTE, until: 30 * MINUTE });
     expect(isLinked(hit, station)).toBe(true);
     const before = tick(state, 9 * MINUTE);
     if (hit.cuts[0].kind === 'station') expect(isConnected(hit, station)).toBe(false);
     expect(isConnected(before, station)).toBe(true);
     expect(isConnected(tick(state, 31 * MINUTE), station)).toBe(true);
-    expect(tick(tick(state, HOUR), 26 * HOUR).cuts.every((c) => c.at > 10 * MINUTE)).toBe(true);
+    // Alte Spuren räumt der nächste Schritt nach der Rückkehr weg.
+    expect(tick(tick(tick(state, HOUR), 26 * HOUR), 26 * HOUR + MINUTE).cuts.every((c) => c.at > 10 * MINUTE)).toBe(true);
   });
 
   it('eine unterbrochene Straße liefert nichts, ist aber noch gebaut', () => {
@@ -177,13 +179,59 @@ describe('Überfälle', () => {
     expect(arrive).toBeLessThanOrEqual(100 * HOUR + RAID_MS);
   });
 
+  it('kommen in fester Folge verschieden stark und wachsen mit dem Besitz draußen', () => {
+    let state = raidAt(supplied(), HOUR);
+    const [raid] = raidPlan(state);
+    const seen = [];
+    for (let n = 0; n < 4; n++) {
+      seen.push(waveOf(state, raid.nest));
+      expect(raidOutlook(state, raid)).toMatchObject({ wave: seen[n], size: WAVES[seen[n]].size, strength: raidStrength(state, raid) });
+      state = tick(state, HOUR + MINUTE + n * RAID_MS);
+    }
+    expect([...seen].sort()).toEqual([0, 1, 1, 2]);
+    expect(seen[0]).not.toBe(2);
+    expect(raidStrength({ ...state, stations: [] })).toBeLessThan(raidStrength(state));
+  });
+
+  it('treffen bei einem Durchbruch nur, was an der Stelle steht, und höchstens so viel, wie Streuner übrig sind', () => {
+    let many = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const state = withPost(seed);
+      const world = worldFor(seed);
+      for (const plan of raidPlan(state)) {
+        for (let n = 0; n < 4; n++) {
+          const now = { ...state, raidWaves: { [plan.nest]: n } };
+          const { hits, wave, size, strength, power, holds, key } = raidOutlook(now, plan);
+          if (holds) {
+            expect(hits).toEqual([]);
+            continue;
+          }
+          expect(hits[0].key).toBe(key);
+          expect(hits.length).toBeLessThanOrEqual(Math.min(WAVES[wave].hits, Math.ceil((1 - power / strength) * size)));
+          if (hits.length > 1) many++;
+          const last = plan.tiles.at(-1);
+          for (const hit of hits) {
+            const { x, y } = structureAt(now, hit.key);
+            expect(Math.hypot(x - (last % world.w) - 0.5, deltaY(world, Math.floor(last / world.w) + 0.5, y))).toBeLessThan(8);
+          }
+          // Im Außenposten endet der Weg an dem Gebäude, das er trifft.
+          if (plan.target.kind === 'outpost') {
+            const { x, y } = structureAt(now, key);
+            expect(Math.max(Math.abs(x - (last % world.w) - 0.5), Math.abs(deltaY(world, Math.floor(last / world.w) + 0.5, y)))).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }
+    expect(many).toBeGreaterThan(3);
+  });
+
   it('treffen beim Außenposten ein Gebäude und die Versorgung, trennen ihn aber nicht', () => {
     const state = withPost();
     const draft = { ...state };
     strike(draft, { kind: 'outpost', id: state.outposts[0].id }, 5, 'test');
-    expect(draft.supply[state.outposts[0].id]).toBe(95);
+    expect(draft.supply[state.outposts[0].id]).toBe(90);
     expect(draft.cuts[0].until).toBe(5);
-    expect(Object.values(draft.wear)).toEqual([60]);
+    expect(Object.values(draft.wear)).toEqual([50]);
     expect(isConnected(draft, state.outposts[0])).toBe(true);
   });
 });
@@ -211,7 +259,7 @@ describe('Straßentürme', () => {
     expect(towerBlocker(state, (road + 64 * 300) % (64 * 600))).toBe('far');
   });
 
-  it.each(FACTION_IDS)('wehren gut gesetzt Überfälle ab, das Ergebnis steht vorher fest (%s)', (faction) => {
+  it.each(FACTION_IDS)('wehren gut gesetzt und ausgebaut Überfälle ab, das Ergebnis steht vorher fest (%s)', (faction) => {
     let repelled = 0;
     let raids = 0;
     for (let seed = 1; seed <= 12; seed++) {
@@ -219,9 +267,10 @@ describe('Straßentürme', () => {
       const alone = raidPlan(state).map((raid) => raidOutlook(state, raid));
       expect(alone.every((o) => !o.holds && o.power === 0)).toBe(true);
       for (let n = 0; n < towerLimit(state); n++) state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
+      state = { ...state, roadTowers: state.roadTowers.map((t) => ({ ...t, lvl: towerMaxLevel(state) })) };
       const [raid] = raidPlan(state);
       const { holds, strength, power } = raidOutlook(state, raid);
-      expect(strength).toBe(raidStrength(state));
+      expect(strength).toBe(raidStrength(state, raid));
       expect(power >= strength).toBe(holds);
       expect(tick(raidAt(state, HOUR), HOUR + MINUTE).raidNews).toMatchObject(holds ? { won: 1, lost: 0 } : { won: 0, lost: 1 });
       for (const r of raidPlan(state)) {
@@ -349,6 +398,17 @@ describe('Warnung und Rückblick', () => {
 });
 
 describe('Spielstand', () => {
+  it('übernimmt Rückblicke aus Stand 14 als Rudel mit einem Treffer', () => {
+    const { raidWaves, ...old } = supplied();
+    const wear = { key: 'road:1', hit: [100, 70], guns: [] };
+    const loaded = parseSave(serialize({ ...old, v: 14, raidLog: [{ holds: false, wear, tiles: [], damage: [] }, { holds: true, wear, tiles: [], damage: [] }] }));
+    expect(loaded).toMatchObject({ v: SAVE_VERSION, raidWaves: {} });
+    expect(loaded.raidLog).toMatchObject([
+      { wave: 1, size: 5, wear: { hits: [{ key: 'road:1', hit: [100, 70] }] } },
+      { wave: 1, size: 5, wear: { hits: [] } },
+    ]);
+  });
+
   it('gibt Türmen aus Stand 10 die Stufe des höchsten Leitstands', () => {
     const { raidLog, raidWarned, ...old } = finishBuild(startTower(withPost(), bestTowerSpot(withPost()), 0), 0);
     const [{ lvl, ...tower }] = old.roadTowers;
