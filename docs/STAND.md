@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.23 · Versorgung draußen auf einen Blick**, dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.24 · Einfahrten an den Stationen aus jeder Richtung**, dazu Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -42,6 +42,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Eigene Gebäudeformen je Fraktion (Aurora: `buildingArt.js`), jede Ausbaustufe; KI-Basen zeigen sie auf der Karte. Umschalten: Test-Modus, "Fraktion: Aussehen und Regeln draußen" | `src/render/factionArt.js`, `src/render/factions/` (`ferron.js`, `vanta.js`, `kael.js`, `sites.js` für Stationen und Türme), `towerArt.js` (`stationArt`) |
 | Eigene Gebäudenamen je Fraktion | `src/game/names.js`, `src/components/look.js` (`useLook`) |
 | Straßenenden: Platz unter jeder angebundenen Station, Tor in Basis und Außenposten; eine Straße mündet je Bauwerk einmal | `drawOuter.js` (`roadGates`, `drawGates`), `roadArt.js` (`drawYard`, `drawGate`) |
+| Einfahrten der Stationen je Fraktion und Richtung (vorn, Seite, hinten) mit Gang zum Gebäude, Züge fahren darunter durch. Neue Stationen brauchen nichts Eigenes | `dockArt.js`, `drawOuter.js` (`docksOf`), `movers.js` (`docks`) |
 | Transporter als Züge, Zahl der Fahrzeuge nach Straßenstufe (das schwächste Stück der Strecke zählt) | `src/render/truckArt.js`, `movers.js` (`trucks`) |
 | Wappen je Fraktion auf der Ringkarte (mit Legende) und über Basen weit herausgezoomt | `src/render/emblem.js`, `drawRing.js`, `RingTab.jsx` |
 | Ressource in der Leiste antippen: Zugänge, Verbrauch und Summe je Stunde nach Gebäudetyp | `economy.js` (`resourceFlow`), `ResourceSheet.jsx` |
@@ -281,7 +282,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 ## Als Nächstes
 
 1. Der Inhaber spielt 0.6.22 und 0.6.23: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
-2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen jetzt aus jeder Richtung natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 3. Erst nach der Abnahme: Verteidigung der Hauptbasis (H1), K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -293,6 +294,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.24 (2026-12-24): Straßen schließen aus jeder Richtung an Stationen an, eigene Einfahrten je Fraktion. Nur Darstellung.
 - 0.6.23 (2026-12-24): Versorgung draußen verständlich: Bedarf, Ankunft, Zeit bis voll, Übersicht im Lager.
 - 0.6.22 (2026-12-24): E1, eigene Regeln je Fraktion für Türme, Wachen und Straßen, im Test-Modus für alle vier spielbar. Spielstand 14.
 - 0.6.21 (2026-12-24): Rückblick mit Regler, Tempo und sauberem Ende, eigene Angriffsbilder je Fraktion, Wachen laufen Streife.

@@ -7,6 +7,7 @@ import { homePlot, isKnown } from '../game/sight.js';
 import { lodeOf, STATION_KINDS, workFor } from '../game/stations.js';
 import { badge } from './badge.js';
 import { worldToScreen } from './camera.js';
+import { drawDock, isFront } from './dockArt.js';
 import { drawGate, drawRoadTile, drawYard } from './roadArt.js';
 import { drawSite } from './siteArt.js';
 import { stationArt } from './towerArt.js';
@@ -84,6 +85,8 @@ export function roadPainter(ctx, { state, world, camera, view, look }, road, pla
   const has = (j) => road.has(j) || planned.has(j);
   // Die Straße läuft sichtbar in Basis, Stationen und Außenposten hinein.
   const mouths = new Map();
+  const docked = new Set();
+  for (const station of state.stations) for (const { tile } of roadGates(world, stationRect(station), has)) docked.add(tile);
   for (const rect of [homePlot(state, world), ...[...state.stations, ...state.outposts].map(stationRect)]) {
     for (const { tile, dir } of roadGates(world, rect, has)) mouths.set(tile, [...(mouths.get(tile) ?? []), dir]);
   }
@@ -92,7 +95,7 @@ export function roadPainter(ctx, { state, world, camera, view, look }, road, pla
     if (!at) return null;
     const water = TERRAIN_TYPES[world.terrain[i]] === 'water';
     const [x, y] = [i % world.w, Math.floor(i / world.w)];
-    drawRoadTile(ctx, { look, lit, stage, lvl }, at, camera.tile, [...directions(world, i, has), ...(mouths.get(i) ?? [])], water, x + y);
+    drawRoadTile(ctx, { look, lit, stage, lvl, plain: docked.has(i) }, at, camera.tile, [...directions(world, i, has), ...(mouths.get(i) ?? [])], water, x + y);
     return at;
   };
 }
@@ -111,6 +114,39 @@ function drawYards(ctx, { state, world, camera, view, look }, road, open) {
     }));
     const lvl = Math.max(...gates.map(({ tile }) => roadLevel(state, tile)));
     drawYard(ctx, { look, lit: gates.some(({ tile }) => open.has(tile)), lvl }, at, camera.tile, spots);
+  }
+}
+
+/** Einfahrten der fertigen Stationen: [{ station, dir, x, y (Weltkacheln, Rand der Station), style }]. */
+export function docksOf({ state, world, look }) {
+  const road = new Set(roadTiles(world, state.roads));
+  if (!road.size) return [];
+  const open = openTiles(state);
+  return state.stations.filter((s) => s.lvl > 0).flatMap((station) => {
+    // Der Stollen von Vanta hat vorn in der Mitte schon ein eigenes Tor mit Schienen.
+    const own = (inside, dir) => look === 'vanta' && lodeOf(state, station).kind === 'titan' && isFront(dir) && inside % world.w === station.x + 1;
+    return roadGates(world, stationRect(station), (i) => road.has(i))
+      .filter(({ inside, dir }) => !own(inside, dir))
+      .map(({ tile, inside, dir }) => ({
+        station,
+        dir,
+        x: (inside % world.w) + 0.5 - dir[0] / 2,
+        y: Math.floor(inside / world.w) + 0.5 - dir[1] / 2,
+        style: { look, lit: open.has(tile), lvl: roadLevel(state, tile), worn: stationLook(state, station) },
+      }));
+  });
+}
+
+/** Vorn liegende Einfahrten stehen vor der Station, alle anderen dahinter. */
+function drawDocks(ctx, scene, docks, front) {
+  const { world, camera, view } = scene;
+  if (camera.tile < 10) return;
+  for (const { dir, x, y, style } of docks) {
+    if (isFront(dir) !== front) continue;
+    const at = worldToScreen(camera, view, world, x, y);
+    const reach = camera.tile * 2;
+    if (at.x < -reach || at.y < -reach || at.x > view.width + reach || at.y > view.height + reach) continue;
+    drawDock(ctx, style, at, camera.tile, dir);
   }
 }
 
@@ -181,7 +217,8 @@ function sparkle(ctx, x, y, time, color) {
 
 const COLORS = { titan: '#cfe0f5', helium: '#ff9ae0' };
 
-export function drawSites(ctx, { state, world, camera, view, now, time, look }) {
+export function drawSites(ctx, scene) {
+  const { state, world, camera, view, now, time, look } = scene;
   const { tile } = camera;
   const width = tile * 3;
   const visible = (lode) => {
@@ -197,6 +234,8 @@ export function drawSites(ctx, { state, world, camera, view, now, time, look }) 
     sparkle(ctx, at.x + Math.max(6, tile), at.y - Math.max(6, tile), time, COLORS[lode.kind]);
     if (lode.rich && tile >= 6) badge(ctx, at.x, at.y + Math.max(12, width / 2), 'reich', '#ffd34d');
   }
+  const docks = docksOf(scene);
+  drawDocks(ctx, scene, docks, false);
   for (const station of state.stations) {
     const at = visible(station);
     if (!at) continue;
@@ -223,6 +262,7 @@ export function drawSites(ctx, { state, world, camera, view, now, time, look }) 
     if (station.lvl > 0 && !isConnected(state, station)) badge(ctx, at.x + half * 0.7, at.y - half * 0.7, '!', isLinked(state, station) ? '#ffb454' : '#ff5a5a');
     else if (station.lvl > 1 && tile >= 12) badge(ctx, at.x + half * 0.7, at.y - half * 0.7, String(station.lvl), '#4fe3ff');
   }
+  drawDocks(ctx, scene, docks, true);
 }
 
 const hints = new WeakMap();
