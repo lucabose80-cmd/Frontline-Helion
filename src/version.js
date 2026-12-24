@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.22';
+export const APP_VERSION = '0.6.23';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.23',
+    date: '2026-12-24',
+    changes: [
+      'Versorgung auf einen Blick: Leitstand, Station und Straßenturm zeigen, was sie brauchen, ob es ankommt und in welcher Zeit sie wieder voll versorgt sind',
+      'Neu im Lager: „Versorgung draußen“ listet alles auf, das Dringendste zuerst. Antippen springt hin',
+      'Fehlt draußen etwas, leuchtet das Lager auf der Karte. Am Außenposten steht, zu wie viel Prozent er versorgt ist',
+    ],
+  },
   {
     version: '0.6.22',
     date: '2026-12-24',
