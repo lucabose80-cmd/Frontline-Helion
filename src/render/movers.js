@@ -1,6 +1,7 @@
 import { dronesAt, isAlive, stepMs, typeOf } from '../game/flight.js';
 import { probeAt, probeHits, shooterAt } from '../game/probes.js';
 import { PROBE_LOOKS } from './probeArt.js';
+import { bossMovers, nestMovers } from './wildlife.js';
 import { patrolSpot, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
 import { tilePath } from '../game/paths.js';
@@ -520,7 +521,7 @@ function depots({ state, world, camera }) {
     }));
 }
 
-const KINDS = [depots, trucks, docks, repairMovers, idleTurrets, guards, crews, patrols, battleMovers, damageMovers, sorties, losses, probes];
+const KINDS = [depots, trucks, docks, repairMovers, idleTurrets, guards, crews, nestMovers, patrols, bossMovers, battleMovers, damageMovers, sorties, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {

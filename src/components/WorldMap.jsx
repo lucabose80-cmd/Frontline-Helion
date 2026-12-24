@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { aiBaseAt } from '../game/ai.js';
+import { bossesOf, bossSighting } from '../game/boss.js';
 import { sectorRect } from '../game/explore.js';
 import { probeAt } from '../game/probes.js';
 import { isKnown, rectInSight } from '../game/sight.js';
 import { pathLength, pointAlong } from '../game/route.js';
-import { livingAt, stepMs } from '../game/flight.js';
+import { livingAt, SPREAD, stepMs } from '../game/flight.js';
 import { deltaY, worldToBase, wrapY } from '../game/ring.js';
 import { lodesOf } from '../game/lodes.js';
 import { roadTiles } from '../game/roads.js';
@@ -177,6 +178,15 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   }, [mapRef, move]);
   useEffect(() => track(), [follow, replay, track]);
 
+  // Ein Drohnenpaar passt nur mit etwas Abstand ganz ins Bild.
+  useEffect(() => {
+    const { state: game, view: size, world: ring } = sceneRef.current;
+    const { camera } = mapRef.current;
+    const probe = game.probes.find((p) => p.id === follow);
+    if (!size || !camera || !probe || probe.hits.length < 2) return;
+    move(clampCamera({ ...camera, tile: Math.min(camera.tile, size.width / (SPREAD + 3)) }, size, ring));
+  }, [follow, mapRef, move]);
+
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
   useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.paved, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, founding, towerGhost, ranges, hits, lines, plan, road, danger, allSight, redraw]);
 
@@ -225,6 +235,8 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
           .filter((s) => SITE_KINDS.includes(s.kind) && known(s))
           .map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
       known: (x, y) => isKnown(state, world, x, y),
+      // Wo man die Bosse gerade sieht oder zuletzt sah.
+      bosses: () => bossesOf(world).map((boss) => bossSighting(state, world, boss, Date.now(), allSight)).filter(Boolean).map((b) => ({ live: b.live, resting: b.resting, x: b.x, y: b.y, screen: at(b.x, b.y) })),
       // Stellt die Mitte einer Straße in die Bildmitte.
       toRoad: (tile) => {
         const tiles = roadTiles(world, state.roads);
@@ -351,8 +363,16 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       if (!SITE_KINDS.includes(site.kind) || !isKnown(state, world, site.x + 1, site.y + 1)) continue;
       const distance = near(site.x + 1, site.y + 1);
       if (distance <= bestDistance) {
-        best = { kind: site.kind, key: site.key, x: site.x + 1, y: site.y + 1 };
+        best = { kind: site.kind === 'boss' ? 'lair' : site.kind, key: site.key, x: site.x + 1, y: site.y + 1 };
         bestDistance = distance;
+      }
+    }
+    // Der Boss selbst geht vor allem, worauf er gerade steht.
+    for (const boss of bossesOf(world)) {
+      const seen = bossSighting(state, world, boss, Date.now(), allSight);
+      if (seen && near(seen.x, seen.y) <= Math.max(HIT, camera.tile * 1.4)) {
+        setTimeout(() => onSite({ kind: 'boss', key: boss.key, x: seen.x, y: seen.y }));
+        return;
       }
     }
     // Knapp daneben zählt die Fundstelle nur, wenn kein Ziel näher liegt.

@@ -69,15 +69,16 @@ function edgeOf({ x, y, w, h }, p) {
 
 const detours = new WeakMap();
 
-/** Umwege um alles, was man draußen gebaut hat: [{ from, to (Kacheln auf der Runde), rect, start, turn }]. */
+/** Umwege einer Runde { points, length, clear (Abstand) } um alles, was man draußen gebaut hat: [{ from, to (Kacheln auf der Runde), rect, start, turn }]. */
 function detoursOf(state, world, patrol) {
+  const clear = patrol.clear ?? CLEAR;
   const known = detours.get(patrol);
   if (known?.outposts === state.outposts && known.stations === state.stations) return known.list;
   const list = [];
   const count = Math.floor(patrol.length / STEP);
   for (const place of [...state.outposts, ...state.stations]) {
     const { x, y, w, h } = stationRect(place);
-    const [cx, cy, rx, ry] = [x + w / 2, y + h / 2, w / 2 + CLEAR, h / 2 + CLEAR];
+    const [cx, cy, rx, ry] = [x + w / 2, y + h / 2, w / 2 + clear, h / 2 + clear];
     const inside = Array.from({ length: count }, (_, n) => {
       const p = pointAlong(patrol.points, n * STEP);
       return Math.abs(p.x - cx) < rx && Math.abs(deltaY(world, cy, p.y)) < ry;
@@ -101,7 +102,11 @@ function detoursOf(state, world, patrol) {
 
 /** Wo die Patrouille jetzt ist. Um eigene Außenposten und Stationen läuft sie außen herum, im selben Takt. */
 export function patrolSpot(state, world, patrol, now) {
-  const at = (now / (PATROL_SECONDS_PER_TILE * 1000)) % patrol.length;
+  return detourSpot(state, world, patrol, (now / (PATROL_SECONDS_PER_TILE * 1000)) % patrol.length);
+}
+
+/** Die Stelle nach at Kacheln auf einer Runde, außen herum um eigene Außenposten und Stationen. */
+export function detourSpot(state, world, patrol, at) {
   for (const { from, to, rect, start, turn } of detoursOf(state, world, patrol)) {
     const d = at < from ? at + patrol.length : at;
     if (d < to) return onEdge(rect, start + (turn * (d - from)) / (to - from));

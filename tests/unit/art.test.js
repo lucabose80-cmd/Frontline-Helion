@@ -78,7 +78,7 @@ it('die Auswahl umfasst das ganze Gebäude, egal welche Kachel angetippt wurde',
 
 const BASE_KINDS = RIVALS.flatMap((look) => ['titanmine', 'collector', 'tower'].map((kind) => `${kind}-${look}`));
 const STAGED = ['titanmine', 'collector', 'tower-aurora', ...BASE_KINDS].flatMap((kind) => [`${kind}@1`, `${kind}@2`]);
-const OUTER = [...STAGED, ...BASE_KINDS, 'titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris', 'tower-aurora', 'crater', 'flame', 'wrench'];
+const OUTER = ['lair', 'boss-walkA', 'boss-walkB', 'boss-sleep', ...STAGED, ...BASE_KINDS, 'titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris', 'tower-aurora', 'crater', 'flame', 'wrench'];
 
 it.each([...SITE_KINDS, ...OUTER, ...Object.keys(PROBE_ART)])('%s hat ein großes und ein kleines Pixelbild', (kind) => {
   for (const [cells, size] of [[sitePixels(kind), artSize(kind)], [siteIconPixels(kind), SITE_ICON_SIZE]]) {

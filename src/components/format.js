@@ -17,6 +17,14 @@ export function formatAmount(value) {
   return String(n);
 }
 
+/** Mit Vorzeichen und höchstens einer Nachkommastelle: +45, −7,5, 0. */
+export function signed(value) {
+  const amount = Math.round(Math.abs(value) * 10) / 10;
+  if (!amount) return '0';
+  const text = amount < 1000 ? String(amount).replace('.', ',') : formatAmount(amount);
+  return `${value < 0 ? '−' : '+'}${text}`;
+}
+
 /** Dauer für Knöpfe: 30 s, 1,5 min, 25 min, 1 h, 8 h. */
 export function formatDuration(seconds) {
   if (seconds < 60) return `${seconds} s`;

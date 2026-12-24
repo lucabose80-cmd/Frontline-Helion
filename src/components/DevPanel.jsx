@@ -3,7 +3,7 @@ import { buildableIn, coreLevel, countLimit, countOf, dequeue, nearestAnchor, st
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
-import { activeCoil, capacity, coilCapacity } from '../game/economy.js';
+import { activeCoil, capacity, coilCapacity, limitOf } from '../game/economy.js';
 import { stepMs } from '../game/flight.js';
 import { routeTiles } from '../game/probes.js';
 import { aiHomes, revealRect } from '../game/sight.js';
@@ -22,12 +22,12 @@ import { distance, homePlot, worldFor } from '../game/sight.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending, startKnown } from '../game/state.js';
 import { finishBuild, shiftTime, tick } from '../game/time.js';
+import { skipHours } from '../game/away.js';
 import { nextLook } from '../render/stages.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { ChipSheet } from './Sheet.jsx';
 import { newColony } from './useGame.js';
 
-const HOUR = 3600 * 1000;
 const GIFT = Object.fromEntries(RESOURCES.map(({ id }) => [id, 1000]));
 
 function fillStore(state) {
@@ -36,6 +36,21 @@ function fillStore(state) {
   for (const id of LIMITED) res[id] = Math.max(res[id], cap);
   for (const id of ['titan', 'helium']) res[id] = Math.max(res[id], outerCap(state));
   return { ...state, res, pending: createPending() };
+}
+
+/** Lager halb voll und Ausgang leer: So sieht man, was dazukommt. */
+function halveStore(state) {
+  const res = { ...state.res };
+  for (const id of [...LIMITED, 'titan', 'helium']) res[id] = limitOf(state, id) / 2;
+  return { ...state, res, pending: createPending() };
+}
+
+/** Ein Bau auf Kosten des Test-Modus. Das eigene Lager bleibt, sonst stünde danach die Produktion still. */
+function gratis(state, change) {
+  const { alloy, titan } = state.res;
+  const rich = { ...state, res: { ...state.res, alloy: alloy + 5000, titan: titan + 500 } };
+  const next = change(rich);
+  return next === rich ? state : { ...next, res: { ...next.res, alloy, titan } };
 }
 
 /** Alle Fundstellen als entdeckt, wie nach einem Sondenflug darüber. */
@@ -76,16 +91,15 @@ function relayNow(state, world, now) {
   while (outpostLimit(next) < 2) next = raiseCore(next);
   next = foundNow(foundNow(next, world, now), world, now, 14);
   if (next.outposts.length < 2) return state;
-  const rich = (s) => ({ ...s, res: { ...s.res, alloy: s.res.alloy + 5000 } });
   const [near, far] = next.outposts;
-  next = finishBuild(startRoad(rich(next), near.id, [], now), now);
-  next = finishBuild(startRoad(rich(next), far.id, [], now, near.id), now);
+  next = finishBuild(gratis(next, (s) => startRoad(s, near.id, [], now)), now);
+  next = finishBuild(gratis(next, (s) => startRoad(s, far.id, [], now, near.id)), now);
   const lode = lodesOf(world, next.seed)
     .filter((l) => l.kind === 'titan' && stationBlocker(next, l) === null)
     .sort((a, b) => distance(world, far, a) - distance(world, far, b))[0];
   if (!lode) return next;
-  next = finishBuild(startStation(rich(next), lode.key, now), now);
-  return finishBuild(startRoad(rich(next), stationAt(next, lode.key).id, [], now, far.id), now);
+  next = finishBuild(gratis(next, (s) => startStation(s, lode.key, now)), now);
+  return finishBuild(gratis(next, (s) => startRoad(s, stationAt(next, lode.key).id, [], now, far.id)), now);
 }
 
 /** Nächster Überfall kommt in höchstens 80 s an. Hebt dafür den Kern. */
@@ -115,6 +129,13 @@ function homeAttack(state, lead) {
   const next = homeTarget(state);
   const raid = homeRaid(next);
   return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + lead - walkMs(raid) }, raidWarned: {} } : next;
+}
+
+/** Das Nest, das die Hauptbasis angreift, bricht in 100 s auf: Bis dahin sammelt sich das Rudel. */
+function packGathers(state) {
+  const next = homeTarget(state);
+  const raid = homeRaid(next);
+  return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 100000 }, raidWarned: {} } : next;
 }
 
 /** Türme an den besten Stellen bis zur Höchstzahl und eine Wachstube, alles eine Stufe unter dem Kern. */
@@ -149,10 +170,10 @@ function raidShow(state, world, now, horde = false) {
   if (!next.outposts.length) return state;
   const { id } = next.outposts[0];
   const step = (change) => {
-    const rich = { ...next, res: { ...next.res, alloy: next.res.alloy + 5000, titan: next.res.titan + 500 } };
-    const made = change(rich);
-    if (made !== rich) next = finishBuild(made, now);
-    return made !== rich;
+    const made = gratis(next, change);
+    if (made === next) return false;
+    next = finishBuild(made, now);
+    return true;
   };
   if (!isLinked(next, next.outposts[0])) step((s) => startRoad(s, id, [], now));
   for (const type of ['turret', 'guard']) {
@@ -310,7 +331,7 @@ function prepare(state, type) {
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
-export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onRandomSpot, figureSettings, onDemo }) {
+export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo }) {
   const { figures, toggleFrozen, toggleMany } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
@@ -329,13 +350,13 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => finishBuild(s, Date.now()))}>
           Bau sofort fertig
         </button>
-        <button type="button" onClick={() => setState((s) => shiftTime(s, HOUR, Date.now()))}>
+        <button type="button" onClick={() => setState((s) => skipHours(s, 1, Date.now()))}>
           1 Stunde weg
         </button>
-        <button type="button" onClick={() => setState((s) => shiftTime(s, 8 * HOUR, Date.now()))}>
+        <button type="button" onClick={() => setState((s) => skipHours(s, 8, Date.now()))}>
           8 Stunden weg
         </button>
-        <button type="button" onClick={() => setState((s) => shiftTime(s, 12 * HOUR, Date.now()))}>
+        <button type="button" onClick={() => setState((s) => skipHours(s, 12, Date.now()))}>
           12 Stunden weg
         </button>
         <button type="button" onClick={() => setState((s) => revealLodes(s, world, Date.now()))}>
@@ -401,6 +422,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState(fillStore)}>
           Lager füllen
         </button>
+        <button type="button" onClick={() => setState(halveStore)}>
+          Lager halb voll
+        </button>
         <button type="button" onClick={() => setState(raiseCore)}>
           Kern +1 Stufe
         </button>
@@ -457,6 +481,22 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState(newColony())}>
           Neue Kolonie
+        </button>
+        <button type="button" onClick={() => onSpot('boss')}>
+          Zum nächsten Boss
+        </button>
+        <button type="button" onClick={() => onSpot('nest')}>
+          Zum nächsten Nest
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setState(packGathers);
+            const raid = homeRaid(homeTarget(state));
+            onSpot('nest', raid?.nest.replace('home/', ''));
+          }}
+        >
+          Rudel sammelt sich
         </button>
         <button type="button" onClick={onRandomSpot}>
           Zu zufälliger Stelle

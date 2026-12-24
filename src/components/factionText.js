@@ -12,10 +12,10 @@ const MERGES = {
   militia: 'Miliz: Ihre Bewohner verteidigen die Basis mit.',
   streak: `Serienbetrieb: Läuft sie ohne Stocken, bringt sie je Stunde ${percent(STREAK_BONUS)} mehr, bis ${percent(STREAK_BONUS * STREAK_STEPS)}.`,
   burst: `Stoßbetrieb: Auf Tipp ${hours(BURST_MS)} lang ${percent(BURST_BONUS)} mehr Legierung, alle ${hours(BURST_EVERY_MS)}.`,
-  afterglow: `Nachglühen: Im Betrieb sammelt sie Glut. Fehlt Kristall oder Energie, läuft sie damit bis zu ${hours(GLOW_MS)} weiter.`,
+  afterglow: `Nachglühen: Fehlt Kristall oder Energie, läuft sie bis zu ${hours(GLOW_MS)} aus eigener Glut weiter.`,
   double: 'Die Spule fasst zwei volle Ladungen.',
   auto: 'Selbstzünder: Zündet von allein, sobald die Ladung voll ist, auch wenn du weg bist.',
-  siphon: 'Abzweigung: Ist die Ladung voll, wird weiterer Überschuss zu Kristall.',
+  siphon: 'Abzweigung: Bei voller Ladung wird Überschuss zu Kristall.',
 };
 
 /** Was dieses Kombi-Gebäude bei der eigenen Fraktion bewirkt. */

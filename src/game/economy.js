@@ -43,6 +43,9 @@ export function capacity(base) {
   return total;
 }
 
+/** Lagergrenze einer Ressource. Nur sinnvoll für LIMITED, Titan und Helium. */
+export const limitOf = (state, id) => (id === 'titan' || id === 'helium' ? outerCap(state) : capacity(state.base));
+
 /** Lager plus Ausgang. */
 export function stored(state, id) {
   return state.res[id] + (state.pending[id] ?? 0);
@@ -182,21 +185,21 @@ export function ignite(state) {
  * report (Map id -> Status) nimmt auf, warum ein Gebäude steht, ledger die einzelnen Zu- und Abgänge.
  */
 export function produce(draft, report, ledger) {
-  const book = (id, type, amount) => ledger?.push({ id, type, amount });
+  const book = (id, type, amount, building) => ledger?.push({ id, type, amount, building });
   const { base } = draft;
   const cap = capacity(base);
   const coil = activeCoil(base);
   const boost = draft.simTime <= draft.boostUntil ? BOOST_FACTOR : 1;
   /** Kern und Reaktoren: Energie, die nicht mehr ins Lager passt, lädt die Spule. */
-  const supply = (id, type, amount) => {
+  const supply = (id, type, amount, building) => {
     const added = put(draft, id, amount, cap);
-    book(id, type, added);
+    book(id, type, added, building);
     if (id !== 'energy' || !coil) return;
     const spare = amount - added;
     const loaded = Math.min(spare, Math.max(0, coilCapacity(draft, coil) - draft.charge));
     draft.charge += loaded;
     // Ist die Ladung voll, wird der Rest zu Kristall.
-    if (spare > loaded && effectOf(draft, coil) === 'siphon') book('crystal', coil.type, put(draft, 'crystal', (spare - loaded) * SIPHON, cap));
+    if (spare > loaded && effectOf(draft, coil) === 'siphon') book('crystal', coil.type, put(draft, 'crystal', (spare - loaded) * SIPHON, cap), coil.id);
   };
   for (const [id, perHour] of Object.entries(CORE_SUPPLY)) supply(id, 'core', perHour * HOURS);
 
@@ -209,8 +212,8 @@ export function produce(draft, report, ledger) {
     report?.set(building.id, full ? 'full' : 'running');
     // Beschädigt leistet und verbraucht es weniger.
     const share = def.factor[building.lvl] * HOURS * outputOf(draft, `base:${building.id}`);
-    if (roleOf(building.type) === 'reactor') supply('energy', building.type, def.rate * share);
-    else if (full) book(def.out, building.type, 0);
+    if (roleOf(building.type) === 'reactor') supply('energy', building.type, def.rate * share, building.id);
+    else if (full) book(def.out, building.type, 0, building.id);
     else {
       working.push({ building, def, share });
       demand += (def.use.energy ?? 0) * share;
@@ -259,7 +262,7 @@ export function produce(draft, report, ledger) {
       }
       const out =
         def.rate * amount * siteBonus(base, building) * (1 + cooling(base, building)) * (1 + effectBonus(draft, building));
-      book(def.out, building.type, put(draft, def.out, out, cap));
+      book(def.out, building.type, put(draft, def.out, out, cap), building.id);
     }
   };
   // Verbindliche Reihenfolge: Recycler und Bohrer erzeugen, die Leute trinken, die Hydrokultur
@@ -363,6 +366,19 @@ export function buildingStatuses(state) {
   for (const b of state.base.buildings) report.set(b.id, b.lvl === 0 ? 'building' : null);
   produce(preview(state), report);
   return report;
+}
+
+/**
+ * Was ein Gebäude im nächsten Schritt wirklich ins Lager oder in den Ausgang bringt, je Stunde,
+ * mit allem, was es bremst oder antreibt. null, wenn es nichts erzeugt.
+ */
+export function actualOutput(state, building) {
+  const { out } = BUILDINGS[building.type];
+  if (!out || building.lvl < 1) return null;
+  const ledger = [];
+  produce(preview(state), null, ledger);
+  const entry = ledger.find((e) => e.building === building.id && e.id === out);
+  return { id: out, perHour: (entry?.amount ?? 0) / HOURS };
 }
 
 /**

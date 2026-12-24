@@ -39,14 +39,16 @@ function arrival(state, raid, now) {
 export function RaidLine({ state, raid, now }) {
   const look = useLook();
   const { strength, power, holds, wave } = raidOutlook(state, raid);
-  const loot = holds && raidLoot(state, raid);
+  const off = strength === 0;
+  const loot = holds && !off && raidLoot(state, raid);
   return (
     <>
       <span className="fact">
         <span>
-          {WAVES[wave].name} auf {raidTarget(state, raid.target, look)}: Abwehr {power} von {strength}
+          {WAVES[wave].name} auf {raidTarget(state, raid.target, look)}
+          {!off && `: Abwehr ${power} von ${strength}`}
         </span>{' '}
-        <strong className={holds ? 'good' : 'bad'}>{strength === 0 ? 'fällt aus' : holds ? 'hält' : 'reicht nicht'}</strong>
+        <strong className={holds ? 'good' : 'bad'}>{off ? 'fällt aus' : holds ? 'hält' : 'reicht nicht'}</strong>
       </span>
       <small className="muted">
         {arrival(state, raid, now)}

@@ -1,3 +1,4 @@
+import { bossesOf, bossSighting } from '../game/boss.js';
 import { aiBaseAt } from '../game/ai.js';
 import { lastSeen, rectInSight } from '../game/sight.js';
 import { buildingName } from '../game/buildings.js';
@@ -12,10 +13,11 @@ import { Sheet } from './Sheet.jsx';
 
 export const SITE_INFO = {
   ruins: { name: 'Ruinenstadt', text: 'Verlassene Häuserblocks, in denen noch Brauchbares liegt.', stage: 4 },
-  nest: { name: 'Nest', text: 'Hier brüten Kreaturen, die nachts ausschwärmen.', stage: 4 },
+  nest: { name: 'Nest', text: 'Hier brüten Kreaturen. Vor einem Überfall sammelt sich das Rudel am Nest.', stage: 4 },
   wreck: { name: 'Wrack', text: 'Ein abgestürzter Frachter mit Resten seiner Ladung.', stage: 4 },
   position: { name: 'Stellung', text: 'Ein befestigter Punkt, den man halten kann.', stage: 6 },
-  boss: { name: 'Boss', text: 'Ein riesiges Wesen, das diesen Sektor beherrscht.', stage: 4 },
+  boss: { name: 'Boss', text: 'Ein riesiges Wesen, das durch diesen Sektor zieht. Sonden schießt es ab, deinen Bauten geht es aus dem Weg.', stage: 4 },
+  lair: { name: 'Bau des Bosses', text: 'Hier schläft der Boss, wenn er nicht durch den Sektor zieht.', stage: 4 },
   ai: { name: 'KI-Basis', text: 'Vom Computer geführt, kein echter Spieler.', stage: null },
 };
 
@@ -74,9 +76,23 @@ function Sortie({ state, setState, nest, now }) {
         Gegenschlag · nächster Überfall −{power}
       </button>
       <p className="muted">
-        Deine Wache fehlt dann {(2 * SORTIE_MS) / 60000} min bei der Abwehr. Jede Wachstube kann alle {SORTIE_EVERY_MS / 3600000} Stunden los.
+        Deine Wache fehlt dann {(2 * SORTIE_MS) / 60000} min zu Hause. Danach ruht sie, bis {SORTIE_EVERY_MS / 3600000} Stunden um sind.
       </p>
     </>
+  );
+}
+
+/** Was der Boss tut, soweit man ihn sieht. */
+function BossDetails({ world, state, allSight, site, now }) {
+  const boss = bossesOf(world).find((b) => b.key === site.key);
+  const seen = boss && bossSighting(state, world, boss, now, allSight);
+  if (!seen) return <p className="muted">Wo er gerade ist, weißt du nicht. Seine Spuren zeigen den Weg.</p>;
+  if (!seen.live) return <p className="muted">Außer Sicht, zuletzt gesehen vor {formatDuration(Math.max(60, (now - seen.at) / 1000))}.</p>;
+  const left = formatCountdown(seen.left / 1000);
+  return (
+    <p>
+      <strong>{seen.resting ? 'Er schläft' : 'Er ist unterwegs'}</strong>, {seen.resting ? `Aufbruch in ${left}` : `nächste Rast in ${left}`}
+    </p>
   );
 }
 
@@ -99,6 +115,7 @@ export function SiteSheet({ world, state, setState, allSight, plot, site, now, o
           <p>
             Entfernung: <strong>{tiles} Kacheln</strong>, Reisezeit {formatTravel(tiles * TRAVEL_SECONDS_PER_TILE)}
           </p>
+          {(site.kind === 'boss' || site.kind === 'lair') && <BossDetails world={world} state={state} allSight={allSight} site={site} now={now} />}
           {raids.map((raid) => (
             <p className="raid" key={raid.nest}>
               <RaidLine state={state} raid={raid} now={now} />

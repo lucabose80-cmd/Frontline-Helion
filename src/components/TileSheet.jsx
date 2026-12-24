@@ -9,6 +9,7 @@ import {
   COOLING,
   CORE_CAP,
   DEPOT_CAP,
+  PENDING,
   QUEUE_SLOTS,
 } from '../game/balance.js';
 import {
@@ -31,6 +32,7 @@ import {
 import { BUILDINGS, MAX_LEVEL, RECIPES, roleOf, buildingName, recipeText, mergeSeconds, upgradeEnd } from '../game/buildings.js';
 import { mergeBlocker, mergeBuildings, mergeOptions, splitBlocker, splitBuilding } from '../game/merge.js';
 import {
+  actualOutput,
   boostSeconds,
   buildingStatus,
   canBurst,
@@ -45,6 +47,7 @@ import {
   nominalOutput,
   nominalUse,
   startBurst,
+  resourceFlow,
   streakBonus,
 } from '../game/economy.js';
 import { mergeText } from './factionText.js';
@@ -53,11 +56,11 @@ import { RESOURCES } from '../game/resources.js';
 import { BuildMenu } from './BuildMenu.jsx';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { Condition } from './Condition.jsx';
-import { costText, formatAmount, formatCountdown, formatDuration } from './format.js';
+import { costText, formatAmount, formatCountdown, formatDuration, signed } from './format.js';
 import { lacking } from '../game/resources.js';
 import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
-import { statusText } from './status.js';
+import { fullText, statusText } from './status.js';
 import { HOME, placeById } from '../game/places.js';
 import { LOW } from '../game/balance.js';
 import { housing, roomsOf, sizeFactor, teamMs } from '../game/people.js';
@@ -90,6 +93,9 @@ function figuresOf(state, base, building) {
   const output = nominalOutput(building, base);
   if (output) {
     lines.push(line(`Erzeugt ${NAMES[output.id]}`, output.perHour, next && nominalOutput(next, base).perHour, ' je Stunde'));
+    // Voll besetzt und versorgt stimmt beides überein. Sonst steht hier, was wirklich ankommt.
+    const actual = actualOutput(state, building).perHour;
+    if (rate(actual) !== rate(output.perHour)) lines.push(line('Kommt gerade an', actual, null, ' je Stunde'));
   }
   for (const [id, perHour] of Object.entries(postUse(state, building.type))) {
     lines.push(line(`Braucht ${NAMES[id]}`, perHour * LOW[building.lvl], next && perHour * LOW[next.lvl], ' je Stunde'));
@@ -168,6 +174,29 @@ function Melting({ state, building, onBurst }) {
   );
 }
 
+/** Wo das Erzeugte bleibt: gleich wieder verbraucht oder noch im Ausgang. */
+function Whereabouts({ state, building, status }) {
+  const id = BUILDINGS[building.type].out;
+  // Bei vollem Lager sagt es schon die Statuszeile.
+  if (!id || status === 'full') return null;
+  const { spending, net } = resourceFlow(state, id);
+  const waiting = Math.floor(state.pending[id] ?? 0);
+  return (
+    <>
+      {spending.length > 0 && (
+        <p className="fact">
+          <span>Bleibt nach Verbrauch</span> <span>{signed(net)} je Stunde</span>
+        </p>
+      )}
+      {PENDING.includes(id) && waiting >= 1 && (
+        <p className="fact">
+          <span>Im Ausgang, zum Einsammeln</span> <span>{formatAmount(waiting)}</span>
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Was nur Kühlung, Spule und Warteschlange zu sagen haben. */
 function Special({ state, building, now, onIgnite, onBurst }) {
   const { base } = state;
@@ -190,7 +219,8 @@ function Special({ state, building, now, onIgnite, onBurst }) {
       </>
     );
   }
-  if (building.type === 'arcology') return <p className="muted">{mergeText(state, building.type)}</p>;
+  // Was die Miliz tut, steht schon bei den Verteidigern.
+  if (building.type === 'arcology' && effectOf(state, building) !== 'militia') return <p className="muted">{mergeText(state, building.type)}</p>;
   if (building.type === 'fabricator') {
     return (
       <p className="muted">
@@ -275,7 +305,9 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
   const base = placeById(state, place);
   const home = place === HOME;
   const working = building.lvl > 0;
-  const status = working ? statusText(buildingStatus(state, building), building.type) : null;
+  const statusId = working ? buildingStatus(state, building) : null;
+  const stopped = statusId === 'full' && roleOf(building.type) !== 'reactor';
+  const status = stopped ? fullText(state, BUILDINGS[building.type].out) : working ? statusText(statusId, building.type) : null;
   const lines = working ? figuresOf(state, base, building) : [];
   // Wachen und Miliz der Hauptbasis, die in diesem Gebäude wohnen.
   const squad = home && homeFighters(state).find((f) => f.kind === 'guard' && f.building === building);
@@ -288,6 +320,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
           <span>{label}</span> <span>{text}</span>
         </p>
       ))}
+      {working && <Whereabouts state={state} building={building} status={statusId} />}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
       {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
       {(building.type === 'turret' || building.type === 'plasma') && <p className="muted">{gunText(state, Math.max(1, building.lvl))}</p>}

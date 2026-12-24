@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { raidingAurora } from './states.js';
 import oldSave from '../unit/fixtures/save-0.6.0.json' with { type: 'json' };
 
 const TABS = ['Karte', 'Ring', 'Truppen', 'Forschung', 'Mehr'];
@@ -277,6 +278,29 @@ test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({
   await expect.poll(async () => (await camera(page))?.tile).toBeGreaterThan(20);
 });
 
+test('Boss antippen zeigt, was er tut, und außer Sicht, wo man ihn zuletzt sah', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  await dev(page, 'Zum nächsten Boss');
+  // Der Sprung stellt ihn in die Bildmitte, die Karte rückt nur am Rand der Welt nach.
+  const tap = async () => {
+    const at = await page.evaluate(() => {
+      const size = [window.innerWidth / 2, window.innerHeight / 2];
+      const far = ({ screen }) => Math.hypot(screen.x - size[0], screen.y - size[1]);
+      return window.__karte.bosses().reduce((a, b) => (far(b) < far(a) ? b : a)).screen;
+    });
+    await press(page, testInfo.project.use, at);
+  };
+  const sheet = page.getByRole('dialog', { name: 'Boss' });
+  await tap();
+  await expect(sheet).toContainText(/Er (schläft|ist unterwegs)/);
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Alles in Sicht');
+  await tap();
+  await expect(sheet).toContainText('zuletzt gesehen vor');
+});
+
 const figureFrames = (page) => page.evaluate(() => window.__figuren.frames());
 
 /** Läuft die Schleife gerade? Zählt Bilder über eine halbe Sekunde. */
@@ -346,6 +370,22 @@ async function dev(page, ...names) {
   for (const name of names) await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: 'Schließen' }).click();
 }
+
+test('Vorspulen zeigt, was dazukam und warum nichts mehr kommt', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await dev(page, '1 Stunde weg');
+  await expect(page.getByTestId('res-alloy').locator('..')).toContainText('+10');
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: /^1 h weg: .*\+10 Legierung/ }).click();
+  const report = page.getByRole('dialog', { name: 'Während du weg warst' });
+  await expect(report.getByTestId('away-alloy')).toContainText('im Ausgang');
+  await report.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByRole('button', { name: /h weg:/ })).toHaveCount(0);
+  await dev(page, '+1000 je Ressource', '1 Stunde weg');
+  await page.getByRole('button', { name: /^1 h weg: Es kam nichts dazu/ }).click();
+  await expect(report.getByTestId('away-alloy')).toContainText('Lager übervoll: 1,2k Legierung, Platz ist für 400');
+  expect(await noScroll(report)).toBe(true);
+});
 
 test('Bauen kostet Legierung, Einsammeln bringt neue', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
@@ -1167,4 +1207,33 @@ test('Versorgung draußen: Bedarf, was ankommt und wann es wieder voll ist', asy
   await expect(page.getByTestId('supply')).toContainText('Der Weg ist unterbrochen, frei in');
   await expectGoodLayout(page);
   await page.screenshot({ path: testInfo.outputPath('versorgung-station.png') });
+});
+
+test('Aurora: Stoßbetrieb und Gegenschlag', async ({ page }, testInfo) => {
+  const { save, nest, smelter } = raidingAurora(Date.now());
+  await page.addInitScript((text) => localStorage.getItem('frontline-helion-save') ?? localStorage.setItem('frontline-helion-save', text), save);
+  await page.goto('/?dev=1');
+  /** Stellt die Stelle in die Bildmitte und tippt sie an. */
+  const tapAt = async ({ x, y }) => {
+    const at = await page.evaluate(([cx, cy]) => window.__karte.show(cx, cy), [x, y]);
+    await page.mouse.click(at.x, at.y);
+  };
+
+  await tapAt(smelter);
+  const melt = page.getByRole('dialog', { name: 'Großschmelze' });
+  await melt.getByRole('button', { name: 'Stoßbetrieb · +35 % für 2 h' }).click();
+  await tapAt(smelter);
+  await expect(melt).toContainText('Stoßbetrieb: +35 % Legierung, noch');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('stossbetrieb.png') });
+  await melt.getByRole('button', { name: 'Schließen' }).click();
+
+  await tapAt(nest);
+  const sheet = page.getByRole('dialog', { name: 'Nest' });
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: /^Gegenschlag · nächster Überfall −/ }).click();
+  await expect(sheet).toContainText('Deine Wache ist unterwegs');
+  await expect(sheet).toContainText('fällt aus');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('gegenschlag.png') });
 });

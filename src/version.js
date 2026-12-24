@@ -1,8 +1,39 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.28';
+export const APP_VERSION = '0.6.31';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.31',
+    date: '2026-12-24',
+    changes: [
+      'Jede Fraktion erkundet jetzt anders: Aurora mit einer schnellen Lichtsonde, die einmal je Flug 12 Kacheln springt. Ferron mit zwei Spähdrohnen nebeneinander. Vanta mit dem langsamen, fast unsichtbaren Schattenauge. Kael wirft eine Sonde auf gesehenes Land, die sich eingräbt und 10 Kacheln weit sieht',
+      'Kombi-Gebäude wirken je Fraktion anders. Großschmelze: Stoßbetrieb auf Tipp bei Aurora, Nachglühen bei Ferron, Serienbetrieb bei Vanta und Kael. Plasmakraftwerk: zwei Ladungen bei Aurora und Kael, Selbstzünder bei Ferron, Kristall aus Überschuss bei Vanta',
+      'Die Arkologie spart Nahrung nur noch bei Aurora und Ferron. Bei Vanta ziehen neue Leute doppelt so schnell zu, bei Kael stellt sie die Miliz',
+      'Aurora kann zurückschlagen: Tippe auf ein Nest, das dich überfallen will, und schicke deine Wache zum Gegenschlag. Der nächste Überfall wird schwächer oder fällt aus, dafür fehlt sie 30 Minuten zu Hause',
+      'Test-Modus: „Großschmelze aufladen“ und „Gegenschlag bereit“',
+    ],
+  },
+  {
+    version: '0.6.30',
+    date: '2026-12-24',
+    changes: [
+      'Die Bosse stehen nicht mehr fest: Jeder zieht auf seinem Trampelpfad durch seinen Sektor und legt sich an fünf Stellen kurz schlafen. Um deine Außenposten und Stationen geht er herum',
+      'Sonden schießt der Boss dort ab, wo er gerade ist. Außer Sicht steht er blass da, wo du ihn zuletzt gesehen hast, auch im Ring',
+      'Um jedes Nest leben jetzt immer Kreaturen, die laufen, fressen und schlafen. Kurz vor einem Überfall sammelt sich das Rudel am Nest',
+      'Wo der Boss früher stand, ist jetzt sein Bau',
+    ],
+  },
+  {
+    version: '0.6.29',
+    date: '2026-12-24',
+    changes: [
+      'Jedes Gebäude zeigt, was wirklich ankommt, wenn es weniger oder mehr ist als sonst: bei vollem Lager, Mangel, Schäden oder Zündung. Dazu steht der Grund, bei vollem Lager mit Zahlen',
+      'Kristall und Legierung im Ausgang stehen jetzt oben als kleine Zahl unter dem Lagerstand, bis du einsammelst',
+      'Nach einer Pause sagt ein Hinweis auf der Karte, was dazukam. Antippen zeigt je Rohstoff, warum es nicht mehr wurde',
+      'Test-Modus: „Überfall zum Ansehen“ und „Versorgungskette“ lassen keine Tausende Legierung mehr im Lager zurück. Damit standen danach alle Schmelzen still. Neu ist „Lager halb voll“',
+    ],
+  },
   {
     version: '0.6.28',
     date: '2026-12-24',

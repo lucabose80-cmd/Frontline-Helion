@@ -5,6 +5,7 @@ import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawDim } from './dim.js';
 import { drawSite } from './siteArt.js';
+import { BOSS_WIDTH, bossGhosts, drawTrails } from './wildlife.js';
 import { drawGates, drawHints, drawRoads, drawSites } from './drawOuter.js';
 import { drawEmblem } from './emblem.js';
 import { FACTIONS } from './figures/sprites.js';
@@ -348,6 +349,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawStars(ctx, view);
   drawGround(ctx, world, camera, view, snap);
   const outer = { state, world, camera, view, now, time, look };
+  drawTrails(ctx, outer);
   drawRoads(ctx, { ...outer, preview: road });
   drawSites(ctx, outer);
   drawTowers(ctx, outer);
@@ -373,11 +375,20 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     if (!SITE_KINDS.includes(site.kind) || !isKnown(state, world, site.x + 1, site.y + 1)) continue;
     const at = visible(site.x + 1, site.y + 1);
     // Zwei Kacheln breit wie das Ziel selbst, weit weg ein Mindestmaß.
-    if (at) drawSite(ctx, site.kind, at.x, at.y, camera.tile * 2);
+    if (at) drawSite(ctx, site.kind === 'boss' ? 'lair' : site.kind, at.x, at.y, camera.tile * 2);
   }
   if (!allSight) drawDim(ctx, { state, world, camera, view, now });
   drawFog(ctx, world, camera, view, state.known, time);
   drawHints(ctx, outer);
+  for (const ghost of bossGhosts(state, world, now, allSight)) {
+    const at = visible(ghost.x, ghost.y);
+    if (!at) continue;
+    ctx.globalAlpha = 0.45;
+    drawSite(ctx, ghost.resting ? 'boss-sleep' : 'boss', at.x, at.y, camera.tile * BOSS_WIDTH);
+    ctx.globalAlpha = 1;
+    const minutes = Math.max(1, Math.round((now - ghost.at) / 60000));
+    label(ctx, `gesehen vor ${minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`}`, at.x, at.y + Math.max(18, camera.tile * 1.9), '#ff9a9a');
+  }
   const own = homes.find((h) => h.own);
   drawPlot(ctx, camera, view, world, base, own.origin, {
     color: accent,

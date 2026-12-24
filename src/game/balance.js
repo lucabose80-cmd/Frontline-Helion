@@ -132,6 +132,9 @@ export const LOSS_MS = 24 * HOUR_MS;
 export const SHOOT_RANGE = { position: 5, boss: 5, ai: 4, patrol: 4 };
 /** Sekunden je Kachel, die eine Patrouille der Kreaturen braucht. */
 export const PATROL_SECONDS_PER_TILE = 45;
+/** Der Boss: Sekunden je Kachel und Rast an jedem seiner Plätze. */
+export const BOSS_SECONDS_PER_TILE = 12;
+export const BOSS_REST_MS = 4 * 60000;
 
 // Außenposten: kleine Verteidigungsanlagen in neutralen Sektoren.
 
