@@ -929,11 +929,22 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await expect.poll(() => page.evaluate(() => window.__karte.camera().tile)).toBeGreaterThanOrEqual(24);
   await expectGoodLayout(page);
   await shot('rueckblick');
+  // Vorspulen: Tempo ändern, mit dem Regler ans Ende springen und wieder zurück.
+  await page.getByRole('button', { name: /^Tempo 1-fach/ }).click();
+  await expect(page.getByRole('button', { name: /^Tempo 2-fach/ })).toBeVisible();
+  const slider = page.getByRole('slider', { name: 'Stelle im Überfall' });
+  await slider.press('End');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Ende');
+  await slider.press('Home');
+  await expect(slider).not.toHaveAttribute('aria-valuetext', 'Ende');
   await page.getByRole('button', { name: 'Schließen' }).click();
   await shield.click();
   await expect(sheet.getByRole('button', { name: /Rückblick/ })).toBeVisible();
   await expectGoodLayout(page);
   await sheet.getByRole('button', { name: 'Schließen' }).click();
+
+  await dev('Überfall zum Ansehen');
+  await expect.poll(async () => (await read()).outposts[0].buildings.map((b) => b.type).sort().join()).toBe('command,guard,turret,turret');
 
   await dev('Straße beschädigen', 'Draußen abreißen');
   await expect.poll(async () => (await read()).cuts.length).toBe(0);

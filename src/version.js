@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.20';
+export const APP_VERSION = '0.6.21';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.21',
+    date: '2026-12-24',
+    changes: [
+      'Rückblick vorspulen: Zieh den Regler an jede Stelle des Überfalls oder tippe auf 1×, dann läuft er doppelt oder viermal so schnell',
+      'Der Rückblick beginnt kurz vor dem ersten Schuss und hat ein richtiges Ende. Gefallene Streuner lösen sich auf, Überlebende ziehen nach dem Durchbruch ab, nichts bleibt stehen',
+      'Jede Fraktion greift anders an: Aurora mit einem Strahl, der immer dicker wird, Ferron mit Drohnen, Vanta mit Dornen aus dem Boden, Kael mit schweren Granaten. Das gilt für Straßentürme und Geschütze, auch die Wachen kämpfen je Fraktion anders. Die Stärke ist noch überall gleich',
+      'Wachen gehen im Außenposten ihre Runde und laufen als Straßenwache die Straße auf und ab',
+    ],
+  },
   {
     version: '0.6.20',
     date: '2026-12-24',
