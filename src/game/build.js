@@ -2,6 +2,8 @@ import { CORE_TITAN, COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
 import { canPay, charge } from './resources.js';
 import { BUILDABLE, BUILDINGS, OUTPOST_BUILDABLE, buildSeconds, jobSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
+import { rulesOf } from './factions.js';
+import { guardOf } from './guns.js';
 import { commandLimit, outpostRect } from './outposts.js';
 import { findBuilding, HOME, placeById, placeOf, withBuildings } from './places.js';
 import { marchSeconds } from './stations.js';
@@ -73,14 +75,15 @@ export function coreLevel(base) {
   return base.buildings.find((b) => b.type === 'core' || b.type === 'command').lvl;
 }
 
-/** Was sich an diesem Ort setzen lässt. */
-export const buildableIn = (placeId) => (placeId === HOME ? BUILDABLE : OUTPOST_BUILDABLE);
+/** Was sich an diesem Ort setzen lässt. Eine Wachstube braucht nur, wessen Wachen dort wohnen. */
+export const buildableIn = (placeId, state) =>
+  placeId === HOME ? BUILDABLE : OUTPOST_BUILDABLE.filter((type) => type !== 'guard' || guardOf(state).from === 'guard');
 
-/** Wie viele Gebäude dieses Typs erlaubt sind. */
-export function countLimit(type, base) {
+/** Wie viele Gebäude dieses Typs erlaubt sind. state: für die Regeln der Fraktion. */
+export function countLimit(type, base, state) {
   if (BUILDINGS[type].unique) return 1;
   // Geschütztürme: zwei, ab Leitstand 3 drei, ab 5 vier.
-  if (type === 'turret') return 2 + (coreLevel(base) >= 3) + (coreLevel(base) >= 5);
+  if (type === 'turret') return Math.ceil((2 + (coreLevel(base) >= 3) + (coreLevel(base) >= 5)) * rulesOf(state).towers);
   if (type === 'guard') return 1;
   if (type === 'depot' || type === 'pump') return coreLevel(base) < 6 ? 1 : 2;
   if (type === 'fabricator' || type === 'coil') return 1;
@@ -115,9 +118,9 @@ export function upgradeCost(state, building) {
 /** Warum (x, y) nicht bebaut werden kann: 'type', 'locked', 'limit', 'space', 'busy', 'cost' oder null. */
 export function buildBlocker(state, type, x, y, placeId = HOME) {
   const place = placeById(state, placeId);
-  if (!place || !buildableIn(placeId).includes(type)) return 'type';
+  if (!place || !buildableIn(placeId, state).includes(type)) return 'type';
   if (coreLevel(place) < unlockLevel(type)) return 'locked';
-  if (countOf(place, type) >= countLimit(type, place)) return 'limit';
+  if (countOf(place, type) >= countLimit(type, place, state)) return 'limit';
   // Große Gebäude dürfen irgendwo stehen, der Platz wird in der Vorschau gewählt.
   const room = isLarge(type) ? nearestAnchor(place, type, x, y) : findAnchor(place, type, x, y);
   if (!room) return 'space';

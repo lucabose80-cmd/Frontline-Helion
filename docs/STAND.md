@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.21 · Rückblick zum Vorspulen, eigene Angriffe je Fraktion, Wachen auf Streife**, dazu Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.22 · Türme, Wachen und Straßen spielen sich je Fraktion anders (E1)**, dazu Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -39,7 +39,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Test-Modus: 1 und 8 Stunden weg, Lager füllen, Kern +1 Stufe | `DevPanel.jsx` |
 | Pixelbilder für alle Gebäude, im Code gezeichnet (Platzhalter bis Etappe 3); ohne Eintrag erscheint der Buchstabe | `src/render/buildingArt.js`, `BuildingIcon.jsx` |
 | Aussehen je Ausbaustufe: Basis samt Kombis vier Bilder (ab 4, 7, 10), draußen drei (ab 3, 5); auch weit herausgezoomt echte Bilder. Test-Modus: "Alles: nächstes Aussehen" | `src/render/stages.js`, `buildingArt.js`, `siteArt.js` (`@1`, `@2`), `drawFarBuilding` in `drawBase.js` |
-| Eigene Gebäudeformen je Fraktion (Aurora: `buildingArt.js`), jede Ausbaustufe; KI-Basen zeigen sie auf der Karte. Umschalten: Test-Modus, "Aussehen der Fraktion" | `src/render/factionArt.js`, `src/render/factions/` (`ferron.js`, `vanta.js`, `kael.js`, `sites.js` für Stationen und Türme), `towerArt.js` (`stationArt`) |
+| Eigene Gebäudeformen je Fraktion (Aurora: `buildingArt.js`), jede Ausbaustufe; KI-Basen zeigen sie auf der Karte. Umschalten: Test-Modus, "Fraktion: Aussehen und Regeln draußen" | `src/render/factionArt.js`, `src/render/factions/` (`ferron.js`, `vanta.js`, `kael.js`, `sites.js` für Stationen und Türme), `towerArt.js` (`stationArt`) |
 | Eigene Gebäudenamen je Fraktion | `src/game/names.js`, `src/components/look.js` (`useLook`) |
 | Straßenenden: Platz unter jeder angebundenen Station, Tor in Basis und Außenposten; eine Straße mündet je Bauwerk einmal | `drawOuter.js` (`roadGates`, `drawGates`), `roadArt.js` (`drawYard`, `drawGate`) |
 | Transporter als Züge, Zahl der Fahrzeuge nach Straßenstufe (das schwächste Stück der Strecke zählt) | `src/render/truckArt.js`, `movers.js` (`trucks`) |
@@ -70,11 +70,12 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
 | Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
 | Versorgungskette: Straße von einem Außenposten aus weiterführen, Weg zeigen, Transporter je Teilstrecke, Kisten am Umschlagplatz; Test-Modus "Versorgungskette" | `roads.js` (`roadLegs`, `behind`, `planRoad` mit `from`), `stations.js` (`relayTargets`, `targetName`), `movers.js` (`supplyLegs`), `Outposts.jsx` |
+| Eigene Regeln draußen je Fraktion: Türme, Wachen, Straßen, Preise, Beute. Umschalten im Test-Modus samt Regeln, die Vorschau zeigt, wo ein Turm trifft | `src/game/factions.js` (alle Werte), `guns.js` (wie sie treffen), `src/components/fightText.js` (Erklärungen), `raiders.js` (`towerHits`) |
 | Überfälle der Streuner, Straßentürme, Streife, Unterbrechungen, "Trupp schicken" | `src/game/raiders.js`, `towers.js`, `roads.js` (`isLinked`, `isConnected`) |
 | Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
-| Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über "Aussehen der Fraktion" im Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`), `towerArt.js`, `siteArt.js` |
+| Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über den Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`), `towerArt.js`, `siteArt.js` |
 | Kampf live und im Rückblick: Streuner fallen einzeln und lösen sich auf, Bruch des Ziels, danach Abzug; Speisalven, Risse und Ruß; die Karte läuft beim Rückblick mit | `effects/drawBattle.js`, `effects/raids.js` (`groupAt`, `fallen`, `engaged`, `squadAt`) |
-| Eigene Angriffe je Fraktion für Straßenturm, Geschütz und Wachen, nur Aussehen | `effects/attacks.js` (`ATTACKS`) |
+| Eigene Angriffsbilder je Fraktion für Straßenturm, Geschütz und Wachen | `effects/attacks.js` (`ATTACKS`) |
 | Wachen gehen im Außenposten ihre Runde oder laufen die Straße ab | `effects/patrol.js` (`guardSpots`), `movers.js` (`guards`) |
 | Streuner mit Kraftbalken, Feuer der Abwehr, Krater, Rauch, Risse, zwei Leute flicken, Transporter stauen sich; weit weg und im Ring Zeichen (antippen springt hin), Punkt am Ring-Tab | `src/render/effects/`, `towerArt.js`, `movers.js`, `drawRing.js` |
 | Rückblick: vergangene Überfälle auf der Karte abspielen, Regler, Tempo 1/2/4-fach, Nochmal, Nächster | `raiders.js` (`raidLog`), `render/effects/raids.js` (`replayAt`, `replayElapsed`), `ReplayBar.jsx`, `MapTab.jsx` (`playRaid`) |
@@ -104,8 +105,8 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 - Höchstens 3 (Kern 5, 7, 9), Kosten 2.500 / 5.000 / 9.000 Legierung und 150 / 300 / 600 Titan, 10 min plus Anmarsch. 8 × 8 Kacheln in einem neutralen Sektor, alles gesehen, mindestens 40 Kacheln Boden, Mitte frei, 2 Kacheln Abstand zu Zielen, Fundstellen, fremden Baufeldern und anderen Posten, keine Straße darunter.
 - Gebäude: Leitstand (Stufe höchstens 3, 4, 5 bei Kern 5, 7, 9), Geschütztürme (2, ab Leitstand 3 drei, ab 5 vier), eine Wachstube. Kein Gebäude über dem Leitstand. Gebaut mit den Trupps von zu Hause, mit Anmarsch. Keine Warteschlange.
-- Versorgung 25 bis 100 %: mit Straße und vollem Lager +60 Punkte je Stunde, sonst -15. Turm 6 Energie, Wachstube 10 Nahrung je Stunde mal `LOW[Stufe]`, nach Basis und Stationen.
-- Abwehr = Summe aus (3 + 2 × Stufe) je Turm und Wachstube, mal Versorgung. Gegen Überfälle zählt sie je gedeckter Wegkachel (siehe unten).
+- Versorgung 25 bis 100 %: mit Straße und vollem Lager +60 Punkte je Stunde, sonst -15. Turm 6 Energie, Wachstube 10 Nahrung (Ferrons Drohnen 6 Energie) je Stunde mal `LOW[Stufe]`, nach Basis und Stationen.
+- Abwehr = Summe der Stärke je Turm und Wache (`strengthOf` in `guns.js`), mal Versorgung. Gegen Überfälle zählt, was sie auf dem Weg treffen (siehe "Regeln je Fraktion").
 - Je Außenposten eine Station mehr. Sicht 8. Aufgeben: halbe Gründungskosten zurück, laufende Bauten voll.
 - Kette: Versorgung und Fracht laufen durch jeden Außenposten und jede Station hindurch (Lager bleibt nur zu Hause). Ist ein Stück unterbrochen oder ein Posten aufgegeben, trifft es alles, was keinen anderen Weg hat. Schlecht versorgte Posten leiten trotzdem voll weiter.
 - Eine Straße "von hier" hält Abstand zu vorhandenen Straßen, sonst ginge die Versorgung am Posten vorbei. Zu schon Verbundenem entsteht ein zweiter Weg, der bei Überfällen einspringt.
@@ -116,11 +117,11 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Regeln für Überfälle
 
-- Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln, jedes alle 6 h, auf dem kürzesten Weg, 10 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
-- Stärke 10 × Kernstufe. Jeder Turm und jede Wachstube schadet (3 + 2 × Stufe) je Wegkachel im Schussfeld (Quadrat, `towerRange`), mal Versorgung. Reicht es, passiert nichts.
+- Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln (Vanta 14), jedes alle 6 h, auf dem kürzesten Weg, 10 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
+- Stärke 10 × Kernstufe, weniger bei befestigter Straße. Türme und Wachen schaden je nach Fraktion verschieden, mal Versorgung. Reicht es, passiert nichts.
 - Sonst nimmt das Ziel Schaden, siehe "Regeln für Schäden". Ein Außenposten verliert dazu 5 Punkte Versorgung.
 - Verbunden: `isLinked` heißt, die Straße liegt; `isConnected` heißt, sie ist gerade frei.
-- Straßenturm: ab Kern 4, höchstens Kern minus 3, 150 Legierung und 20 Titan, 2 min plus Anmarsch, höchstens 2 Kacheln neben Straße oder Station, Sicht 6. Jeder Turm hat eine eigene Stufe, höchstens die halbe Kernstufe (aufgerundet, bis 5). Ausbau 300, 600, 1.050, 1.800 Legierung und 40, 80, 140, 240 Titan, 4 bis 30 min; so lange schießt er mit der alten Stufe. Abriss gibt die Hälfte von allem zurück.
+- Straßenturm: ab Kern 4, höchstens Kern minus 3 (mal Anteil der Fraktion), Grundpreis 150 Legierung und 20 Titan, 2 min plus Anmarsch, höchstens 2 Kacheln neben Straße oder Station, Sicht 6. Jeder Turm hat eine eigene Stufe, höchstens die halbe Kernstufe (aufgerundet, bis 5). Ausbau 300, 600, 1.050, 1.800 Legierung und 40, 80, 140, 240 Titan, 4 bis 30 min; so lange schießt er mit der alten Stufe. Abriss gibt die Hälfte von allem zurück.
 - Versorgung des Turms: die des besten Außenpostens an seiner Straße, nur mit Stationen 100 %, ohne Verbindung zur Basis 25 %.
 - Wachen: "Posten" oder "Straße" (12 Kacheln der Straße, +4 je Stufe), wirkt nach 5 min.
 - Zeit und Herkunft zeigt die Übersicht nur, wenn man das Nest gesehen hat. In den letzten 30 min vor der Ankunft kennt man die Zeit immer.
@@ -128,9 +129,33 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Meldung bei geschlossenem Spiel gibt es im Browser nicht. Mit der App (Capacitor, Etappe 9) lassen sich Überfälle beim Schließen als lokale Benachrichtigung vorplanen, ohne Server.
 - Wachen sind heute Bewohner. Sobald es Armeen gibt (Etappe 4), stehen dort Soldaten.
 - Neue Gebäude, auch Kombis, brauchen für jede Nummer aus `stageCount` ein eigenes Bild; ein Test prüft das. Ab wann ein Bild wechselt, steht nur in `stages.js`. Bilder kommen immer über `buildingSprite`, `drawSite` oder `drawRoadTile`.
-- Werte für Türme, Überfälle und Straßen kommen aus Funktionen mit `state` (z. B. `towerCost`, `raidStrength`, `roadTileCosts`, `towerArt`), damit sie je Fraktion verschieden sein können. `towerArt(look, tower)` und `drawRoadTile(ctx, style, …)` bekommen das Aussehen als Parameter. Heute gelten überall die Werte aus `balance.js`.
+- Werte für Türme, Überfälle und Straßen kommen aus Funktionen mit `state` (z. B. `towerCost`, `raidStrength`, `roadTileCosts`, `towerArt`), damit sie je Fraktion verschieden sein können. `towerArt(look, tower)` und `drawRoadTile(ctx, style, …)` bekommen das Aussehen als Parameter. Grundwerte stehen in `balance.js`, Abweichungen in `factions.js`.
 - Seit Spielstand Version 10 (`roadTowers`, `raids`, `cuts`, `raidPeace`, `raidNews`), Version 11: `roadTowers[].lvl`, `raidLog`, `raidWarned`. Türme aus Version 10 behalten die Stufe, die sie vom Leitstand hatten.
 - Bot-Playtest 14 Tage (0.6.17): ganz ohne Abwehr sind Stationen 8 bis 10 % der Zeit unterbrochen und leisten im Schnitt 87 %, mit Abwehr höchstens 4 % und 99 bis 100 %.
+
+## Regeln je Fraktion
+
+Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, der Test-Modus schaltet Aussehen und Regeln um. Zu Hause gelten noch für alle dieselben Regeln.
+
+| | Aurora (Militär) | Ferron (Rohstoffe, Ausbreitung) | Vanta (Verstecken) | Kael (Einbunkern) |
+| --- | --- | --- | --- | --- |
+| Turm, Reichweite | Strahl, 6 | Drohnen, 8 | Hinterhalt, 4 | Granaten, 6 |
+| Treffer (l = Stufe) | 2,5 × (3 + 2l) je Kachel, von halb auf anderthalbfach steigend | 1 + l je Kachel, noch 6 Kacheln nach | 15 + 10l einmal je Überfall | 3 × (3 + 2l), sofort und jede 3. Kachel |
+| Höchstzahl Türme | halb | anderthalbfach | wie bisher | anderthalbfach |
+| Turmpreis | 250 Legierung, 35 Titan | 100, 10 | 150, 20 | 200, 30 |
+| Verbrauch | 4 Energie je Turm und Stunde | 0,1 Energie je Straßenkachel und Stunde | keiner | keiner |
+| Wachen | 5 Kacheln Nahkampf, doppelte Stärke | Drohnen vom Leitstand, ganze Straße, ohne Wachstube | ein Schlag, Streife doppelt so lang | Schilde, Türme in der Nähe nehmen keinen Schaden |
+| Straße je Kachel (Boden, Fels, Wasser) | 5, 10, 20 | 3, 3, 3 | 4, 6, 16 | 7, 14, 28 |
+| Bauzeit je Kachel | 1 s | 0,5 s, ohne Bautrupp | 1 s | 1,5 s |
+| Überfälle | 5 schwächer | wie bisher | nur Nester bis 14 Kacheln | 10 schwächer |
+| Unterbrechung | 20 min | 10 min | 30 min | 20 min |
+| Dazu | Leute auf Straßen doppelt so schnell; je Sieg 20 Legierung und 0,4 Titan je Kernstufe | Schäden heilen doppelt so schnell, eine Station mehr, Außenposten ein Viertel billiger | Stationen liefern 10 % weniger; Türme bleiben heil, solange die Abwehr hält | |
+
+- Fehlt Energie für Türme oder Straßen, steht `towersDark` auf wahr und die Türme haben 25 % Kraft (`linesUse` in `supply.js`).
+- Wer mehr Türme hat als erlaubt, behält sie und kann nur keine neuen bauen.
+- Der Rückblick merkt sich Art und Fraktion (`kinds`, `fights`, `faction`), ein Wechsel im Test-Modus ändert alte Kämpfe nicht.
+- Seit Spielstand Version 14 (`faction`, `towersDark`). Ältere Stände spielen als Aurora weiter und bekommen einmal einen Hinweis.
+- Bot-Playtest 14 Tage, zwei Welten, sorgfältiger Bot (abgewehrt/durchgekommen): vorher 57/24 und 40/73, Aurora 69/12 und 53/66, Ferron 63/65 und 65/89 (fünf Stationen, mehr Außenposten), Vanta 58/22 und 20/64, Kael 79/2 und 77/40.
 
 ## Regeln für Schäden
 
@@ -149,7 +174,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Station: 200 Legierung, 5 min plus Anmarsch (1 s je Kachel, 10 bis 90 s, davon 6 s zum Rand des Baufelds), belegt einen Bautrupp. Eine ab Kern 3, zwei ab Kern 5 (je Außenposten später eine mehr), höchstens ein Heliumsammler.
 - Ausbau bis Stufe 5, höchstens halbe Kernstufe (aufgerundet). Grundkosten 80 Legierung. Ertrag je Stunde auf Stufe 1: Titan 3 (reich 6), Helium 4, mal `HIGH[Stufe]`. Verbrauch 8 Energie mal `LOW[Stufe]` aus dem Hauptlager, nach der Basis.
 - Ohne Straße liefert sie nichts. Verbunden ist, was eine lückenlose Kette (nicht schräg) zur Hauptbasis hat, auch über eine andere Station.
-- Straße: je Kachel Boden 4, Fels und Kristall 8, Wasser 16 Legierung, 1 s je Kachel plus Anmarsch. Nur über gesehenes Land, nicht durch Baufelder, Ziele oder Fundstellen. Abbrechen gibt alles zurück, Abreißen und Aufgeben die Hälfte.
+- Straße: Kosten, Bauzeit und Nutzen je Fraktion verschieden, siehe "Regeln je Fraktion". Nur über gesehenes Land, nicht durch Baufelder, Ziele oder Fundstellen. Abbrechen gibt alles zurück, Abreißen und Aufgeben die Hälfte.
 - Titan und Helium: Lager je 100 mal Kernstufe, direkt ins Lager. Der Kern kostet ab Stufe 5 auch 100, 200, 350, 550, 800 Titan (`upgradeCost` liefert je Rohstoff).
 - Nachtbetrieb: Nach 8 h weg zählt jede weitere Stunde, solange Helium da ist (5 je Stunde), höchstens 4. Abschaltbar im Helium-Sheet. Fernsonde: 20 Helium, doppelte Reichweite je Befehl.
 - Sicht: Station 5 Kacheln (Baustelle 1), Straße 2.
@@ -237,6 +262,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 ## Regeln, die Tests erzwingen
 
 - Version in `package.json`, `APP_VERSION` und oben im `CHANGELOG` ist gleich.
+- Keine Spielregel außerhalb von `factions.js` fragt nach dem Namen einer Fraktion (`names.js` enthält nur Texte).
 - `src/game/` enthält keinen Zufall, keine Uhrzeit, kein `Math.pow`/`**`, kein React und kein Firebase.
 - Jeder Tab passt ohne Scrollen, Tippflächen sind mindestens 40 px groß, keine Fehler in der Konsole.
 
@@ -252,8 +278,9 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 bis 0.6.20: Schließen die Straßen natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
-2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
+1. Der Inhaber spielt 0.6.22: Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
+2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+3. Erst nach der Abnahme: Verteidigung der Hauptbasis (H1), K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -264,6 +291,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.22 (2026-12-24): E1, eigene Regeln je Fraktion für Türme, Wachen und Straßen, im Test-Modus für alle vier spielbar. Spielstand 14.
 - 0.6.21 (2026-12-24): Rückblick mit Regler, Tempo und sauberem Ende, eigene Angriffsbilder je Fraktion, Wachen laufen Streife.
 - 0.6.20 (2026-12-24): Plätze und Tore an den Straßenenden, Züge je Fraktion und Straßenstufe, Wappen auf Ring und Karte, Leute von Kael in Oliv.
 - 0.6.19 (2026-12-23): Eigene Formen und Namen aller Gebäude, Stationen und Türme für Ferron, Vanta und Kael, je Ausbaustufe.

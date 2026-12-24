@@ -185,7 +185,7 @@ describe('Kampf', () => {
     const { x, y } = replayAt(state, entry, 0).points[2];
     const post = { x: Math.floor(x) + 4, y: Math.floor(y), w: 2, h: 2 };
     // Eine Wachstube neben dem Weg, die von der ersten Kachel an eingreift und alles abwehrt.
-    const guarded = { ...entry, holds: true, fallsAt: 4, guns: [[post]], fire: entry.fire.map(() => [0]) };
+    const guarded = { ...entry, holds: true, fallsAt: 4, guns: [[post]], kinds: ['guard'], fights: ['charge'], fire: entry.fire.map(() => [0]) };
     const at = (ms) => {
       const group = replayAt(state, guarded, ms);
       const [fight] = engaged(group);

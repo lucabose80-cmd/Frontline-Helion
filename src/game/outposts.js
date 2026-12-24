@@ -8,12 +8,13 @@ import {
   OUTPOST_SIZE,
   OUTPOST_USE,
   LOW,
-  TURRET_RANGE,
 } from './balance.js';
 import { BUILDINGS, jobSeconds } from './buildings.js';
 import { lodesOf } from './lodes.js';
 import { strengthShare } from './condition.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
+import { rulesOf } from './factions.js';
+import { guardOf, gunOf, strengthOf } from './guns.js';
 import { outpostsOf } from './places.js';
 import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
@@ -33,8 +34,10 @@ export const outpostCore = () => OUTPOST_CORE[0];
 export const commandLimit = (state) => COMMAND_MAX[outpostLimit(state)];
 
 const foundings = (state) => state.works.filter((w) => w.kind === 'found');
-export const outpostCost = (state) =>
-  OUTPOST_COST[Math.min(OUTPOST_COST.length - 1, outpostsOf(state).length + foundings(state).length)];
+export function outpostCost(state) {
+  const cost = OUTPOST_COST[Math.min(OUTPOST_COST.length - 1, outpostsOf(state).length + foundings(state).length)];
+  return Object.fromEntries(Object.entries(cost).map(([id, n]) => [id, Math.round(n * rulesOf(state).outpostCost)]));
+}
 
 export const outpostRect = ({ x, y }) => ({ x, y, w: OUTPOST_SIZE, h: OUTPOST_SIZE });
 
@@ -165,30 +168,40 @@ export function leaveOutpost(state, id, refundJob, now = state.lastTick) {
   return next;
 }
 
+/** Was ein Gebäude im Außenposten auf Stufe 1 je Stunde braucht. Die Wachen essen dort, woher sie kommen. */
+export function postUse(state, type) {
+  const guard = guardOf(state);
+  if (type === guard.from) return guard.use;
+  return OUTPOST_USE[type] ?? {};
+}
+
 /** Verbrauch je Stunde, z. B. { energy: 12, food: 10 }. */
 export function outpostUse(state, outpost) {
   const use = { energy: 0, food: 0 };
   for (const b of outpost.buildings) {
     if (b.lvl < 1) continue;
-    for (const [id, perHour] of Object.entries(OUTPOST_USE[b.type] ?? {})) use[id] += perHour * LOW[b.lvl];
+    for (const [id, perHour] of Object.entries(postUse(state, b.type))) use[id] += perHour * LOW[b.lvl];
   }
   return use;
 }
 
 export const supplyOf = (state, outpost) => state.supply[outpost.id] ?? 100;
 
-/** Schussweite von Türmen und Wachen in Kacheln. */
-export const towerRange = (state) => TURRET_RANGE;
+/** Schussweite der Türme in Kacheln. */
+export const towerRange = (state) => gunOf(state).range;
 
-/** Schaden eines Turms der Stufe lvl an Angreifern, die durch tiles gedeckte Kacheln laufen. */
-export const towerDamage = (state, lvl, tiles) => tiles * (3 + 2 * lvl);
+/** Wie ein Gebäude im Außenposten kämpft: { kind, range } oder null. */
+export function fighterOf(state, type) {
+  if (type === 'turret') return gunOf(state);
+  return type === guardOf(state).from ? guardOf(state) : null;
+}
 
 /** Abwehr: Stärke von Türmen und Wachen mal Versorgung und Zustand. */
 export function defense(state, outpost) {
   const supply = supplyOf(state, outpost);
   const strength = outpost.buildings
-    .filter((b) => (b.type === 'turret' || b.type === 'guard') && b.lvl > 0)
-    .reduce((sum, b) => sum + towerDamage(state, b.lvl, 1) * strengthShare(state, `post:${b.id}`, supply), 0);
+    .filter((b) => fighterOf(state, b.type) && b.lvl > 0)
+    .reduce((sum, b) => sum + strengthOf(fighterOf(state, b.type).kind, b.lvl) * strengthShare(state, `post:${b.id}`, supply), 0);
   return Math.round(strength / 100);
 }
 

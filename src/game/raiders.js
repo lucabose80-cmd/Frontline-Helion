@@ -10,7 +10,6 @@ import {
   RAID_LOG,
   RAID_MS,
   RAID_NOTICE_MS,
-  RAID_REACH,
   RAID_SECONDS_PER_TILE,
   RAID_STRENGTH_PER_CORE,
   RAID_SUPPLY_LOSS,
@@ -21,10 +20,13 @@ import {
 } from './balance.js';
 import { conditionOf, roadKey, stageAt, strengthShare, wearDown } from './condition.js';
 import { BUILDINGS } from './buildings.js';
-import { supplyOf, towerDamage, towerRange } from './outposts.js';
+import { rulesOf } from './factions.js';
+import { guardOf, gunOf, strikes } from './guns.js';
+import { supplyOf } from './outposts.js';
 import { flood } from './paths.js';
 import { outpostsOf } from './places.js';
 import { deltaY, ownHomeIndex } from './ring.js';
+import { charge } from './resources.js';
 import { paceOf, rectTiles, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
 import { isKnown, plotRect, aiHomes, worldFor } from './sight.js';
 import { towerSpot, towerSpots, towerSupply, withTower } from './towers.js';
@@ -36,10 +38,11 @@ import { towerSpot, towerSpots, towerSupply, withTower } from './towers.js';
 const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').lvl;
 
 // Je Fraktion später verschieden, deshalb nur über diese Funktionen.
-export const raidReach = (state) => RAID_REACH;
-export const raidStrength = (state) => RAID_STRENGTH_PER_CORE * coreLvl(state);
+export const raidReach = (state) => rulesOf(state).road.reach;
+/** Eine befestigte Straße nimmt den Angreifern schon etwas ab. */
+export const raidStrength = (state) => RAID_STRENGTH_PER_CORE * coreLvl(state) - rulesOf(state).road.guard;
 /** Wie lange ein schwerer Treffer die Versorgung unterbricht. Ausgebaute Straßen sind schneller frei. */
-export const cutMs = (state, target) => CUT_MS * paceOf(state, targetKey(target));
+export const cutMs = (state, target) => CUT_MS * rulesOf(state).road.cut * paceOf(state, targetKey(target));
 /** Schaden am Ziel, wenn dieser Anteil der Stärke durchkommt. */
 export const hitDamage = (state, rest) => HIT_BASE + HIT_REST * rest;
 /** Schaden an jedem Turm, der mitgekämpft hat. */
@@ -59,7 +62,7 @@ export function raidPlan(state) {
   let byStations = plans.get(state.roads);
   if (!byStations) plans.set(state.roads, (byStations = new WeakMap()));
   const known = byStations.get(state.stations);
-  if (known?.outposts === state.outposts) return known.plan;
+  if (known?.outposts === state.outposts && known.faction === state.faction) return known.plan;
   const world = worldFor(state.seed);
   const assets = new Map();
   for (const i of roadTiles(world, state.roads)) assets.set(i, { kind: 'road', ...segmentTile(world, i) });
@@ -81,7 +84,7 @@ export function raidPlan(state) {
         return { nest: key, tiles, target: assets.get(tiles.at(-1)) };
       });
   }
-  byStations.set(state.stations, { outposts: state.outposts, plan });
+  byStations.set(state.stations, { outposts: state.outposts, faction: state.faction, plan });
   return plan;
 }
 
@@ -105,37 +108,57 @@ export function switchDuty(state, id, now) {
 
 /** Straßenkacheln, die eine Streife der Stufe lvl abläuft, vom Außenposten aus. */
 export function patrolTiles(state, outpost, lvl) {
-  return roadWay(state, outpost).reverse().slice(0, PATROL_TILES + PATROL_TILES_PER_LEVEL * (lvl - 1));
+  const { stretch } = guardOf(state);
+  const way = roadWay(state, outpost).reverse();
+  return stretch ? way.slice(0, stretch * (PATROL_TILES + PATROL_TILES_PER_LEVEL * (lvl - 1))) : way;
 }
 
-/** Alles, was auf Streuner schießt: [{ key (wie in wear), kind, lvl, supply (mal Zustand), rects }]. */
+/** Gebäude im Außenposten, von dem die Wachen kommen, oder undefined. */
+export const guardHouse = (state, outpost) => outpost.buildings.find((b) => b.type === guardOf(state).from && b.lvl > 0);
+
+/**
+ * Alles, was auf Streuner schießt: [{ key (wie in wear), kind, fight (Art wie in guns.js), range, lvl, supply
+ * (mal Zustand), rects }]. Wachen aus dem Leitstand stehen am Posten und zugleich an der Straße bereit.
+ */
 export function defenders(state) {
   const world = worldFor(state.seed);
+  const { kind: fight, range } = gunOf(state);
+  const guard = guardOf(state);
   const out = state.roadTowers.map((tower) => ({
     key: `tower:${tower.id}`,
     kind: 'tower',
+    fight,
+    range,
     lvl: tower.lvl,
     supply: strengthShare(state, `tower:${tower.id}`, towerSupply(state, tower)),
     rects: [{ ...towerSpot(state, tower), w: 1, h: 1 }],
   }));
   for (const outpost of outpostsOf(state)) {
+    const house = guardHouse(state, outpost);
     for (const b of outpost.buildings) {
-      if (b.lvl < 1 || (b.type !== 'turret' && b.type !== 'guard')) continue;
-      const size = b.type === 'guard' ? 2 : 1;
-      const patrol = b.type === 'guard' && dutyOf(b, state.simTime) === 'road';
-      const rects = patrol
-        ? patrolTiles(state, outpost, b.lvl).map((i) => ({ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }))
-        : [{ x: outpost.x + b.x, y: outpost.y + b.y, w: size, h: size }];
+      if (b.lvl < 1 || (b.type !== 'turret' && b !== house)) continue;
       const key = `post:${b.id}`;
-      out.push({ key, kind: patrol ? 'patrol' : b.type, lvl: b.lvl, supply: strengthShare(state, key, supplyOf(state, outpost)), rects });
+      const common = { key, lvl: b.lvl, supply: strengthShare(state, key, supplyOf(state, outpost)) };
+      const { w, h } = BUILDINGS[b.type];
+      const here = { x: outpost.x + b.x, y: outpost.y + b.y, w, h };
+      if (b !== house) {
+        out.push({ ...common, kind: 'turret', fight, range, rects: [here] });
+        continue;
+      }
+      const always = guard.from === 'command';
+      const patrol = always || dutyOf(b, state.simTime) === 'road';
+      const beat = patrol
+        ? patrolTiles(state, outpost, b.lvl).map((i) => ({ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }))
+        : [];
+      out.push({ ...common, kind: patrol ? 'patrol' : 'guard', fight: guard.kind, range: guard.range, rects: patrol && !always ? beat : [here, ...beat] });
     }
   }
   return out;
 }
 
 /** Liegt die Weltkachel i im quadratischen Schussfeld? */
-export function covers(state, world, defender, i) {
-  const [x, y, r] = [i % world.w, Math.floor(i / world.w), towerRange(state)];
+export function covers(world, defender, i) {
+  const [x, y, r] = [i % world.w, Math.floor(i / world.w), defender.range];
   return defender.rects.some((rect) => {
     const dy = deltaY(world, rect.y, y);
     return x >= rect.x - r && x < rect.x + rect.w + r && dy >= -r && dy < rect.h + r;
@@ -150,22 +173,24 @@ export function covers(state, world, defender, i) {
 export function raidOutlook(state, raid) {
   const world = worldFor(state.seed);
   const strength = raidStrength(state);
-  const list = defenders(state).map((d) => ({ ...d, tiles: 0 }));
-  const damage = [];
-  const shooters = [];
-  for (const i of raid.tiles) {
-    const here = list.filter((d) => covers(state, world, d, i));
-    for (const d of here) d.tiles++;
-    shooters.push(here);
-    damage.push(list.reduce((sum, d) => sum + (d.tiles ? (towerDamage(state, d.lvl, d.tiles) * d.supply) / 100 : 0), 0));
-  }
+  const list = defenders(state).map((d) => ({ ...d, hits: strikes(d.fight, d.lvl, raid.tiles.map((i) => covers(world, d, i))) }));
+  const shooters = raid.tiles.map((_, n) => list.filter((d) => d.hits[n] > 0));
+  let sum = 0;
+  const damage = shooters.map((here, n) => (sum += here.reduce((all, d) => all + (d.hits[n] * d.supply) / 100, 0)));
   const total = damage.at(-1);
   const fallsAt = damage.findIndex((d) => d >= strength);
-  // Türme nehmen im Kampf Schaden: Zustand davor und danach. Leute nicht.
+  // Türme nehmen im Kampf Schaden: Zustand davor und danach. Leute nicht. Schildwachen schützen Türme in
+  // ihrer Nähe, und wer aus dem Versteck zuschlägt, wird nur bei einem Durchbruch gefunden.
+  const shields = list.filter((d) => d.fight === 'shield');
+  const safe = (d) => {
+    if (d.fight === 'ambush' && fallsAt >= 0) return true;
+    const { x, y } = d.rects[0];
+    return shields.some((guard) => covers(world, guard, y * world.w + x));
+  };
   for (const d of list) {
     if (d.kind !== 'tower' && d.kind !== 'turret') continue;
     const before = conditionOf(state, d.key);
-    d.wear = [before, Math.max(0, before - gunDamage(state, fallsAt >= 0))];
+    d.wear = [before, safe(d) ? before : Math.max(0, before - gunDamage(state, fallsAt >= 0))];
   }
   const holds = fallsAt >= 0;
   const key = wearKey(state, raid.target, raid.tiles.at(-1));
@@ -195,10 +220,10 @@ export function bestTowerSpot(state) {
   const raids = raidPlan(state).map((raid) => ({ way: knownWay(state, raid), power: raidOutlook(state, raid).power }));
   let best = null;
   for (const i of towerSpots(state)) {
-    const defender = { rects: [{ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }] };
+    const defender = { range: gunOf(state).range, rects: [{ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }] };
     let gain = 0;
     for (const { way, power } of raids) {
-      const hits = towerDamage(state, 1, way.filter((t) => covers(state, world, defender, t)).length);
+      const hits = strikes(gunOf(state).kind, 1, way.map((t) => covers(world, defender, t))).reduce((a, b) => a + b, 0);
       // Was über die Stärke hinausgeht, hilft kaum noch.
       gain += Math.min(hits, Math.max(0, need - power)) + hits / 1000;
     }
@@ -210,6 +235,25 @@ export function bestTowerSpot(state) {
 /** Vorschau: Ergebnis aller Überfälle, wenn auf i noch ein Turm stünde. */
 export const outlookWith = (state, i) => raidPlan(state).map((raid) => raidOutlook(withTower(state, i), raid));
 
+/**
+ * Wo ein neuer Turm auf i die Streuner träfe, soweit man ihren Weg kennt: [{ x, y, power }], power ist der
+ * Schaden im Verhältnis zum stärksten Treffer.
+ */
+export function towerHits(state, i) {
+  const world = worldFor(state.seed);
+  const { kind, range } = gunOf(state);
+  const defender = { range, rects: [{ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }] };
+  const hits = new Map();
+  for (const raid of raidPlan(state)) {
+    const from = raid.tiles.length - knownWay(state, raid).length;
+    strikes(kind, 1, raid.tiles.map((t) => covers(world, defender, t))).forEach((hit, n) => {
+      if (hit && n >= from) hits.set(raid.tiles[n], Math.max(hit, hits.get(raid.tiles[n]) ?? 0));
+    });
+  }
+  const most = Math.max(...hits.values());
+  return [...hits].map(([t, hit]) => ({ x: t % world.w, y: Math.floor(t / world.w), power: hit / most }));
+}
+
 /** Erster Aufbruch eines Nests nach time. Die Nester greifen versetzt an. */
 function firstRaid(seed, nest, time) {
   let hash = seed >>> 0;
@@ -219,13 +263,19 @@ function firstRaid(seed, nest, time) {
   return offset + Math.ceil((after - offset) / RAID_MS) * RAID_MS;
 }
 
+/** Was ein abgewehrter Überfall einbringt, z. B. { alloy, titan }, sonst null. */
+export function raidLoot(state) {
+  const { loot } = rulesOf(state);
+  return loot && Object.fromEntries(Object.entries(loot).map(([id, n]) => [id, Math.floor(n * coreLvl(state))]));
+}
+
 /** Anteil der Stärke, der am Ziel noch übrig ist. */
 const restOf = ({ strength, damage }) => Math.max(0, 1 - damage.at(-1) / strength);
 
 /** Türme, die bis zum Ende des Überfalls geschossen haben, nehmen Schaden. Verändert draft. */
 function wearGuns(draft, { shooters, fallsAt, holds }) {
   const fought = new Set(shooters.slice(0, holds ? fallsAt + 1 : undefined).flat());
-  for (const gun of fought) if (gun.wear) wearDown(draft, gun.key, gunDamage(draft, holds));
+  for (const gun of fought) if (gun.wear && gun.wear[1] < gun.wear[0]) wearDown(draft, gun.key, gun.wear[0] - gun.wear[1]);
 }
 
 /** Schlüssel des Ziels unter den Unterbrechungen. */
@@ -268,6 +318,8 @@ export function strike(draft, target, at, by, rest = 1, from = undefined) {
 function record(draft, raid, outlook, at) {
   const guns = [];
   const gunWear = [];
+  const kinds = [];
+  const fights = [];
   const index = new Map();
   const fire = outlook.shooters.map((here) =>
     here
@@ -277,13 +329,15 @@ function record(draft, raid, outlook, at) {
           index.set(d.key, guns.length);
           guns.push(d.rects);
           gunWear.push(d.wear ?? null);
+          kinds.push(d.kind);
+          fights.push(d.fight);
         }
         return index.get(d.key);
       }),
   );
   const { strength, power, holds, fallsAt, key, hit } = outlook;
   const damage = outlook.damage.map((d) => Math.round(d * 10) / 10);
-  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, strength, power, holds, fallsAt, damage, guns, fire, wear: { key, hit, guns: gunWear } };
+  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, strength, power, holds, fallsAt, damage, guns, kinds, fights, faction: draft.faction, fire, wear: { key, hit, guns: gunWear } };
   draft.raidLog = [...draft.raidLog, entry].slice(-RAID_LOG);
 }
 
@@ -323,7 +377,14 @@ export function raidStep(draft) {
     const outlook = raidOutlook(draft, raid);
     record(draft, raid, outlook, arrive);
     wearGuns(draft, outlook);
-    if (outlook.holds) draft.raidNews = { ...news, won: news.won + 1 };
+    if (outlook.holds) {
+      const loot = raidLoot(draft);
+      draft.raidNews = { ...news, won: news.won + 1 };
+      if (loot) {
+        draft.res = charge(draft.res, loot, -1);
+        draft.raidNews.loot = charge(news.loot ?? { alloy: 0, titan: 0 }, loot, -1);
+      }
+    }
     else {
       // Wird der Weg unterwegs kürzer, zählt der Schritt, in dem sie da sind.
       strike(draft, raid.target, Math.max(arrive, time - STEP_MS), raid.nest, restOf(outlook), raid.tiles.at(-1));

@@ -49,6 +49,7 @@ export const FACTION_NAMES = {
     depot: 'Containerhof',
     command: 'Lagerkommando',
     turret: 'Lagergeschütz',
+    guard: 'Mannschaftsbunker',
     arcology: 'Containerburg',
     megasmelter: 'Kriegsschmiede',
     plasmaplant: 'Sturmkraftwerk',

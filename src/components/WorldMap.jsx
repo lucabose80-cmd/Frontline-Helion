@@ -57,7 +57,7 @@ function course(probe, now) {
  * Die Weltkarte. Die Kamera liegt in einem ref (mapRef), gezeichnet wird nur bei Änderungen.
  * mapRef gehört der App, damit die Ansicht beim Wechsel der Tabs erhalten bleibt.
  */
-export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onRoadInsert, onRoadRemove, onLode, onRoad, founding, onFounding, towerGhost, ranges, onTower, defence, replay }) {
+export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected, onTile, onSite, onGround, onProbe, showFps, devMode, state, figures, stalled, extras, ghost, focus, onGhost, lines, fit, plan, onRoutePoint, onRouteDrag, danger, follow, onUnfollow, allSight, road, onRoadInsert, onRoadRemove, onLode, onRoad, founding, onFounding, towerGhost, ranges, hits, onTower, defence, replay }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const fpsRef = useRef(null);
@@ -70,7 +70,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   const accent = FACTIONS[figures.faction].accent;
   const movers = useRef(null);
   const courses = state.probes.map((probe) => course(probe, now));
-  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, look: figures.faction, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, onRoadInsert, onRoadRemove, founding, onFounding, towerGhost, ranges, replay };
+  sceneRef.current = { world, homes, home, base, selected, stalled, extras, ghost, now, view, accent, look: figures.faction, onGhost, state, lines, courses, plan, road, danger, follow, onUnfollow, onRouteDrag, allSight, onRoadInsert, onRoadRemove, founding, onFounding, towerGhost, ranges, hits, replay };
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -178,7 +178,7 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
   useEffect(() => track(), [follow, replay, track]);
 
   // Im Sekundentakt, weil in den KI-Basen immer gebaut wird.
-  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.paved, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, founding, towerGhost, ranges, lines, plan, road, danger, allSight, redraw]);
+  useEffect(() => redraw(), [base.buildings, selected, stalled, ghost, now, accent, state.known, state.probes, state.seen, state.found, state.roads, state.paved, state.stations, state.works, state.outposts, state.roadTowers, state.cuts, state.wear, state.supply, founding, towerGhost, ranges, hits, lines, plan, road, danger, allSight, redraw]);
 
   useEffect(
     () => () => {
