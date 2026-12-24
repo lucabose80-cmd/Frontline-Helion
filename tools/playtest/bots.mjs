@@ -64,7 +64,7 @@ import { stepMs, typeOf } from '../../src/game/flight.js';
 import { pathLength } from '../../src/game/route.js';
 import { isKnown, worldFor } from '../../src/game/sight.js';
 import { defense, foundBlocker, outpostCost, outpostLimit, startFounding, supplyOf } from '../../src/game/outposts.js';
-import { bestHomeSpot, bestTowerSpot, raidOutlook, raidPlan, raidsActive, raidStrength, waveOf } from '../../src/game/raiders.js';
+import { siteOf, bestHomeSpot, bestTowerSpot, raidOutlook, raidPlan, raidsActive, raidStrength, waveOf } from '../../src/game/raiders.js';
 import { damagedPlaces, lineOutput, sendRepair } from '../../src/game/repairs.js';
 import { startTower, towerCount, towerLimit, towerSpots, upgradeTower } from '../../src/game/towers.js';
 import { OUTPOST_BUILDABLE } from '../../src/game/buildings.js';
@@ -488,7 +488,7 @@ function act(state, bot, rng, now) {
   let boosts = 0;
   for (const b of next.base.buildings) if (canBurst(next, b)) next = startBurst(next, b.id);
   // Gegenschlag auf jedes Nest, das durchkäme.
-  for (const raid of raidPlan(next)) if (!raidOutlook(next, raid).holds) next = startSortie(next, raid.nest, now);
+  for (const raid of raidPlan(next)) if (!raidOutlook(next, raid).holds) next = startSortie(next, siteOf(raid.nest), now);
   if (!bot.random || rng.int(2)) {
     const lit = ignite(next);
     if (lit !== next) boosts = 1;

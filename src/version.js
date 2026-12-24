@@ -1,8 +1,19 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.35';
+export const APP_VERSION = '0.6.37';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.37',
+    date: '2026-12-25',
+    changes: [
+      'Vantas Straßenturm sieht neu aus: eine schwarze Knospe über einem Riss im Boden, die zum Angriff aufklappt und ein goldenes Auge zeigt. Mit jeder Ausbaustufe wachsen mehr Dornen',
+      'Sein erster Schlag: Ein Riss läuft zu den Streunern, dann bricht ein Kranz aus großen Dornen heraus. Beim zweiten Schlag reißen Krallen von hinten. Die Zahlen darüber sind weg, die Stärke bleibt gleich',
+      'Gegenschlag mit Aurora geht jetzt auch gegen den Angriff auf die Hauptbasis. Greift ein Nest dich nicht an, steht dort der Grund',
+      'Kombi-Gebäude sagen klarer, was sie bei deiner Fraktion Besonderes können: ein Name, ein Satz und der Stand jetzt, überall gleich aufgebaut',
+      'Test-Modus: „Gegenschlag bereit“ stellt alles hin, was man dafür braucht',
+    ],
+  },
   {
     version: '0.6.35',
     date: '2026-12-25',
