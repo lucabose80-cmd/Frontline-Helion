@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.23';
+export const APP_VERSION = '0.6.24';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.24',
+    date: '2026-12-24',
+    changes: [
+      'Straßen schließen jetzt aus jeder Richtung sauber an Titanminen und Helium-Stationen an: Jede Fraktion hat dafür eigene Einfahrten, von vorn, von der Seite und von hinten',
+      'Transporter fahren sichtbar unter das Dach der Einfahrt, statt vor der Wand zu verschwinden',
+    ],
+  },
   {
     version: '0.6.23',
     date: '2026-12-24',

@@ -5,7 +5,8 @@ const LINE = '#0a0e17';
 const hash = (a, b, c = 0) => ((a * 73856093) ^ (b * 19349663) ^ (c * 83492791)) >>> 0;
 const hex = (color, alpha) => color + Math.round(alpha * 255).toString(16).padStart(2, '0');
 
-// d: Abstand zur Mittellinie (0 = Mitte), t: Pixel entlang der Straße, i: Kachel, water: auf Wasser, lvl: Ausbaustufe 1 bis 3
+// d: Abstand zur Mittellinie (0 = Mitte), t: Pixel entlang der Straße, i: Kachel, water: auf Wasser, lvl: Ausbaustufe 1 bis 3,
+// plain: ohne Boje oder Luke, weil dort eine Einfahrt steht
 const SURFACE = {
   // Weiße Platten mit leuchtender Ader, auf Wasser ein Glassteg. Licht fällt auf den Boden daneben.
   aurora({ d, t, water, lvl }) {
@@ -38,9 +39,9 @@ const SURFACE = {
     return hex('#4fe3ff', d < 7 ? 0.28 : 0.12);
   },
   // Keine Straße, nur eine Flugbahn: rote Striche in der Luft, auf jeder zweiten Kachel eine Boje.
-  ferron({ d, t, x, y, i, lvl }) {
+  ferron({ d, t, x, y, i, lvl, plain }) {
     // Ab Stufe 2 eine Boje auf jeder Kachel, auf Stufe 3 mit goldenem Ring und zweiter Spur.
-    if (i % 2 === 0 || lvl > 1) {
+    if (!plain && (i % 2 === 0 || lvl > 1)) {
       const [dx, dy] = [Math.abs(x - 7.5), Math.abs(y - 7.5)];
       if (dx < 1 && y >= 1 && y < 4) return y < 2 ? '#ff4040' : '#8595ad';
       if (dx < 1 && dy < 1) return '#ffd0a0';
@@ -57,9 +58,9 @@ const SURFACE = {
     return null;
   },
   // Kaum mehr als ein Riss im Boden mit violettem Schimmer, alle vier Kacheln eine Luke.
-  vanta({ d, t, x, y, i, water, lvl }) {
+  vanta({ d, t, x, y, i, water, lvl, plain }) {
     // Je Stufe mehr Luken und hellere Adern, am Ende mit goldenen Splittern.
-    if (i % [4, 2, 2][lvl - 1] === 0) {
+    if (!plain && i % [4, 2, 2][lvl - 1] === 0) {
       const m = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
       if (m < 2) return '#1b1230';
       if (m < 3) return '#b18cff';
@@ -97,8 +98,8 @@ export function unlit(color) {
 }
 
 const cache = new Map();
-function tileImage({ look, lit, lvl = 1 }, links, water, i) {
-  const key = `${look}/${lvl}/${lit}/${links.map((l) => l.join()).sort().join('|')}/${water}/${i}`;
+function tileImage({ look, lit, lvl = 1, plain = false }, links, water, i) {
+  const key = `${look}/${lvl}/${lit}/${links.map((l) => l.join()).sort().join('|')}/${water}/${i}/${plain}`;
   if (cache.has(key)) return cache.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 16;
@@ -114,7 +115,7 @@ function tileImage({ look, lit, lvl = 1 }, links, water, i) {
         if (along > 0 && off < d) [d, t] = [off, dx ? x : y];
       }
       if (d === Infinity) [d, t] = Math.abs(cx) > Math.abs(cy) ? [Math.abs(cx), y] : [Math.abs(cy), x];
-      let color = SURFACE[look]({ d: d - 0.5 + 1e-6, t, x, y, i, water, lvl });
+      let color = SURFACE[look]({ d: d - 0.5 + 1e-6, t, x, y, i, water, lvl, plain });
       if (color && !lit) color = unlit(color);
       if (!color) continue;
       ctx.fillStyle = color;
@@ -166,7 +167,7 @@ function far(ctx, { look, lit, stage = 0, lvl = 1 }, at, tile, links, n) {
 }
 
 /**
- * Eine Straßenkachel mit Mitte at. style: { look (Fraktion), lit (hängt an der Basis), stage (Schaden), lvl (Ausbaustufe) }, links:
+ * Eine Straßenkachel mit Mitte at. style: { look (Fraktion), lit (hängt an der Basis), stage (Schaden), lvl (Ausbaustufe), plain (Einfahrt) }, links:
  * Richtungen, in die sie weiterführt, n: feste Nummer der Kachel für wiederkehrende Teile.
  */
 export function drawRoadTile(ctx, style, at, tile, links, water, n) {
