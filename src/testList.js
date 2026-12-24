@@ -54,4 +54,32 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.36',
+    title: 'Boss und Rudel',
+    points: [
+      {
+        id: 'boss-poison',
+        text: '„Sonde zum Boss“ und gleich hinsehen: Er speit Gift auf die Sonde statt eines Lasers. Passt das zu einem Alien, wirkt er bedrohlich?',
+        warn: 'Die Sonde geht dabei verloren.',
+        steps: [dev('Sonde zum Boss')],
+      },
+      {
+        id: 'boss-wake',
+        text: '„Boss wecken“: Er läuft sofort los, falls er schlief. Im Schlaf lässt er Sonden jetzt in Ruhe. Findest du das gut?',
+        steps: [dev('Boss wecken')],
+      },
+      {
+        id: 'nest-hatch',
+        text: '„Rudel sammelt sich“ und gut zwei Minuten am Nest bleiben: Kriechen die Tiere einzeln aus dem Nest statt plötzlich dazustehen?',
+        warn: 'Hebt deinen Kern auf mindestens Stufe 5 und löst einen echten Angriff auf deine Basis aus.',
+        steps: [dev('Rudel sammelt sich', { risky: true })],
+      },
+      {
+        id: 'nest-same-pack',
+        text: 'Weiter zusehen: Laufen dann genau diese Tiere in derselben Größe los und greifen deine Basis an? Vier bleiben als Bewohner am Nest.',
+        steps: [go('home', 'Zur Hauptbasis')],
+      },
+    ],
+  },
 ];
