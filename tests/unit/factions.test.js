@@ -202,7 +202,8 @@ describe('Unterschiede', () => {
     expect(wears.every((d) => d.wear[0] === d.wear[1])).toBe(true);
     const ferron = withPost('ferron');
     expect(ferron.outposts[0].buildings.map((b) => b.type).sort()).toEqual(['command', 'turret']);
-    expect(defenders(ferron).map((d) => d.fight).sort()).toEqual(['drones', 'swarm']);
+    // Drohnen am Leitstand und am Kern der Hauptbasis.
+    expect(defenders(ferron).map((d) => d.fight).sort()).toEqual(['drones', 'drones', 'swarm']);
   });
 });
 

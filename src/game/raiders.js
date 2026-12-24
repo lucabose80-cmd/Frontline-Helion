@@ -2,6 +2,12 @@ import {
   CUT_MS,
   DUTY_MS,
   GUN_HIT,
+  HOME_NOTICE_MS,
+  HOME_RAID_MS,
+  HOME_HITS,
+  HOME_LOOT,
+  HOME_REACH,
+  HOME_STRENGTH,
   HIT_BASE,
   HIT_REACH,
   HIT_REST,
@@ -28,17 +34,20 @@ import { conditionOf, roadKey, stageAt, strengthShare, wearDown } from './condit
 import { BUILDINGS } from './buildings.js';
 import { rulesOf } from './factions.js';
 import { guardOf, gunOf, strikes } from './guns.js';
+import { homeFighters, homeRaid, homeShare, nearestAtHome } from './homeguard.js';
+import { fits } from './build.js';
 import { supplyOf } from './outposts.js';
 import { flood } from './paths.js';
 import { outpostsOf } from './places.js';
 import { deltaY, ownHomeIndex } from './ring.js';
 import { charge } from './resources.js';
 import { paceOf, rectTiles, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
-import { isKnown, plotRect, aiHomes, worldFor } from './sight.js';
+import { homePlot, isKnown, plotRect, aiHomes, worldFor } from './sight.js';
 import { towerSpot, towerSpots, towerSupply, withTower } from './towers.js';
 
 // Überfälle: Streuner ziehen von den Nestern auf dem kürzesten Weg zu Straßen, Stationen und
 // Außenposten. Nichts ist Zufall, das Ergebnis steht vorher fest.
+// Das nächste Nest greift dazu die Hauptbasis an, mit eigener Uhr (Ziel { kind: 'base' }, homeguard.js).
 // state.raids = { [Nest]: nächster Aufbruch }, state.cuts = [{ key, kind, seg, tile | id, at, by, until }].
 
 const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').lvl;
@@ -56,12 +65,20 @@ function nestHash(seed, nest) {
 /** Nummer der nächsten Welle eines Nests in WAVES: feste Folge, state.raidWaves zählt mit. Nie zuerst eine Horde. */
 export const waveOf = (state, nest) => WAVE_ORDER[((nestHash(state.seed, nest) & 1) + (state.raidWaves[nest] ?? 0)) % WAVE_ORDER.length];
 
+/** Geht dieser Überfall auf die Hauptbasis? */
+const isHome = (raid) => raid?.target?.kind === 'base';
+/** Abstand zwischen zwei Überfällen. */
+export const raidEvery = (raid) => (isHome(raid) ? HOME_RAID_MS : RAID_MS);
+
 /** Je mehr man draußen hat, desto mehr Streuner kommen. */
 const growth = (state) => 1 + Math.min(RAID_GROWTH_MAX, RAID_GROWTH * (state.stations.filter((s) => s.lvl > 0).length + state.outposts.length));
 
 /** Stärke eines Überfalls (ohne raid: Grundstärke). Eine befestigte Straße nimmt den Angreifern schon etwas ab. */
-export const raidStrength = (state, raid) =>
-  Math.round(RAID_STRENGTH_PER_CORE * coreLvl(state) * growth(state) * (raid ? WAVES[waveOf(state, raid.nest)].share : 1)) - rulesOf(state).road.guard;
+export const raidStrength = (state, raid) => {
+  const share = raid ? WAVES[waveOf(state, raid.nest)].share : 1;
+  if (isHome(raid)) return Math.round(HOME_STRENGTH * coreLvl(state) * coreLvl(state) * rulesOf(state).lure * share);
+  return Math.round(RAID_STRENGTH_PER_CORE * coreLvl(state) * growth(state) * share) - rulesOf(state).road.guard;
+};
 /** Wie lange ein schwerer Treffer die Versorgung unterbricht. Ausgebaute Straßen sind schneller frei. */
 export const cutMs = (state, target) => CUT_MS * rulesOf(state).road.cut * paceOf(state, targetKey(target));
 /** Schaden am Ziel, wenn dieser Anteil der Stärke durchkommt, mal der Wucht der Welle. */
@@ -77,9 +94,14 @@ const plans = new WeakMap();
 
 /**
  * Alle drohenden Überfälle: [{ nest (Schlüssel), tiles (Weltnummern vom Nest bis zum Ziel), target }].
- * Hängt nur davon ab, was man draußen gebaut hat, nie von der Versorgung.
+ * Hängt nur davon ab, was man gebaut hat, nie von der Versorgung. Der auf die Hauptbasis steht hinten.
  */
 export function raidPlan(state) {
+  const home = homeRaid(state);
+  return home ? [...outerPlan(state), home] : outerPlan(state);
+}
+
+function outerPlan(state) {
   let byStations = plans.get(state.roads);
   if (!byStations) plans.set(state.roads, (byStations = new WeakMap()));
   const known = byStations.get(state.stations);
@@ -179,6 +201,13 @@ export function defenders(state) {
       out.push({ ...common, kind: patrol ? 'patrol' : 'guard', fight: guard.kind, range: guard.range, rects: patrol && !always ? beat : [here, ...beat] });
     }
   }
+  const plot = homePlot(state, world);
+  for (const fighter of homeFighters(state)) {
+    const { building: b, kind, fight: style, range: far, lvl } = fighter;
+    const here = { x: plot.x + b.x, y: plot.y + b.y, w: BUILDINGS[b.type].w, h: BUILDINGS[b.type].h };
+    // Wachen laufen zur angegriffenen Seite: Sie decken das ganze Baufeld.
+    out.push({ key: `base:${b.id}`, kind, fight: style, range: far, lvl, supply: homeShare(state, fighter), rects: kind === 'plasma' ? [here] : [here, plot] });
+  }
   return out;
 }
 
@@ -219,17 +248,18 @@ export function raidOutlook(state, raid) {
     return shields.some((guard) => covers(world, guard, y * world.w + x));
   };
   for (const d of list) {
-    if (d.kind !== 'tower' && d.kind !== 'turret') continue;
+    if (!['tower', 'turret', 'plasma'].includes(d.kind)) continue;
     const before = conditionOf(state, d.key);
     d.wear = [before, safe(d) ? before : Math.max(0, before - gunDamage(state, fallsAt >= 0, force))];
   }
   const holds = fallsAt >= 0;
   const rest = restOf({ strength, damage });
   const points = hitDamage(state, rest, force);
-  // An allem Getroffenen nagt mindestens ein Überlebender.
-  const hits = (holds ? [] : hitKeys(state, raid, Math.min(WAVES[wave].hits, Math.ceil(rest * size)))).map((key, n) => {
+  // An allem Getroffenen nagt mindestens ein Überlebender. Draußen trifft es nur das Ziel voll.
+  const most = (isHome(raid) ? HOME_HITS : WAVES.map((w) => w.hits))[wave];
+  const hits = (holds ? [] : hitKeys(state, raid, Math.min(most, Math.ceil(rest * size)))).map((key, n) => {
     const before = conditionOf(state, key);
-    return { key, hit: [before, Math.max(0, before - (n ? Math.round(points / 2) : points))] };
+    return { key, hit: [before, Math.max(0, before - (n && !isHome(raid) ? Math.round(points / 2) : points))] };
   });
   const key = wearKey(state, raid.target, raid.tiles.at(-1));
   const hit = hits[0]?.hit ?? [conditionOf(state, key), conditionOf(state, key)];
@@ -243,6 +273,10 @@ export function raidOutlook(state, raid) {
 function hitKeys(state, raid, count) {
   const world = worldFor(state.seed);
   const last = raid.tiles.at(-1);
+  if (isHome(raid)) {
+    const near = nearestAtHome(state, last).filter(({ steps }, n) => !n || steps <= HOME_REACH);
+    return near.slice(0, count).map(({ building }) => `base:${building.id}`);
+  }
   const [x, y] = [(last % world.w) + 0.5, Math.floor(last / world.w) + 0.5];
   const near = [];
   const add = (key, at, extra = 0) => {
@@ -297,6 +331,45 @@ export function bestTowerSpot(state) {
   return best && best.i;
 }
 
+/** Stand mit einem zusätzlichen fertigen Turm auf Stufe 1 in der Hauptbasis. */
+const withPlasma = (state, x, y) => ({
+  ...state,
+  base: { ...state.base, buildings: [...state.base.buildings, { id: state.base.nextId, type: 'plasma', x, y, lvl: 1, buildEnd: null, crew: null }] },
+});
+
+/** Angriff auf die Hauptbasis vorher und mit einem Turm mehr auf (x, y): { before, after } oder null. */
+export function homeEffect(state, x, y) {
+  const raid = homeRaid(state);
+  if (!raid) return null;
+  const more = withPlasma(state, x, y);
+  return { before: raidOutlook(state, raid), after: raidOutlook(more, homeRaid(more)) };
+}
+
+/** Bester Platz für einen Turm in der Hauptbasis: { x, y } oder null. */
+export function bestHomeSpot(state) {
+  const raid = homeRaid(state);
+  if (!raid) return null;
+  const world = worldFor(state.seed);
+  const plot = homePlot(state, world);
+  const { kind, range } = gunOf(state);
+  const spots = [];
+  for (let y = 0; y < state.base.h; y++) {
+    for (let x = 0; x < state.base.w; x++) {
+      if (!fits(state.base, 'plasma', x, y)) continue;
+      const defender = { range, rects: [{ x: plot.x + x, y: plot.y + y, w: 1, h: 1 }] };
+      const gain = strikes(kind, 1, raid.tiles.map((i) => covers(world, defender, i))).reduce((a, b) => a + b, 0);
+      spots.push({ x, y, gain });
+    }
+  }
+  // Steht der Turm selbst im Weg, wird der Weg kürzer. Bei den besten zählt deshalb das wirkliche Ergebnis.
+  const ranked = spots
+    .sort((a, b) => b.gain - a.gain)
+    .slice(0, 12)
+    .map((spot) => ({ ...spot, power: homeEffect(state, spot.x, spot.y).after.power }))
+    .sort((a, b) => b.power - a.power);
+  return ranked.length ? { x: ranked[0].x, y: ranked[0].y } : null;
+}
+
 /** Vorschau: Ergebnis aller Überfälle, wenn auf i noch ein Turm stünde. */
 export const outlookWith = (state, i) => raidPlan(state).map((raid) => raidOutlook(withTower(state, i), raid));
 
@@ -320,16 +393,22 @@ export function towerHits(state, i) {
 }
 
 /** Erster Aufbruch eines Nests nach time. Die Nester greifen versetzt an. */
-function firstRaid(seed, nest, time) {
-  const offset = (nestHash(seed, nest) % (RAID_MS / 60000)) * 60000;
-  const after = time + RAID_NOTICE_MS;
-  return offset + Math.ceil((after - offset) / RAID_MS) * RAID_MS;
+function firstRaid(seed, raid, time) {
+  const every = raidEvery(raid);
+  const offset = (nestHash(seed, raid.nest) % (every / 60000)) * 60000;
+  const after = time + (isHome(raid) ? HOME_NOTICE_MS : RAID_NOTICE_MS);
+  return offset + Math.ceil((after - offset) / every) * every;
 }
 
-/** Was ein abgewehrter Überfall einbringt, z. B. { alloy, titan }, sonst null. */
-export function raidLoot(state) {
-  const { loot } = rulesOf(state);
-  return loot && Object.fromEntries(Object.entries(loot).map(([id, n]) => [id, Math.floor(n * coreLvl(state))]));
+/**
+ * Beute eines abgewehrten Überfalls in ganzen Einheiten oder null. Vor der Hauptbasis bleibt bei allen Legierung
+ * liegen, mehr bei größeren Wellen. Manche Fraktionen bekommen nach jedem Überfall etwas.
+ */
+export function raidLoot(state, raid) {
+  const core = coreLvl(state);
+  const loot = Object.fromEntries(Object.entries(rulesOf(state).loot ?? {}).map(([id, n]) => [id, Math.floor(n * core)]));
+  if (isHome(raid)) loot.alloy = (loot.alloy ?? 0) + Math.round(HOME_LOOT * core * core * WAVES[waveOf(state, raid.nest)].share);
+  return Object.keys(loot).length ? loot : null;
 }
 
 /** Anteil der Stärke, der am Ziel noch übrig ist. */
@@ -346,6 +425,7 @@ const targetKey = (target) => (target.kind === 'road' ? roadKey(target) : `${tar
 
 /** Was an einem Ziel Schaden nimmt: beim Außenposten das Gebäude, das der Kachel from am nächsten steht. */
 export function wearKey(state, target, from) {
+  if (target.kind === 'base') return `base:${nearestAtHome(state, from)[0].building.id}`;
   if (target.kind !== 'outpost') return targetKey(target);
   const world = worldFor(state.seed);
   const outpost = outpostsOf(state).find((o) => o.id === target.id);
@@ -383,7 +463,8 @@ export function strike(draft, target, at, by, { hits, force = 1 } = {}) {
     draft.supply = { ...draft.supply, [target.id]: supply };
   }
   for (const other of (hits ?? []).slice(1).map(({ key }) => targetOf(key)).filter(Boolean)) scar(draft, other, at, by);
-  scar(draft, target, at, by);
+  // Zu Hause ist nichts unterbrochen, der Schaden selbst bremst.
+  if (target.kind !== 'base') scar(draft, target, at, by);
 }
 
 /**
@@ -442,7 +523,7 @@ export function raidStep(draft) {
   }
   const plan = raidsActive(draft) ? raidPlan(draft) : [];
   if (plan.length !== Object.keys(draft.raids).length || plan.some((r) => draft.raids[r.nest] === undefined)) {
-    draft.raids = Object.fromEntries(plan.map(({ nest }) => [nest, draft.raids[nest] ?? firstRaid(draft.seed, nest, time)]));
+    draft.raids = Object.fromEntries(plan.map((raid) => [raid.nest, draft.raids[raid.nest] ?? firstRaid(draft.seed, raid, time)]));
   }
   const due = plan
     .map((raid) => ({ raid, arrive: draft.raids[raid.nest] + walkMs(raid) }))
@@ -454,11 +535,13 @@ export function raidStep(draft) {
     record(draft, raid, outlook, arrive);
     wearGuns(draft, outlook);
     if (outlook.holds) {
-      const loot = raidLoot(draft);
+      const loot = raidLoot(draft, raid);
       draft.raidNews = { ...news, won: news.won + 1 };
       if (loot) {
         draft.res = charge(draft.res, loot, -1);
-        draft.raidNews.loot = charge(news.loot ?? { alloy: 0, titan: 0 }, loot, -1);
+        const sum = { ...news.loot };
+        for (const [id, n] of Object.entries(loot)) sum[id] = (sum[id] ?? 0) + n;
+        draft.raidNews.loot = sum;
       }
     }
     else {
@@ -466,7 +549,7 @@ export function raidStep(draft) {
       strike(draft, raid.target, Math.max(arrive, time - STEP_MS), raid.nest, { hits: outlook.hits, force: WAVES[outlook.wave].force });
       draft.raidNews = { ...news, lost: news.lost + 1 };
     }
-    draft.raids = { ...draft.raids, [raid.nest]: draft.raids[raid.nest] + RAID_MS };
+    draft.raids = { ...draft.raids, [raid.nest]: draft.raids[raid.nest] + raidEvery(raid) };
     draft.raidWaves = { ...draft.raidWaves, [raid.nest]: (draft.raidWaves[raid.nest] ?? 0) + 1 };
   }
 }
@@ -478,7 +561,7 @@ export function skipRaids(draft) {
     let start = draft.raids[raid.nest];
     if (start === undefined) continue;
     const late = draft.simTime - start - walkMs(raid);
-    if (late >= 0) start += (Math.floor(late / RAID_MS) + 1) * RAID_MS;
+    if (late >= 0) start += (Math.floor(late / raidEvery(raid)) + 1) * raidEvery(raid);
     raids[raid.nest] = start;
   }
   draft.raids = raids;

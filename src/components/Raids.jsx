@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { isDamaged } from '../render/effects/damage.js';
-import { DUTY_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
+import { DUTY_MS, HOME_RAID_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
+import { buildingName } from '../game/buildings.js';
 import { gunOf } from '../game/guns.js';
-import { dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, switchDuty, walkMs } from '../game/raiders.js';
+import { dutyOf, nestKnown, outlookWith, raidCore, raidLoot, raidOutlook, raidPlan, raidsActive, switchDuty, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
 import { damagedPlaces, structureAt } from '../game/repairs.js';
@@ -19,7 +20,7 @@ import { Sheet } from './Sheet.jsx';
 import { SupplyBox } from './Supply.jsx';
 
 /** Was ein Überfall trifft. */
-const raidTarget = (state, target, look) => (target.kind === 'road' ? 'Straße' : targetName(state, target.id, look));
+const raidTarget = (state, target, look) => ({ road: 'Straße', base: 'Hauptbasis' })[target.kind] ?? targetName(state, target.id, look);
 
 /** Wann der Überfall kommt. Nur wer das Nest kennt, weiß es früher als 30 min vorher. */
 function arrival(state, raid, now) {
@@ -36,6 +37,7 @@ function arrival(state, raid, now) {
 export function RaidLine({ state, raid, now }) {
   const look = useLook();
   const { strength, power, holds, wave } = raidOutlook(state, raid);
+  const loot = holds && raidLoot(state, raid);
   return (
     <>
       <span className="fact">
@@ -44,14 +46,18 @@ export function RaidLine({ state, raid, now }) {
         </span>{' '}
         <strong className={holds ? 'good' : 'bad'}>{holds ? 'hält' : 'reicht nicht'}</strong>
       </span>
-      <small className="muted">{arrival(state, raid, now)}</small>
+      <small className="muted">
+        {arrival(state, raid, now)}
+        {loot && ` · Beute ${costText(loot)}`}
+      </small>
     </>
   );
 }
 
 /** Name einer beschädigten Stelle. */
 function placeName(state, key, look) {
-  const { kind, station, place } = structureAt(state, key);
+  const { kind, station, place, building } = structureAt(state, key);
+  if (kind === 'base') return buildingName(building.type, look);
   if (kind === 'tower') return towerName(state);
   return kind === 'road' ? 'Straße' : targetName(state, (place ?? station).id, look);
 }
@@ -78,14 +84,18 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
   const active = raidsActive(state);
   const look = useLook();
   const raids = open ? raidPlan(state).map((raid) => ({ raid, outlook: raidOutlook(state, raid) })) : [];
-  raids.sort((a, b) => a.outlook.holds - b.outlook.holds || b.outlook.strength - b.outlook.power - a.outlook.strength + a.outlook.power);
+  // Die Hauptbasis steht immer oben.
+  const home = ({ raid }) => raid.target.kind === 'base';
+  raids.sort((a, b) => home(b) - home(a) || a.outlook.holds - b.outlook.holds || b.outlook.strength - b.outlook.power - a.outlook.strength + a.outlook.power);
   const damaged = open ? damagedPlaces(state) : [];
+  // Nach einem Durchbruch in der Hauptbasis sind viele Schäden auf einmal da.
+  const listed = damaged.length > 2 ? 1 : damaged.length;
   const shown = SHOWN - Math.min(2, damaged.length);
   const limit = towerLimit(state);
-  let intro = `Streuner kommen alle ${RAID_MS / 3600000} Stunden. Tippe auf einen Überfall, um den Weg zu sehen.`;
-  if (coreLevel(state.base) < raidCore(state)) intro = `Ab Kern ${raidCore(state)} überfallen Streuner aus den Nestern deine Straßen und Stationen.`;
+  let intro = `Draußen alle ${RAID_MS / 3600000} Stunden, an der Hauptbasis alle ${HOME_RAID_MS / 3600000}.`;
+  if (coreLevel(state.base) < raidCore(state)) intro = `Ab Kern ${raidCore(state)} überfallen Streuner aus den Nestern deine Straßen, Stationen und die Hauptbasis.`;
   else if (!active) intro = `Ruhe, Überfälle beginnen in ${formatDuration(Math.max(60, Math.ceil((state.raidPeace - now) / 60000) * 60))}.`;
-  else if (!raids.length) intro = 'Draußen steht nichts, was Streuner angreifen könnten.';
+  else if (!raids.length) intro = 'Es steht noch nichts, was Streuner angreifen könnten.';
   return (
     <Sheet open={open} onClose={onClose} title="Überfälle und Abwehr">
       {open && (
@@ -93,12 +103,12 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
           <p className="muted">{intro}</p>
           {damaged.length > 0 && (
             <div className="list">
-              {damaged.slice(0, 2).map((key) => (
+              {damaged.slice(0, listed).map((key) => (
                 <Condition key={key} id={key} state={state} setState={setState} now={now} label={placeName(state, key, look)} />
               ))}
             </div>
           )}
-          {damaged.length > 2 && <p className="muted">Und {damaged.length - 2} weitere Schäden.</p>}
+          {damaged.length > listed && <p className="muted">Und {damaged.length - listed} weitere Schäden.</p>}
           <div className="list">
             {raids.slice(0, shown).map(({ raid }) => (
               <button type="button" key={raid.nest} className="raid" onClick={() => onShow(raid)}>
@@ -107,19 +117,13 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
             ))}
           </div>
           {raids.length > shown && <p className="muted">Und {raids.length - shown} weitere.</p>}
-          <p className="fact">
-            <span>Straßentürme</span>{' '}
-            <span>
-              {towerCount(state)} von {limit}
-            </span>
-          </p>
           {state.raidLog.length > 0 && (
             <button type="button" className="wide" onClick={onReplay}>
-              Rückblick: {state.raidLog.length === 1 ? 'letzten Überfall' : `letzte ${state.raidLog.length} Überfälle`} abspielen
+              Rückblick abspielen ({state.raidLog.length})
             </button>
           )}
           <button type="button" className="wide" disabled={towerCount(state) >= limit || !(state.stations.length || Object.keys(state.roads).length)} onClick={onTower}>
-            {limit === 0 ? TOWER_NOTES.core(state) : `${towerName(state)} setzen · ${costText(towerCost(state))}`}
+            {limit === 0 ? TOWER_NOTES.core(state) : `${towerName(state)} setzen (${towerCount(state)}/${limit}) · ${costText(towerCost(state))}`}
           </button>
         </>
       )}
@@ -252,7 +256,7 @@ export function replayText(state, entry, index, count, now) {
 /** Text der Warnung vor einem Überfall. */
 export function warningText(state, { raid, arrive }, now) {
   const { holds, wave } = raidOutlook(state, raid);
-  return `${WAVES[wave].name} auf dem Weg zu ${{ road: 'deiner Straße', station: 'deiner Station', outpost: 'deinem Außenposten' }[raid.target.kind]}, da in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.`;
+  return `${WAVES[wave].name} auf dem Weg zu ${{ road: 'deiner Straße', station: 'deiner Station', outpost: 'deinem Außenposten', base: 'deiner Hauptbasis' }[raid.target.kind]}, da in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.`;
 }
 
 /** Was die Wachstube tut: am Posten bleiben oder die Straße ablaufen. */

@@ -1,3 +1,4 @@
+// --offen: Hauptbasis ohne Türme und Wachstube
 // npm run playtest -- --days 7 --bots bauer,sparer,gelegen,chaot --seeds 1-5 --faction aurora,ferron,vanta,kael
 import { FACTION_IDS } from '../../src/game/factions.js';
 import { BOTS, play } from './bots.mjs';
@@ -12,13 +13,15 @@ const bots = option('bots', Object.keys(BOTS).join(',')).split(',');
 const factions = option('faction', FACTION_IDS[0]).split(',');
 const [first, last = first] = option('seeds', '1-5').split('-').map(Number);
 
+const open = args.includes('--offen');
+
 let failed = false;
 for (const faction of factions) {
   for (const name of bots) {
     for (let seed = first; seed <= last; seed++) {
-      const r = play(name, seed, days, faction);
+      const r = play(name, seed, days, faction, open);
       // Zwei gleiche Läufe müssen denselben Stand ergeben.
-      if (seed === first && JSON.stringify(play(name, seed, days, faction).state) !== JSON.stringify(r.state)) {
+      if (seed === first && JSON.stringify(play(name, seed, days, faction, open).state) !== JSON.stringify(r.state)) {
         r.errors.push('zwei gleiche Läufe weichen ab');
       }
       console.log(`${name} · ${faction} (Seed ${seed})\n  ${r.rows.join(' | ')}`);
@@ -36,6 +39,7 @@ for (const faction of factions) {
         `  Überfälle: ${r.raidsWon} abgewehrt, ${r.raidsLost} kamen durch · unterbrochen höchstens ` +
           `${r.raidTime ? Math.round((100 * r.cutTime) / r.raidTime) : 0} % der Zeit · Leistung der Stationen ø ${r.raidTime ? Math.round((100 * r.output) / r.raidTime) : 100} % · ${r.state.roadTowers.length} Straßentürme`,
       );
+      console.log(`  Hauptbasis: ${r.homeWon} Angriffe abgewehrt, ${r.homeLost} kamen durch · Leistung der Gebäude am Ende ${Math.round(100 * r.works)} %`);
       console.log(`  Außenposten: ${r.posts.join(' · ') || '-'}`);
       for (const error of r.errors) console.log(`  FEHLER: ${error}`);
       failed ||= r.errors.length > 0;

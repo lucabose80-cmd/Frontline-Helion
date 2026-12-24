@@ -4,7 +4,8 @@ import { outpostsOf } from '../../game/places.js';
 import { tilePoints } from '../../game/roads.js';
 import { pointAlong } from '../../game/route.js';
 import { deltaY } from '../../game/ring.js';
-import { worldFor } from '../../game/sight.js';
+import { homePlot, worldFor } from '../../game/sight.js';
+import { BASE_WIDTH } from '../../game/terrain.js';
 import { towerSpot } from '../../game/towers.js';
 
 // Wo die Streuner gerade laufen, als reine Funktion der Zeit. Das Ergebnis rechnet game/raiders.js.
@@ -199,13 +200,14 @@ export function gunCondition(group, { gun, from, to }) {
   return before + (after - before) * share;
 }
 
-/** Geschützturm im Außenposten auf dieser Kachel, sonst null. */
+/** Geschütz- oder Plasmaturm auf dieser Kachel, sonst null. */
 export function turretOn(state, world, { x, y }) {
   for (const post of outpostsOf(state)) {
     const found = post.buildings.find((b) => b.type === 'turret' && post.x + b.x === x && deltaY(world, post.y + b.y, y) === 0);
     if (found) return found;
   }
-  return null;
+  const plot = homePlot(state, world);
+  return state.base.buildings.find((b) => b.type === 'plasma' && plot.x + b.x === x && deltaY(world, plot.y + b.y, y) === 0) ?? null;
 }
 
 /** Der Stand, wie er vor einem abgespielten Überfall war: Der Schaden entsteht vor den Augen. */
@@ -216,7 +218,7 @@ export function beforeRaid(state, entry) {
     if (!entry.wear.guns[n]) return;
     const tower = towerOn(state, world, rects[0]);
     const turret = tower ? null : turretOn(state, world, rects[0]);
-    if (tower ?? turret) wear[tower ? `tower:${tower.id}` : `post:${turret.id}`] = entry.wear.guns[n][0];
+    if (tower ?? turret) wear[tower ? `tower:${tower.id}` : `${turret.type === 'plasma' ? 'base' : 'post'}:${turret.id}`] = entry.wear.guns[n][0];
   });
   return { ...state, cuts: [], raidLog: [], wear };
 }
@@ -229,6 +231,9 @@ export function towerOn(state, world, { x, y }) {
   });
 }
 
+/** Wachen der Hauptbasis: erst ihr Haus, dann das ganze Baufeld. */
+export const isHomeSquad = ({ rects }) => rects.length === 2 && rects[1].w === BASE_WIDTH;
+
 const RUSH = 1.5; // Wegkacheln der Streuner, bis die Wachen bei ihnen sind
 const REACH = 1.7; // Kacheln Abstand beim Kämpfen
 
@@ -240,7 +245,7 @@ const REACH = 1.7; // Kacheln Abstand beim Kämpfen
 export function squadAt(state, group, { gun, from, to, firing }, spot = null) {
   const world = worldFor(state.seed);
   const first = group.points[from];
-  const home = spot ? { x: spot.x, y: first.y + deltaY(world, first.y, spot.y) } : gun.rects
+  const home = spot ? { x: spot.x, y: first.y + deltaY(world, first.y, spot.y) } : (isHomeSquad(gun) ? gun.rects.slice(0, 1) : gun.rects)
     .map((r) => ({ x: r.x + r.w / 2, y: first.y + deltaY(world, first.y, r.y + r.h / 2) + (r.w > 1 ? 1 : 0) }))
     .reduce((a, b) => (Math.hypot(b.x - first.x, b.y - first.y) < Math.hypot(a.x - first.x, a.y - first.y) ? b : a));
   const there = raiderPoint(group);

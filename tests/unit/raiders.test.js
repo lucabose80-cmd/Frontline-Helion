@@ -265,7 +265,7 @@ describe('Straßentürme', () => {
     for (let seed = 1; seed <= 12; seed++) {
       let state = supplied(seed, 5, faction);
       const alone = raidPlan(state).map((raid) => raidOutlook(state, raid));
-      expect(alone.every((o) => !o.holds && o.power === 0)).toBe(true);
+      expect(alone.every((o) => !o.holds)).toBe(true);
       for (let n = 0; n < towerLimit(state); n++) state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
       state = { ...state, roadTowers: state.roadTowers.map((t) => ({ ...t, lvl: towerMaxLevel(state) })) };
       const [raid] = raidPlan(state);

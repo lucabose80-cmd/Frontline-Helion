@@ -11,6 +11,18 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.6.26',
+    date: '2026-12-24',
+    changes: [
+      'Die Hauptbasis kann sich verteidigen: Plasmatürme und eine Wachstube im Baumenü unter Verteidigung, ab Kern 4. Das Menü zeigt, was ein Turm an dieser Stelle gegen den nächsten Angriff bringt',
+      'Ab Kern 5 greift alle 12 Stunden ein Nest deine Hauptbasis an, als Spähtrupp, Rudel oder Horde. Vorschau, Warnung und Rückblick gibt es wie draußen',
+      'Ein Durchbruch beschädigt je nach Welle bis zu 2, 5 oder 8 Gebäude dort, wo die Streuner ankommen. Beschädigte Gebäude leisten weniger, bis sie repariert sind. Zerstört wird nichts, der Kern bleibt heil',
+      'Abgewehrte Angriffe auf die Hauptbasis bringen Legierung, große Wellen mehr',
+      'Jede Fraktion verteidigt anders: Aurora wenige Lichtstrahlen und eine Elitewache, Ferron viele Drohnentürme und Drohnen am Kern, Vanta Hinterhalte und eine schwer zu findende Basis, Kael viele Geschütze, Schildträger und eine Miliz aus der Arkologie',
+      'Türme zu Hause drehen sich zum Ziel und haben je Fraktion vier Ausbaustufen. Ohne Energie treffen sie schwächer',
+    ],
+  },
+  {
     version: '0.6.25',
     date: '2026-12-24',
     changes: [
