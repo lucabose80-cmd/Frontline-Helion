@@ -847,7 +847,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         <button type="button" className="map__notice" onClick={() => setState((s) => ({ ...s, notice: null }))}>
           {state.notice.raids && 'Neu: Ab Kern 5 überfallen Streuner deine Straßen, frühestens in 24 Stunden. Stelle Türme auf (Knopf mit dem Schild). '}
           {state.notice.faction && 'Neu: Türme, Wachen und Straßen haben jetzt eigene Regeln je Fraktion. Du brauchst weniger Türme, sie sind viel stärker, brauchen aber Energie. '}
-          {state.notice.home && 'Neu: Ab Kern 5 greift alle 12 Stunden ein Nest deine Hauptbasis an, frühestens in 24 Stunden. Baue Plasmatürme und eine Wachstube (Baumenü, Verteidigung). '}
+          {state.notice.home && 'Neu: Ab Kern 5 greift regelmäßig ein Nest deine Hauptbasis an, frühestens in 24 Stunden. Baue Plasmatürme und eine Wachstube (Baumenü, Verteidigung). '}
           {state.notice.probes && 'Neu: Sonden, Arkologie, Großschmelze und Plasmakraftwerk können jetzt je Fraktion etwas Eigenes. Tippe sie an. '}
           {state.notice.people && 'Neu: Deine Leute bauen jetzt selbst und essen mit. '}
           {state.notice.refund !== undefined &&

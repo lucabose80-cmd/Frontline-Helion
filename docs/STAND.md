@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.32 · Sonden, Kombi-Gebäude und Gegenschlag je Fraktion (E2)**, dazu Wachen kämpfen selbst und wählen ihre Straße, keine Beute mehr, Rückblicke gehen weg (0.6.31), wandernder Boss und Kreaturen um die Nester (H2, 0.6.30), Anzeige der Produktion stimmt mit dem überein, was ankommt (0.6.29), unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.33 · Vantas Türme schlagen zweimal, gut sichtbar, und werden seltener überfallen**, dazu Sonden, Kombi-Gebäude und Gegenschlag je Fraktion (E2, 0.6.32), dazu Wachen kämpfen selbst und wählen ihre Straße, keine Beute mehr, Rückblicke gehen weg (0.6.31), wandernder Boss und Kreaturen um die Nester (H2, 0.6.30), Anzeige der Produktion stimmt mit dem überein, was ankommt (0.6.29), unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -87,6 +87,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Kampf live und im Rückblick: Streuner fallen einzeln und lösen sich auf, Bruch des Ziels, danach Abzug; Speisalven, Risse und Ruß; die Karte läuft beim Rückblick mit | `effects/drawBattle.js`, `effects/raids.js` (`groupAt`, `fallen`, `engaged`, `squadAt`) |
 | Geschütze im Außenposten drehen sich in 16 Richtungen, je Fraktion eigener Sockel und Kopf; ohne Feind suchen sie die Umgebung ab. Ein neues drehbares Gebäude braucht einen Eintrag in `PARTS` und `extras.aimed` | `render/aimedArt.js`, `effects/aim.js` (`paintAimed`, `idleTurrets`), `drawBase.js` |
 | Beschriftung im Rückblick: Welle und Kraft, Ziel in Klammern, Namen der feuernden Abwehr, Schaden in Prozent, ein Satz zum Geschehen | `drawBattle.js` (`aimMark`, `defenderMark`), `ReplayBar.jsx` (`replayPhase`) |
+| Große Zahl und violetter Rest im Kraftbalken nach jedem Schlag aus dem Versteck (Kampfart `ambush`) | `effects/raids.js` (`ambushesAt`), `drawBattle.js` (`strikeMarks`), `ReplayBar.jsx` |
 | Eigene Angriffsbilder je Fraktion für Straßenturm, Geschütz und Wachen | `effects/attacks.js` (`ATTACKS`) |
 | Wachen gehen im Außenposten ihre Runde, laufen die gewählte Straße ab oder gehen zu Hause um ihr Haus. Dieselben Figuren kämpfen | `effects/patrol.js` (`guardSpots`, `homeSpots`), `figures/guard.js` (`paintGuard`), `movers.js` (`guards`), `drawBattle.js` (`squadMovers`) |
 | Streuner mit Kraftbalken, Feuer der Abwehr, Krater, Rauch, Risse, zwei Leute flicken, Transporter stauen sich; weit weg und im Ring Zeichen (antippen springt hin), Punkt am Ring-Tab | `src/render/effects/`, `towerArt.js`, `movers.js`, `drawRing.js` |
@@ -133,7 +134,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Regeln für Überfälle
 
-- Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln (Vanta 14), jedes alle 6 h, auf dem kürzesten Weg, 4 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
+- Ab Kern 5, nach der Übernahme eines alten Stands erst nach 24 h. Ziel ist, was draußen steht: Straßen, fertige Stationen, Außenposten. Es kommen das nächste Nest und alle Nester bis 20 Kacheln (Vanta 14), jedes alle 6 h (Vanta 8, `road.pause`), auf dem kürzesten Weg, 4 s je Kachel. Kein Zufall, die Vorschau rechnet genau wie der Überfall.
 - Wellen (`WAVES`, `WAVE_ORDER`): Jedes Nest schickt im Wechsel Rudel (8 Streuner, 1,1-fach), Spähtrupp (4, 0,7-fach), Rudel, Horde (14, 1,7-fach), je Nest versetzt, nie zuerst eine Horde. `raidWaves` zählt je Nest mit. Draußen schafft ein einzelner Verteidiger höchstens 60 % eines Rudels und 40 % einer Horde, bei Aurora das Anderthalbfache (`solo` in `WAVES` und `factions.js`, `soloOf`). Zu Hause gilt das nicht.
 - Grundstärke 10 × Kernstufe, dazu 4 % je Station und Außenposten bis höchstens 40 % (`raidStrength(state, raid)`), weniger bei befestigter Straße. Türme und Wachen schaden je nach Fraktion verschieden, mal Versorgung. Reicht es, passiert nichts.
 - Sonst nimmt das Ziel Schaden, siehe "Regeln für Schäden". Ein Außenposten verliert dazu 10 Punkte Versorgung.
@@ -157,7 +158,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Plasmaturm (1 × 1, 40 Legierung) und Wachstube (2 × 2, höchstens eine) gibt es zu Hause ab Kern 4. Höchstzahl der Türme 4, ab Kern 6 sechs, ab Kern 9 acht, mal Anteil der Fraktion. Stufe höchstens die Kernstufe. Reichweite, Treffer und Wachen kommen wie draußen aus `factions.js`.
 - Ein Turm braucht 6 Energie je Stunde × `LOW[Stufe]`, die Wachstube Nahrung. Fehlt etwas, sinkt die Kraft anteilig, nie unter 25 % (`homeSupply`).
 - Wachen decken das ganze Baufeld. Ferron hat keine Wachstube, dort starten Drohnen vom Kern (zwei Stufen darunter). Bei Kael stellt jede Arkologie eine Miliz.
-- Ab Kern 5 greift das nächste Nest alle 12 h die Hauptbasis an, nach der Übernahme eines alten Stands und bei neuen Kolonien frühestens nach 24 h. Schlüssel `home/<Nest>`, eigene Uhr und eigene Wellen. Der Weg ist fest und endet am nächsten Gebäude. Steht nur der Kern, kommt niemand.
+- Ab Kern 5 greift das nächste Nest alle 12 h (Vanta 16) die Hauptbasis an, nach der Übernahme eines alten Stands und bei neuen Kolonien frühestens nach 24 h. Schlüssel `home/<Nest>`, eigene Uhr und eigene Wellen. Der Weg ist fest und endet am nächsten Gebäude. Steht nur der Kern, kommt niemand.
 - Stärke 8 × Kernstufe² × `lure` der Fraktion × Welle. `lure` (Aurora 1,5, Ferron 1, Vanta 0,6, Kael 1,8) gleicht aus, dass volle Türme je Fraktion verschieden viel leisten.
 - Ein Durchbruch trifft bis zu 2, 5 oder 8 Gebäude im Umkreis von 8 Kacheln, alle voll, nie den Kern. Zerstört wird nichts. Beschädigte Gebäude leisten und verbrauchen weniger, Lager und Wohnplätze bleiben.
 - Ein Durchbruch raubt 24 × Kernstufe² × Welle × Anteil der Überlebenden an Legierung, höchstens ein Viertel des Lagers (`raidTheft`). Abwehren bringt nichts.
@@ -173,14 +174,14 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 | | Aurora (Militär) | Ferron (Rohstoffe, Ausbreitung) | Vanta (Verstecken) | Kael (Einbunkern) |
 | --- | --- | --- | --- | --- |
 | Turm, Reichweite | Strahl, 6 | Drohnen, 8 | Hinterhalt, 4 | Granaten, 6 |
-| Treffer (l = Stufe) | 2,5 × (3 + 2l) je Kachel, von halb auf anderthalbfach steigend | 1 + l je Kachel, noch 6 Kacheln nach | 15 + 10l einmal je Überfall | 3 × (3 + 2l), sofort und jede 3. Kachel |
+| Treffer (l = Stufe) | 2,5 × (3 + 2l) je Kachel, von halb auf anderthalbfach steigend | 1 + l je Kachel, noch 6 Kacheln nach | 20 + 5l aus dem Versteck, dann 8 am Ende des Stücks (ab 3 Kacheln) | 3 × (3 + 2l), sofort und jede 3. Kachel |
 | Höchstzahl Türme | halb | anderthalbfach | wie bisher | anderthalbfach |
 | Turmpreis | 250 Legierung, 35 Titan | 100, 10 | 150, 20 | 200, 30 |
 | Verbrauch | 4 Energie je Turm und Stunde | 0,1 Energie je Straßenkachel und Stunde | keiner | keiner |
-| Wachen | 5 Kacheln Nahkampf, doppelte Stärke | Drohnen vom Leitstand, ganze Straße, ohne Wachstube | ein Schlag, Streife doppelt so lang | Schilde, Türme in der Nähe nehmen keinen Schaden |
+| Wachen | 5 Kacheln Nahkampf, doppelte Stärke | Drohnen vom Leitstand, ganze Straße, ohne Wachstube | ein Schlag (15 + 10l), Streife doppelt so lang | Schilde, Türme in der Nähe nehmen keinen Schaden |
 | Straße je Kachel (Boden, Fels, Wasser) | 5, 10, 20 | 3, 3, 3 | 4, 6, 16 | 7, 14, 28 |
 | Bauzeit je Kachel | 1 s | 0,5 s, ohne Bautrupp | 1 s | 1,5 s |
-| Überfälle | 5 schwächer | wie bisher | nur Nester bis 14 Kacheln | 10 schwächer |
+| Überfälle | 5 schwächer | wie bisher | nur Nester bis 14 Kacheln, alle 8 statt 6 h (Hauptbasis 16 statt 12 h) | 10 schwächer |
 | Unterbrechung | 20 min | 10 min | 30 min | 20 min |
 | Dazu | Leute auf Straßen doppelt so schnell | Schäden heilen doppelt so schnell, eine Station mehr, Außenposten ein Viertel billiger | Stationen liefern 10 % weniger; Türme bleiben heil, solange die Abwehr hält | |
 | Sonde | Lichtsonde: 2 s je Kachel, Sicht 6, springt einmal je Flug 12 Kacheln, wird 1 Kachel früher getroffen, steht 2 h, Start 50 | Spähdrohnen: zwei im Abstand 8, 3 s, Sicht 4, je 3 Treffer, Ersatz 3 min je Drohne, Start 40 | Schattenauge: 4 s, Sicht 5, 4 Treffer, nur aus halber Entfernung zu treffen, steht 24 h, Ersatz 20 min, Start 40 | Abwurfsonde: fällt 10 s auf gesehenes Land, Sicht 10, 12 Treffer, Patrouillen sehen sie nicht, steht 12 h, kommt nie zurück, Ersatz 20 min, 100 Energie ohne Kachelpreis |
@@ -192,6 +193,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 - Gegenschlag: je Nest, das draußen überfällt, und je Überfall einer. Die Wachstube zieht `5 × 2 × (3 + 2l)` mal Versorgung von der Stärke ab, bei 0 fällt der Überfall aus. 15 min hin, 15 zurück, so lange verteidigt sie nicht. Danach ruht sie bis 12 h nach dem Aufbruch. Beute gibt es keine.
 - Seit Spielstand Version 17 (`probes[].kind`, `hits` je Drohne, `side`, `leapt`, `sorties`).
 - Neue Kacheln je 100 Energie (20 Welten): alte Sonde 165, Aurora 157, Ferron 159, Vanta 161, Kael etwa 157. Kombis bringen gegenüber keiner Wirkung 4,5 bis 7,3 % (7 Tage, sechs Lagen).
+- Vantas Türme (0.6.33, Vorgabe des Inhabers: etwas stärker, aber nie so stark wie die anderen, dafür seltener überfallen). Ein Turm am besten Platz bei Kern 8, Stufe 1/3: Vanta 33/43, Ferron 43/63, Kael 48/52, Aurora 75/78. Mit allen erlaubten Türmen liegt Vanta ab Kern 8 auf jeder geprüften Stufe hinten. Bei Kern 5 schafft sie mit zwei Türmen mehr als Aurora mit ihrem einzigen, bei Kern 6 und Turmstufe 3 gleich viel. Bot-Playtest (14 Tage, vier Welten): rund ein Viertel weniger Überfälle, investierte Legierung unverändert (81k/82k im Schnitt).
 - Bot-Playtest E2 (14 Tage, zwei Welten, sorgfältiger Bot), investierte Legierung im Schnitt vorher/nachher: Aurora 127k/117k, Ferron 89k/92k, Vanta 111k/106k, Kael 101k/100k. Aurora wehrt mit dem Gegenschlag mehr ab (abgewehrt/durchgekommen vorher 98/134, nachher 136/90). Vanta und Kael brauchen mehr Hydrokultur, weil ihre Arkologie nicht mehr spart: Der Bot, der darauf nicht achtet, hungert bei 14 bis 20 % der Besuche.
 - Fehlt Energie für Türme oder Straßen, steht `towersDark` auf wahr und die Türme haben 25 % Kraft (`linesUse` in `supply.js`).
 - Wer mehr Türme hat als erlaubt, behält sie und kann nur keine neuen bauen.
@@ -332,10 +334,12 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 ## Ideenliste
 
 - Fertige Gebäude abreißen.
+- Mit Mitspielern (ab Etappe 5): Sonden anderer Spieler finden Vantas Türme schwerer (Vorgabe des Inhabers, 24.12.2026).
 - Weitere Verschmelz-Rezepte: Biosphäre (Z2), Bastion (Etappe 4), eins je Fraktion.
 
 ## Änderungsverlauf
 
+- 0.6.33 (2026-12-24): Vantas Türme schlagen zweimal (20 + 5 je Stufe, dann 8 am Ende des Stücks) statt einmal (15 + 10 je Stufe). Große Zahl je Schlag. Nester kommen bei Vanta alle 8 und 16 h. Spielstand bleibt 17.
 - 0.6.32 (2026-12-24): E2, eigene Sonden und Wirkung der Kombi-Gebäude je Fraktion, Gegenschlag für Aurora. Spielstand 17.
 - 0.6.31 (2026-12-24): Keine Beute, Raub beim Durchbruch der Hauptbasis, dieselben Wachen auf Streife und im Kampf, Straße der Streife wählbar, angesehene Rückblicke verschwinden. Spielstand bleibt 16.
 - 0.6.30 (2026-12-24): Stand H2: wandernder Boss mit Bau, Trampelpfad und letzter Sichtung, Kreaturen um die Nester. Bots (7 Tage, 3 Welten): Fortschritt gleich, Sondenverluste etwas höher.

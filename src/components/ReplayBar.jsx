@@ -4,7 +4,7 @@ import { buildingName } from '../game/buildings.js';
 import { towerName } from '../game/towers.js';
 import { costText } from './format.js';
 import { placeName } from '../render/effects/drawBattle.js';
-import { BREAK_MS, engaged, isSquad, replayAt, replayElapsed, replayMs } from '../render/effects/raids.js';
+import { ambushesAt, BREAK_MS, engaged, isSquad, replayAt, replayElapsed, replayMs } from '../render/effects/raids.js';
 
 const SPEEDS = [1, 2, 4];
 
@@ -21,6 +21,8 @@ export function replayPhase(state, look, entry, elapsed) {
     return `Getroffen: ${[...new Set(places)].map((place) => (times(place) > 1 ? `${times(place)} × ${place}` : place)).join(', ')}.${entry.stolen ? ` Geraubt: ${costText(entry.stolen)}.` : ''}`;
   }
   if (group.over >= 0) return `${name} ist durch und greift an: ${target}.`;
+  const struck = ambushesAt(group);
+  if (struck.length) return `Schlag aus dem Versteck: −${struck.reduce((sum, { amount }) => sum + amount, 0)} Kraft.`;
   const firing = engaged(group).filter((fight) => fight.firing).map(({ gun }) => gun);
   if (!firing.length) return `${name} rückt an, ${outlook.size} Streuner.`;
   const count = { turret: 0, plasma: 0, tower: 0, squad: 0 };
