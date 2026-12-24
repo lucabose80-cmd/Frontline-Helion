@@ -282,18 +282,6 @@ const ART = {
     }
     for (const [x, y] of [[4, 4], [23, 2], [27, 12], [1, 14]]) rect('#ff4040', x + 1, y + 1, 2, 1);
   },
-  // Lauerposten: nur eine halb offene Klappe im Boden, darin ein goldenes Auge.
-  'tower-vanta'({ set, rect, oval, poly, outline }) {
-    poly('#1d1530', [[4, 22], [10, 16], [22, 16], [28, 22], [24, 28], [8, 28]]);
-    poly('#2c2148', [[7, 22], [11, 18], [21, 18], [25, 22], [22, 26], [10, 26]]);
-    poly('#3d3357', [[9, 15], [23, 15], [21, 11], [11, 11]]);
-    outline();
-    rect('#05030a', 11, 20, 10, 4);
-    rect('#ffd34d', 14, 21, 4, 2);
-    rect('#05030a', 16, 21, 1, 2);
-    for (const [x, y] of [[8, 22], [23, 22], [12, 12], [19, 12]]) set('#8d5fd6', x, y);
-    rect('#8d5fd6', 12, 27, 8, 1);
-  },
   // Wachbunker: niedrig, breit, gepanzert, ein dickes Rohr und Sandsäcke.
   'tower-kael'({ set, rect, oval, poly, outline }) {
     oval(SHADOW, 16, 28, 16, 3);
@@ -713,22 +701,22 @@ const ICONS = {
     ],
   },
   'tower-vanta': {
-    colors: { a: '#3d3357', b: '#2c2148', v: '#8d5fd6', g: '#ffd34d' },
+    colors: { a: '#8270bd', b: '#4f427a', v: '#8d5fd6', g: '#ffd34d' },
     rows: [
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '....kkkkkkkk....',
-      '....kaaaaaak....',
+      '.......kk.......',
+      '......kabk......',
+      '.....kaabbk.....',
+      '....kaaabbbk....',
+      '....kaakkbbk....',
+      '...kaakkkkbbk...',
+      '...kaakggkbbk...',
+      '...kaakggkbbk...',
+      '...kaakggkbbk...',
+      '...kaakkkkbbk...',
+      '...kaaakkbbbk...',
+      '...kkaaabbbkk...',
+      '..kvvkkkkkkvvk..',
       '...kkkkkkkkkk...',
-      '..kbvbbbbbbvbk..',
-      '..kbbkkkkkkbbk..',
-      '..kbbkgggkkbbk..',
-      '..kbbkkkkkkbbk..',
-      '...kbbvvvvbbk...',
-      '....kkkkkkkk....',
       '................',
       '................',
     ],

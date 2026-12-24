@@ -17,6 +17,7 @@ export const go = (target, label) => ({ go: target, label });
 export const parts = (name, type) => dev(name, { unless: type, label: `${name}: Teile hinstellen`, risky: true });
 export const REPLAY = ['.map__notice', 'Rückblick abspielen'];
 export const PROBE = ['Sonde', 'Losfliegen', 'Abwerfen'];
+const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und kann einzelne Gebäude ersetzen.';
 
 export const TEST_LIST = [
   {
@@ -79,6 +80,43 @@ export const TEST_LIST = [
         id: 'nest-same-pack',
         text: 'Weiter zusehen: Laufen dann genau diese Tiere in derselben Größe los und greifen deine Basis an? Vier bleiben als Bewohner am Nest.',
         steps: [go('home', 'Zur Hauptbasis')],
+      },
+    ],
+  },
+  {
+    version: '0.6.37',
+    title: 'Fraktionen',
+    points: [
+      {
+        id: 'vanta-look',
+        text: '„Horde zum Ansehen“ mit „Vanta“: Gefällt dir der neue Straßenturm? Er steht geschlossen da und klappt zum Angriff auf, dann sieht man sein Auge.',
+        steps: [dev('Vanta'), dev('Horde zum Ansehen')],
+        tap: REPLAY,
+      },
+      {
+        id: 'vanta-attack',
+        text: 'Im selben Rückblick: Ein Riss läuft zur Horde, dann brechen große Dornen heraus. Beim zweiten Schlag reißen Krallen von hinten. Eindrucksvoll genug, auch ohne Zahlen?',
+        steps: [dev('Vanta'), dev('Horde zum Ansehen')],
+        tap: REPLAY,
+      },
+      {
+        id: 'merge-clear-2',
+        text: 'Arkologie, Großschmelze und Plasmakraftwerk bei jeder Fraktion antippen: Versteht man am gelben Streifen, was sie dort Besonderes können?',
+        warn: PARTS_WARN,
+        steps: [
+          parts('Arkologie', 'arcology'), go('arcology', 'Zur Arkologie'), dev('Bau sofort fertig', { unless: 'arcology' }),
+          parts('Großschmelze', 'megasmelter'), go('megasmelter', 'Zur Großschmelze'), dev('Bau sofort fertig', { unless: 'megasmelter' }),
+          parts('Plasmakraftwerk', 'plasmaplant'), go('plasmaplant', 'Zum Plasmakraftwerk'), dev('Bau sofort fertig', { unless: 'plasmaplant' }),
+          dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'),
+        ],
+        tap: ['.merge__go'],
+      },
+      {
+        id: 'sortie-home',
+        text: 'Mit „Aurora“ das Nest antippen, das deine Hauptbasis angreift: Auch dort gibt es jetzt den Gegenschlag. Bei Nestern, die dich nicht angreifen, steht der Grund.',
+        warn: '„Gegenschlag bereit“ stellt wenn nötig Türme und eine Wachstube hin und hebt den Kern auf mindestens Stufe 5.',
+        steps: [dev('Aurora'), dev('Gegenschlag bereit', { risky: true }), go('raider', 'Zum Nest')],
+        tap: ['Gegenschlag'],
       },
     ],
   },
