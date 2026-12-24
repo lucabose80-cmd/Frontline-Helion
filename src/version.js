@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.29';
+export const APP_VERSION = '0.6.30';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.30',
+    date: '2026-12-24',
+    changes: [
+      'Die Bosse stehen nicht mehr fest: Jeder zieht auf seinem Trampelpfad durch seinen Sektor und legt sich an fünf Stellen kurz schlafen. Um deine Außenposten und Stationen geht er herum',
+      'Sonden schießt der Boss dort ab, wo er gerade ist. Außer Sicht steht er blass da, wo du ihn zuletzt gesehen hast, auch im Ring',
+      'Um jedes Nest leben jetzt immer Kreaturen, die laufen, fressen und schlafen. Kurz vor einem Überfall sammelt sich das Rudel am Nest',
+      'Wo der Boss früher stand, ist jetzt sein Bau',
+    ],
+  },
   {
     version: '0.6.29',
     date: '2026-12-24',

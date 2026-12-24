@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.29 · Anzeige der Produktion stimmt mit dem überein, was ankommt**, dazu unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.30 · Wandernder Boss und Kreaturen um die Nester (H2)**, dazu Anzeige der Produktion stimmt mit dem überein, was ankommt (0.6.29), unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -60,7 +60,10 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Sonden fliegen selbst gesteckte Wege (höchstens 8 Punkte), decken 6 Kacheln weit auf, werden umgelenkt, angehalten, zurückgerufen, begleitet ("Mitfliegen") und abgeschossen | `src/game/probes.js`, `route.js`, `useRouteMode.js`, `ProbeSheet.jsx` |
 | Patrouillen der Kreaturen: eine je neutralem Sektor | `src/game/patrols.js` |
 | Eigene Ebene für alles Bewegliche draußen (Sonden, Patrouillen, Schüsse, Trümmer), 10 Bilder/s | `src/render/movers.js`, `MoverLayer.jsx` |
-| Ziele (Nest, Wrack, Ruinenstadt, Stellung, Boss) als Pixelbilder: groß 32 × 32 nah, eigene 16 × 16 weit weg und im Ring | `src/render/siteArt.js` |
+| Wandernder Boss: einer je neutralem Sektor, mit Bau, Trampelpfad, Rast und letzter Sichtung (Karte, Ring, Sheet) | `src/game/boss.js`, `src/render/wildlife.js`, `SiteSheet.jsx` |
+| Kreaturen um jedes Nest, vor einem Überfall sammelt sich das Rudel (nur Anzeige) | `src/render/wildlife.js` |
+| Test-Modus: "Zum nächsten Boss", "Zum nächsten Nest", "Rudel sammelt sich" (decken dort auf und schalten "Alles in Sicht" ein) | `DevPanel.jsx`, `App.jsx` |
+| Ziele (Nest, Wrack, Ruinenstadt, Stellung, Bau des Bosses) als Pixelbilder: groß 32 × 32 nah, eigene 16 × 16 weit weg und im Ring | `src/render/siteArt.js` |
 | Nebel des Krieges über Unerforschtem: dunkler Schleier in drei Tönen mit 4 Pixeln je Kachel, treibende Schlieren, unregelmäßiger Rand (höchstens etwa 2 Kacheln); neu gemalt wird nur, wo sich etwas ändert | `src/render/fog.js` |
 | Ring-Tab mit denselben drei Stufen und den Sonden | `drawRing.js`, `RingTab.jsx` |
 | Außer Sicht gedämpft (Entwurf A), KI-Basen im zuletzt gesehenen Stand, ohne Figuren und Patrouillen | `src/render/dim.js`, `sight.js`, `SiteSheet.jsx` |
@@ -223,6 +226,9 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 - 6 Kacheln unter Beschuss (im Stand je 3 s) bringen sie herunter. Treffer heilen erst zu Hause. Ersatz nach 10 min, die Absturzstelle bleibt 24 h markiert.
 - Es schießen Stellungen und Bosse (5 Kacheln), KI-Basen (4 um das Baufeld) und Patrouillen (4). Nester nicht.
 - Patrouille: 3 Kreaturen auf fester Runde Nest, Stellung, Stellung, 45 s je Kachel, allein aus der Uhrzeit. Um eigene Außenposten und Stationen läuft sie mit 2,5 Kacheln Abstand herum (`patrolSpot`). Die drei Tiere laufen sichtbar um die Mitte (`roam` in `movers.js`, nur Anzeige).
+- Boss: zieht allein aus der Uhrzeit auf fester Runde durch seinen neutralen Sektor, 12 s je Kachel, 4 min Rast an fünf Stellen (Bau und vier Ecken). Die Runde meidet Wasser, Fundstellen (2 Kacheln) und Baufelder (8), um eigene Außenposten und Stationen geht er im Bogen von 4 Kacheln. Er schießt von dort, wo er gerade ist, nur auf Sonden.
+- Außer Sicht steht der Boss blass dort, wo man ihn zuletzt sah. Sonden merken die Uhrzeit in `seen` (Schlüssel der Fundstelle), Bauwerke rechnen eine Runde zurück; gespeichert wird sonst nichts.
+- Am Nest sind immer 4 Kreaturen im Umkreis von 3 Kacheln. In den letzten 2 min vor dem Aufbruch kommt das Rudel in Größe der Welle dazu. Beides ist reine Anzeige, sie schießen nicht.
 - Weg, Startzeit und Welt legen das Ergebnis fest (kein Zufall). Sonden rechnen auch offline, unabhängig vom 8-Stunden-Deckel der Wirtschaft.
 - Spielstand Version 6 (`known`, `seen`, `probes`, `probeReady`, `probeLosses`). Aus Version 5: erkundete Sektoren gelten als gesehen, eine laufende Sektorsonde wird erstattet. Aus 0.6.0 weiter wie bisher: Kosten der Außenposten voll zurück.
 
@@ -305,7 +311,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 1. Der Inhaber spielt 0.6.29: Versteht man, was ein Gebäude bringt und warum nichts dazukommt? Aus 0.6.27: Sind die Überfälle jetzt lang und stark genug, sieht man alle Verteidiger mit ihrer eigenen Art? Aus 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
 2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen jetzt aus jeder Richtung natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
-3. Erst nach der Abnahme: Kreaturen um Nester und wandernder Boss (H2), Belagerung durch den Boss (H3), K2e Mauern und Berge, dann K2f schwere Waffen.
+3. Der Inhaber spielt H2: Wirkt die Karte lebendig, ist der Boss bedrohlich, sieht man, dass sich ein Rudel sammelt? Erst nach der Abnahme: Belagerung durch den Boss (H3, ohne Belohnung), K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -316,6 +322,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.30 (2026-12-24): Stand H2: wandernder Boss mit Bau, Trampelpfad und letzter Sichtung, Kreaturen um die Nester. Bots (7 Tage, 3 Welten): Fortschritt gleich, Sondenverluste etwas höher.
 - 0.6.29 (2026-12-24): Gebäude zeigen, was wirklich ankommt und warum, Ausgang oben sichtbar, Bericht nach einer Pause, Test-Knöpfe überfüllen das Lager nicht mehr. Spielstand bleibt 16.
 - 0.6.28 (2026-12-24): Unterbrochene Straßen je Fraktion eigen, statt Krater mit Flamme. Nur Darstellung.
 - 0.6.27 (2026-12-24): Patrouillen lebendig und mit Abstand zu eigenen Bauten, große Wellen nur gemeinsam zu halten, Rückblick länger, neuester zuerst, mit Beute. Spielstand bleibt 16.

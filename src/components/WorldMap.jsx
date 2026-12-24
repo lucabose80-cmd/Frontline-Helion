@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { aiBaseAt } from '../game/ai.js';
+import { bossesOf, bossSighting } from '../game/boss.js';
 import { sectorRect } from '../game/explore.js';
 import { probeAt } from '../game/probes.js';
 import { isKnown, rectInSight } from '../game/sight.js';
@@ -225,6 +226,8 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
           .filter((s) => SITE_KINDS.includes(s.kind) && known(s))
           .map((s) => ({ kind: s.kind, ...at(s.x + 1, s.y + 1) })),
       known: (x, y) => isKnown(state, world, x, y),
+      // Wo man die Bosse gerade sieht oder zuletzt sah.
+      bosses: () => bossesOf(world).map((boss) => bossSighting(state, world, boss, Date.now(), allSight)).filter(Boolean).map((b) => ({ live: b.live, resting: b.resting, x: b.x, y: b.y, screen: at(b.x, b.y) })),
       // Stellt die Mitte einer Straße in die Bildmitte.
       toRoad: (tile) => {
         const tiles = roadTiles(world, state.roads);
@@ -351,8 +354,16 @@ export function WorldMap({ mapRef, seed, world, homes, home, base, now, selected
       if (!SITE_KINDS.includes(site.kind) || !isKnown(state, world, site.x + 1, site.y + 1)) continue;
       const distance = near(site.x + 1, site.y + 1);
       if (distance <= bestDistance) {
-        best = { kind: site.kind, key: site.key, x: site.x + 1, y: site.y + 1 };
+        best = { kind: site.kind === 'boss' ? 'lair' : site.kind, key: site.key, x: site.x + 1, y: site.y + 1 };
         bestDistance = distance;
+      }
+    }
+    // Der Boss selbst geht vor allem, worauf er gerade steht.
+    for (const boss of bossesOf(world)) {
+      const seen = bossSighting(state, world, boss, Date.now(), allSight);
+      if (seen && near(seen.x, seen.y) <= Math.max(HIT, camera.tile * 1.4)) {
+        setTimeout(() => onSite({ kind: 'boss', key: boss.key, x: seen.x, y: seen.y }));
+        return;
       }
     }
     // Knapp daneben zählt die Fundstelle nur, wenn kein Ziel näher liegt.

@@ -131,6 +131,13 @@ function homeAttack(state, lead) {
   return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + lead - walkMs(raid) }, raidWarned: {} } : next;
 }
 
+/** Das Nest, das die Hauptbasis angreift, bricht in 100 s auf: Bis dahin sammelt sich das Rudel. */
+function packGathers(state) {
+  const next = homeTarget(state);
+  const raid = homeRaid(next);
+  return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 100000 }, raidWarned: {} } : next;
+}
+
 /** Türme an den besten Stellen bis zur Höchstzahl und eine Wachstube, alles eine Stufe unter dem Kern. */
 function homeTowers(state) {
   let next = homeTarget(state);
@@ -319,7 +326,7 @@ function prepare(state, type) {
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
-export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onRandomSpot, figureSettings, onDemo }) {
+export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo }) {
   const { figures, toggleFrozen, toggleMany } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
@@ -463,6 +470,22 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState(newColony())}>
           Neue Kolonie
+        </button>
+        <button type="button" onClick={() => onSpot('boss')}>
+          Zum nächsten Boss
+        </button>
+        <button type="button" onClick={() => onSpot('nest')}>
+          Zum nächsten Nest
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setState(packGathers);
+            const raid = homeRaid(homeTarget(state));
+            onSpot('nest', raid?.nest.replace('home/', ''));
+          }}
+        >
+          Rudel sammelt sich
         </button>
         <button type="button" onClick={onRandomSpot}>
           Zu zufälliger Stelle

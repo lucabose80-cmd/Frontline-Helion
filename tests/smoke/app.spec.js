@@ -277,6 +277,29 @@ test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({
   await expect.poll(async () => (await camera(page))?.tile).toBeGreaterThan(20);
 });
 
+test('Boss antippen zeigt, was er tut, und außer Sicht, wo man ihn zuletzt sah', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  await dev(page, 'Zum nächsten Boss');
+  // Der Sprung stellt ihn in die Bildmitte, die Karte rückt nur am Rand der Welt nach.
+  const tap = async () => {
+    const at = await page.evaluate(() => {
+      const size = [window.innerWidth / 2, window.innerHeight / 2];
+      const far = ({ screen }) => Math.hypot(screen.x - size[0], screen.y - size[1]);
+      return window.__karte.bosses().reduce((a, b) => (far(b) < far(a) ? b : a)).screen;
+    });
+    await press(page, testInfo.project.use, at);
+  };
+  const sheet = page.getByRole('dialog', { name: 'Boss' });
+  await tap();
+  await expect(sheet).toContainText(/Er (schläft|ist unterwegs)/);
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Alles in Sicht');
+  await tap();
+  await expect(sheet).toContainText('zuletzt gesehen vor');
+});
+
 const figureFrames = (page) => page.evaluate(() => window.__figuren.frames());
 
 /** Läuft die Schleife gerade? Zählt Bilder über eine halbe Sekunde. */
