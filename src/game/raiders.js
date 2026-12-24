@@ -202,7 +202,13 @@ export function raidOutlook(state, raid) {
   const strength = raidStrength(state, raid);
   const wave = waveOf(state, raid.nest);
   const { force, size } = WAVES[wave];
-  const list = defenders(state).map((d) => ({ ...d, hits: strikes(d.fight, d.lvl, raid.tiles.map((i) => covers(world, d, i))) }));
+  const most = soloOf(state, wave) * strength;
+  const list = defenders(state).map((d) => {
+    const hits = strikes(d.fight, d.lvl, raid.tiles.map((i) => covers(world, d, i)));
+    // Keiner schafft eine große Welle allein: Was er zu viel hätte, verteilt sich auf seinen ganzen Beschuss.
+    const all = (hits.reduce((a, b) => a + b, 0) * d.supply) / 100;
+    return { ...d, hits: all > most ? hits.map((hit) => (hit * most) / all) : hits };
+  });
   const shooters = raid.tiles.map((_, n) => list.filter((d) => d.hits[n] > 0));
   let sum = 0;
   const damage = shooters.map((here, n) => (sum += here.reduce((all, d) => all + (d.hits[n] * d.supply) / 100, 0)));
@@ -261,6 +267,15 @@ function hitKeys(state, raid, count) {
   const others = near.filter(({ key }) => key !== main).sort((a, b) => a.far - b.far || (a.key < b.key ? -1 : 1));
   return [main, ...others.slice(0, count - 1).map(({ key }) => key)];
 }
+
+/** Welcher Anteil dieser Welle höchstens auf einen einzelnen Verteidiger geht, ohne Grenze Infinity. */
+export function soloOf(state, wave) {
+  const share = WAVES[wave].solo * rulesOf(state).solo;
+  return share >= 1 ? Infinity : share;
+}
+
+/** Überfälle zum Abspielen, der neueste zuerst. Gezeigt werden nur die mit den eigenen Waffen (Test-Modus). */
+export const replays = (state) => state.raidLog.filter((entry) => (entry.faction ?? state.faction) === state.faction).reverse();
 
 /** Kennt man das Nest? Nur dann weiß man, wann und woher sie kommen. */
 export function nestKnown(state, raid) {
@@ -391,7 +406,7 @@ export function strike(draft, target, at, by, { hits, force = 1 } = {}) {
  * guns: Verteidiger, fire: je Wegkachel ihre Nummern, wear: Zustand vorher und nachher, des Ziels (hit,
  * Schlüssel key), von allem Getroffenen (hits) und je Verteidiger (guns, null bei Leuten).
  */
-function record(draft, raid, outlook, at) {
+function record(draft, raid, outlook, at, loot) {
   const guns = [];
   const gunWear = [];
   const kinds = [];
@@ -413,7 +428,7 @@ function record(draft, raid, outlook, at) {
   );
   const { strength, power, holds, fallsAt, wave, size, key, hit, hits } = outlook;
   const damage = outlook.damage.map((d) => Math.round(d * 10) / 10);
-  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, wave, size, strength, power, holds, fallsAt, damage, guns, kinds, fights, faction: draft.faction, fire, wear: { key, hit, hits, guns: gunWear } };
+  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, loot, wave, size, strength, power, holds, fallsAt, damage, guns, kinds, fights, faction: draft.faction, fire, wear: { key, hit, hits, guns: gunWear } };
   draft.raidLog = [...draft.raidLog, entry].slice(-RAID_LOG);
 }
 
@@ -451,10 +466,10 @@ export function raidStep(draft) {
   for (const { raid, arrive } of due) {
     const news = draft.raidNews ?? { won: 0, lost: 0 };
     const outlook = raidOutlook(draft, raid);
-    record(draft, raid, outlook, arrive);
+    const loot = outlook.holds ? raidLoot(draft) : null;
+    record(draft, raid, outlook, arrive, loot);
     wearGuns(draft, outlook);
     if (outlook.holds) {
-      const loot = raidLoot(draft);
       draft.raidNews = { ...news, won: news.won + 1 };
       if (loot) {
         draft.res = charge(draft.res, loot, -1);

@@ -79,10 +79,11 @@ function groupAt(state, raid, outlook, age, tile) {
   };
 }
 
-const REPLAY_TILE = 700; // ms je Kachel beim Abspielen
+const REPLAY_TILE = [700, 2200]; // ms je Kachel beim Abspielen, mindestens und höchstens
+const REPLAY_FIGHT = 13000; // ms, so lange soll vom ersten Schuss bis zur Entscheidung zu sehen sein
 const REPLAY_START = 600; // ms, bis es losgeht
 const REPLAY_END = [9500, 4500]; // ms Nachspiel: Einschlag und Abzug, oder Auflösen
-const REPLAY_LEAD = 6; // Kacheln Anmarsch vor dem ersten Schuss
+const REPLAY_LEAD = 4200; // ms Anmarsch vor dem ersten Schuss
 
 /**
  * Mit welcher Wegkachel das Abspielen beginnt: im gesehenen Land und kurz vor dem ersten Schuss. Fiel
@@ -92,14 +93,22 @@ export function replayFrom(state, entry) {
   const end = replayEnd(entry);
   const shot = entry.fire.findIndex((here) => here.length);
   const known = entry.tiles.length - knownWay(state, entry).length;
-  return Math.max(0, Math.min(Math.max(known, (shot < 0 ? end : shot) - REPLAY_LEAD), end - REPLAY_LEAD));
+  const lead = Math.ceil(REPLAY_LEAD / replayTile(entry));
+  return Math.max(0, Math.min(Math.max(known, (shot < 0 ? end : shot) - lead), end - lead));
 }
 
 const replayEnd = (entry) => (entry.holds ? entry.fallsAt : entry.tiles.length - 1);
 
+/** ms je Kachel: Kurze Kämpfe laufen langsamer ab, damit man alle Verteidiger sieht. */
+export function replayTile(entry) {
+  const shot = entry.fire.findIndex((here) => here.length);
+  if (shot < 0) return REPLAY_TILE[0];
+  return Math.min(REPLAY_TILE[1], Math.max(REPLAY_TILE[0], REPLAY_FIGHT / Math.max(1, replayEnd(entry) - shot)));
+}
+
 /** Dauer in ms. */
 export const replayMs = (state, entry) =>
-  REPLAY_START + Math.max(0, replayEnd(entry) - replayFrom(state, entry)) * REPLAY_TILE + REPLAY_END[entry.holds ? 1 : 0];
+  REPLAY_START + Math.max(0, replayEnd(entry) - replayFrom(state, entry)) * replayTile(entry) + REPLAY_END[entry.holds ? 1 : 0];
 
 /**
  * Wie weit ein Rückblick ist (ms). replay: { entry, start (Uhrzeit), at (ms, bei denen er da stand), speed }.
@@ -117,7 +126,8 @@ function shootersOf(entry) {
 /** Ein vergangener Überfall, elapsed ms nach Beginn des Abspielens, wie ein Eintrag von raidersAt. */
 export function replayAt(state, entry, elapsed) {
   const from = replayFrom(state, entry);
-  return groupAt(state, entry, { ...entry, ...entry.wear, shooters: shootersOf(entry) }, from * REPLAY_TILE + Math.max(0, elapsed - REPLAY_START), REPLAY_TILE);
+  const tile = replayTile(entry);
+  return groupAt(state, entry, { ...entry, ...entry.wear, shooters: shootersOf(entry) }, from * tile + Math.max(0, elapsed - REPLAY_START), tile);
 }
 
 export const raiderPoint = ({ points, walked }, behind = 0) => pointAlong(points, Math.max(0, walked - behind));

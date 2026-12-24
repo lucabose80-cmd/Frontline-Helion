@@ -3,6 +3,7 @@
 
 /**
  * gun: So kämpfen Straßen- und Geschütztürme (guns.js), range in Kacheln.
+ * solo: So viel mehr als üblich (WAVES) schafft ein einzelner Turm oder Trupp von einer Welle.
  * guard: So kämpfen die Wachen. from: 'guard' (Wachstube) oder 'command' (ohne Wachstube, vom Leitstand aus),
  *   stretch: Länge der Streife als Vielfaches, 0 = die ganze Straße. use: Verbrauch je Stunde auf Stufe 1.
  * towers: Höchstzahl der Türme als Vielfaches, towerCost je Rohstoff ebenso, towerEnergy je Stunde und Turm.
@@ -16,6 +17,7 @@
 const RULES = {
   // Militär: wenige starke Türme, die Wachen greifen selbst an, schnelle Wege und Beute nach jedem Sieg.
   aurora: {
+    solo: 1.5,
     gun: { kind: 'beam', range: 6 },
     guard: { kind: 'charge', range: 6, from: 'guard', stretch: 1, use: { food: 10 } },
     towers: 0.5,
@@ -29,6 +31,7 @@ const RULES = {
   },
   // Rohstoffe und Ausbreitung: billig und schnell überall hin, dafür verwundbar.
   ferron: {
+    solo: 1,
     gun: { kind: 'swarm', range: 8 },
     guard: { kind: 'drones', range: 4, from: 'command', stretch: 0, use: { energy: 6 } },
     towers: 1.5,
@@ -42,6 +45,7 @@ const RULES = {
   },
   // Verstecken: Nester finden die Straßen schlechter, Türme schlagen einmal aus dem Hinterhalt zu.
   vanta: {
+    solo: 1,
     gun: { kind: 'ambush', range: 4 },
     guard: { kind: 'ambush', range: 2, from: 'guard', stretch: 2, use: { food: 10 } },
     towers: 1,
@@ -55,6 +59,7 @@ const RULES = {
   },
   // Einbunkern: viele schwere Bunker, Schildträger schützen sie, die Straße ist teuer und am sichersten.
   kael: {
+    solo: 1,
     gun: { kind: 'shell', range: 6 },
     guard: { kind: 'shield', range: 6, from: 'guard', stretch: 1, use: { food: 10 } },
     towers: 1.5,

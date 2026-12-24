@@ -3,7 +3,7 @@ import { isDamaged } from '../render/effects/damage.js';
 import { DUTY_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
 import { gunOf } from '../game/guns.js';
-import { dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, switchDuty, walkMs } from '../game/raiders.js';
+import { dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, replays, switchDuty, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
 import { damagedPlaces, structureAt } from '../game/repairs.js';
@@ -80,9 +80,10 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
   const raids = open ? raidPlan(state).map((raid) => ({ raid, outlook: raidOutlook(state, raid) })) : [];
   raids.sort((a, b) => a.outlook.holds - b.outlook.holds || b.outlook.strength - b.outlook.power - a.outlook.strength + a.outlook.power);
   const damaged = open ? damagedPlaces(state) : [];
+  const log = replays(state);
   const shown = SHOWN - Math.min(2, damaged.length);
   const limit = towerLimit(state);
-  let intro = `Streuner kommen alle ${RAID_MS / 3600000} Stunden. Tippe auf einen Überfall, um den Weg zu sehen.`;
+  let intro = `Streuner kommen alle ${RAID_MS / 3600000} Stunden. Rudel und Horden halten nur mehrere Verteidiger zusammen auf. Tippe auf einen Überfall, um den Weg zu sehen.`;
   if (coreLevel(state.base) < raidCore(state)) intro = `Ab Kern ${raidCore(state)} überfallen Streuner aus den Nestern deine Straßen und Stationen.`;
   else if (!active) intro = `Ruhe, Überfälle beginnen in ${formatDuration(Math.max(60, Math.ceil((state.raidPeace - now) / 60000) * 60))}.`;
   else if (!raids.length) intro = 'Draußen steht nichts, was Streuner angreifen könnten.';
@@ -113,9 +114,9 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
               {towerCount(state)} von {limit}
             </span>
           </p>
-          {state.raidLog.length > 0 && (
+          {log.length > 0 && (
             <button type="button" className="wide" onClick={onReplay}>
-              Rückblick: {state.raidLog.length === 1 ? 'letzten Überfall' : `letzte ${state.raidLog.length} Überfälle`} abspielen
+              Rückblick: {log.length === 1 ? 'letzten Überfall' : `letzte ${log.length} Überfälle`} abspielen
             </button>
           )}
           <button type="button" className="wide" disabled={towerCount(state) >= limit || !(state.stations.length || Object.keys(state.roads).length)} onClick={onTower}>

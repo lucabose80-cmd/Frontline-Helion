@@ -63,7 +63,7 @@ import { WorldMap } from './WorldMap.jsx';
 import { beforeRaid } from '../render/effects/raids.js';
 import { raidAlert, raidNewsText, RaidSheet, replayText, warningText, TowerBar, TowerSheet } from './Raids.jsx';
 import { WAVES } from '../game/balance.js';
-import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning, towerHits } from '../game/raiders.js';
+import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning, replays, towerHits } from '../game/raiders.js';
 import { towerCore, towerSpotBlocker } from '../game/towers.js';
 import { FoundBar, GroundSheet } from './Outposts.jsx';
 import { foundBlocker, outpostAnchor, outpostCore, towerRange } from '../game/outposts.js';
@@ -698,7 +698,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         setState={setState}
         now={now}
         onTower={placeTower}
-        onReplay={() => playRaid(state.raidLog, 0)}
+        onReplay={() => playRaid(replays(state), 0)}
         onShow={showRaid}
       />
       <TowerSheet id={towerId} state={state} setState={setState} now={now} onClose={() => setTowerId(null)} />
@@ -786,7 +786,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           onClick={() => {
             const { won, lost: through } = state.raidNews;
             setState((s) => ({ ...s, raidNews: null }));
-            const list = state.raidLog.slice(-(won + through));
+            const list = replays(state).slice(0, won + through);
             if (list.length) playRaid(list, 0);
             else setPanel('raids');
           }}

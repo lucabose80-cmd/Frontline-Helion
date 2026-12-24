@@ -126,6 +126,7 @@ function raidShow(state, world, now, horde = false) {
       for (let i = 0; i < 64; i++) if (step((s) => startBuild(s, type, 7 - (i % 8), i >> 3, now, id))) break;
     }
   }
+  next = { ...next, supply: { ...next.supply, [id]: 100 } };
   const spot = next.roadTowers.length ? null : bestTowerSpot(next);
   if (spot !== null) step((s) => startTower(s, spot, now));
   if (horde) next = { ...next, raidWaves: Object.fromEntries(raidPlan(next).map(({ nest }) => [nest, hordeAt(next, nest)])) };
@@ -414,7 +415,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
       <h2 className="dev-head">Fraktion: Aussehen und Regeln draußen</h2>
       <div className="button-grid">
         {Object.entries(FACTIONS).map(([id, { name }]) => (
-          <button type="button" key={id} aria-pressed={state.faction === id} onClick={() => setState((s) => ({ ...s, faction: id }))}>
+          <button type="button" key={id} aria-pressed={state.faction === id} onClick={() => setState((s) => ({ ...s, faction: id, raidNews: null }))}>
             {name}
           </button>
         ))}
