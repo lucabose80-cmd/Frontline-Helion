@@ -159,6 +159,12 @@ const ART = {
     p(WHITE, 6, top + 4, 2, 9 - top);
     p(STEEL, 8, top + 4, 2, 9 - top);
     if (stage > 0) p(accent, 6, 11, 4, 1);
+    if (stage > 1) {
+      for (const x of [2, 12]) {
+        p(LINE, x, 9, 2, 5);
+        p(stage === 3 ? GOLD : accent, x, 9, 2, 2);
+      }
+    }
     // Der Kristall, Zeile für Zeile breiter
     for (let row = 0; row < size; row++) {
       const half = 1 + Math.floor((row * (size / 2)) / size);
@@ -168,12 +174,6 @@ const ART = {
     }
     p(LINE, 8 - size / 2 - 1, top + size, size + 2, 1);
     p('#a8f1ff', 8, top + size - 2, 1, 1);
-    if (stage > 1) {
-      for (const x of [2, 12]) {
-        p(LINE, x, 9, 2, 5);
-        p(stage === 3 ? GOLD : accent, x, 9, 2, 2);
-      }
-    }
   },
 
   // Wachstube: flache Kaserne mit Satteldach, Tür und Fahne.
@@ -692,7 +692,7 @@ export function buildingOps(type, accent, stage = 0) {
 const cache = new Map();
 
 /** Fraktion zur Farbe: Beides gehört fest zusammen, so kennt jede Zeichnung ihre Fraktion. */
-const lookOf = (accent) => Object.keys(FACTIONS).find((id) => FACTIONS[id].accent === accent);
+export const lookOf = (accent) => Object.keys(FACTIONS).find((id) => FACTIONS[id].accent === accent);
 
 /** Einmal vorgezeichnetes Bild je Typ und Fraktion (über ihre Farbe). */
 export function buildingSprite(type, accent, stage = 0) {

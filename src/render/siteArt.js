@@ -16,8 +16,8 @@ export const artSize = (kind) => LARGE[baseKind(kind)] ?? SITE_ART_SIZE;
 const LINE = '#0a0e17';
 const SHADOW = '#05070d';
 
-/** Pixelraster: Zellen sind Farbe oder null. */
-function grid(size) {
+/** Pixelraster zum Zeichnen: Zellen sind Farbe oder null. */
+export function grid(size) {
   const cells = Array(size * size).fill(null);
   const set = (color, x, y) => {
     if (x >= 0 && y >= 0 && x < size && y < size) cells[y * size + x] = color;

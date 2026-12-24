@@ -18,6 +18,7 @@ import { BUILDINGS, buildingName, MAX_LEVEL, roleOf } from '../game/buildings.js
 import { cooling, coolingPartners, nominalOutput, nominalUse } from '../game/economy.js';
 import { factionName, softName } from '../game/names.js';
 import { postUse } from '../game/outposts.js';
+import { homeEffect } from '../game/raiders.js';
 import { roomsOf, teamMs } from '../game/people.js';
 import { HOME, placeById } from '../game/places.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
@@ -138,6 +139,22 @@ function Neighbours({ id, base, anchor }) {
   );
 }
 
+/** Was ein Turm an dieser Stelle gegen den nächsten Angriff auf die Basis bringt. */
+function HomeEffect({ state, anchor }) {
+  const effect = anchor && homeEffect(state, anchor.x, anchor.y);
+  if (!effect) return null;
+  const { before, after } = effect;
+  return (
+    <p>
+      <small>
+        {after.power === before.power
+          ? 'Hier trifft er den Weg des Nests nicht.'
+          : `Hier: Abwehr ${before.power} → ${after.power}, der nächste Angriff hat ${after.strength}.`}
+      </small>
+    </p>
+  );
+}
+
 function Combine({ id, base, anchor, accent }) {
   const look = useLook();
   const recipe = recipeOf(id);
@@ -245,8 +262,9 @@ function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
         {id === 'turret' || id === 'plasma' ? gunText(state, 1) : id === 'guard' ? `${guardText(state, 1)}${place === HOME ? ` ${HOME_GUARDS}` : ''}` : BUILDINGS[id].what}
       </p>
       <Rates id={id} state={state} base={base} anchor={anchor} />
+      {id === 'plasma' && <HomeEffect state={state} anchor={anchor} />}
       <Neighbours id={id} base={base} anchor={anchor} />
-      {place === HOME && <Combine id={id} base={base} anchor={anchor} accent={accent} />}
+      {place === HOME && BUILDINGS[id].group !== 'defense' && <Combine id={id} base={base} anchor={anchor} accent={accent} />}
       <button type="button" className="wide about__go" disabled={!ready} onClick={onBuild}>
         {!ready && reason}
         {rearrange && 'Kein Platz, erst umbauen'}

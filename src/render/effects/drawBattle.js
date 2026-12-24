@@ -1,10 +1,12 @@
 import { structureAt } from '../../game/repairs.js';
-import { STAGES, stageOf } from '../../game/condition.js';
-import { BUILDINGS } from '../../game/buildings.js';
+import { SPIT_RANGE, WAVES } from '../../game/balance.js';
+import { stageOf } from '../../game/condition.js';
+import { BUILDINGS, buildingName } from '../../game/buildings.js';
 import { outpostsOf } from '../../game/places.js';
 import { cutPoint } from '../../game/raiders.js';
 import { deltaY } from '../../game/ring.js';
-import { inSight } from '../../game/sight.js';
+import { inSight, worldFor } from '../../game/sight.js';
+import { towerName } from '../../game/towers.js';
 import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
@@ -18,9 +20,11 @@ import { buildingStage, outsideStage } from '../stages.js';
 import { FACTIONS } from '../figures/sprites.js';
 import { stationArt, towerArt } from '../towerArt.js';
 import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
+import { canAim } from '../aimedArt.js';
+import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots } from './patrol.js';
-import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isSquad, LEAVE_MS, PACK_SIZE, raiderPoint, shotBeat, squadAt, towerOn, turretOn } from './raids.js';
+import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
@@ -28,12 +32,14 @@ import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isSquad, 
 const LINE = '#04060b';
 const NEAR = 14; // Kachelgröße, ab der Figuren statt Punkten zu sehen sind
 
-/** Das Rudel: [Kacheln hinter dem Ersten, Versatz x, y]. */
+/** Die Streuner eines Rudels: [Kacheln hinter dem Ersten, Versatz x, y]. Große laufen zu dritt nebeneinander. */
 const PACK = [[0, 0, 0], [0.7, -0.5, 0.2], [0.9, 0.55, -0.2], [1.7, -0.2, 0.3], [2, 0.5, 0.1]];
+for (let n = 0; n < 9; n++) PACK.push([2.7 + 0.9 * Math.floor(n / 3) + 0.2 * (n % 2), [-0.6, 0.05, 0.65][n % 3], [0.15, -0.25, 0.2][(n * 2) % 3]]);
 
-function beast(ctx, at, tile, frame) {
+/** size: Der Anführer einer Horde ist größer. */
+function beast(ctx, at, tile, frame, size = 1) {
   const sprite = beastSprite((frame >> 1) % 2 ? 'walkA' : 'walkB');
-  const width = Math.max(12, tile * 0.95);
+  const width = Math.max(12, tile * 0.95) * size;
   const height = (width * sprite.height) / sprite.width;
   ctx.drawImage(sprite, at.x - width / 2, at.y - height / 2, width, height);
 }
@@ -107,6 +113,9 @@ function gunMover(scene, group, fight, n) {
   // Solange er beschossen wird, sieht man wenigstens Kratzer.
   const stage = Math.max(hot ? 1 : 0, stageOf(condition));
   const front = raiderPoint(group, n % 2 ? 0.9 : 0);
+  const [cx, cy] = [rect.x + rect.w / 2, rect.y + rect.h / 2];
+  // Speien können sie nur auf kurze Entfernung.
+  const spat = Math.hypot(front.x - cx, deltaY(world, cy, front.y)) <= SPIT_RANGE + 1;
   const power = outsideStage((turret ?? tower)?.lvl ?? 1);
   const heat = Math.min(1, (fight.to - fight.from + 1) / 6);
   return {
@@ -114,15 +123,16 @@ function gunMover(scene, group, fight, n) {
     y: rect.y + rect.h / 2,
     paint(ctx, at, { tile }, frame) {
       const beat = (frame + n * 5) % CYCLE;
-      const shake = hot && beat >= FLIGHT && beat < FLIGHT + 3 ? (beat % 2 ? 1 : -1) * Math.max(1, tile / 16) : 0;
+      const shake = hot && spat && beat >= FLIGHT && beat < FLIGHT + 3 ? (beat % 2 ? 1 : -1) * Math.max(1, tile / 16) : 0;
       const foe = worldToScreen(camera, view, world, front.x, front.y);
       const shot = single ?? (frame + n * 7) % attack.cycle;
       const away = Math.max(1, Math.hypot(foe.x - at.x, foe.y - at.y));
       const kick = hot ? (recoil(style(scene), kind, shot) * tile) / 16 : 0;
       const [px, py] = [at.x + shake - ((foe.x - at.x) / away) * kick, at.y - ((foe.y - at.y) / away) * kick];
+      let muzzle = null;
       if (turret) {
-        const image = buildingSprite(turret.type, FACTIONS[faction].accent, buildingStage(turret.type, turret.lvl));
-        ctx.drawImage(decay(image, { stage, seed: turret.id }), px - tile / 2, py - tile / 2, tile, tile);
+        const kickBack = hot ? recoil(style(scene), kind, shot) : 0;
+        muzzle = paintAimed(ctx, { x: at.x + shake, y: at.y }, tile, turret, faction, angleTo(world, cx, cy, front), { stage, seed: turret.id }, -kickBack);
       } else if (tower) {
         drawSite(ctx, towerArt(faction, tower), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
       }
@@ -130,8 +140,9 @@ function gunMover(scene, group, fight, n) {
       if (stage > 1) smoke(ctx, at.x, at.y - tile * 0.3, unit, frame, stage === 3);
       conditionBar(ctx, at.x, at.y - tile * (turret ? 0.5 : 1) - 8, Math.max(20, tile), condition);
       if (!hot) return;
-      const from = { x: px, y: py - tile * (turret ? 0.35 : MUZZLE[faction]) };
+      const from = muzzle ?? { x: px, y: py - tile * MUZZLE[faction] };
       attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat });
+      if (!spat) return;
       // Grüner Speibatzen im Bogen, dann der Einschlag.
       const aim = { x: at.x, y: at.y - tile * 0.2 };
       if (beat < FLIGHT) {
@@ -150,6 +161,7 @@ function gunMover(scene, group, fight, n) {
 
 /** Der Außenposten, zu dem eine Wachstube oder Streife gehört. */
 function postOf({ state, world }, gun) {
+  if (isHomeSquad(gun)) return null;
   const [rect] = gun.rects;
   const far = (p) => Math.hypot(p.x + p.w / 2 - rect.x, deltaY(world, p.y + p.h / 2, rect.y));
   return outpostsOf(state).reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
@@ -214,63 +226,123 @@ export function defendingPosts(scene) {
 /** Alle besiegt oder abgezogen. */
 const isDone = (group) => group.fading >= 1 || (!group.outlook.holds && group.over >= BITE_MS);
 
-const TARGETS = { road: 'Straße', station: 'Station', outpost: 'Außenposten' };
-
-/** Zeichnet das Ziel mit einer Schadensstufe. Die Straße als Kachel, alles andere mit seinem Bild. */
-function paintTarget(ctx, scene, at, { target, tiles }, key, stage) {
+/** Zeichnet das Bauwerk mit diesem Schlüssel in einer Schadensstufe. */
+function paintTarget(ctx, scene, at, key, stage) {
   const { state, world, faction, camera } = scene;
   const { tile } = camera;
-  if (target.kind === 'road') {
+  const { kind, i, station, tower, building } = structureAt(state, key);
+  if (kind === 'road') {
     const road = new Set(roadTiles(world, state.roads));
-    const i = tiles.at(-1);
-    if (road.has(i)) roadPainter(ctx, { ...scene, look: faction }, road)(i, openTiles(state).has(i), stage);
-  } else if (target.kind === 'station') {
-    const station = state.stations.find((s) => s.id === target.id);
+    roadPainter(ctx, { ...scene, look: faction }, road)(i, openTiles(state).has(i), stage);
+  } else if (kind === 'station') {
     const type = stationArt(faction, STATION_KINDS[lodeOf(state, station).kind].type, station.lvl);
     drawSite(ctx, type, at.x, at.y, tile * 3, 16, { stage, seed: station.id });
+  } else if (kind === 'tower') {
+    drawSite(ctx, towerArt(faction, tower), at.x, at.y - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
+  } else if (canAim(building.type)) {
+    paintAimed(ctx, at, tile, building, faction, 0, { stage, seed: building.id });
   } else {
-    const building = outpostsOf(state).flatMap((o) => o.buildings).find((b) => key === `post:${b.id}`);
-    if (!building) return;
     const { w, h } = BUILDINGS[building.type];
     const image = decay(buildingSprite(building.type, FACTIONS[faction].accent, buildingStage(building.type, building.lvl)), { stage, seed: building.id });
     ctx.drawImage(image, at.x - (w * tile) / 2, at.y - (h * tile) / 2, w * tile, h * tile);
   }
 }
 
-/** Das Ziel nimmt Schaden: erst Bisse, dann der Einschlag, danach raucht es je nach Stufe. */
+/** Name eines Bauwerks nach seinem Schlüssel. */
+export function placeName(state, faction, key) {
+  const { kind, building } = structureAt(state, key) ?? {};
+  if (kind === 'tower') return towerName(state);
+  return building ? buildingName(building.type, faction) : { road: 'Straße', station: 'Station' }[kind];
+}
+
+/** Was getroffen wird, nimmt Schaden: erst Bisse, dann der Einschlag, danach raucht es je nach Stufe. */
 function breakMovers(scene, group) {
-  const { state, replay } = scene;
-  const { target } = group.raid;
-  const { key, hit } = group.outlook;
-  const end = raiderPoint(group);
+  const { state, faction, replay } = scene;
   const { over } = group;
-  const broken = over >= BREAK_MS;
   const out = [];
-  const spot = structureAt(state, key);
-  // Weit weg reicht das Zeichen aus drawRaids.
-  if (spot && scene.camera.tile >= 9) {
+  const labels = [];
+  // Bei vielen Treffern trägt nur das Ziel seinen Namen, sonst liegen die Schilder übereinander.
+  const many = group.outlook.hits.length > 3;
+  for (const [n, { key, hit }] of group.outlook.hits.entries()) {
+    const spot = structureAt(state, key);
+    // Weit weg reicht das Zeichen aus drawRaids.
+    if (!spot || scene.camera.tile < 9) continue;
     const condition = hit[0] + (hit[1] - hit[0]) * Math.min(1, over / BREAK_MS);
     const stage = stageOf(condition);
+    const high = { station: 1.7, road: 0.5 }[spot.kind] ?? 1.1;
     out.push({
       x: spot.x,
       y: spot.y,
       paint(ctx, at, { tile }, frame) {
-        paintTarget(ctx, scene, at, group.raid, key, stage);
+        paintTarget(ctx, scene, at, key, stage);
         if (stage > 1) smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 14)), frame, stage === 3);
-        conditionBar(ctx, at.x, at.y - tile * (target.kind === 'station' ? 1.7 : 0.8) - 6, Math.max(24, tile * 1.2), condition);
+        const share = (over - BREAK_MS) / 900;
+        if (share >= 0 && share < 1) blast(ctx, at, Math.max(12, tile), share);
+      },
+    });
+    labels.push({
+      x: spot.x,
+      y: spot.y,
+      paint(ctx, at, { tile }) {
+        conditionBar(ctx, at.x, at.y - tile * high - 6, Math.max(24, tile * 1.2), condition);
+        if (replay && over >= BREAK_MS) badge(ctx, at.x, at.y - tile * high - 18, `${many && n ? '' : `${placeName(state, faction, key)} `}−${hit[0] - hit[1]} %`, '#ff8a8a');
       },
     });
   }
-  out.push(...leavers(group));
-  out.push({
-    ...end,
-    paint(ctx, at, { tile }) {
-      const share = (over - BREAK_MS) / 900;
-      if (share >= 0 && share < 1) blast(ctx, at, Math.max(12, tile), share);
-      if (broken && replay) badge(ctx, at.x, at.y - tile * 1.2 - 12, `${TARGETS[target.kind]}: ${stageOf(hit[1]) ? STAGES[stageOf(hit[1])].toLowerCase() : 'leicht getroffen'}`, '#ff5a5a');
+  // Die Tiere liegen über allem, was sie anknabbern, die Schrift über allem.
+  return [...out, ...leavers(state, group), ...labels];
+}
+
+/** Zeigt im Rückblick, worauf sie es abgesehen haben. */
+function aimMark({ state, faction }, group) {
+  const { key } = group.outlook;
+  const spot = structureAt(state, key);
+  if (!spot) return [];
+  const wide = spot.kind === 'station' ? 1.5 : spot.building ? BUILDINGS[spot.building.type].w / 2 : 0.5;
+  return [
+    {
+      x: spot.x,
+      y: spot.y,
+      paint(ctx, at, { tile }, frame) {
+        const reach = tile * wide + 3 + ((frame >> 2) % 2) * 2;
+        const arm = Math.max(5, tile * 0.3);
+        ctx.fillStyle = '#ff5a5a';
+        for (const sx of [-1, 1]) {
+          for (const sy of [-1, 1]) {
+            ctx.fillRect(at.x + sx * reach - (sx > 0 ? arm : 0), at.y + sy * reach - 1, arm, 3);
+            ctx.fillRect(at.x + sx * reach - 1, at.y + sy * reach - (sy > 0 ? arm : 0), 3, arm);
+          }
+        }
+        badge(ctx, at.x, at.y + reach + 12, `Ziel: ${placeName(state, faction, key)}`, '#ff8a8a');
+      },
     },
-  });
-  return out;
+  ];
+}
+
+const TOGETHER = 4; // so nah stehende gleiche Geschütze teilen sich ein Schild
+
+/** Zeigt im Rückblick, wer gerade verteidigt: Name in der Farbe der Fraktion, Nachbarn zusammen. */
+function defenderMarks({ state, faction }, group, fights) {
+  if (group.fading !== null || group.over >= LEAVE_MS) return [];
+  const marks = [];
+  for (const fight of fights.filter(({ firing }) => firing)) {
+    const [rect] = fight.gun.rects;
+    const squad = isSquad(fight.gun);
+    const at = squad ? squadAt(state, group, fight) : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+    const text = squad ? 'Wachen' : fight.gun.kind !== 'tower' ? buildingName(fight.gun.kind, faction) : towerName(state);
+    const near = marks.find((m) => m.text === text && Math.abs(m.x - at.x) <= TOGETHER && Math.abs(m.y - at.y) <= TOGETHER);
+    if (!near) marks.push({ ...at, text, count: 1 });
+    else {
+      near.count++;
+      // Das Schild steht unter dem untersten.
+      if (at.y > near.y) Object.assign(near, { x: at.x, y: at.y });
+    }
+  }
+  return marks.map(({ x, y, text, count }) => ({
+    x,
+    y,
+    paint: (ctx, p, { tile }) => badge(ctx, p.x, p.y + tile * 0.5 + 10, count > 1 ? `${count} × ${text}` : text, FACTIONS[faction].accent),
+  }));
 }
 
 /**
@@ -288,14 +360,17 @@ export function battleMovers(scene) {
     if (!replay && !seen(front)) continue;
     const through = !group.outlook.holds && group.over >= 0;
     const fights = engaged(group);
+    // Der Rückblick ist abgedunkelt, was kämpft, steht hell darüber.
+    if (replay && !through && group.fading === null) out.push(...aimMark(scene, group));
     fights.forEach((fight, n) => {
       if (!isSquad(fight.gun)) out.push(gunMover(scene, group, fight, n));
     });
     out.push(...fallenMovers(group, seen));
     if (through) out.push(...breakMovers(scene, group));
-    else if (!(group.fading >= 1)) out.push(...packMovers(group, seen));
+    else if (!(group.fading >= 1)) out.push(...packMovers(group, seen, replay));
     // Danach gehen die Wachen wieder Streife.
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
+    if (replay) out.push(...defenderMarks(scene, group, fights));
     if (replay && group.fading !== null) {
       out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, 'Abgewehrt', '#7ddc6f') });
     }
@@ -305,15 +380,16 @@ export function battleMovers(scene) {
     const fought = new Set(state.raidLog.map((entry) => entry.at));
     for (const cut of state.cuts) {
       const at = now >= cut.at && now - cut.at < BITE_MS && !fought.has(cut.at) && cutPoint(state, cut);
-      if (at) out.push(...biters(at.x, at.y, PACK_SIZE, now - cut.at));
+      if (at) out.push(...biters(at.x, at.y, 5, now - cut.at));
     }
   }
   return out;
 }
 
 /** Das laufende Rudel mit seiner Kraft als Balken, oder wie es sich auflöst. */
-function packMovers(group, seen) {
-  const out = PACK.slice(0, PACK_SIZE - group.fallen.filter(({ age }) => age >= 0).length).flatMap(([behind, dx, dy], n) => {
+function packMovers(group, seen, named) {
+  const { size, wave, strength } = group.outlook;
+  const out = PACK.slice(0, size - group.fallen.filter(({ age }) => age >= 0).length).flatMap(([behind, dx, dy], n) => {
     const on = raiderPoint(group, behind);
     if (!seen(on) || (n && group.walked < behind)) return [];
     return [
@@ -322,7 +398,7 @@ function packMovers(group, seen) {
         y: on.y + dy,
         paint(ctx, at, { tile }, frame) {
           if (group.fading !== null) dissolve(ctx, at, Math.max(12, tile), group.fading);
-          else beast(ctx, at, tile, frame + n);
+          else beast(ctx, at, tile, frame + n, wave === 2 && !n ? 1.6 : 1);
         },
       },
     ];
@@ -336,6 +412,7 @@ function packMovers(group, seen) {
       ctx.fillRect(at.x - width / 2 - 1, at.y - tile * 0.5 - 11, width + 2, 7);
       ctx.fillStyle = '#ff5a5a';
       ctx.fillRect(at.x - width / 2, at.y - tile * 0.5 - 10, width * group.left, 5);
+      if (named) badge(ctx, at.x, at.y - tile * 0.5 - 21, `${WAVES[wave].name} ${Math.ceil(strength * group.left)}/${strength}`, '#ff8a8a');
     },
   });
   return out;
@@ -345,7 +422,7 @@ function packMovers(group, seen) {
 function fallenMovers(group, seen) {
   return group.fallen.flatMap(({ at, age }, k) => {
     if (age < 0 || age >= FADE_MS) return [];
-    const [behind, dx, dy] = PACK[PACK_SIZE - 1 - k];
+    const [behind, dx, dy] = PACK[group.outlook.size - 1 - k];
     const on = raiderPoint({ points: group.points, walked: at }, behind);
     if (!seen(on)) return [];
     return [
@@ -367,23 +444,35 @@ function fallenMovers(group, seen) {
 /** Plätze um das Ziel, an dem sie nagen. */
 const BITES = [[0, -0.4], [-0.9, 0.5], [0.9, 0.5], [-0.6, -0.9], [0.7, -0.9]];
 const FLEE = 2.5; // Kacheln je Sekunde
+const SPREAD_MS = 900; // so lange laufen sie vom Weg zu dem, was sie treffen
 
-/** Die Überlebenden nagen am Ziel und laufen dann auf ihrem Weg zurück, bis sie verschwinden. */
-function leavers(group) {
-  const alive = PACK_SIZE - group.fallen.filter(({ age }) => age >= 0).length;
-  const end = raiderPoint(group);
-  const gone = group.over - LEAVE_MS;
-  if (gone < 0) return biters(end.x, end.y, alive, 0);
+/**
+ * Die Überlebenden verteilen sich auf alles, was getroffen wird, nagen dort und laufen dann auf ihrem Weg
+ * zurück, bis sie verschwinden.
+ */
+function leavers(state, group) {
   if (group.over >= BITE_MS) return [];
-  return BITES.slice(0, alive).map(([dx, dy], n) => {
-    const on = raiderPoint(group, Math.max(0, (gone / 1000) * FLEE - n * 0.5));
+  const world = worldFor(state.seed);
+  const alive = group.outlook.size - group.fallen.filter(({ age }) => age >= 0).length;
+  const end = raiderPoint(group);
+  const spots = group.outlook.hits.map(({ key }) => structureAt(state, key)).filter(Boolean);
+  const gone = Math.max(0, group.over - LEAVE_MS);
+  const biting = group.over >= SPREAD_MS && !gone;
+  return PACK.slice(0, alive).map(([behind, ox, oy], n) => {
+    const [dx, dy] = BITES[Math.floor(n / Math.max(1, spots.length)) % BITES.length];
+    const spot = spots[n % spots.length] ?? end;
+    const bite = { x: spot.x + dx, y: end.y + deltaY(world, end.y, spot.y) + dy };
+    // Vom Weg zu ihrem Bissen, nach dem Einschlag zurück auf den Weg.
+    const way = raiderPoint(group, gone ? (gone / 1000) * FLEE : behind);
+    const share = gone ? 1 - Math.min(1, gone / SPREAD_MS) : Math.min(1, group.over / SPREAD_MS);
     return {
-      x: on.x + dx * 0.6,
-      y: on.y + dy * 0.6,
-      paint(ctx, at, { tile }, frame) {
+      x: way.x + ox + (bite.x - way.x - ox) * share,
+      y: way.y + oy + (bite.y - way.y - oy) * share,
+      paint(ctx, p, { tile }, frame) {
         ctx.globalAlpha = Math.min(1, (BITE_MS - group.over) / 1200);
-        beast(ctx, at, tile, frame * 2 + n);
+        beast(ctx, { x: p.x, y: p.y - (biting ? (((frame >> 1) + n) % 2) * 2 : 0) }, tile, frame + n, group.outlook.wave === 2 && !n ? 1.6 : 1);
         ctx.globalAlpha = 1;
+        if (biting && (frame + n) % 5 < 2) sparks(ctx, p, Math.max(1, Math.round(tile / 16)), frame);
       },
     };
   });

@@ -152,7 +152,7 @@ describe('Unterschiede', () => {
   });
 
   it('die Straße nimmt Überfällen Stärke, bei Vanta greifen weniger Nester an', () => {
-    expect(each(raidStrength)).toEqual({ aurora: 45, ferron: 50, vanta: 50, kael: 40 });
+    expect(each(raidStrength)).toEqual({ aurora: 47, ferron: 52, vanta: 52, kael: 42 });
     let fewer = 0;
     for (let seed = 1; seed <= 12; seed++) fewer += raidPlan(colony('kael', { seed })).length - raidPlan(colony('vanta', { seed })).length;
     expect(fewer).toBeGreaterThan(0);
@@ -202,7 +202,8 @@ describe('Unterschiede', () => {
     expect(wears.every((d) => d.wear[0] === d.wear[1])).toBe(true);
     const ferron = withPost('ferron');
     expect(ferron.outposts[0].buildings.map((b) => b.type).sort()).toEqual(['command', 'turret']);
-    expect(defenders(ferron).map((d) => d.fight).sort()).toEqual(['drones', 'swarm']);
+    // Drohnen am Leitstand und am Kern der Hauptbasis.
+    expect(defenders(ferron).map((d) => d.fight).sort()).toEqual(['drones', 'drones', 'swarm']);
   });
 });
 

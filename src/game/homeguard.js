@@ -13,7 +13,7 @@ import { aiHomes, homePlot, plotRect, worldFor } from './sight.js';
 // state.homeSupply = { energy, food }: Anteil des Bedarfs im letzten Rechenschritt, in Prozent.
 
 /**
- * Wer die Hauptbasis verteidigt: [{ building, kind ('turret' oder 'guard'), fight, range, lvl,
+ * Wer die Hauptbasis verteidigt: [{ building, kind ('plasma' oder 'guard'), fight, range, lvl,
  * use (je Stunde) }]. Ohne Wachstube starten die Wachen vom Kern.
  */
 export function homeFighters(state) {
@@ -25,7 +25,7 @@ export function homeFighters(state) {
     if (b.lvl < 1) continue;
     if (b.type === 'plasma') {
       const { kind, range } = gunOf(state);
-      out.push({ building: b, kind: 'turret', fight: kind, range, lvl: b.lvl, use: scaled(postUse(state, b.type), b.lvl) });
+      out.push({ building: b, kind: 'plasma', fight: kind, range, lvl: b.lvl, use: scaled(postUse(state, b.type), b.lvl) });
     } else if (b.type === 'guard' && guard.from === 'guard') squad(b, b.lvl, guard.use);
     else if (b.type === 'core' && guard.from !== 'guard' && b.lvl >= MIN_CORE.guard) squad(b, b.lvl - CORE_GUARD_LESS, guard.use);
     else if (b.type === 'arcology' && rulesOf(state).militia && !(militia?.lvl >= b.lvl)) militia = b;

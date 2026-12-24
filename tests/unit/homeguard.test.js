@@ -4,6 +4,11 @@ import { buildingStatuses, resourceFlow } from '../../src/game/economy.js';
 import { FACTION_IDS } from '../../src/game/factions.js';
 import { homeFighters, homeRaid, homeShare, nearestAtHome } from '../../src/game/homeguard.js';
 import { homePlot, worldFor } from '../../src/game/sight.js';
+import { BUILDINGS } from '../../src/game/buildings.js';
+import { mergeBuildings, mergeOptions, splitBuilding } from '../../src/game/merge.js';
+import { bestHomeSpot, homeEffect, raidLoot, raidOutlook, raidPlan, raidWarning, waveOf, walkMs } from '../../src/game/raiders.js';
+import { moveBuilding, startBuild } from '../../src/game/build.js';
+import { parseSave, serialize } from '../../src/game/save.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
 
@@ -40,9 +45,9 @@ describe('Verteidiger', () => {
 
   it('nur fertige Bauten zählen, Ferrons Drohnen starten vom Kern, Kaels Arkologie stellt eine Miliz', () => {
     const all = [['plasma', 3], ['plasma', 0], ['guard', 2], ['arcology', 5], ['arcology', 4]];
-    expect(squads(6, all, 'aurora')).toEqual([['turret', 'plasma', 3], ['guard', 'guard', 2]]);
-    expect(squads(6, all, 'ferron')).toEqual([['guard', 'core', 4], ['turret', 'plasma', 3]]);
-    expect(squads(6, all, 'kael')).toEqual([['turret', 'plasma', 3], ['guard', 'guard', 2], ['guard', 'arcology', 3]]);
+    expect(squads(6, all, 'aurora')).toEqual([['plasma', 'plasma', 3], ['guard', 'guard', 2]]);
+    expect(squads(6, all, 'ferron')).toEqual([['guard', 'core', 4], ['plasma', 'plasma', 3]]);
+    expect(squads(6, all, 'kael')).toEqual([['plasma', 'plasma', 3], ['guard', 'guard', 2], ['guard', 'arcology', 3]]);
     expect(squads(3, [], 'ferron')).toEqual([]);
   });
 
@@ -107,5 +112,133 @@ describe('Weg zur Basis', () => {
   it('nur mit Kern oder Baustellen gibt es kein Ziel', () => {
     expect(homeRaid(colony(6))).toBe(null);
     expect(homeRaid(colony(6, [['plasma', 0]]))).toBe(null);
+  });
+});
+
+/** Basis mit Wirtschaft und count Türmen an den besten Stellen. */
+function fortress(lvl, count, { faction = 'aurora', guard = false, seed = 3 } = {}) {
+  let state = { ...colony(lvl, [['smelter', 3], ['reactor', 6], ['reactor', 6], ['depot', 3], ...(guard ? [['guard', lvl]] : [])], faction), seed };
+  state = { ...state, raidPeace: 0, res: { ...state.res, energy: 4000, food: 4000, crystal: 4000 } };
+  for (let n = 0; n < count; n++) {
+    const { base } = state;
+    state = { ...state, base: { ...base, nextId: base.nextId + 1, buildings: [...base.buildings, { id: base.nextId, type: 'plasma', ...bestHomeSpot(state), lvl, buildEnd: null, crew: null }] } };
+  }
+  return state;
+}
+const homeOf = (state) => raidPlan(state).find((raid) => raid.target.kind === 'base');
+
+describe('Angriff auf die Hauptbasis', () => {
+  it('kommt ab Kern 5 alle 12 Stunden, frühestens nach 24, und wird vorher gemeldet', () => {
+    expect(tick(fortress(4, 0), HOUR).raids).toEqual({});
+    const state = tick(fortress(5, 0), 60000);
+    const raid = homeOf(state);
+    const start = state.raids[raid.nest];
+    expect(start).toBeGreaterThanOrEqual(24 * HOUR);
+    expect(start).toBeLessThanOrEqual(36 * HOUR + 60000);
+    const arrive = start + walkMs(raid);
+    const soon = { ...state, simTime: arrive - 20 * 60000, lastTick: arrive - 20 * 60000 };
+    expect(raidWarning(soon, arrive - 20 * 60000).raid.target.kind).toBe('base');
+    const after = tick(soon, arrive + 60000);
+    expect(after.raids[raid.nest]).toBe(start + 12 * HOUR);
+    expect(after.raidWaves[raid.nest]).toBe(1);
+    expect(after.raidLog.at(-1).target).toEqual({ kind: 'base' });
+  });
+
+  it('ein Durchbruch beschädigt je nach Welle die nächsten Gebäude, nie den Kern, nichts wird gestohlen', () => {
+    const base = fortress(6, 0);
+    const raid = homeOf(base);
+    for (let n = 0; n < 4; n++) {
+      const state = { ...base, raidWaves: { [raid.nest]: n } };
+      const { hits, strength, holds } = raidOutlook(state, raid);
+      const wave = waveOf(state, raid.nest);
+      expect(holds).toBe(false);
+      expect(strength).toBe([302, 475, 734][wave]);
+      expect(hits.length).toBeGreaterThanOrEqual(1);
+      expect(hits.length).toBeLessThanOrEqual([2, 5, 8][wave]);
+      expect(hits.every(({ key }) => key.startsWith('base:') && key !== 'base:1')).toBe(true);
+      const after = tick({ ...state, raids: { [raid.nest]: 10000 - walkMs(raid) } }, 10000);
+      // Der Schritt heilt schon wieder ein wenig.
+      for (const { key, hit } of hits) expect(after.wear[key]).toBeCloseTo(hit[1], 0);
+      expect(after.cuts).toEqual([]);
+      expect(after.base.buildings).toHaveLength(state.base.buildings.length);
+    }
+  });
+
+  it.each(FACTION_IDS)('%s: Türme am Weg helfen, auf der falschen Seite kaum, ohne Energie weniger', (faction) => {
+    const raid = homeOf(fortress(7, 0, { faction }));
+    const power = (state) => raidOutlook(state, homeOf(state)).power;
+    const good = fortress(7, 2, { faction });
+    expect(power(good)).toBeGreaterThan(power(fortress(7, 0, { faction })));
+    expect(power({ ...good, homeSupply: { energy: 0, food: 0 } })).toBeLessThan(power(good));
+    const world = worldFor(3);
+    const plot = homePlot(good, world);
+    const end = raid.tiles.at(-1);
+    const west = end % world.w < plot.x + plot.w / 2;
+    const south = Math.floor(end / world.w) > plot.y + plot.h / 2;
+    const wrong = { ...good, base: { ...good.base, buildings: good.base.buildings.map((b, i) => (b.type === 'plasma' ? { ...b, x: west ? 11 : 0, y: south ? i % 2 : 15 - (i % 2) } : b)) } };
+    expect(power(wrong)).toBeLessThan(power(good));
+    const { before, after } = homeEffect(good, bestHomeSpot(good).x, bestHomeSpot(good).y);
+    expect(after.power).toBeGreaterThan(before.power);
+  });
+
+  it('ein abgewehrter Angriff bringt Legierung, mehr bei größeren Wellen', () => {
+    const state = { ...fortress(8, 6, { faction: 'kael', guard: true }), lastTick: 0 };
+    const raid = homeOf(state);
+    const loots = [0, 1, 2, 3].map((n) => ({ ...state, raidWaves: { [raid.nest]: n } })).map((s) => [waveOf(s, raid.nest), raidLoot(s, raid).alloy]);
+    expect(Object.fromEntries(loots)).toEqual({ 0: 538, 1: 845, 2: 1306 });
+    expect(raidOutlook(state, raid).holds).toBe(true);
+    const after = tick({ ...state, raids: { [raid.nest]: 10000 - walkMs(raid) } }, 10000);
+    expect(after.raidNews.won).toBeGreaterThan(0);
+    expect(after.raidNews.loot).toEqual({ alloy: raidLoot(state, raid).alloy });
+  });
+
+  it('online und offline mit einem Angriff gleich', () => {
+    const start = tick(fortress(5, 1, { guard: true }), 10000);
+    const raid = homeOf(start);
+    const ready = { ...start, raids: { ...start.raids, [raid.nest]: HOUR } };
+    let online = ready;
+    for (let t = 1; t <= 28; t++) online = tick(online, 10000 + (t * HOUR) / 4);
+    const offline = tick(ready, 10000 + 7 * HOUR);
+    expect(offline.raidLog.length).toBe(1);
+    expect(online).toEqual(offline);
+  });
+
+  it('wird während des Anmarschs umgebaut, zählt der Stand bei der Ankunft', () => {
+    const state = fortress(6, 0);
+    const raid = homeOf(state);
+    const last = raid.tiles.at(-1);
+    const world = worldFor(3);
+    const plot = homePlot(state, world);
+    // Ein neues Gebäude genau am Eingang wird das Ziel.
+    const [x, y] = [(raid.tiles.find((i) => i % world.w >= plot.x && i % world.w < plot.x + 12 && Math.floor(i / world.w) >= plot.y && Math.floor(i / world.w) < plot.y + 16) % world.w) - plot.x, 0];
+    const spot = bestHomeSpot(state);
+    const built = startBuild({ ...state, res: { ...state.res, alloy: 1e6 } }, 'plasma', spot.x, spot.y, 0);
+    expect(built.base.buildings).toHaveLength(state.base.buildings.length + 1);
+    expect(homeOf(built).tiles.at(-1)).toBe(last);
+    expect([x, y].every(Number.isFinite)).toBe(true);
+    const done = tick({ ...built, raids: { [raid.nest]: HOUR } }, 2 * HOUR);
+    expect(done.raidLog.at(-1).guns).toHaveLength(1);
+  });
+});
+
+describe('Zustand bleibt beim Umbauen', () => {
+  it('Versetzen, Verschmelzen und Trennen heilen nichts', () => {
+    const tower = { ...colony(6, [['plasma', 2]]), wear: { 'base:2': 40 } };
+    expect(moveBuilding(tower, 2, 5, 3).wear).toEqual({ 'base:2': 40 });
+    const parts = colony(6, [['habitat', 2], ['habitat', 2], ['habitat', 2], ['habitat', 2]]);
+    parts.base.buildings.slice(1).forEach((b, i) => Object.assign(b, { x: i % 2, y: i >> 1 }));
+    const state = { ...parts, wear: { 'base:3': 55 } };
+    const merged = mergeBuildings(state, 'arcology', mergeOptions(state)[0].ids, 0);
+    expect(merged.wear).toEqual({ 'base:50': 55 });
+    const split = splitBuilding(tick(merged, 24 * HOUR).base.buildings.find((b) => b.parts) ? { ...tick(merged, 10 * 60000), wear: { 'base:50': 55 } } : merged, 50);
+    expect(Object.values(split.wear)).toEqual([55, 55, 55, 55]);
+    expect(split.base.buildings.every((b) => b.type in BUILDINGS)).toBe(true);
+  });
+
+  it('übernimmt einen Stand von 0.6.25', () => {
+    const { homeSupply, ...old } = fortress(5, 0);
+    const loaded = parseSave(serialize({ ...old, v: 15 }));
+    expect(loaded.homeSupply).toEqual({ energy: 100, food: 100 });
+    expect(loaded.notice).toMatchObject({ home: true });
   });
 });

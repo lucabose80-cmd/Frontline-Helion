@@ -173,12 +173,39 @@ export const RAID_WARN_MS = 30 * 60000;
 export const RAID_LOG = 6;
 export const RAID_SECONDS_PER_TILE = 10;
 export const RAID_STRENGTH_PER_CORE = 10;
+/** Angriffe auf die Hauptbasis: Abstand, Ruhe vor dem ersten und Grundstärke mal Kernstufe im Quadrat (Zahl und Stufe der Türme wachsen beide mit). */
+export const HOME_RAID_MS = 12 * HOUR_MS;
+export const HOME_NOTICE_MS = 24 * HOUR_MS;
+export const HOME_STRENGTH = 8;
+/** Legierung aus einem abgewehrten Angriff auf die Hauptbasis, mal Kernstufe im Quadrat und Welle. */
+export const HOME_LOOT = 12;
+/** So viele Gebäude der Hauptbasis beschädigt ein Durchbruch, je Welle, höchstens so weit entfernt. */
+export const HOME_HITS = [2, 5, 8];
+export const HOME_REACH = 8;
 /** So lange ist eine getroffene Straßenkachel oder Station unterbrochen. */
 export const CUT_MS = 20 * 60000;
 /** So lange bleibt die Spur eines Treffers sichtbar. */
 export const SCAR_MS = 24 * HOUR_MS;
-/** So viele Punkte Versorgung verliert ein getroffener Außenposten. */
-export const RAID_SUPPLY_LOSS = 5;
+/** So viele Punkte Versorgung verliert ein getroffener Außenposten, mal der Wucht der Welle. */
+export const RAID_SUPPLY_LOSS = 10;
+/**
+ * Wellen: share Anteil der Grundstärke, size Streuner, force Wucht der Schäden, hits so viele Bauwerke
+ * trifft ein Durchbruch.
+ */
+export const WAVES = [
+  { name: 'Spähtrupp', share: 0.7, size: 4, force: 0.7, hits: 1 },
+  { name: 'Rudel', share: 1.1, size: 8, force: 1, hits: 2 },
+  { name: 'Horde', share: 1.7, size: 14, force: 1.4, hits: 3 },
+];
+/** In dieser Folge schickt jedes Nest seine Wellen (Nummern in WAVES). */
+export const WAVE_ORDER = [1, 0, 1, 2];
+/** Je Station und Außenposten kommen mehr Streuner, bis zu dieser Grenze. */
+export const RAID_GROWTH = 0.04;
+export const RAID_GROWTH_MAX = 0.4;
+/** So weit speien Streuner, in Kacheln. Nur in diesem Abstand nehmen Türme Schaden. */
+export const SPIT_RANGE = 3;
+/** So nah an der Durchbruchstelle muss stehen, was außer dem Ziel getroffen wird. */
+export const HIT_REACH = 5;
 // Zustand der Bauwerke (condition.js, repairs.js).
 
 /** Unter diesen Prozentwerten ist etwas angeschlagen, beschädigt, schwer beschädigt. */
@@ -186,10 +213,10 @@ export const STAGE_FROM = [75, 50, 25];
 /** Leistung je Schadensstufe. */
 export const STAGE_OUTPUT = [1, 0.9, 0.8, 0.6];
 /** Schaden am Ziel eines Durchbruchs: fest, dazu je nach durchgekommenem Anteil der Stärke. */
-export const HIT_BASE = 10;
-export const HIT_REST = 30;
-/** Schaden an jedem Turm, der mitgekämpft hat: abgewehrt und durchgebrochen. */
-export const GUN_HIT = [10, 20];
+export const HIT_BASE = 15;
+export const HIT_REST = 35;
+/** Schaden an jedem Turm, an den sie herankamen: abgewehrt und durchgebrochen. */
+export const GUN_HIT = [15, 25];
 export const HEAL_PER_HOUR = 5;
 /** So viel Versorgung brauchen Türme und Außenposten, um von selbst zu heilen. */
 export const HEAL_SUPPLY = 50;

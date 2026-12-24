@@ -830,6 +830,40 @@ test('Baumenü: Infos beim Drüberfahren oder Antippen, feste Höhe, Kombi an de
   await expect(page.getByTestId('main-action')).toContainText('Wasserrecycler');
 });
 
+test('Hauptbasis: Türme stellen, Horde abspielen, Schäden sehen', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  const dev = async (...names) => {
+    await page.getByRole('button', { name: 'Test-Modus' }).click();
+    for (const name of names) await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Test-Modus' }).getByRole('button', { name: 'Schließen' }).click();
+  };
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
+
+  // Ohne Türme kommt die Horde durch und beschädigt Gebäude.
+  await dev('Horde auf Basis ansehen');
+  await expect.poll(async () => Object.keys((await read()).wear).some((key) => key.startsWith('base:'))).toBe(true);
+  await page.getByRole('button', { name: /kam durch/ }).click();
+  await expect(page.locator('.map__hint')).toContainText('Horde');
+  await page.getByRole('slider', { name: 'Stelle im Überfall' }).press('End');
+  await expect(page.locator('.replay p')).toHaveText(/^Getroffen: /);
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('durchbruch.png') });
+  await page.getByRole('button', { name: 'Schließen' }).click();
+
+  await page.getByRole('button', { name: /Überfälle und Abwehr/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Überfälle und Abwehr' });
+  await expect(sheet.locator('.raid').first()).toContainText('Hauptbasis');
+  await expect(sheet.getByRole('button', { name: /Trupp schicken/ }).first()).toBeVisible();
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+
+  // Vantas Türme: normale Höchstzahl, dazu eine Wachstube.
+  await dev('Alles reparieren', 'Vanta', 'Türme sofort', 'Nest greift Basis an');
+  await expect.poll(async () => (await read()).base.buildings.filter((b) => b.type === 'plasma').length).toBe(4);
+  await expect(page.locator('.map__notice--alarm')).toContainText('deiner Hauptbasis');
+  await expectGoodLayout(page);
+});
+
 test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
   const dev = async (...names) => {
@@ -940,6 +974,7 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await page.locator('.map__notice').click();
   await expect(page.locator('.map__hint')).toContainText('Überfall 1 von');
   await expect(page.getByRole('button', { name: 'Nochmal' })).toBeVisible();
+  await expect(page.locator('.replay p')).toHaveText(/^(Spähtrupp|Rudel|Horde) rückt an|^Es verteidigen: /);
   // Die Karte geht nah heran und läuft mit.
   await expect.poll(() => page.evaluate(() => window.__karte.camera().tile)).toBeGreaterThanOrEqual(24);
   await expectGoodLayout(page);
@@ -950,6 +985,7 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   const slider = page.getByRole('slider', { name: 'Stelle im Überfall' });
   await slider.press('End');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Ende');
+  await expect(page.locator('.replay p')).toHaveText(/^Getroffen: |abgewehrt/);
   await slider.press('Home');
   await expect(slider).not.toHaveAttribute('aria-valuetext', 'Ende');
   await page.getByRole('button', { name: 'Schließen' }).click();
@@ -961,6 +997,9 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   // Aurora darf nur halb so viele Türme bauen.
   await dev('Überfall zum Ansehen');
   await expect.poll(async () => (await read()).outposts[0].buildings.map((b) => b.type).sort().join()).toBe('command,guard,turret');
+
+  await dev('Horde zum Ansehen');
+  await expect.poll(async () => (await read()).raidLog.at(-1).wave).toBe(2);
 
   await dev('Straße beschädigen', 'Draußen abreißen');
   await expect.poll(async () => (await read()).cuts.length).toBe(0);

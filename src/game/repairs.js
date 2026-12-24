@@ -157,7 +157,7 @@ export function damagedPlaces(state) {
   const cut = new Set(activeCuts(state).map((c) => c.key));
   const seen = new Set();
   return Object.keys(state.wear)
-    .filter((key) => !key.startsWith('base:') && structureAt(state, key))
+    .filter((key) => structureAt(state, key))
     .sort((a, b) => cut.has(b) - cut.has(a) || state.wear[a] - state.wear[b])
     .filter((key) => {
       if (seen.has(key)) return false;

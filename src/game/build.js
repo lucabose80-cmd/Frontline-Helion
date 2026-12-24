@@ -1,6 +1,7 @@
 import { CORE_TITAN, COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
 import { canPay, charge } from './resources.js';
 import { BUILDABLE, BUILDINGS, OUTPOST_BUILDABLE, buildSeconds, jobSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
+import { carryWear } from './condition.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 import { rulesOf } from './factions.js';
 import { guardOf } from './guns.js';
@@ -239,6 +240,9 @@ export function startUpgrade(state, id, now) {
   );
 }
 
+/** Die ids, die restoreParts den Teilen gibt. */
+export const partIds = (base, building) => building.parts.map((_, i) => base.nextId + i);
+
 /** base ohne das verschmolzene Gebäude, dafür wieder mit seinen Teilen an ihrem Platz. */
 export function restoreParts(base, building) {
   const parts = building.parts.map(({ type, dx, dy }, i) => ({
@@ -263,7 +267,7 @@ export function cancelBuild(state, id, now = state.lastTick) {
   if (!target || target.buildEnd === null) return state;
   // Verschmelzen ist kostenlos, also gibt es auch nichts zurück.
   if (target.merging) {
-    const apart = { ...state, base: restoreParts(state.base, target) };
+    const apart = { ...state, wear: carryWear(state, [id], partIds(state.base, target)), base: restoreParts(state.base, target) };
     startQueued(apart, now);
     return apart;
   }

@@ -159,7 +159,7 @@ const TURRET = {
     cycle: 24,
     draw(ctx, { from, to, u, beat, power, heat }) {
       const wide = (1 + power * 0.4 + heat * 1.6) * u;
-      const spread = (6 - heat * 3) * u;
+      const spread = (3 - heat * 1.5) * u;
       for (const side of [-1, 0, 1]) {
         const shift = (t) => side * spread * Math.sin(t * Math.PI) + Math.sin(t * 9 - beat) * side * u;
         ray(ctx, '#4fe3ff', from, to, wide * 1.5, 0, 1, shift);
