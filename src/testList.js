@@ -46,13 +46,6 @@ export const TEST_LIST = [
     title: 'Testliste',
     points: [
       { id: 'strip-clean', text: 'Mehrere Punkte mit „Passt nicht“ und Notiz durchgehen: Bleibt immer nur eine Zeile mit Schritten stehen und leuchtet alles ruhig?' },
-      {
-        id: 'sortie-2',
-        text: '„Zum Nest“ springt jetzt zu einem Nest, bei dem der Gegenschlag geht. Das Nest in der Bildmitte antippen: Ist der Knopf „Gegenschlag“ da, und wird der nächste Überfall schwächer?',
-        warn: '„Türme sofort“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
-        steps: [dev('Aurora'), dev('Türme sofort'), dev('Gegenschlag bereit'), go('raider', 'Zum Nest')],
-        tap: ['Gegenschlag'],
-      },
     ],
   },
   {
@@ -113,7 +106,7 @@ export const TEST_LIST = [
       },
       {
         id: 'sortie-home',
-        text: 'Mit „Aurora“ das Nest antippen, das deine Hauptbasis angreift: Auch dort gibt es jetzt den Gegenschlag. Bei Nestern, die dich nicht angreifen, steht der Grund.',
+        text: 'Mit „Aurora“ das Nest in der Bildmitte antippen, es greift deine Hauptbasis an: Auch dort gibt es jetzt den Gegenschlag. Bei Nestern, die dich nicht angreifen, steht der Grund.',
         warn: '„Gegenschlag bereit“ stellt wenn nötig Türme und eine Wachstube hin und hebt den Kern auf mindestens Stufe 5.',
         steps: [dev('Aurora'), dev('Gegenschlag bereit', { risky: true }), go('raider', 'Zum Nest')],
         tap: ['Gegenschlag'],
@@ -153,7 +146,7 @@ export const TEST_LIST = [
         id: 'beat-choose',
         text: 'Wachstube antippen, dann auf „Streife“ und eine Straße wählen: Nichts flimmert oder hängt. Nach „Wachen sofort“ laufen die zwei Wachen genau diese Straße ab.',
         warn: '„Versorgungskette“ ersetzt alles, was du draußen gebaut hast.',
-        steps: [dev('Aurora'), dev('Alles aufdecken'), dev('Versorgungskette', { risky: true }), go('guard', 'Zur Wachstube'), dev('Wachen sofort')],
+        steps: [dev('Aurora'), dev('Alles aufdecken'), dev('Versorgungskette', { risky: true }), dev('Überfall zum Ansehen'), go('guard', 'Zur Wachstube'), dev('Wachen sofort')],
         tap: ['Streife', '[aria-label="Streife wählen"] button'],
       },
       {

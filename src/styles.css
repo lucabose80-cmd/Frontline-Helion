@@ -774,6 +774,18 @@ button:disabled {
   gap: var(--gap);
 }
 
+/* Beim Rückblick zählt die Karte: Die Leiste macht sich klein, abhaken geht weiter. */
+.app:has(.replay) .test-strip__head p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app:has(.replay) .test-strip__head button,
+.app:has(.replay) .test-steps {
+  display: none;
+}
+
 .test-steps {
   display: flex;
   gap: var(--gap);

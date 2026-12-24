@@ -25,8 +25,9 @@ export function atTarget(state, world, home, target, now) {
   const { origin } = home;
   if (target === 'home') return { x: origin.x + state.base.w / 2, y: origin.y + state.base.h / 2 };
   if (target === 'raider') {
-    // Ein unentdecktes Nest deckt der Sprung auf. Geht keins, zeigt das Nest wenigstens den Grund.
-    const offers = [...new Set(raidPlan(state).map((r) => siteOf(r.nest)))].map((nest) => ({ nest, offer: sortieOffer(state, nest, now) })).filter(({ offer }) => offer);
+    // Zuerst das Nest, das die Hauptbasis angreift. Ein unentdecktes Nest deckt der Sprung auf. Geht keins, zeigt das Nest wenigstens den Grund.
+    const raids = raidPlan(state).sort((a, b) => (b.target.kind === 'base') - (a.target.kind === 'base'));
+    const offers = [...new Set(raids.map((r) => siteOf(r.nest)))].map((nest) => ({ nest, offer: sortieOffer(state, nest, now) })).filter(({ offer }) => offer);
     const ready = offers.find(({ offer }) => !offer.blocker) ?? offers.find(({ offer }) => offer.blocker === 'unseen') ?? offers[0];
     return ready ? { nest: ready.nest } : null;
   }
