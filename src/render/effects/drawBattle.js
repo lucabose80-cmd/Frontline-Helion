@@ -11,7 +11,7 @@ import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
 import { worldToScreen } from '../camera.js';
-import { beastSprite } from '../figures/sprites.js';
+import { beastSize, drawBeast } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
 import { decay } from '../decay.js';
@@ -24,6 +24,7 @@ import { FACTIONS } from '../figures/sprites.js';
 import { stationArt, towerArt } from '../towerArt.js';
 import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
 import { canAim } from '../aimedArt.js';
+import { marching } from '../wildlife.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots, homeHouses, homeSpots } from './patrol.js';
@@ -37,14 +38,6 @@ const LINE = '#04060b';
 /** Die Streuner eines Rudels: [Kacheln hinter dem Ersten, Versatz x, y]. Große laufen zu dritt nebeneinander. */
 const PACK = [[0, 0, 0], [0.7, -0.5, 0.2], [0.9, 0.55, -0.2], [1.7, -0.2, 0.3], [2, 0.5, 0.1]];
 for (let n = 0; n < 9; n++) PACK.push([2.7 + 0.9 * Math.floor(n / 3) + 0.2 * (n % 2), [-0.6, 0.05, 0.65][n % 3], [0.15, -0.25, 0.2][(n * 2) % 3]]);
-
-/** size: Der Anführer einer Horde ist größer. */
-function beast(ctx, at, tile, frame, size = 1) {
-  const sprite = beastSprite((frame >> 1) % 2 ? 'walkA' : 'walkB');
-  const width = Math.max(12, tile * 0.95) * size;
-  const height = (width * sprite.height) / sprite.width;
-  ctx.drawImage(sprite, at.x - width / 2, at.y - height / 2, width, height);
-}
 
 /** Lichtpunkte steigen auf, wo Streuner besiegt wurden. */
 function dissolve(ctx, at, tile, share) {
@@ -431,7 +424,7 @@ export function battleMovers(scene) {
     });
     out.push(...fallenMovers(group, seen));
     if (through) out.push(...breakMovers(scene, group));
-    else if (!(group.fading >= 1)) out.push(...packMovers(group, seen, replay));
+    else if (!(group.fading >= 1)) out.push(...packMovers(scene, group, seen));
     // Danach gehen die Wachen wieder Streife.
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
     if (replay) out.push(...defenderMarks(scene, group, fights));
@@ -454,18 +447,22 @@ export function battleMovers(scene) {
 const STRIKE_COLOR = '#d9b8ff';
 
 /** Das laufende Rudel mit seiner Kraft als Balken, oder wie es sich auflöst. */
-function packMovers(group, seen, named) {
+function packMovers({ state, world, now, replay: named }, group, seen) {
   const { size, wave, strength } = group.outlook;
   const out = PACK.slice(0, size - group.fallen.filter(({ age }) => age >= 0).length).flatMap(([behind, dx, dy], n) => {
-    const on = raiderPoint(group, behind);
-    if (!seen(on) || (n && group.walked < behind)) return [];
+    const line = raiderPoint(group, behind);
+    // Live laufen genau die los, die sich am Nest gesammelt haben.
+    const pack = { nest: group.raid.nest, size, start: state.raids[group.raid.nest] };
+    const place = { x: line.x + dx, y: line.y + dy };
+    const on = named || group.fading !== null ? place : marching(world, pack, n, { on: place, behind, walked: group.walked }, now);
+    if (!seen(on) || (named && n && group.walked < behind)) return [];
     return [
       {
-        x: on.x + dx,
-        y: on.y + dy,
+        x: on.x,
+        y: on.y,
         paint(ctx, at, { tile }, frame) {
           if (group.fading !== null) dissolve(ctx, at, Math.max(12, tile), group.fading);
-          else beast(ctx, at, tile, frame + n, wave === 2 && !n ? 1.6 : 1);
+          else drawBeast(ctx, at, tile, frame, { n, pose: on.pose, size: beastSize(wave, n) });
         },
       },
     ];
@@ -505,7 +502,7 @@ function fallenMovers(group, seen) {
         paint(ctx, p, { tile }, frame) {
           const size = Math.max(12, tile);
           if (age < 300) {
-            beast(ctx, p, tile, 0);
+            drawBeast(ctx, p, tile, 0, { n: group.outlook.size - 1 - k });
             sparks(ctx, p, Math.max(1, Math.round(tile / 14)), frame, ['#ffffff']);
           } else dissolve(ctx, p, size, age / FADE_MS);
         },
@@ -543,7 +540,7 @@ function leavers(state, group) {
       y: way.y + oy + (bite.y - way.y - oy) * share,
       paint(ctx, p, { tile }, frame) {
         ctx.globalAlpha = Math.min(1, (BITE_MS - group.over) / 1200);
-        beast(ctx, { x: p.x, y: p.y - (biting ? (((frame >> 1) + n) % 2) * 2 : 0) }, tile, frame + n, group.outlook.wave === 2 && !n ? 1.6 : 1);
+        drawBeast(ctx, { x: p.x, y: p.y - (biting ? (((frame >> 1) + n) % 2) * 2 : 0) }, tile, frame, { n, size: beastSize(group.outlook.wave, n) });
         ctx.globalAlpha = 1;
         if (biting && (frame + n) % 5 < 2) sparks(ctx, p, Math.max(1, Math.round(tile / 16)), frame);
       },
@@ -558,7 +555,7 @@ function biters(x, y, count, age) {
     y: y + dy,
     paint(ctx, at, { tile }, frame) {
       ctx.globalAlpha = Math.max(0, Math.min(1, (BITE_MS - age) / 1200));
-      beast(ctx, { x: at.x, y: at.y - (((frame >> 1) + n) % 2) * 2 }, tile, frame + n);
+      drawBeast(ctx, { x: at.x, y: at.y - (((frame >> 1) + n) % 2) * 2 }, tile, frame, { n });
       ctx.globalAlpha = 1;
       if ((frame + n) % 5 < 2 && age < LEAVE_MS) sparks(ctx, at, Math.max(1, Math.round(tile / 16)), frame);
     },

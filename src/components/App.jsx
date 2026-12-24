@@ -54,19 +54,23 @@ export function App() {
   }
 
   /** Test-Modus: zum nächsten Boss oder Nest von der eigenen Basis aus, oder zu dem mit diesem Schlüssel. */
-  function goToSpot(kind, wanted) {
-    // Der nächste Boss oder das nächste Nest, von der eigenen Basis aus.
+  /** Zum nächsten Boss oder Nest von der eigenen Basis aus. change(state, world, from, now) ändert vorher etwas. */
+  function goToSpot(kind, wanted, change = (s) => s) {
+    const now = Date.now();
     const from = { x: home.origin.x + state.base.w / 2, y: home.origin.y + state.base.h / 2 };
+    const changed = change(state, world, from, now);
+    // Hat change eine Sonde dazugestellt, geht es zu ihr.
+    const near = changed.probes.length > state.probes.length ? changed.probes.at(-1).points[0] : from;
     const spots =
       kind === 'boss'
-        ? bossesOf(world).map((boss) => ({ key: boss.key, ...bossAt(state, world, boss, Date.now()) }))
+        ? bossesOf(world).map((boss) => ({ key: boss.key, ...bossAt(changed, world, boss, now) }))
         : world.sites.filter((s) => s.kind === 'nest').map((s) => ({ key: s.key, x: s.x + 1, y: s.y + 1 }));
-    const { key, x, y } = spots.find((s) => s.key === wanted) ?? spots.reduce((a, b) => (distance(world, from, b) < distance(world, from, a) ? b : a));
+    const { key, x, y } = spots.find((s) => s.key === wanted) ?? spots.reduce((a, b) => (distance(world, near, b) < distance(world, near, a) ? b : a));
     // Aufgedeckt und in Sicht, sonst wäre dort nur Schleier. Der Boss gilt als eben gesehen.
     setState((s) => ({
-      ...s,
+      ...change(s, world, from, now),
       known: revealRect(s.known, world, { x: Math.floor(x) - 14, y: Math.floor(y) - 14, w: 28, h: 28 }),
-      seen: kind === 'boss' ? { ...s.seen, [key]: Date.now() } : s.seen,
+      seen: kind === 'boss' ? { ...s.seen, [key]: now } : s.seen,
     }));
     setView((v) => ({ ...v, sight: true }));
     showOnMap({ x, y: wrapY(world, y), tile: 24 });

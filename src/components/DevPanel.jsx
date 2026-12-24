@@ -5,6 +5,7 @@ import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
 import { activeCoil, capacity, coilCapacity, limitOf } from '../game/economy.js';
 import { stepMs } from '../game/flight.js';
+import { probeAtBoss, wakeBoss } from './devBoss.js';
 import { routeTiles } from '../game/probes.js';
 import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
@@ -137,11 +138,11 @@ function homeAttack(state, lead) {
   return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + lead - walkMs(raid) }, raidWarned: {} } : next;
 }
 
-/** Das Nest, das die Hauptbasis angreift, bricht in 100 s auf: Bis dahin sammelt sich das Rudel. */
+/** Das Nest, das die Hauptbasis angreift, bricht in gut 2 min auf: Bis dahin sammelt sich das Rudel. */
 function packGathers(state) {
   const next = homeTarget(state);
   const raid = homeRaid(next);
-  return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 100000 }, raidWarned: {} } : next;
+  return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 125000 }, raidWarned: {} } : next;
 }
 
 /** Türme an den besten Stellen bis zur Höchstzahl und eine Wachstube, alles eine Stufe unter dem Kern. */
@@ -503,6 +504,12 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => onSpot('boss')}>
           Zum nächsten Boss
+        </button>
+        <button type="button" onClick={() => onSpot('boss', null, wakeBoss)}>
+          Boss wecken
+        </button>
+        <button type="button" onClick={() => onSpot('boss', null, probeAtBoss)}>
+          Sonde zum Boss
         </button>
         <button type="button" onClick={() => onSpot('nest')}>
           Zum nächsten Nest

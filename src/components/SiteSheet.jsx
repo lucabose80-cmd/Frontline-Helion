@@ -16,7 +16,7 @@ export const SITE_INFO = {
   nest: { name: 'Nest', text: 'Hier brüten Kreaturen. Vor einem Überfall sammelt sich das Rudel am Nest.', stage: 4 },
   wreck: { name: 'Wrack', text: 'Ein abgestürzter Frachter mit Resten seiner Ladung.', stage: 4 },
   position: { name: 'Stellung', text: 'Ein befestigter Punkt, den man halten kann.', stage: 6 },
-  boss: { name: 'Boss', text: 'Ein riesiges Wesen, das durch diesen Sektor zieht. Sonden schießt es ab, deinen Bauten geht es aus dem Weg.', stage: 4 },
+  boss: { name: 'Boss', text: 'Ein riesiges Wesen, das durch diesen Sektor zieht. Es speit Gift auf Sonden, nur wenn es schläft, nicht. Deinen Bauten geht es aus dem Weg.', stage: 4 },
   lair: { name: 'Bau des Bosses', text: 'Hier schläft der Boss, wenn er nicht durch den Sektor zieht.', stage: 4 },
   ai: { name: 'KI-Basis', text: 'Vom Computer geführt, kein echter Spieler.', stage: null },
 };

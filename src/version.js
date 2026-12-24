@@ -15,6 +15,15 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.6.36',
+    date: '2026-12-24',
+    changes: [
+      'Bosse und Patrouillen speien Gift auf Sonden statt mit Lasern zu schießen. Solange ein Boss schläft, lässt er Sonden in Ruhe',
+      'Vor einem Überfall kriechen die Tiere einzeln aus dem Nest. Genau diese laufen dann los und greifen an, in derselben Größe. Die vier Bewohner am Nest bewegen sich mehr',
+      'Test-Modus: „Boss wecken“ und „Sonde zum Boss“',
+    ],
+  },
+  {
     version: '0.6.35',
     date: '2026-12-25',
     changes: [

@@ -300,6 +300,14 @@ test('Boss antippen zeigt, was er tut, und außer Sicht, wo man ihn zuletzt sah'
   await dev(page, 'Alles in Sicht');
   await tap();
   await expect(sheet).toContainText('zuletzt gesehen vor');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  // Geweckt läuft er, und die Sonde steht in seiner Reichweite.
+  await dev(page, 'Boss wecken');
+  await tap();
+  await expect(sheet).toContainText('Er ist unterwegs');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Sonde zum Boss');
+  await expect.poll(() => page.evaluate(() => window.__karte.bosses().some((b) => b.live && !b.resting))).toBe(true);
 });
 
 const figureFrames = (page) => page.evaluate(() => window.__figuren.frames());

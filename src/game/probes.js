@@ -74,7 +74,7 @@ function threatsAt(state, world, at, kind) {
   return (time) => {
     for (const boss of bosses) {
       const p = bossAt(state, world, boss, time);
-      if (distance(world, p, at) <= shotRange(kind, 'boss')) return { by: 'boss', x: p.x, y: p.y };
+      if (!p.resting && distance(world, p, at) <= shotRange(kind, 'boss')) return { by: 'boss', x: p.x, y: p.y };
     }
     for (const patrol of patrols) {
       const p = patrolSpot(state, world, patrol, time);
@@ -95,7 +95,7 @@ const fates = new WeakMap();
  * Nie vorab anzeigen.
  */
 export function probeFate(state, world, probe) {
-  const key = `${probe.start},${probe.hits},${state.immortal ? 1 : 0}`;
+  const key = `${probe.start},${probe.hits},${state.immortal ? 1 : 0},${state.bossShift ?? 0}`;
   const cached = fates.get(probe.points);
   if (cached?.key === key) return cached.fate;
   const { stay, endurance, fall } = typeOf(probe);
