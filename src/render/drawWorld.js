@@ -5,7 +5,9 @@ import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawDim } from './dim.js';
 import { drawSite } from './siteArt.js';
-import { drawHints, drawRoads, drawSites } from './drawOuter.js';
+import { drawGates, drawHints, drawRoads, drawSites } from './drawOuter.js';
+import { drawEmblem } from './emblem.js';
+import { FACTIONS } from './figures/sprites.js';
 import { drawFloor, drawFoundings } from './drawOutposts.js';
 import { dimOf, stageAt } from '../game/condition.js';
 import { supplyOf } from '../game/outposts.js';
@@ -23,7 +25,8 @@ const FAR_TILE = 9;
 const FAR_PIXELS = 4;
 const SPACE = '#04060b';
 const ACCENT = '#4fe3ff';
-export const AI_COLORS = ['#ff7a59', '#b18cff', '#7ddc6f', '#ffd34d'];
+/** Fremde Basen tragen die Farbe ihrer Fraktion: Kael, Vanta, Aurora, Ferron. */
+export const AI_COLORS = ['kael', 'vanta', 'aurora', 'ferron'].map((id) => FACTIONS[id].accent);
 /** Ziele, die auf der Karte gezeigt werden und antippbar sind. */
 export const SITE_KINDS = ['ruins', 'nest', 'wreck', 'position', 'boss'];
 export const SYMBOL_RADIUS = 11;
@@ -136,7 +139,7 @@ function plotOnScreen(camera, view, world, origin, size) {
   return { x, y, width, height };
 }
 
-function drawName(ctx, text, rect, color) {
+function drawName(ctx, text, rect, color, emblem) {
   ctx.font = 'bold 12px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
@@ -145,6 +148,7 @@ function drawName(ctx, text, rect, color) {
   ctx.strokeText(text, rect.x + rect.width / 2, rect.y - 2);
   ctx.fillStyle = color;
   ctx.fillText(text, rect.x + rect.width / 2, rect.y - 2);
+  if (emblem) drawEmblem(ctx, emblem.look, rect.x + rect.width / 2, rect.y - 32, 22, emblem.own);
 }
 
 function frame(ctx, rect, color) {
@@ -153,7 +157,7 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, stalled, ghost, now, extras, floor = false }) {
+function drawPlot(ctx, camera, view, world, base, origin, { color, name, selected = null, stalled, ghost, now, extras, floor = false, emblem }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
   const { tile } = camera;
@@ -186,7 +190,8 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, name, selecte
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
   }
   frame(ctx, rect, color);
-  drawName(ctx, name, rect, color);
+  // Weit weg sagt das Wappen, wem die Basis gehört.
+  drawName(ctx, name, rect, color, tile < 12 && emblem);
 }
 
 /** Schaden und Unterversorgung der Gebäude eines Orts. dimmed(building): wie dunkel. */
@@ -352,7 +357,12 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     // Außer Sicht bleibt die Basis so stehen, wie man sie zuletzt sah.
     const live = allSight || rectInSight(state, world, { ...home.origin, w: base.w, h: base.h }, now);
     const at = live ? now : seen;
-    drawPlot(ctx, camera, view, world, aiBaseAt(home.ai, at).base, home.origin, { color: home.color, name: 'KI-Basis', now: at });
+    drawPlot(ctx, camera, view, world, aiBaseAt(home.ai, at).base, home.origin, {
+      color: home.color,
+      name: `KI-Basis · ${FACTIONS[home.faction].name}`,
+      now: at,
+      emblem: { look: home.faction },
+    });
   }
   const visible = (x, y) => {
     const at = worldToScreen(camera, view, world, x, y);
@@ -372,12 +382,14 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawPlot(ctx, camera, view, world, base, own.origin, {
     color: accent,
     name: 'Deine Basis',
+    emblem: { look, own: true },
     selected: selected && !selected.place ? selected : null,
     stalled,
     ghost: ghost && !ghost.place ? ghost : null,
     now,
     extras: { ...extras, worn: wornLook(state, 'base', (b) => (extras?.starved?.has(b.id) ? 2 : 0)) },
   });
+  drawGates(ctx, outer, base, { ...own.origin, w: base.w, h: base.h });
   for (const outpost of state.outposts) {
     drawPlot(ctx, camera, view, world, outpost, outpost, {
       color: accent,
@@ -390,6 +402,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
       extras: { worn: wornLook(state, 'post', () => dimOf(supplyOf(state, outpost))) },
       floor: true,
     });
+    drawGates(ctx, outer, outpost, outpost);
   }
   drawFoundings(ctx, { state, world, camera, view, now, ghost: founding });
   for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);

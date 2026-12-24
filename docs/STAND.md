@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.19 · Eigene Gebäude und Namen für Ferron, Vanta und Kael**, dazu Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.20 · Straßenanschlüsse, Züge und Wappen je Fraktion**, dazu eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -41,6 +41,9 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Aussehen je Ausbaustufe: Basis samt Kombis vier Bilder (ab 4, 7, 10), draußen drei (ab 3, 5); auch weit herausgezoomt echte Bilder. Test-Modus: "Alles: nächstes Aussehen" | `src/render/stages.js`, `buildingArt.js`, `siteArt.js` (`@1`, `@2`), `drawFarBuilding` in `drawBase.js` |
 | Eigene Gebäudeformen je Fraktion (Aurora: `buildingArt.js`), jede Ausbaustufe; KI-Basen zeigen sie auf der Karte. Umschalten: Test-Modus, "Aussehen der Fraktion" | `src/render/factionArt.js`, `src/render/factions/` (`ferron.js`, `vanta.js`, `kael.js`, `sites.js` für Stationen und Türme), `towerArt.js` (`stationArt`) |
 | Eigene Gebäudenamen je Fraktion | `src/game/names.js`, `src/components/look.js` (`useLook`) |
+| Straßenenden: Platz unter jeder angebundenen Station, Tor in Basis und Außenposten; eine Straße mündet je Bauwerk einmal | `drawOuter.js` (`roadGates`, `drawGates`), `roadArt.js` (`drawYard`, `drawGate`) |
+| Transporter als Züge, Zahl der Fahrzeuge nach Straßenstufe (das schwächste Stück der Strecke zählt) | `src/render/truckArt.js`, `movers.js` (`trucks`) |
+| Wappen je Fraktion auf der Ringkarte (mit Legende) und über Basen weit herausgezoomt | `src/render/emblem.js`, `drawRing.js`, `RingTab.jsx` |
 | Ressource in der Leiste antippen: Zugänge, Verbrauch und Summe je Stunde nach Gebäudetyp | `economy.js` (`resourceFlow`), `ResourceSheet.jsx` |
 | Kühlpumpe auf Wasser: berührende Schmelzen (auch schräg) gewinnen mehr Legierung, Partner leuchten auf der Karte | `economy.js` (`cooling`), `TileSheet.jsx`, `drawBase.js` |
 | Fabrikator: Warteschlange für Ausbauten, läuft auch bei Abwesenheit, Nummer am Gebäude, Liste im Trupp-Sheet | `build.js` (`enqueue`), `crews.js` (`startQueued`), `time.js`, `CrewSheet.jsx` |
@@ -69,7 +72,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Versorgungskette: Straße von einem Außenposten aus weiterführen, Weg zeigen, Transporter je Teilstrecke, Kisten am Umschlagplatz; Test-Modus "Versorgungskette" | `roads.js` (`roadLegs`, `behind`, `planRoad` mit `from`), `stations.js` (`relayTargets`, `targetName`), `movers.js` (`supplyLegs`), `Outposts.jsx` |
 | Überfälle der Streuner, Straßentürme, Streife, Unterbrechungen, "Trupp schicken" | `src/game/raiders.js`, `towers.js`, `roads.js` (`isLinked`, `isConnected`) |
 | Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
-| Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über "Aussehen der Fraktion" im Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`, `drawTruck`), `towerArt.js`, `siteArt.js` |
+| Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über "Aussehen der Fraktion" im Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`), `towerArt.js`, `siteArt.js` |
 | Kampf live und im Rückblick: Speisalven auf Türme, Risse und Ruß, Wachen laufen hin und schießen, Bruch des Ziels; die Karte läuft beim Rückblick mit | `effects/drawBattle.js`, `effects/raids.js` (`engaged`, `squadAt`, `scarsAt`) |
 | Streuner mit Kraftbalken, Feuer der Abwehr, Krater, Rauch, Risse, zwei Leute flicken, Transporter stauen sich; weit weg und im Ring Zeichen (antippen springt hin), Punkt am Ring-Tab | `src/render/effects/`, `towerArt.js`, `movers.js`, `drawRing.js` |
 | Rückblick: vergangene Überfälle auf der Karte abspielen, Nochmal, Nächster | `raiders.js` (`raidLog`), `render/effects/raids.js` (`replayAt`), `MapTab.jsx` (`playRaid`) |
@@ -247,7 +250,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 bis 0.6.19: Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+1. Der Inhaber spielt 0.6.10 bis 0.6.20: Schließen die Straßen natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -259,6 +262,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.20 (2026-12-24): Plätze und Tore an den Straßenenden, Züge je Fraktion und Straßenstufe, Wappen auf Ring und Karte, Leute von Kael in Oliv.
 - 0.6.19 (2026-12-23): Eigene Formen und Namen aller Gebäude, Stationen und Türme für Ferron, Vanta und Kael, je Ausbaustufe.
 - 0.6.18 (2026-12-23): Straßen in drei Stufen ausbauen, eigenes Aussehen je Stufe, kürzere Unterbrechung. Spielstand 13.
 - 0.6.17 (2026-12-23): Schäden in vier Stufen mit Heilen und Reparatur, Unterversorgung sichtbar.

@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.19';
+export const APP_VERSION = '0.6.20';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.20',
+    date: '2026-12-24',
+    changes: [
+      'Straßen enden nicht mehr stumpf: Stationen stehen auf einem Platz aus demselben Belag, in Basis und Außenposten führt ein Tor hinein',
+      'Neue Transporter: kleiner als die Straße, fahren sichtbar in ihre Richtung und werden mit jeder Straßenstufe zu längeren Zügen. Aurora schickt Schwebeschlitten, Ferron Drohnen, Vanta Träger, Kael Kettenlaster',
+      'Die Leute von Kael tragen jetzt das Oliv ihrer Gebäude und Straßen',
+      'Jede Fraktion hat ein Wappen. Auf der Ringkarte und weit herausgezoomt siehst du damit, wem eine Basis gehört, die eigene ist weiß umrandet',
+    ],
+  },
   {
     version: '0.6.19',
     date: '2026-12-23',

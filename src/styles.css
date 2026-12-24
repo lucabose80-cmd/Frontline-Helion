@@ -304,6 +304,31 @@ small {
   text-align: center;
   pointer-events: none;
 }
+.map__hint--inside {
+  inset-block-end: 0;
+}
+.map__hint p {
+  margin: 0;
+}
+.ring-legend {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin: 0 0 0.25rem;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+}
+.ring-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.ring-legend canvas {
+  inline-size: 22px;
+  block-size: 22px;
+  image-rendering: pixelated;
+}
 
 .map__row button {
   min-block-size: 3.5rem;
@@ -844,6 +869,10 @@ button.pick[aria-pressed='true'] {
 }
 /* Kleine Handys (iPhone SE): alles ohne Scrollen. */
 @media (max-height: 600px) {
+  /* Sonst läge der Text auf dem Ring. */
+  .map__hint--inside p {
+    display: none;
+  }
   .sheet:has(.build-menu) {
     --target: 2.5rem;
     --gap: 0.4rem;
