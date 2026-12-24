@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.39';
+export const APP_VERSION = '0.6.40';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.40',
+    date: '2026-12-25',
+    changes: [
+      'Testliste: Während ein Rückblick läuft, macht sich die Leiste klein, damit man den Kampf sieht',
+      'Testliste: „Zum Nest“ springt zuerst zu dem Nest, das deine Hauptbasis angreift, und zur Wachstube führt jetzt immer ein Weg',
+    ],
+  },
   {
     version: '0.6.39',
     date: '2026-12-25',
