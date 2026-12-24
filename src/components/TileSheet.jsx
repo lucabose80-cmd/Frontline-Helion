@@ -245,7 +245,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
         </p>
       ))}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
-      {building.type === 'command' && <OutpostInfo state={state} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
+      {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
       {(building.type === 'turret' || building.type === 'plasma') && <p className="muted">{gunText(state, Math.max(1, building.lvl))}</p>}
       {squad && <p className="muted">{building.type === 'arcology' && 'Miliz: '}{guardText(state, squad.lvl)} {HOME_GUARDS}</p>}
       {building.type === 'command' && working && fighterOf(state, 'command') && <p className="muted">{guardText(state, building.lvl)}</p>}

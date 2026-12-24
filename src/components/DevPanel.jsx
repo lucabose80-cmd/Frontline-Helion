@@ -12,7 +12,7 @@ import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '..
 import { conditionOf, roadKey } from '../game/condition.js';
 import { bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs } from '../game/raiders.js';
 import { startTower } from '../game/towers.js';
-import { isLinked, roadTiles, roadWay, segmentTile } from '../game/roads.js';
+import { activeCuts, isLinked, roadTiles, roadWay, segmentTile } from '../game/roads.js';
 import { pave, ROAD_MAX_LEVEL, stretchLevel } from '../game/paving.js';
 import { placeRecipe } from './devRecipes.js';
 import { foundBlocker, outpostCore, outpostCost, outpostLimit, startFounding } from '../game/outposts.js';
@@ -144,6 +144,13 @@ function hit(state, kind) {
   const ways = [...state.stations, ...state.outposts].map((t) => roadWay(state, t)).filter((way) => way.length);
   const way = ways[0] ?? roadTiles(world, state.roads);
   if (way.length) strike(next, { kind, ...segmentTile(world, way[way.length >> 1]) }, state.simTime, 'dev');
+  return next;
+}
+
+/** Straße so lange treffen, bis nichts mehr durchkommt. */
+function cutRoad(state) {
+  let next = state;
+  for (let n = 0; n < 10 && !activeCuts(next).some((c) => c.kind === 'road'); n++) next = hit(next, 'road');
   return next;
 }
 
@@ -301,6 +308,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => hit(s, 'road'))}>
           Straße beschädigen
         </button>
+        <button type="button" onClick={() => setState(cutRoad)}>
+          Straße unterbrechen
+        </button>
         <button type="button" onClick={() => setState((s) => hit(s, 'station'))}>
           Station beschädigen
         </button>
@@ -330,6 +340,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => ({ ...s, res: { ...s.res, food: 0 } }))}>
           Nahrung leer
+        </button>
+        <button type="button" onClick={() => setState((s) => ({ ...s, res: { ...s.res, energy: 0 } }))}>
+          Energie leer
         </button>
         <button type="button" onClick={() => setState(fillCoil)}>
           Spule voll laden

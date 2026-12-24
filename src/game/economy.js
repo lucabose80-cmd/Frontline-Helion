@@ -289,6 +289,13 @@ function preview(state) {
   return { ...state, res: { ...res }, pending: { ...pending }, simTime: simTime + STEP_MS };
 }
 
+/** Was im nächsten Schritt nach draußen geht und von dort kommt, je Stunde: [{ id, amount, place }]. */
+export function supplyLedger(state) {
+  const ledger = [];
+  produce(preview(state), null, ledger);
+  return ledger.filter((e) => e.place !== undefined).map((e) => ({ ...e, amount: e.amount / HOURS }));
+}
+
 export function buildingStatuses(state) {
   const report = new Map();
   for (const b of state.base.buildings) report.set(b.id, b.lvl === 0 ? 'building' : null);
