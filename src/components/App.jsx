@@ -65,7 +65,9 @@ export function App() {
       kind === 'boss'
         ? bossesOf(world).map((boss) => ({ key: boss.key, ...bossAt(changed, world, boss, now) }))
         : world.sites.filter((s) => s.kind === 'nest').map((s) => ({ key: s.key, x: s.x + 1, y: s.y + 1 }));
-    const { key, x, y } = spots.find((s) => s.key === wanted) ?? spots.reduce((a, b) => (distance(world, near, b) < distance(world, near, a) ? b : a));
+    // wanted: ein Schlüssel oder welche überhaupt in Frage kommen.
+    const fitting = typeof wanted === 'function' ? spots.filter(wanted) : spots;
+    const { key, x, y } = spots.find((s) => s.key === wanted) ?? (fitting.length ? fitting : spots).reduce((a, b) => (distance(world, near, b) < distance(world, near, a) ? b : a));
     // Aufgedeckt und in Sicht, sonst wäre dort nur Schleier. Der Boss gilt als eben gesehen.
     setState((s) => ({
       ...change(s, world, from, now),

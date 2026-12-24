@@ -17,12 +17,13 @@ import { lodeOf } from '../game/stations.js';
 import { drawDock, isFront } from './dockArt.js';
 import { builtSoFar, docksOf } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
-import { drawBeast } from './figures/beast.js';
+import { broodOf, drawBeast } from './figures/beast.js';
 import { FACTIONS, figureSprite } from './figures/sprites.js';
 import { paintGuard } from './figures/guard.js';
 import { drawTrain, trainLength } from './truckArt.js';
 import { drawSite } from './siteArt.js';
 import { buildingAt } from '../game/build.js';
+import { sectorOf } from '../game/explore.js';
 import { deltaY } from '../game/ring.js';
 import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
 import { HOME, outpostsOf } from '../game/places.js';
@@ -39,19 +40,21 @@ function patrols({ state, world, camera, view, now, allSight, replay }) {
   // Der Rückblick zeigt nur, wer damals dabei war.
   if (replay) return [];
   const margin = Math.max(view.width, view.height) / camera.tile / 2 + 6;
-  return patrolsNear(world, camera.x, camera.y, margin).flatMap((patrol) =>
-    [0, 1, 2].flatMap((n) => {
+  return patrolsNear(world, camera.x, camera.y, margin).flatMap((patrol) => {
+    const nest = world.sites.find((s) => s.kind === 'nest' && sectorOf(world, s.x, s.y) === patrol.sector);
+    const brood = nest ? broodOf(nest.key) : 0;
+    return [0, 1, 2].flatMap((n) => {
       const middle = patrolSpot(state, world, patrol, now);
-      const { dx, dy, moving } = roam(n, now);
+      const { dx, dy, moving, left } = roam(n, now);
       const p = { x: middle.x + dx, y: middle.y + dy };
       if (!allSight && !inSight(state, world, p.x, p.y, now)) return [];
       const paint = (ctx, at, { tile }, frame) => {
         const sniff = !moving && (frame + n * 7) % 20 < 6 ? ((frame >> 1) % 2) * Math.max(1, tile / 16) : 0;
-        drawBeast(ctx, { x: at.x, y: at.y + sniff }, tile, frame, { n, pose: moving ? 'walk' : 'look' });
+        drawBeast(ctx, { x: at.x, y: at.y + sniff }, tile, frame, { brood, n, left, pose: moving ? 'walk' : 'look' });
       };
       return [{ x: p.x, y: p.y, paint }];
-    }),
-  );
+    });
+  });
 }
 
 /** Wohin die n-te Kreatur vom Mittelpunkt ihrer Patrouille gerade läuft, in Kacheln. */
@@ -66,7 +69,7 @@ export function roam(n, now) {
   const [ax, ay] = spot(turn);
   const [bx, by] = spot(turn + 1);
   const share = Math.min(1, (now % span) / 1500);
-  return { dx: ax + (bx - ax) * share, dy: ay + (by - ay) * share, moving: share < 1 };
+  return { dx: ax + (bx - ax) * share, dy: ay + (by - ay) * share, moving: share < 1, left: bx < ax };
 }
 
 function losses({ state, now }) {

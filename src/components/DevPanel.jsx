@@ -13,6 +13,7 @@ import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '..
 import { conditionOf, roadKey } from '../game/condition.js';
 import { homeRaid } from '../game/homeguard.js';
 import { HOME } from '../game/places.js';
+import { broodOf } from '../render/figures/beast.js';
 import { bestHomeSpot, bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
 import { startTower } from '../game/towers.js';
 import { activeCuts, isLinked, roadTiles, roadWay, segmentTile } from '../game/roads.js';
@@ -514,6 +515,11 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => onSpot('nest')}>
           Zum nächsten Nest
         </button>
+        {['Zum Insekten-Nest', 'Zum Bestien-Nest'].map((name, brood) => (
+          <button key={name} type="button" onClick={() => onSpot('nest', (s) => broodOf(s.key) === brood)}>
+            {name}
+          </button>
+        ))}
         <button
           type="button"
           onClick={() => {
