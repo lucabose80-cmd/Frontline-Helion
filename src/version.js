@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.38';
+export const APP_VERSION = '0.6.39';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.39',
+    date: '2026-12-25',
+    changes: [
+      'Wohin die Wachen gehen, wählst du jetzt mit großen Knöpfen: Wachstube antippen, dann auf „Streife“. Die alte Auswahlliste flimmerte und klappte zu',
+      'Bei Ferron geht dasselbe im Schwarmknoten, dort starten seine Drohnen',
+      'Wachen tragen ihre Waffe auf Streife gesenkt und richten sie erst im Kampf auf den Gegner. Aurora schießt mit einem Lichtgewehr, Ferrons Drohnen feuern kurze rote Schüsse',
+    ],
+  },
   {
     version: '0.6.38',
     date: '2026-12-24',

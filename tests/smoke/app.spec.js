@@ -1071,21 +1071,44 @@ test('Wachen: an der Wachstube die Straße wählen', async ({ page }, testInfo) 
   const at = await page.evaluate(([x, y]) => window.__karte.show(x, y), [post.x + guard.x + 1, post.y + guard.y + 1]);
   await page.mouse.click(at.x, at.y);
   const sheet = page.getByRole('dialog', { name: 'Wachstube' });
-  const choice = sheet.getByRole('group', { name: /Wachen einsetzen/ });
-  await expect(choice.getByRole('button', { name: 'Posten', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  const roads = choice.getByRole('combobox', { name: 'Straße für die Streife' });
-  const names = await roads.locator('option:not([disabled])').allTextContents();
-  expect(names[0]).toMatch(/^Zur Basis, /);
-  expect(names[1]).toMatch(/^(Außenposten 2|Titan.*), (Nord|Süd|Ost|West)/);
-  await roads.selectOption(names[1]);
-  await expect(roads).toHaveClass(/chosen/);
-  await expect(sheet).toContainText('Wechsel in');
+  const button = sheet.getByRole('button', { name: /^Streife/ });
+  await expect(button).toHaveText('Streife: Im Außenposten');
   await page.screenshot({ path: testInfo.outputPath('wachstube.png') });
   await expectGoodLayout(page);
   expect(await noScroll(sheet)).toBe(true);
+  await button.click();
+  const choice = page.getByRole('dialog', { name: 'Wohin geht die Streife?' });
+  const roads = choice.getByRole('group').getByRole('button');
+  await expect(roads.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(roads.nth(1)).toHaveText(/^Straße zur Basis, /);
+  await expect(roads.nth(2)).toHaveText(/^Straße zu (Außenposten 2|Titan.*), (Nord|Süd|Ost|West)/);
+  await page.screenshot({ path: testInfo.outputPath('streife.png') });
+  await expectGoodLayout(page);
+  expect(await noScroll(choice)).toBe(true);
+  // Der Takt zeichnet alles jede Sekunde neu, die Knöpfe bleiben dabei dieselben.
+  const before = await roads.nth(2).elementHandle();
+  await page.waitForTimeout(1500);
+  expect(await before.evaluate((el) => el.isConnected)).toBe(true);
+  await roads.nth(2).click();
+  await expect(choice).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await expect(button).toHaveText(/^Streife: zu .* \(in \d:\d\d\)$/);
   await sheet.getByRole('button', { name: 'Schließen' }).click();
   await dev(page, 'Wachen sofort');
   await expect.poll(async () => (await guardOf()).guard).toMatchObject({ duty: 'road', dutyAt: 0, beat: expect.any(Number) });
+
+  // Ferron hat keine Wachstube, dort wählt man im Schwarmknoten.
+  await dev(page, 'Ferron');
+  const node = post.buildings.find((b) => b.type === 'command');
+  const there = await page.evaluate(([x, y]) => window.__karte.show(x, y), [post.x + node.x + 1, post.y + node.y + 1]);
+  await page.mouse.click(there.x, there.y);
+  const knot = page.getByRole('dialog', { name: 'Schwarmknoten' });
+  await knot.getByRole('button', { name: /^Streife/ }).click();
+  await expect(roads.nth(0)).toHaveText(/^Straße zur Basis, /);
+  await roads.nth(1).click();
+  await expect(knot.getByRole('button', { name: /^Streife/ })).toHaveText(/^Streife: zu .* \(in \d:\d\d\)$/);
+  await page.screenshot({ path: testInfo.outputPath('schwarmknoten.png') });
+  expect(await knot.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
 
 test('Fraktionen: eigene Gebäudenamen in Sheet und Baumenü, alles passt', async ({ page }, testInfo) => {
@@ -1184,7 +1207,7 @@ test('Versorgungskette: vom Außenposten aus weiterbauen, Versorgungsweg zeigen'
   sheet = await openPost(near);
   await expect(sheet.getByTestId('supply-way')).toContainText('Außenposten 1');
   // Je nach Gelände hängt der zweite Posten schon am ersten, dann gibt es hier nichts zu tun.
-  const relay = sheet.getByRole('button', { name: 'Von hier weiterleiten' });
+  const relay = sheet.getByRole('button', { name: 'Weiterleiten' });
   if (await relay.count()) {
     await relay.click();
     await expectGoodLayout(page);

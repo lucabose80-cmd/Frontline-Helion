@@ -237,7 +237,8 @@ describe('Kampf', () => {
     const tile = replayTile(guarded);
     expect(at(600).share).toBe(0);
     expect(at(600 + 3 * tile)).toMatchObject({ share: 1, back: false });
-    expect(at(600 + 3 * tile).gap).toBeLessThan(2);
+    // Nah dran, aber mit Platz für einen sichtbaren Schuss.
+    expect(at(600 + 3 * tile).gap).toBeLessThan(2.5);
     const home = at(600 + 4 * tile + 2500);
     // Auch ein kurzer Kampf ist lange genug zu sehen.
     expect(4 * tile).toBeGreaterThan(8000);
