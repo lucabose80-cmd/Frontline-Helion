@@ -3,7 +3,7 @@
 //
 // Jeder Angriff ist { cycle (Bilder zu 1/10 s), draw(ctx, shot) }. shot: { from, to (Bildschirm), u
 // (Grafik-Pixel), beat (0 bis cycle - 1), power (Ausbaustufe 0 bis 2), heat (0 bis 1, je länger er
-// schon auf dasselbe Rudel schießt) }.
+// schon auf dasselbe Rudel schießt) }. impact: das Bild, in dem ein einzelner Schlag trifft.
 
 const LINE = '#04060b';
 
@@ -118,7 +118,7 @@ const TOWER = {
   },
   // Lange nichts, nur ein Auge. Dann fährt unter dem Ziel ein Dorn aus dem Boden und schlägt einmal zu.
   vanta: {
-    cycle: 28,
+    cycle: 28, impact: 13,
     draw(ctx, { from, to, u, beat, power }) {
       if (beat < 12) {
         const open = beat < 3 ? 1 : beat < 8 ? 2 : 3;
@@ -130,7 +130,7 @@ const TOWER = {
   },
   // Schweres Rohr: Mündungsfeuer, eine Granate im hohen Bogen, dann ein großer Einschlag.
   kael: {
-    cycle: 26,
+    cycle: 26, impact: 13,
     draw(ctx, { from, to, u, beat, power }) {
       if (beat < 3) {
         star(ctx, { x: from.x, y: from.y - 2 * u }, (9 - beat * 2) * u, u, ['#ff7a1a', '#ffe45c', '#ffffff']);
@@ -194,7 +194,7 @@ const TURRET = {
   },
   // Dornen brechen nacheinander aus dem Boden, der letzte und größte unter dem Ziel.
   vanta: {
-    cycle: 26,
+    cycle: 26, impact: 13,
     draw(ctx, { from, to, u, beat, power }) {
       if (beat < 5) box(ctx, '#ffd34d', from.x, from.y, 5 * u, (beat > 2 ? 2 : 1) * u);
       for (let i = 1; i <= 4; i++) {
@@ -205,7 +205,7 @@ const TURRET = {
   },
   // Zwei Rohre feuern kurz nacheinander Granaten, Hülsen fliegen heraus.
   kael: {
-    cycle: 24,
+    cycle: 24, impact: 9,
     draw(ctx, { from, to, u, beat, power }) {
       for (const [i, side] of [-1, 1].entries()) {
         const age = beat - i * 4;
@@ -230,21 +230,24 @@ const TURRET = {
 };
 
 const GUARD = {
-  // Lichtschild vor sich, durch den immer wieder eine dünne Lanze sticht.
+  // Lichtklinge: zwei schnelle Hiebe über Kreuz, dann ein Stich.
   aurora: {
     cycle: 14,
     draw(ctx, { from, to, u, beat }) {
       const angle = Math.atan2(to.y - from.y, to.x - from.x);
-      for (let i = -3; i <= 3; i++) {
-        const turn = angle + i * 0.24;
-        const at = [from.x + Math.cos(turn) * 8 * u, from.y + Math.sin(turn) * 8 * u];
-        box(ctx, (beat + i + 3) % 7 < 2 ? '#ffffff' : '#4fe3ff', ...at, 2 * u);
+      const swing = beat < 5 ? -1.1 + beat * 0.55 : beat < 10 ? 1.1 - (beat - 5) * 0.55 : 0;
+      const reach = beat < 10 ? 13 : 13 + Math.min(3, beat - 9) * 3;
+      const tip = { x: from.x + Math.cos(angle + swing) * reach * u, y: from.y + Math.sin(angle + swing) * reach * u };
+      ray(ctx, '#4fe3ff', from, tip, 3 * u);
+      ray(ctx, '#ffffff', from, tip, u);
+      // Der Schweif der Klinge.
+      if (beat < 10) {
+        for (let i = 1; i < 5; i++) {
+          const turn = angle + swing - (beat < 5 ? 1 : -1) * i * 0.18;
+          box(ctx, i < 3 ? '#c8f7ff' : '#4fe3ff', from.x + Math.cos(turn) * reach * u, from.y + Math.sin(turn) * reach * u, 2 * u);
+        }
       }
-      if (beat < 4) {
-        ray(ctx, '#4fe3ff', from, to, 2 * u);
-        ray(ctx, '#ffffff', from, to, u);
-        star(ctx, to, 5 * u, u, ['#4fe3ff', '#ffffff']);
-      }
+      if ([2, 7, 11].includes(beat)) star(ctx, to, 6 * u, u, ['#4fe3ff', '#ffffff']);
     },
   },
   // Lichtbogen: rote Blitze springen über.
@@ -262,7 +265,7 @@ const GUARD = {
   },
   // Verschwindet in Rauch und schlägt neben dem Ziel mit der Klinge zu (place in drawBattle).
   vanta: {
-    cycle: 20,
+    cycle: 20, impact: 11,
     place: (beat) => (beat < 6 ? 'home' : beat < 8 ? 'gone' : beat < 15 ? 'foe' : beat < 17 ? 'gone' : 'home'),
     draw(ctx, { from, to, u, beat }) {
       if (beat >= 6 && beat < 9) ring(ctx, '#3d2f63', from, (beat - 4) * 2 * u, 3 * u, 6, beat);
@@ -276,15 +279,23 @@ const GUARD = {
       if (beat >= 15 && beat < 18) ring(ctx, '#3d2f63', to, (beat - 13) * 2 * u, 3 * u, 6, beat);
     },
   },
-  // Feuerstoß aus drei Kugeln, danach eine Pause zum Nachladen.
+  // Hinter einem schweren Schild: Feuerstoß aus drei Kugeln über den Rand, danach laden sie nach.
   kael: {
     cycle: 13,
     draw(ctx, { from, to, u, beat }) {
+      const angle = Math.atan2(to.y - from.y, to.x - from.x);
+      const at = { x: from.x + Math.cos(angle) * 6 * u, y: from.y + Math.sin(angle) * 4 * u + u };
+      box(ctx, LINE, at.x, at.y, 7 * u, 12 * u);
+      box(ctx, '#7a8947', at.x, at.y, 5 * u, 10 * u);
+      box(ctx, '#ff9a2e', at.x, at.y - 2 * u, 5 * u, 2 * u);
+      // Treffer prallen am Schild ab.
+      if (beat > 8 && beat < 11) star(ctx, { x: at.x + Math.cos(angle) * 4 * u, y: at.y + 2 * u }, 4 * u, u, ['#a6e34a', '#ffffff']);
       for (let i = 0; i < 3; i++) {
         const age = beat - i * 2;
-        if (age === 0) star(ctx, from, 4 * u, u, ['#ff9a2e', '#ffffff']);
+        const mouth = { x: at.x, y: at.y - 6 * u };
+        if (age === 0) star(ctx, mouth, 4 * u, u, ['#ff9a2e', '#ffffff']);
         else if (age > 0 && age < 4) {
-          const p = mix(from, to, age / 4);
+          const p = mix(mouth, to, age / 4);
           box(ctx, '#ffe45c', p.x, p.y, 3 * u, 2 * u);
         } else if (age === 4) ring(ctx, '#ff9a2e', to, 4 * u, 2 * u, 5, i);
       }

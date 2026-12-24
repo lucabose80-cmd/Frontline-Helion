@@ -2,6 +2,7 @@ import { HEAL_PER_HOUR, HEAL_SUPPLY, HOUR_MS, REPAIR_MAX_SECONDS, REPAIR_SECONDS
 import { BUILDINGS } from './buildings.js';
 import { conditionOf, outputOf, roadKey } from './condition.js';
 import { crewBusy } from './crews.js';
+import { rulesOf } from './factions.js';
 import { supplyOf } from './outposts.js';
 import { teamMs } from './people.js';
 import { outpostsOf } from './places.js';
@@ -13,9 +14,9 @@ import { towerSpot, towerSupply } from './towers.js';
 // Schäden heilen langsam von selbst, solange die Stelle versorgt ist. Ein Bautrupp macht sie ganz heil.
 
 // Je Fraktion später verschieden, deshalb nur über diese Funktionen.
-export const healPerHour = (state, key) => HEAL_PER_HOUR / paceOf(state, key);
+export const healPerHour = (state, key) => (HEAL_PER_HOUR * rulesOf(state).repair.heal) / paceOf(state, key);
 /** Braucht eine Reparatur einen Trupp? */
-export const repairNeedsCrew = (state) => true;
+export const repairNeedsCrew = (state) => rulesOf(state).repair.crew;
 
 const split = (key) => {
   const [kind, a, b] = key.split(':');

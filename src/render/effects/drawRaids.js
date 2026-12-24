@@ -78,6 +78,20 @@ export function drawRanges(ctx, scene, ranges) {
   }
 }
 
+/** Wo der Turm, den man gerade setzt, die Streuner trifft: [{ x, y, power (0 bis 1) }], je stärker, desto größer. */
+export function drawHits(ctx, scene, hits) {
+  const { tile } = scene.camera;
+  for (const { x, y, power } of hits) {
+    const at = placeAt(scene, x + 0.5, y + 0.5);
+    if (!at) continue;
+    const size = Math.max(4, Math.round(tile * (0.3 + 0.5 * power)));
+    ctx.fillStyle = LINE;
+    ctx.fillRect(at.x - size / 2 - 1, at.y - size / 2 - 1, size + 2, size + 2);
+    ctx.fillStyle = power > 0.66 ? '#ffffff' : '#ffe45c';
+    ctx.fillRect(at.x - size / 2, at.y - size / 2, size, size);
+  }
+}
+
 /** Der Umriss eines neuen Turms: { x, y, ok }. */
 export function drawTowerGhost(ctx, scene, ghost) {
   const at = placeAt(scene, ghost.x + 0.5, ghost.y + 0.5);

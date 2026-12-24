@@ -1,4 +1,5 @@
-import { dutyOf, patrolTiles } from '../../game/raiders.js';
+import { dutyOf, guardHouse, patrolTiles } from '../../game/raiders.js';
+import { guardOf } from '../../game/guns.js';
 import { pathLength, pointAlong } from '../../game/route.js';
 import { tilePoints } from '../../game/roads.js';
 import { buildGraph, findPath, nodeXY } from '../figures/walk.js';
@@ -33,16 +34,18 @@ const beats = new WeakMap();
 /** Das Stück Straße der Streife, [] ohne Straße. */
 function beatOf(state, world, post, lvl) {
   const known = beats.get(post);
-  if (known?.roads === state.roads && known.stations === state.stations && known.lvl === lvl) return known.points;
+  const { faction } = state;
+  if (known?.roads === state.roads && known.stations === state.stations && known.lvl === lvl && known.faction === faction) return known.points;
   const points = tilePoints(world, patrolTiles(state, post, lvl));
-  beats.set(post, { roads: state.roads, stations: state.stations, lvl, points });
+  beats.set(post, { roads: state.roads, stations: state.stations, lvl, faction, points });
   return points;
 }
 
 /** Die Wachen eines Postens: [{ x, y, left (schaut nach links) }]. */
 export function guardSpots(state, world, post, now) {
-  const guard = post.buildings.find((b) => b.type === 'guard' && b.lvl > 0);
-  const road = guard && dutyOf(guard, now) === 'road' ? beatOf(state, world, post, guard.lvl) : [];
+  const guard = guardHouse(state, post);
+  const always = guardOf(state).from === 'command';
+  const road = guard && (always || dutyOf(guard, now) === 'road') ? beatOf(state, world, post, guard.lvl) : [];
   const back = road.length > 1;
   const points = back ? road : roundOf(post);
   const length = Math.max(1, pathLength(points));

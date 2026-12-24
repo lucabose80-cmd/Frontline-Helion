@@ -5,6 +5,7 @@ import { countOf } from '../game/build.js';
 import { BUILDINGS, buildingName } from '../game/buildings.js';
 import { capacity, isBoosting, isFull, resourceFlow, stored } from '../game/economy.js';
 import { RESOURCES } from '../game/resources.js';
+import { towerName } from '../game/towers.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatTravel } from './format.js';
 import { useLook } from './look.js';
@@ -25,7 +26,17 @@ function signed(value) {
 
 const station = (type) => Object.values(STATION_KINDS).find((k) => k.type === type);
 
-function Rows({ list, base, staff, accent }) {
+/** Was draußen steht: [wie viele, Symbol, Name]. */
+const OUTSIDE = {
+  turret: (state) => outpostCount(state, 'turret'),
+  guard: (state) => outpostCount(state, 'guard'),
+  roadtower: (state) => [state.roadTowers.length, 'shield', towerName(state)],
+  road: (state) => [Object.values(state.roads).reduce((sum, list) => sum + list.length, 0), 'shield', 'Straße'],
+};
+const outpostCount = (state, type) => [state.outposts.reduce((sum, o) => sum + o.buildings.filter((b) => b.type === type && b.lvl > 0).length, 0)];
+
+function Rows({ list, state, accent }) {
+  const { base, people: { staff } } = state;
   const look = useLook();
   return list.map(({ type, perHour }) => type === 'people' ? (
     <p key={type} className="flow">
@@ -33,11 +44,19 @@ function Rows({ list, base, staff, accent }) {
       <span>{staff} × Leute</span>
       <span>{signed(perHour)}</span>
     </p>
+  ) : OUTSIDE[type]?.(state)[1] ? (
+    <p key={type} className="flow">
+      <PixelIcon id={OUTSIDE[type](state)[1]} size={24} />
+      <span>
+        {OUTSIDE[type](state)[0]} × {OUTSIDE[type](state)[2]}
+      </span>
+      <span>{signed(perHour)}</span>
+    </p>
   ) : (
     <p key={type} className="flow">
       {station(type) ? <PixelIcon id={station(type).resource} size={24} /> : <BuildingIcon type={type} accent={accent} />}
       <span>
-        {type === 'core' || station(type) ? '' : `${base.buildings.filter((b) => b.type === type && b.lvl > 0).length} × `}
+        {type === 'core' || station(type) ? '' : `${OUTSIDE[type]?.(state)[0] ?? base.buildings.filter((b) => b.type === type && b.lvl > 0).length} × `}
         {station(type) ? stationName(station(type).resource, look) : buildingName(type, look)}
       </span>
       <span>{signed(perHour)}</span>
@@ -85,12 +104,12 @@ export function ResourceSheet({ id, open, onClose, state, setState, accent }) {
           {limited && (
             <>
               <h2>Kommt rein je Stunde</h2>
-              <Rows list={income} base={base} staff={state.people.staff} accent={accent} />
+              <Rows list={income} state={state} accent={accent} />
               {maker && countOf(base, maker) === 0 && <p className="muted">Mehr davon liefert: {buildingName(maker, look)}</p>}
               {spending.length > 0 && (
                 <>
                   <h2>Wird verbraucht je Stunde</h2>
-                  <Rows list={spending} base={base} staff={state.people.staff} accent={accent} />
+                  <Rows list={spending} state={state} accent={accent} />
                 </>
               )}
               <p className="flow flow--net" data-testid="flow-net">

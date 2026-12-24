@@ -21,18 +21,19 @@ import {
   walkMs,
 } from '../../src/game/raiders.js';
 import { changeRoads, isConnected, isLinked, neighbours, planRoad, roadTiles } from '../../src/game/roads.js';
+import { FACTION_IDS } from '../../src/game/factions.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { distance, homePlot, inSight, revealRect, worldFor } from '../../src/game/sight.js';
 import { createState, SAVE_VERSION } from '../../src/game/state.js';
 import { roadOffer, startRoad, startStation } from '../../src/game/stations.js';
 import { finishBuild, shiftTime, tick } from '../../src/game/time.js';
-import { removeTower, startTower, towerMaxLevel, towerRefund, towerUpgradeBlocker, towerWork, upgradeTower, towerBlocker, towerLimit, towerSpot, towerSupply } from '../../src/game/towers.js';
+import { removeTower, startTower, towerMaxLevel, towerRefund, towerUpgradeBlocker, towerWork, upgradeTower, towerBlocker, towerSpotBlocker, towerLimit, towerSpot, towerSupply } from '../../src/game/towers.js';
 
 const MINUTE = 60000;
 const HOUR = 60 * MINUTE;
 
-function colony(seed = 1, lvl = 5) {
-  const state = createState(seed, 0);
+function colony(seed = 1, lvl = 5, faction = 'aurora') {
+  const state = { ...createState(seed, 0), faction };
   const world = worldFor(seed);
   state.base.buildings[0].lvl = lvl;
   state.known = revealRect({}, world, { x: 0, y: 0, w: world.w, h: world.h });
@@ -42,8 +43,8 @@ function colony(seed = 1, lvl = 5) {
 }
 
 /** Titanstation im Heimatsektor mit Straße. */
-function supplied(seed = 1, lvl = 5) {
-  let state = colony(seed, lvl);
+function supplied(seed = 1, lvl = 5, faction) {
+  let state = colony(seed, lvl, faction);
   const world = worldFor(seed);
   const home = homePlot(state, world);
   const [lode] = lodesOf(world, seed)
@@ -189,17 +190,18 @@ describe('Überfälle', () => {
 
 describe('Straßentürme', () => {
   it('sind je Kernstufe begrenzt, kosten Legierung und Titan und geben Sicht', () => {
-    expect([3, 5, 7, 9].map((lvl) => towerLimit(colony(1, lvl)))).toEqual([0, 2, 4, 6]);
+    expect([3, 5, 7, 9].map((lvl) => towerLimit(colony(1, lvl)))).toEqual([0, 1, 2, 3]);
     const state = supplied();
     const spot = bestTowerSpot(state);
     const started = startTower(state, spot, 0);
-    expect(started.res.alloy).toBe(state.res.alloy - 150);
-    expect(started.res.titan).toBe(state.res.titan - 20);
-    expect(towerBlocker(started, spot)).toBe('taken');
+    expect(started.res.alloy).toBe(state.res.alloy - 250);
+    expect(started.res.titan).toBe(state.res.titan - 35);
+    expect(towerBlocker(started, spot)).toBe('limit');
+    expect(towerSpotBlocker(started, spot)).toBe('taken');
     const done = finishBuild(started, 0);
     const { x, y } = towerSpot(done, done.roadTowers[0]);
     expect(inSight(done, worldFor(1), x, y, 0)).toBe(true);
-    expect(removeTower(done, done.roadTowers[0].id)).toMatchObject({ roadTowers: [], res: { titan: done.res.titan + 10 } });
+    expect(removeTower(done, done.roadTowers[0].id)).toMatchObject({ roadTowers: [], res: { titan: done.res.titan + 17 } });
   });
 
   it('stehen nur neben Straße oder Station', () => {
@@ -209,19 +211,19 @@ describe('Straßentürme', () => {
     expect(towerBlocker(state, (road + 64 * 300) % (64 * 600))).toBe('far');
   });
 
-  it('wehren gut gesetzt Überfälle ab, das Ergebnis steht vorher fest', () => {
+  it.each(FACTION_IDS)('wehren gut gesetzt Überfälle ab, das Ergebnis steht vorher fest (%s)', (faction) => {
     let repelled = 0;
     let raids = 0;
     for (let seed = 1; seed <= 12; seed++) {
-      let state = supplied(seed);
+      let state = supplied(seed, 5, faction);
       const alone = raidPlan(state).map((raid) => raidOutlook(state, raid));
       expect(alone.every((o) => !o.holds && o.power === 0)).toBe(true);
-      for (let n = 0; n < 2; n++) state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
+      for (let n = 0; n < towerLimit(state); n++) state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
       const [raid] = raidPlan(state);
       const { holds, strength, power } = raidOutlook(state, raid);
       expect(strength).toBe(raidStrength(state));
       expect(power >= strength).toBe(holds);
-      expect(tick(raidAt(state, HOUR), HOUR + MINUTE).raidNews).toEqual(holds ? { won: 1, lost: 0 } : { won: 0, lost: 1 });
+      expect(tick(raidAt(state, HOUR), HOUR + MINUTE).raidNews).toMatchObject(holds ? { won: 1, lost: 0 } : { won: 0, lost: 1 });
       for (const r of raidPlan(state)) {
         raids++;
         if (raidOutlook(state, r).holds) repelled++;
@@ -243,15 +245,15 @@ describe('Straßentürme', () => {
     });
     expect(raidOutlook(command(state, 3), raid).damage.at(-1)).toBe(power);
 
-    // Während des Ausbaus gilt die alte Stufe, danach 7 statt 5 je Kachel.
+    // Während des Ausbaus gilt die alte Stufe, danach sieben Fünftel davon.
     const building = upgradeTower(state, id, 0);
-    expect(state.res.titan - building.res.titan).toBe(40);
+    expect(state.res.titan - building.res.titan).toBe(70);
     expect(raidOutlook(building, raid).damage.at(-1)).toBe(power);
     expect(towerUpgradeBlocker(building, building.roadTowers[0])).toBe('working');
     state = finishBuild(building, 0);
     expect(state.roadTowers).toMatchObject([{ id, lvl: 2 }]);
     expect(raidOutlook(state, raid).damage.at(-1)).toBeCloseTo(rest + ((power - rest) * 7) / 5);
-    expect(towerRefund(state, state.roadTowers[0])).toEqual({ alloy: 225, titan: 30 });
+    expect(towerRefund(state, state.roadTowers[0])).toEqual({ alloy: 375, titan: 52 });
 
     // Kern 5 erlaubt Stufe 3. Abreißen bricht einen Ausbau mit voller Rückgabe ab.
     expect([4, 5, 7, 9, 10].map((lvl) => towerMaxLevel(colony(1, lvl)))).toEqual([2, 3, 4, 5, 5]);
@@ -259,7 +261,7 @@ describe('Straßentürme', () => {
     expect(towerUpgradeBlocker(state, state.roadTowers[0])).toBe('core');
     const gone = removeTower(building, id, 0);
     expect(towerWork(gone, id)).toBeUndefined();
-    expect(gone.res.titan).toBe(building.res.titan + 40 + 10);
+    expect(gone.res.titan).toBe(building.res.titan + 70 + 17);
   });
 
   it('hängen an der Versorgung ihres Außenpostens', () => {

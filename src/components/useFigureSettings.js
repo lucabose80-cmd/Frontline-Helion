@@ -13,10 +13,8 @@ function load() {
 }
 
 /** Schalter "Figuren" und die Schalter des Test-Modus. */
-export function useFigureSettings() {
+export function useFigureSettings(faction) {
   const [shown, setShown] = useState(load);
-  // Bis zur Fraktionswahl in Etappe 4 ist man Aurora.
-  const [faction, setFaction] = useState('aurora');
   const [frozen, setFrozen] = useState(false);
   const [limit, setLimit] = useState(MAX_FIGURES);
   const [demo, setDemo] = useState(0);
@@ -33,7 +31,6 @@ export function useFigureSettings() {
   return {
     figures: { shown, faction, frozen, limit, demo },
     toggle,
-    setFaction,
     toggleFrozen: () => setFrozen((v) => !v),
     toggleMany: () => setLimit((v) => (v === MAX_FIGURES ? 100 : MAX_FIGURES)),
     // Jeder Druck startet die Vorführung neu.

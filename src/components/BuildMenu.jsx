@@ -22,6 +22,7 @@ import { HOME, placeById } from '../game/places.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
 import { formatAmount, formatDuration } from './format.js';
 import { useLook } from './look.js';
+import { guardText, gunText } from './fightText.js';
 import { HUNGRY_NOTE } from './PeopleSheet.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
 
@@ -38,8 +39,8 @@ const percent = (share) => `${Math.round(share * 100)} %`;
 const terrainName = (id) => TERRAIN[BUILDINGS[id].terrain[0]];
 
 /** Gibt es mit einem höheren Kern (draußen: Leitstand) mehr davon? */
-const limitGrows = (id, base) =>
-  countLimit(id, { ...base, buildings: [{ type: 'core', lvl: MAX_LEVEL }] }) > countLimit(id, base);
+const limitGrows = (state, id, base) =>
+  countLimit(id, { ...base, buildings: [{ type: 'core', lvl: MAX_LEVEL }] }, state) > countLimit(id, base, state);
 
 /** Alles, was eine Karte und ihr Infofeld über den Bau an dieser Stelle wissen müssen. */
 function offerOf(state, base, tile, place, id) {
@@ -53,7 +54,7 @@ function offerOf(state, base, tile, place, id) {
   // Kurz auf der Karte, ganz auf dem Knopf. Für Geld und Trupps reicht der Knopf.
   const [short, reason] = {
     locked: [`ab Kern ${unlockLevel(id)}`, `Ab Kern ${unlockLevel(id)}. Baue zuerst den Kommandokern aus.`],
-    limit: ['alle gebaut', limitGrows(id, base) ? `Mehr davon gibt es mit höherem ${leader}.` : 'Mehr davon gibt es nicht.'],
+    limit: ['alle gebaut', limitGrows(state, id, base) ? `Mehr davon gibt es mit höherem ${leader}.` : 'Mehr davon gibt es nicht.'],
     terrain: [`auf ${terrainName(id)}`, `Steht nur auf ${terrainName(id)}. Tippe dort eine Kachel an.`],
     space: ['kein Platz', 'Passt hier nicht. Wähle eine freiere Stelle.'],
     busy: [null, 'Alle Bautrupps sind beschäftigt.'],
@@ -235,12 +236,12 @@ function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
       <header>
         <h2>{buildingName(id, look)}</h2>
         <small>
-          {w} × {h} · {countOf(base, id)} von {countLimit(id, base)} gebaut
+          {w} × {h} · {countOf(base, id)} von {countLimit(id, base, state)} gebaut
         </small>
       </header>
       <p>
         {factionName(look, id) && `${buildingName(id)}: `}
-        {BUILDINGS[id].what}
+        {id === 'turret' ? gunText(state, 1) : id === 'guard' ? guardText(state, 1) : BUILDINGS[id].what}
       </p>
       <Rates id={id} base={base} anchor={anchor} />
       <Neighbours id={id} base={base} anchor={anchor} />
@@ -265,7 +266,7 @@ export function BuildMenu({ state, tile, accent, onBuild, onMove }) {
   const base = placeById(state, place);
   const terrain = base.tiles[tile.y * base.w + tile.x].t;
   // Auf Boden steht auch, was es nur auf Fels oder Wasser gibt, sonst erführe man davon nie.
-  const choices = buildableIn(place).filter((id) => terrain === 'ground' || BUILDINGS[id].terrain.includes(terrain));
+  const choices = buildableIn(place, state).filter((id) => terrain === 'ground' || BUILDINGS[id].terrain.includes(terrain));
   const offers = Object.fromEntries(choices.map((id) => [id, offerOf(state, base, tile, place, id)]));
   const inGroup = (group) => choices.filter((id) => BUILDINGS[id].group === group);
   const filled = Object.keys(GROUPS).filter((group) => inGroup(group).length > 0);

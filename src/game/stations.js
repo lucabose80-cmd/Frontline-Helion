@@ -18,12 +18,13 @@ import {
 } from './balance.js';
 import { BUILD_SECONDS } from './buildings.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
+import { rulesOf } from './factions.js';
 import { lodeByKey } from './lodes.js';
 import { factionName } from './names.js';
 import { tilePath } from './paths.js';
 import { teamMs } from './people.js';
 import { canPay, charge } from './resources.js';
-import { changeRoads, isLinked, planRoad, roadCost, roadLegs, roadLevel, roadSecondsPerTile, roadStretch, roadTarget, stationRect } from './roads.js';
+import { changeRoads, isLinked, linkedSteps, planRoad, roadCost, roadLegs, roadLevel, roadSecondsPerTile, roadStretch, roadTarget, stationRect } from './roads.js';
 import { deltaY } from './ring.js';
 import { homePlot, isKnown, worldFor } from './sight.js';
 
@@ -42,20 +43,20 @@ const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').l
 export const outerCap = (state) => OUTER_CAP_PER_CORE * coreLvl(state);
 /** Je Außenposten eine Station mehr. */
 export const stationLimit = (state) =>
-  STATION_CORE.filter((level) => coreLvl(state) >= level).length + (state.outposts?.length ?? 0);
+  STATION_CORE.filter((level) => coreLvl(state) >= level).length + (state.outposts?.length ?? 0) + rulesOf(state).stations;
 export const stationCore = () => STATION_CORE[0];
 /** Höchstens ein Heliumsammler, damit für alle genug da ist. */
 export const heliumLimit = () => 1;
 export const stationMaxLevel = (state) => Math.min(STATION_MAX_LEVEL, Math.ceil(coreLvl(state) / 2));
-/** Wer Straßen baut: Belegt das einen Trupp? (Ferrons Drohnen später nicht.) */
-export const roadNeedsCrew = () => true;
+/** Belegt der Straßenbau einen Trupp? */
+export const roadNeedsCrew = (state) => rulesOf(state).road.crew;
 
 export const lodeOf = (state, station) => lodeByKey(worldFor(state.seed), state.seed, station.lode);
 export const stationAt = (state, lodeKey) => state.stations.find((s) => s.lode === lodeKey);
 
 export function stationRate(state, station, lvl = station.lvl) {
   const { kind, rich } = lodeOf(state, station);
-  return STATION_RATE[kind] * (rich ? RICH_FACTOR : 1) * HIGH[lvl];
+  return STATION_RATE[kind] * (rich ? RICH_FACTOR : 1) * HIGH[lvl] * rulesOf(state).road.haul;
 }
 export const stationUse = (state, station, lvl = station.lvl) => STATION_ENERGY * LOW[lvl];
 
@@ -64,11 +65,20 @@ export const lodeRate = (lode) => STATION_RATE[lode.kind] * (lode.rich ? RICH_FA
 
 export const workFor = (state, kind, stationId) => state.works.find((w) => w.kind === kind && w.station === stationId);
 
-/** Anmarsch in Sekunden vom Baufeld zu einer Stelle. */
+/** Anmarsch in Sekunden vom Baufeld zu einer Stelle. Schnelle Straßen kürzen ihn ab. */
 export function marchSeconds(state, x, y) {
   const world = worldFor(state.seed);
   const plot = homePlot(state, world);
-  return Math.min(MARCH_MAX, Math.max(MARCH_MIN, tilePath(world, plot, x, y).length));
+  const { speed } = rulesOf(state).road;
+  let length = tilePath(world, plot, x, y).length;
+  if (speed > 1) {
+    // Die Straße entlang und das letzte Stück querfeldein.
+    for (const [i, steps] of linkedSteps(state)) {
+      const rest = Math.abs((i % world.w) - Math.floor(x)) + Math.abs(deltaY(world, Math.floor(i / world.w), Math.floor(y)));
+      length = Math.min(length, Math.ceil(steps / speed) + rest);
+    }
+  }
+  return Math.min(MARCH_MAX, Math.max(MARCH_MIN, length));
 }
 
 const lodeKnown = (state, lode) => {

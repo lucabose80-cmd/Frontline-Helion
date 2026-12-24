@@ -901,10 +901,25 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   const at = await page.evaluate(([x, y]) => window.__karte.show(x, y), [(index % 64) + 0.5, Math.floor(index / 64) + 0.5]);
   await page.mouse.click(at.x, at.y);
   const towerSheet = page.getByRole('dialog', { name: 'Straßenturm' });
-  await expect(towerSheet).toContainText('Stufe 2 (Stärke 7)');
+  await expect(towerSheet).toContainText('Stufe 2 (Stärke 17,5)');
   await expect(towerSheet.getByTestId('condition')).toContainText('Angeschlagen, leistet 90 %');
   await expectGoodLayout(page);
   await shot('turm');
+  // Derselbe Turm kämpft bei jeder Fraktion anders, und jede Erklärung passt ins Sheet.
+  await towerSheet.getByRole('button', { name: 'Schließen' }).click();
+  for (const [faction, text] of [['Ferron', 'Drohnen'], ['Vanta', 'Versteck'], ['Kael', 'Granaten'], ['Aurora', 'Strahl']]) {
+    await dev(faction);
+    await page.mouse.click(at.x, at.y);
+    await expect(towerSheet).toContainText(text);
+    await expectGoodLayout(page);
+    await shot(`turm-${faction}`);
+    await towerSheet.getByRole('button', { name: 'Schließen' }).click();
+    await shield.click();
+    await expectGoodLayout(page);
+    await shot(`abwehr-${faction}`);
+    await sheet.getByRole('button', { name: 'Schließen' }).click();
+  }
+  await page.mouse.click(at.x, at.y);
   await towerSheet.getByRole('button', { name: /Stufe 2/ }).click();
   await dev('Bau sofort fertig');
   await expect.poll(async () => (await read()).roadTowers[0].lvl).toBe(2);
@@ -943,8 +958,9 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await expectGoodLayout(page);
   await sheet.getByRole('button', { name: 'Schließen' }).click();
 
+  // Aurora darf nur halb so viele Türme bauen.
   await dev('Überfall zum Ansehen');
-  await expect.poll(async () => (await read()).outposts[0].buildings.map((b) => b.type).sort().join()).toBe('command,guard,turret,turret');
+  await expect.poll(async () => (await read()).outposts[0].buildings.map((b) => b.type).sort().join()).toBe('command,guard,turret');
 
   await dev('Straße beschädigen', 'Draußen abreißen');
   await expect.poll(async () => (await read()).cuts.length).toBe(0);

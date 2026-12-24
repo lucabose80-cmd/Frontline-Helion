@@ -20,7 +20,7 @@ import { stationArt, towerArt } from '../towerArt.js';
 import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots } from './patrol.js';
-import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isSquad, LEAVE_MS, PACK_SIZE, raiderPoint, squadAt, towerOn, turretOn } from './raids.js';
+import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isSquad, LEAVE_MS, PACK_SIZE, raiderPoint, shotBeat, squadAt, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
@@ -89,20 +89,24 @@ const MUZZLE = { aurora: 0.72, ferron: 0.25, vanta: 0.45, kael: 0.85 };
 const CYCLE = 16; // Bilder zwischen zwei Speisalven
 const FLIGHT = 7;
 
+/** Wessen Angriffe zu sehen sind. Ein alter Rückblick zeigt die, mit denen damals gekämpft wurde. */
+const style = ({ faction, replay }) => replay?.entry.faction ?? faction;
+
 /** Turm oder Geschütz im Kampf: Er schießt, die Streuner speien zurück, und er nimmt sichtbar Schaden. */
 function gunMover(scene, group, fight, n) {
   const { state, world, camera, view, faction } = scene;
   const [rect] = fight.gun.rects;
   const condition = gunCondition(group, fight);
-  // Ziehen die Überlebenden ab, schweigt er.
-  const hot = fight.firing && group.fading === null && group.over < LEAVE_MS;
-  // Solange er beschossen wird, sieht man wenigstens Kratzer.
-  const stage = Math.max(hot ? 1 : 0, stageOf(condition));
   const turret = turretOn(state, world, rect);
   const tower = turret ? null : towerOn(state, world, rect);
-  const front = raiderPoint(group, n % 2 ? 0.9 : 0);
   const kind = turret ? 'turret' : 'tower';
-  const attack = ATTACKS[kind][faction];
+  const attack = ATTACKS[kind][style(scene)];
+  // Wer einzeln zuschlägt, folgt der Rechnung, alle anderen feuern durchgehend, bis die Überlebenden abziehen.
+  const single = shotBeat(group, fight.gun, attack);
+  const hot = single === undefined ? fight.firing && group.fading === null && group.over < LEAVE_MS : single !== null;
+  // Solange er beschossen wird, sieht man wenigstens Kratzer.
+  const stage = Math.max(hot ? 1 : 0, stageOf(condition));
+  const front = raiderPoint(group, n % 2 ? 0.9 : 0);
   const power = outsideStage((turret ?? tower)?.lvl ?? 1);
   const heat = Math.min(1, (fight.to - fight.from + 1) / 6);
   return {
@@ -112,9 +116,9 @@ function gunMover(scene, group, fight, n) {
       const beat = (frame + n * 5) % CYCLE;
       const shake = hot && beat >= FLIGHT && beat < FLIGHT + 3 ? (beat % 2 ? 1 : -1) * Math.max(1, tile / 16) : 0;
       const foe = worldToScreen(camera, view, world, front.x, front.y);
-      const shot = (frame + n * 7) % attack.cycle;
+      const shot = single ?? (frame + n * 7) % attack.cycle;
       const away = Math.max(1, Math.hypot(foe.x - at.x, foe.y - at.y));
-      const kick = hot ? (recoil(faction, kind, shot) * tile) / 16 : 0;
+      const kick = hot ? (recoil(style(scene), kind, shot) * tile) / 16 : 0;
       const [px, py] = [at.x + shake - ((foe.x - at.x) / away) * kick, at.y - ((foe.y - at.y) / away) * kick];
       if (turret) {
         const image = buildingSprite(turret.type, FACTIONS[faction].accent, buildingStage(turret.type, turret.lvl));
@@ -157,14 +161,15 @@ function squadMovers(scene, group, fight) {
   const post = postOf(scene, fight.gun);
   const spots = post ? guardSpots(state, world, post, now) : [null, null];
   const foe = raiderPoint(group);
-  const attack = ATTACKS.guard[faction];
+  const attack = ATTACKS.guard[style(scene)];
+  const single = shotBeat(group, fight.gun, attack);
   return spots.map((spot, n) => {
     const side = n ? 1 : -1;
     const at = squadAt(state, group, fight, spot);
     // Nebeneinander, quer zur Richtung des Feinds.
     const gap = Math.max(0.1, Math.hypot(foe.x - at.x, foe.y - at.y));
     const [sx, sy] = [(-(foe.y - at.y) / gap) * 0.45 * at.share, ((foe.x - at.x) / gap) * 0.45 * at.share];
-    const shoots = fight.firing && !at.back && at.share > 0.5;
+    const shoots = single === undefined ? fight.firing && !at.back && at.share > 0.5 : single !== null;
     return {
       x: at.x + sx * side,
       y: at.y + sy * side,
@@ -172,7 +177,7 @@ function squadMovers(scene, group, fight) {
         const target = worldToScreen(camera, view, world, foe.x, foe.y);
         const left = target.x < p.x !== at.back;
         const u = Math.max(1, tile / 16);
-        const beat = (frame + n * 5) % attack.cycle;
+        const beat = single ?? (frame + n * 5) % attack.cycle;
         const place = shoots ? (attack.place?.(beat) ?? 'home') : 'home';
         const body = place === 'foe' ? { x: target.x + side * 9 * u, y: target.y } : p;
         if (tile < NEAR) {

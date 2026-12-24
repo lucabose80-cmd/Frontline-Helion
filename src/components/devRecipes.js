@@ -29,7 +29,7 @@ function layout(type) {
 export function placeRecipe(state, type) {
   let next = state;
   for (const [part, n] of Object.entries(BUILDINGS[type].of)) {
-    while (countOf(next.base, part) + n > countLimit(part, next.base)) {
+    while (countOf(next.base, part) + n > countLimit(part, next.base, next)) {
       // Erst einzelne Gebäude, sonst das verschmolzene, in dem der Typ steckt.
       const old =
         next.base.buildings.find((b) => b.type === part) ?? next.base.buildings.find((b) => BUILDINGS[b.type].of?.[part]);

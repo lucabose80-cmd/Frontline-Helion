@@ -1,6 +1,7 @@
 import { PENDING, START_RESOURCES } from './balance.js';
 import { BUILDINGS, jobSeconds } from './buildings.js';
 import { roadKey } from './condition.js';
+import { FACTION_IDS } from './factions.js';
 import { housing } from './people.js';
 import { mapBuildings } from './places.js';
 import { startQueued } from './crews.js';
@@ -164,6 +165,8 @@ const MIGRATIONS = {
   }),
   // Straßenstufen: Alle Straßen haben Stufe 1.
   12: (save) => ({ ...save, v: 13, paved: [{}, {}] }),
+  // Regeln je Fraktion: Alle spielen bis zur Wahl die erste. Der Hinweis erklärt, was sich ändert.
+  13: (save) => ({ ...save, v: 14, faction: FACTION_IDS[0], towersDark: false, notice: { ...save.notice, faction: true } }),
 };
 
 export function serialize(state) {
@@ -180,6 +183,8 @@ function isValid(save) {
     Number.isFinite(save.people?.staff) &&
     Number.isFinite(save.people.arrivalMs) &&
     typeof save.people.hungry === 'boolean' &&
+    FACTION_IDS.includes(save.faction) &&
+    typeof save.towersDark === 'boolean' &&
     Array.isArray(save.queue) &&
     Array.isArray(save.outposts) &&
     save.outposts.every((o) => Array.isArray(o.tiles) && o.tiles.length === o.w * o.h && o.buildings?.every((b) => b.type in BUILDINGS)) &&
