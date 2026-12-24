@@ -167,7 +167,7 @@ const supplyAt = (percent) => (state) => ({ ...state, supply: Object.fromEntries
 
 /** Stationen, Straßen und Aufträge draußen ohne Rückgabe entfernen. */
 function clearOutside(state) {
-  const next = { ...state, stations: [], works: [], roads: {}, paved: [{}, {}], outposts: [], supply: {}, roadTowers: [], cuts: [], wear: {}, raids: {}, raidNews: null, raidLog: [], raidWarned: {} };
+  const next = { ...state, stations: [], works: [], roads: {}, paved: [{}, {}], outposts: [], supply: {}, roadTowers: [], cuts: [], wear: {}, raids: {}, raidNews: null, raidLog: [], raidWarned: {}, raidWaves: {} };
   startQueued(next, next.lastTick);
   return next;
 }

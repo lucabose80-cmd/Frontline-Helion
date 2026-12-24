@@ -657,7 +657,7 @@ export function buildingOps(type, accent, stage = 0) {
 const cache = new Map();
 
 /** Fraktion zur Farbe: Beides gehört fest zusammen, so kennt jede Zeichnung ihre Fraktion. */
-const lookOf = (accent) => Object.keys(FACTIONS).find((id) => FACTIONS[id].accent === accent);
+export const lookOf = (accent) => Object.keys(FACTIONS).find((id) => FACTIONS[id].accent === accent);
 
 /** Einmal vorgezeichnetes Bild je Typ und Fraktion (über ihre Farbe). */
 export function buildingSprite(type, accent, stage = 0) {

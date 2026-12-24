@@ -279,9 +279,17 @@ small {
 /* Regler und Tempo beim Rückblick. */
 .replay {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--gap);
   padding: var(--gap) var(--gap) 0;
+}
+
+.replay p {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 0.8125rem;
 }
 
 .replay input {

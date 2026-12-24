@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { isDamaged } from '../render/effects/damage.js';
-import { DUTY_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN } from '../game/balance.js';
+import { DUTY_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
 import { rulesOf } from '../game/factions.js';
 import { gunOf } from '../game/guns.js';
@@ -34,12 +34,12 @@ function arrival(state, raid, now) {
 /** Stärke gegen Abwehr eines Überfalls. */
 export function RaidLine({ state, raid, now }) {
   const look = useLook();
-  const { strength, power, holds } = raidOutlook(state, raid);
+  const { strength, power, holds, wave } = raidOutlook(state, raid);
   return (
     <>
       <span className="fact">
         <span>
-          {raidTarget(state, raid.target, look)}: Abwehr {power} von {strength}
+          {WAVES[wave].name} auf {raidTarget(state, raid.target, look)}: Abwehr {power} von {strength}
         </span>{' '}
         <strong className={holds ? 'good' : 'bad'}>{holds ? 'hält' : 'reicht nicht'}</strong>
       </span>
@@ -245,13 +245,13 @@ export function TowerSheet({ id, state, setState, now, onClose }) {
 export function replayText(state, entry, index, count, now) {
   const ago = formatDuration(Math.max(60, Math.round((now - entry.at) / 60000) * 60));
   const result = entry.holds ? 'abgewehrt' : 'kam durch';
-  return `Überfall ${index + 1} von ${count}, vor ${ago} · Stärke ${entry.strength}, Abwehr ${entry.power}: ${result}`;
+  return `${WAVES[entry.wave].name}, Überfall ${index + 1} von ${count}, vor ${ago} · Stärke ${entry.strength}, Abwehr ${entry.power}: ${result}`;
 }
 
 /** Text der Warnung vor einem Überfall. */
 export function warningText(state, { raid, arrive }, now) {
-  const { holds } = raidOutlook(state, raid);
-  return `Überfall auf ${{ road: 'deine Straße', station: 'deine Station', outpost: 'deinen Außenposten' }[raid.target.kind]} in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.`;
+  const { holds, wave } = raidOutlook(state, raid);
+  return `${WAVES[wave].name} auf dem Weg zu ${{ road: 'deiner Straße', station: 'deiner Station', outpost: 'deinem Außenposten' }[raid.target.kind]}, da in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.`;
 }
 
 /** Was die Wachstube tut: am Posten bleiben oder die Straße ablaufen. */
