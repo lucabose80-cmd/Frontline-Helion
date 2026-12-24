@@ -128,10 +128,10 @@ describe('Rückblick', () => {
     for (const holds of [true, false]) {
       const log = { ...entry, holds, fallsAt: holds ? entry.tiles.length - 2 : -1 };
       const end = replayMs(state, log);
-      // Übrig bleiben die Türme und die Zeichen am Ziel, sonst steht dort niemand mehr.
+      // Übrig bleiben die Türme und am Ziel Marke, Schaden, Balken und Schrift, sonst steht dort niemand mehr.
       const late = moversAt(log, end).length;
       expect(late).toBeLessThan(moversAt(log, end - (holds ? 4000 : 6000)).length);
-      expect(late).toBeLessThanOrEqual(5);
+      expect(late).toBeLessThanOrEqual(6);
     }
   });
 

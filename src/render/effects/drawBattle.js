@@ -255,13 +255,27 @@ export function placeName(state, faction, key) {
   return building ? buildingName(building.type, faction) : { road: 'Straße', station: 'Station' }[kind];
 }
 
+/** Höhe für eine Schrift, die keine andere verdeckt: rückt nach oben, bis Platz ist, und merkt sich ihn. */
+function freeRow(spots, x, y, width) {
+  const blocks = (s) => Math.abs(s.x - x) < (s.width + width) / 2 && Math.abs(s.y - y) < 17;
+  let other = spots.find(blocks);
+  while (other) {
+    y = other.y - 17;
+    other = spots.find(blocks);
+  }
+  spots.push({ x, y, width });
+  return y;
+}
+
 /** Was getroffen wird, nimmt Schaden: erst Bisse, dann der Einschlag, danach raucht es je nach Stufe. */
 function breakMovers(scene, group) {
   const { state, faction, replay } = scene;
   const { over } = group;
   const out = [];
+  const bars = [];
   const labels = [];
-  // Bei vielen Treffern trägt nur das Ziel seinen Namen, sonst liegen die Schilder übereinander.
+  const taken = { frame: null, spots: [] };
+  // Bei vielen Treffern trägt nur das Ziel seinen Namen.
   const many = group.outlook.hits.length > 3;
   for (const [n, { key, hit }] of group.outlook.hits.entries()) {
     const spot = structureAt(state, key);
@@ -280,17 +294,24 @@ function breakMovers(scene, group) {
         if (share >= 0 && share < 1) blast(ctx, at, Math.max(12, tile), share);
       },
     });
+    bars.push({
+      x: spot.x,
+      y: spot.y,
+      paint: (ctx, at, { tile }) => conditionBar(ctx, at.x, at.y - tile * high - 6, Math.max(24, tile * 1.2), condition),
+    });
+    if (!replay || over < BREAK_MS) continue;
     labels.push({
       x: spot.x,
       y: spot.y,
-      paint(ctx, at, { tile }) {
-        conditionBar(ctx, at.x, at.y - tile * high - 6, Math.max(24, tile * 1.2), condition);
-        if (replay && over >= BREAK_MS) badge(ctx, at.x, at.y - tile * high - 18, `${many && n ? '' : `${placeName(state, faction, key)} `}−${hit[0] - hit[1]} %`, '#ff8a8a');
+      paint(ctx, at, { tile }, frame) {
+        const text = `${many && n ? '' : `${placeName(state, faction, key)} `}−${hit[0] - hit[1]} %`;
+        if (taken.frame !== frame) Object.assign(taken, { frame, spots: [] });
+        badge(ctx, at.x, freeRow(taken.spots, at.x, at.y - tile * high - 18, text.length * 8), text, '#ff8a8a');
       },
     });
   }
   // Die Tiere liegen über allem, was sie anknabbern, die Schrift über allem.
-  return [...out, ...leavers(state, group), ...labels];
+  return [...out, ...leavers(state, group), ...bars, ...labels];
 }
 
 /** Zeigt im Rückblick, worauf sie es abgesehen haben. */
