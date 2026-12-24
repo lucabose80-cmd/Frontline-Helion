@@ -1,4 +1,5 @@
 import { RAID_SECONDS_PER_TILE } from '../../game/balance.js';
+import { isHidden } from '../../game/guns.js';
 import { knownWay, raidOutlook, raidPlan, raidsActive } from '../../game/raiders.js';
 import { outpostsOf } from '../../game/places.js';
 import { tilePoints } from '../../game/roads.js';
@@ -157,7 +158,7 @@ export const battlesAt = ({ state, now, replay }) =>
 export const isSquad = ({ kind, rects }) => (kind ? kind === 'guard' || kind === 'patrol' : rects.length > 1 || rects[0].w === 2);
 
 /** Kampfarten, die einzeln zuschlagen statt dauernd zu feuern. */
-const SINGLE = ['shell', 'ambush'];
+const SINGLE = ['shell', 'ambush', 'backstab'];
 
 /**
  * Für Türme und Wachen, die einzeln zuschlagen: das Bild ihres Angriffs, das gerade dran ist, sonst null. Bild
@@ -175,6 +176,29 @@ export function shotBeat(group, gun, { cycle, impact }) {
     if (beat >= 0 && beat < cycle) return beat;
   }
   return null;
+}
+
+/** So lange steht da, was ein Schlag aus dem Versteck abgezogen hat. */
+export const STRIKE_MS = 3000;
+
+/**
+ * Schläge aus dem Versteck, die gerade zu sehen sind, der älteste zuerst:
+ * [{ at (Wegkachel), age (ms seit dem Treffer), amount (abgezogene Kraft), before (Anteil Kraft davor), guns }].
+ */
+export function ambushesAt({ walked, over, tile, outlook }) {
+  const clock = walked * tile + Math.max(0, over);
+  const end = outlook.holds ? outlook.fallsAt : outlook.shooters.length - 1;
+  const out = [];
+  for (let n = 0; n <= end; n++) {
+    const guns = outlook.shooters[n].filter((gun) => isHidden(gun.fight) && gun.supply > 0);
+    // Wie in shotBeat: Getroffen wird in der Mitte der Kachel, beim letzten Schlag an ihrem Anfang.
+    const at = n + (n === end ? 0 : 0.5);
+    const age = clock - at * tile;
+    if (!guns.length || age < 0 || age >= STRIKE_MS) continue;
+    const before = n ? outlook.damage[n - 1] : 0;
+    out.push({ at, age, amount: Math.round(outlook.damage[n] - before), before: Math.max(0, 1 - before / outlook.strength), guns });
+  }
+  return out;
 }
 
 const AHEAD_MS = 1500; // so früh erscheint, wer gleich einzeln zuschlägt

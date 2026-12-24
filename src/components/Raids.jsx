@@ -100,7 +100,8 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
   const listed = damaged.length > 2 ? 1 : damaged.length;
   const shown = SHOWN - Math.min(2, damaged.length);
   const limit = towerLimit(state);
-  let intro = `Draußen alle ${RAID_MS / 3600000} Stunden, an der Hauptbasis alle ${HOME_RAID_MS / 3600000}. Rudel und Horden halten nur mehrere Verteidiger zusammen auf.`;
+  const { pause } = rulesOf(state).road;
+  let intro = `Draußen alle ${(RAID_MS * pause) / 3600000} Stunden, an der Hauptbasis alle ${(HOME_RAID_MS * pause) / 3600000}. Rudel und Horden halten nur mehrere Verteidiger zusammen auf.`;
   if (coreLevel(state.base) < raidCore(state)) intro = `Ab Kern ${raidCore(state)} überfallen Streuner aus den Nestern deine Straßen, Stationen und die Hauptbasis.`;
   else if (!active) intro = `Ruhe, Überfälle beginnen in ${formatDuration(Math.max(60, Math.ceil((state.raidPeace - now) / 60000) * 60))}.`;
   else if (!raids.length) intro = 'Es steht noch nichts, was Streuner angreifen könnten.';

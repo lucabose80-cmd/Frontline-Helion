@@ -28,7 +28,7 @@ export const PROBES = {
  *   stretch: Länge der Streife als Vielfaches, 0 = die ganze Straße. use: Verbrauch je Stunde auf Stufe 1.
  * towers: Höchstzahl der Türme als Vielfaches, towerCost je Rohstoff ebenso, towerEnergy je Stunde und Turm.
  * road: Legierung je Kachel, Sekunden je Kachel, guard = Stärke, die sie Angreifern abzieht, reach = so weit
- *   dürfen Nester entfernt sein, cut = Dauer einer Unterbrechung, haul = Lieferung, speed = Tempo eigener Leute,
+ *   dürfen Nester entfernt sein, pause = Abstand der Überfälle als Vielfaches (auch an der Hauptbasis), cut = Dauer einer Unterbrechung, haul = Lieferung, speed = Tempo eigener Leute,
  *   energy je Stunde und Kachel, crew: braucht sie einen Bautrupp?
  * repair: crew = Reparatur belegt einen Trupp, heal = Tempo, mit dem Schäden von selbst heilen.
  * probe: Art der Sonden (PROBES).
@@ -46,7 +46,7 @@ const RULES = {
     towers: 0.5,
     towerCost: { alloy: 5 / 3, titan: 1.75 },
     towerEnergy: 4,
-    road: { cost: { ground: 5, ruin: 5, rock: 10, crystal: 10, water: 20 }, seconds: 1, guard: 5, reach: 20, cut: 1, haul: 1, speed: 2, energy: 0, crew: true },
+    road: { cost: { ground: 5, ruin: 5, rock: 10, crystal: 10, water: 20 }, seconds: 1, guard: 5, reach: 20, pause: 1, cut: 1, haul: 1, speed: 2, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
     probe: 'light',
     merge: { arcology: 'thrift', megasmelter: 'burst', plasmaplant: 'double' },
@@ -63,7 +63,7 @@ const RULES = {
     towers: 1.5,
     towerCost: { alloy: 2 / 3, titan: 0.5 },
     towerEnergy: 0,
-    road: { cost: { ground: 3, ruin: 3, rock: 3, crystal: 3, water: 3 }, seconds: 0.5, guard: 0, reach: 20, cut: 0.5, haul: 1, speed: 1, energy: 0.1, crew: false },
+    road: { cost: { ground: 3, ruin: 3, rock: 3, crystal: 3, water: 3 }, seconds: 0.5, guard: 0, reach: 20, pause: 1, cut: 0.5, haul: 1, speed: 1, energy: 0.1, crew: false },
     repair: { crew: false, heal: 2 },
     probe: 'pair',
     merge: { arcology: 'thrift', megasmelter: 'afterglow', plasmaplant: 'auto' },
@@ -72,15 +72,15 @@ const RULES = {
     stations: 1,
     outpostCost: 0.75,
   },
-  // Verstecken: Nester finden die Straßen schlechter, Türme schlagen einmal aus dem Hinterhalt zu.
+  // Verstecken: Nester finden die Straßen schlechter, Türme schlagen aus dem Hinterhalt zu und noch einmal schwach von hinten.
   vanta: {
     solo: 1,
-    gun: { kind: 'ambush', range: 4 },
+    gun: { kind: 'backstab', range: 4 },
     guard: { kind: 'ambush', range: 2, from: 'guard', stretch: 2, use: { food: 10 } },
     towers: 1,
     towerCost: { alloy: 1, titan: 1 },
     towerEnergy: 0,
-    road: { cost: { ground: 4, ruin: 4, rock: 6, crystal: 6, water: 16 }, seconds: 1, guard: 0, reach: 14, cut: 1.5, haul: 0.9, speed: 1, energy: 0, crew: true },
+    road: { cost: { ground: 4, ruin: 4, rock: 6, crystal: 6, water: 16 }, seconds: 1, guard: 0, reach: 14, pause: 4 / 3, cut: 1.5, haul: 0.9, speed: 1, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
     probe: 'shadow',
     merge: { arcology: 'welcome', megasmelter: 'streak', plasmaplant: 'siphon' },
@@ -97,7 +97,7 @@ const RULES = {
     towers: 1.5,
     towerCost: { alloy: 4 / 3, titan: 1.5 },
     towerEnergy: 0,
-    road: { cost: { ground: 7, ruin: 7, rock: 14, crystal: 14, water: 28 }, seconds: 1.5, guard: 10, reach: 20, cut: 1, haul: 1, speed: 1, energy: 0, crew: true },
+    road: { cost: { ground: 7, ruin: 7, rock: 14, crystal: 14, water: 28 }, seconds: 1.5, guard: 10, reach: 20, pause: 1, cut: 1, haul: 1, speed: 1, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
     probe: 'drop',
     merge: { arcology: 'militia', megasmelter: 'streak', plasmaplant: 'double' },
