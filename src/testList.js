@@ -145,4 +145,30 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.39',
+    title: 'Wachen',
+    points: [
+      {
+        id: 'beat-choose',
+        text: 'Wachstube antippen, dann auf „Streife“ und eine Straße wählen: Nichts flimmert oder hängt. Nach „Wachen sofort“ laufen die zwei Wachen genau diese Straße ab.',
+        warn: '„Versorgungskette“ ersetzt alles, was du draußen gebaut hast.',
+        steps: [dev('Aurora'), dev('Alles aufdecken'), dev('Versorgungskette', { risky: true }), go('guard', 'Zur Wachstube'), dev('Wachen sofort')],
+        tap: ['Streife', '[aria-label="Streife wählen"] button'],
+      },
+      {
+        id: 'beat-ferron',
+        text: 'Ferrons Drohnen starten nicht in einer Wachstube, sondern im Schwarmknoten in der Mitte des Außenpostens. Ihn antippen, dann „Streife“ und eine andere Straße: Nach „Wachen sofort“ fliegen sie dort.',
+        steps: [dev('Ferron'), go('command', 'Zum Schwarmknoten'), dev('Wachen sofort')],
+        tap: ['Streife', '[aria-label="Streife wählen"] button'],
+      },
+      {
+        id: 'guard-shots',
+        text: '„Basisangriff ansehen“ mit „Aurora“ und „Ferron“: Vorher zeigt die Waffe der Wachen nach unten, im Kampf auf den Gegner. Man sieht einzelne gerade Schüsse und keine Peitschen mehr.',
+        warn: '„Türme sofort“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
+        steps: [dev('Türme sofort', { risky: true }), ...['Aurora', 'Ferron'].flatMap((name) => [dev(name), dev('Basisangriff ansehen')])],
+        tap: REPLAY,
+      },
+    ],
+  },
 ];

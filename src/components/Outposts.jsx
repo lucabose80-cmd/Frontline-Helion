@@ -105,19 +105,9 @@ export function SupplyWay({ state, target, onShow }) {
   );
 }
 
-/** Straße von diesem Außenposten aus weiterführen. */
-function Relay({ state, outpost, onRoad }) {
+/** Ziele für eine Straße, die von diesem Außenposten aus weiterführt. */
+function RelayTargets({ state, outpost, targets, onRoad }) {
   const look = useLook();
-  const [open, setOpen] = useState(false);
-  const targets = relayTargets(state, outpost).slice(0, 4);
-  if (!targets.length) return <p className="muted">Von hier geht die Versorgung weiter, sobald du eine Station oder einen weiteren Außenposten baust.</p>;
-  if (!open) {
-    return (
-      <button type="button" className="wide" onClick={() => setOpen(true)}>
-        Von hier weiterleiten
-      </button>
-    );
-  }
   return (
     <>
       <p className="muted">Straße von hier nach:</p>
@@ -136,8 +126,10 @@ function Relay({ state, outpost, onRoad }) {
 /** Teil des Leitstand-Sheets: Abwehr, Versorgung, Verbrauch, Weg und Aufgeben. */
 export function OutpostInfo({ state, now, outpost, onRoad, onLeave, onWay }) {
   const [leaving, setLeaving] = useState(false);
+  const [relaying, setRelaying] = useState(false);
   const look = useLook();
   const linked = isLinked(state, outpost);
+  const targets = linked ? relayTargets(state, outpost).slice(0, 4) : [];
   const pending = workFor(state, 'road', outpost.id);
   const after = behind(state, outpost).map((id) => targetName(state, id, look));
   return (
@@ -157,11 +149,20 @@ export function OutpostInfo({ state, now, outpost, onRoad, onLeave, onWay }) {
           <span>Leitet weiter an</span> <span>{after.join(', ')}</span>
         </p>
       )}
-      {linked && <Relay state={state} outpost={outpost} onRoad={onRoad} />}
+      {linked && !targets.length && <p className="muted">Von hier geht die Versorgung weiter, sobald du eine Station oder einen weiteren Außenposten baust.</p>}
+      {relaying && targets.length > 0 && <RelayTargets state={state} outpost={outpost} targets={targets} onRoad={onRoad} />}
       {leaving && after.length > 0 && <p className="muted">Dann ist auch abgeschnitten: {after.join(', ')}.</p>}
-      <button type="button" className="wide" onClick={() => (leaving ? onLeave() : setLeaving(true))}>
-        {leaving ? `Wirklich aufgeben (+${costText(leaveOutpostRefund(state, outpost))})` : 'Außenposten aufgeben'}
-      </button>
+      {/* Nebeneinander, damit darunter noch die Streife und der Ausbau ohne Scrollen passen. */}
+      <div className="sheet-row">
+        {!relaying && !leaving && targets.length > 0 && (
+          <button type="button" className="wide" onClick={() => setRelaying(true)}>
+            Weiterleiten
+          </button>
+        )}
+        <button type="button" className="wide" onClick={() => (leaving ? onLeave() : setLeaving(true))}>
+          {leaving ? `Wirklich aufgeben (+${costText(leaveOutpostRefund(state, outpost))})` : 'Aufgeben'}
+        </button>
+      </div>
     </>
   );
 }

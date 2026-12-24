@@ -281,7 +281,7 @@ export const isHomeSquad = ({ rects }) => rects.length === 2 && rects[1].w === B
 
 const RUSH = 1.5; // Wegkacheln der Streuner, bis die Wachen bei ihnen sind
 /** Kacheln Abstand beim Kämpfen: Schildträger bleiben etwas vor ihnen, Auflauerer im Schatten. */
-const REACH = { shield: 2.6, ambush: 4 };
+const REACH = { charge: 2.4, drones: 2.2, shield: 2.6, ambush: 4 };
 const CLOSE = 1.7;
 
 /**

@@ -38,7 +38,8 @@ export function Sheet({ open, onClose, title, children }) {
   }, []);
 
   return (
-    <dialog ref={ref} className="sheet" closedby="any" aria-labelledby={titleId} onClose={onClose}>
+    // React meldet auch das Schließen eines Sheets, das aus diesem heraus geöffnet wurde.
+    <dialog ref={ref} className="sheet" closedby="any" aria-labelledby={titleId} onClose={(e) => e.target === e.currentTarget && onClose()}>
       <header className="sheet__head">
         <h1 id={titleId}>{title}</h1>
         <button type="button" className="chip" onClick={() => ref.current.close()}>

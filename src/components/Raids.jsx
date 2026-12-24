@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isDamaged } from '../render/effects/damage.js';
 import { DUTY_MS, HOME_RAID_MS, RAID_MS, RAID_WARN_MS, SORTIE_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
@@ -292,9 +293,12 @@ function roadHeading(world, { x, y, w, h }, tiles) {
 /**
  * Was die Wachen tun: am Posten bleiben oder eine der angeschlossenen Straßen ablaufen. Wachen aus dem
  * Leitstand decken Posten und Straße zugleich, dort wählt man nur die Straße. onDuty(duty, Straße).
+ * Gewählt wird mit Knöpfen im eigenen Sheet: Eine Auswahlliste des Browsers klappt auf manchen Handys zu,
+ * sobald sich darunter etwas neu zeichnet.
  */
 export function GuardDuty({ state, outpost, building, now, onDuty }) {
   const look = useLook();
+  const [choosing, setChoosing] = useState(false);
   const world = worldFor(state.seed);
   const always = building.type === 'command';
   const roads = roadsFrom(state, outpost);
@@ -302,51 +306,49 @@ export function GuardDuty({ state, outpost, building, now, onDuty }) {
   const wanted = { duty: always ? 'road' : (building.duty ?? 'post'), beat: known(building.beat ?? null) };
   const current = { duty: always ? 'road' : dutyOf(building, now), beat: known(beatOf(building, now)) };
   const name = ({ duty, beat }) => {
-    if (duty === 'post') return 'Posten';
-    if (roads.length < 2) return 'Straße';
-    return `${beat === null ? 'Zur Basis' : targetName(state, beat, look)}, ${roadHeading(world, outpost, roads.find(({ id }) => id === beat).tiles)}`;
+    if (duty === 'post') return 'Im Außenposten';
+    const road = roads.find(({ id }) => id === beat);
+    const way = beat === null ? 'Straße zur Basis' : `Straße zu ${targetName(state, beat, look)}`;
+    return road ? `${way}, ${roadHeading(world, outpost, road.tiles)}` : way;
   };
   const same = (a, b) => a.duty === b.duty && (a.duty === 'post' || a.beat === b.beat);
   const from = Math.max(building.dutyAt ?? 0, building.beatAt ?? 0);
+  const options = [...(always ? [] : [{ duty: 'post', beat: null }]), ...roads.map(({ id }) => ({ duty: 'road', beat: id }))];
+  const wait = !same(current, wanted) && `in ${formatCountdown(Math.max(0, from - now) / 1000)}`;
   return (
     <>
       <SortieNote state={state} building={building} now={now} />
-      <p className="muted">
-        {/* Mit der Wahl der Straße ist sonst auf kleinen Handys kein Platz, die Erklärung steht auch im Baumenü. */}
-        {roads.length < 2 && `${guardText(state, building.lvl)} `}Gerade: {name(current)}
-        {!same(current, wanted) && ` (Wechsel in ${formatCountdown(Math.max(0, from - now) / 1000)})`}.
-      </p>
-      {(!always || roads.length > 1) && (
-        <div className="button-grid button-grid--duty" role="group" aria-label={`Wachen einsetzen, wirkt nach ${DUTY_MS / 60000} Minuten`}>
-          {!always && (
-            <button type="button" aria-pressed={wanted.duty === 'post'} onClick={() => wanted.duty !== 'post' && onDuty('post', null)}>
-              Posten
-            </button>
+      <button type="button" className="wide" disabled={options.length < 2} onClick={() => setChoosing(true)}>
+        Streife: {name(wanted).replace('Straße ', '')}
+        {wait && ` (${wait})`}
+      </button>
+      {createPortal(
+        <Sheet open={choosing} onClose={() => setChoosing(false)} title="Wohin geht die Streife?">
+          {choosing && (
+            <>
+              <p className="muted">
+                {guardText(state, building.lvl)} Ein Wechsel dauert {DUTY_MS / 60000} Minuten.
+              </p>
+              <div className="list" role="group" aria-label="Streife wählen">
+                {options.map((option) => (
+                  <button
+                    type="button"
+                    className="wide"
+                    key={`${option.duty}/${option.beat}`}
+                    aria-pressed={same(option, wanted)}
+                    onClick={() => {
+                      if (!same(option, wanted)) onDuty(option.duty, option.beat);
+                      setChoosing(false);
+                    }}
+                  >
+                    {name(option)}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
-          {roads.length > 1 ? (
-            <select
-              aria-label="Straße für die Streife"
-              className={wanted.duty === 'road' ? 'chosen' : undefined}
-              value={wanted.duty === 'post' ? '' : String(wanted.beat)}
-              onChange={(e) => onDuty('road', e.target.value === 'null' ? null : Number(e.target.value))}
-            >
-              {wanted.duty === 'post' && (
-                <option value="" disabled>
-                  Straße wählen
-                </option>
-              )}
-              {roads.map(({ id }) => (
-                <option key={id} value={String(id)}>
-                  {name({ duty: 'road', beat: id })}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <button type="button" aria-pressed={wanted.duty === 'road'} onClick={() => wanted.duty !== 'road' && onDuty('road', null)}>
-              Straße
-            </button>
-          )}
-        </div>
+        </Sheet>,
+        document.body,
       )}
     </>
   );

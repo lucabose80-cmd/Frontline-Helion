@@ -8,12 +8,12 @@ export const WAIST = 4.5;
 
 /** Ausrüstung in Grafik-Pixeln um die Mitte: [x (nach vorn), y, Breite, Höhe, Farbe]. */
 const GEAR = {
-  // Lichtklinge, aufrecht getragen.
-  aurora: [[4, -4, 1, 6, '#4fe3ff'], [4, 2, 1, 2, '#9fb4cc']],
-  // Lichtbogen-Zange unter der Drohne.
+  // Lichtgewehr, auf Streife schräg nach unten gehalten.
+  aurora: [[1, 0, 3, 2, '#04060b'], [1, 0, 2, 1, '#dbe4f0'], [3, 1, 2, 2, '#9fb4cc'], [5, 2, 2, 1, '#9fb4cc'], [7, 3, 1, 1, '#4fe3ff']],
+  // Zwei Läufe unter der Drohne.
   ferron: [[3, 1, 2, 1, '#6f604c'], [5, 0, 1, 1, '#ff4040'], [5, 2, 1, 1, '#ff4040']],
-  // Kurze Klinge.
-  vanta: [[4, 0, 1, 4, '#b18cff'], [4, 3, 1, 1, '#ffffff']],
+  // Kurze Klinge, nach unten gehalten.
+  vanta: [[3, 1, 1, 1, '#6d5a94'], [4, 2, 1, 1, '#b18cff'], [5, 3, 1, 1, '#b18cff'], [6, 4, 1, 1, '#ffffff']],
   // Hoher Schild aus Stahl mit orangem Streifen.
   kael: [
     [3, -4, 4, 9, '#04060b'],

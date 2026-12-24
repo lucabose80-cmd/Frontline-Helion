@@ -931,28 +931,6 @@ button:disabled {
   margin-block-start: var(--gap);
 }
 
-.button-grid--duty {
-  grid-template-columns: 1fr 2fr;
-}
-
-.button-grid--duty > :only-child {
-  grid-column: 1 / -1;
-}
-
-.button-grid select {
-  min-inline-size: 0;
-  min-block-size: var(--target);
-  padding-inline: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel);
-  color: inherit;
-  font: inherit;
-  text-overflow: ellipsis;
-  touch-action: manipulation;
-}
-
-.button-grid select.chosen,
 button[aria-pressed='true']:not(.tab) {
   border-color: var(--accent);
 }

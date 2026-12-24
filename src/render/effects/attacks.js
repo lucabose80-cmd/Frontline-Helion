@@ -26,6 +26,19 @@ function ray(ctx, color, from, to, size, begin = 0, end = 1, shift = () => 0) {
   }
 }
 
+/** Der Punkt far Pixel von from auf to zu, aber nie dahinter. */
+function toward(from, to, far) {
+  return mix(from, to, Math.min(1, far / Math.max(1, Math.hypot(to.x - from.x, to.y - from.y))));
+}
+
+/** Ein Geschoss auf dem Weg: ein kurzer gerader Strich, share ab 0 unterwegs, ab 1 angekommen. */
+function bolt(ctx, from, to, share, length, size, [glow, core]) {
+  if (share <= 0 || share >= 1) return;
+  const tail = Math.max(0, share - length / Math.max(1, Math.hypot(to.x - from.x, to.y - from.y)));
+  ray(ctx, glow, from, to, size, tail, share);
+  ray(ctx, core, from, to, Math.max(1, size / 3), tail, share);
+}
+
 /** Klötzchen im Kreis um eine Stelle. */
 function ring(ctx, color, at, radius, size, count, turn = 0) {
   for (let i = 0; i < count; i++) {
@@ -321,39 +334,37 @@ const TURRET = {
 };
 
 const GUARD = {
-  // Lichtklinge: zwei schnelle Hiebe über Kreuz, dann ein Stich.
+  // Lichtgewehr im Anschlag: Es lädt kurz auf, dann fliegt ein einzelner heller Bolzen gerade ins Ziel.
   aurora: {
-    cycle: 14,
+    cycle: 12,
     bare: true,
+    aims: (beat) => beat < 9,
     draw(ctx, { from, to, u, beat }) {
-      const angle = Math.atan2(to.y - from.y, to.x - from.x);
-      const swing = beat < 5 ? -1.1 + beat * 0.55 : beat < 10 ? 1.1 - (beat - 5) * 0.55 : 0;
-      const reach = beat < 10 ? 13 : 13 + Math.min(3, beat - 9) * 3;
-      const tip = { x: from.x + Math.cos(angle + swing) * reach * u, y: from.y + Math.sin(angle + swing) * reach * u };
-      ray(ctx, '#4fe3ff', from, tip, 3 * u);
-      ray(ctx, '#ffffff', from, tip, u);
-      // Der Schweif der Klinge.
-      if (beat < 10) {
-        for (let i = 1; i < 5; i++) {
-          const turn = angle + swing - (beat < 5 ? 1 : -1) * i * 0.18;
-          box(ctx, i < 3 ? '#c8f7ff' : '#4fe3ff', from.x + Math.cos(turn) * reach * u, from.y + Math.sin(turn) * reach * u, 2 * u);
-        }
+      const mouth = toward(from, to, 5 * u);
+      ray(ctx, LINE, toward(from, to, -3 * u), mouth, 3 * u);
+      ray(ctx, '#9fb4cc', toward(from, to, -2 * u), mouth, u);
+      box(ctx, '#dbe4f0', from.x, from.y, 2 * u);
+      if (beat < 4) box(ctx, beat % 2 ? '#ffffff' : '#4fe3ff', mouth.x, mouth.y, (1 + beat) * u);
+      if (beat === 4) star(ctx, mouth, 6 * u, u, ['#4fe3ff', '#ffffff']);
+      bolt(ctx, mouth, to, (beat - 4) / 3, 8 * u, 3 * u, ['#4fe3ff', '#ffffff']);
+      if (beat >= 7 && beat < 10) {
+        star(ctx, to, (9 - (beat - 7) * 2) * u, u, ['#4fe3ff', '#ffffff']);
+        ring(ctx, '#c8f7ff', to, (3 + (beat - 7) * 3) * u, 2 * u, 6, 0.5);
       }
-      if ([2, 7, 11].includes(beat)) star(ctx, to, 6 * u, u, ['#4fe3ff', '#ffffff']);
     },
   },
-  // Lichtbogen: rote Blitze springen über.
+  // Die Drohne feuert ihre beiden Läufe abwechselnd ab: kurze rote Schüsse, dicht hintereinander.
   ferron: {
-    cycle: 9,
-    bare: true,
+    cycle: 8,
     draw(ctx, { from, to, u, beat }) {
-      if (beat > 4) return;
-      // Zickzack: zwischen den Knicken gerade, an beiden Enden ohne Versatz.
-      const knee = (k) => (k <= 0 || k >= 6 ? 0 : (k % 2 ? 1 : -1) * (2 + ((k * 5 + beat * 3) % 4)) * u);
-      const jag = (t) => knee(Math.floor(t * 6)) + (knee(Math.floor(t * 6) + 1) - knee(Math.floor(t * 6))) * ((t * 6) % 1);
-      ray(ctx, '#ff4040', from, to, 2 * u, 0, 1, jag);
-      ray(ctx, '#ffd0a0', from, to, u, 0, 1, jag);
-      ring(ctx, '#ff6a4a', to, (2 + beat) * u, 2 * u, 5, beat);
+      for (const [i, side] of [-1, 1].entries()) {
+        const age = (beat - i * 4 + 8) % 8;
+        const mouth = { x: from.x + (to.x < from.x ? -2 : 2) * u, y: from.y + side * 1.5 * u };
+        const hit = { x: to.x + side * 2 * u, y: to.y + side * 1.5 * u };
+        if (age === 0) star(ctx, mouth, 3 * u, u, ['#ff6a4a', '#ffd0a0']);
+        bolt(ctx, mouth, hit, age / 3, 4 * u, 2 * u, ['#ff4040', '#ffd0a0']);
+        if (age === 3 || age === 4) ring(ctx, '#ff6a4a', hit, (age - 1) * u, 2 * u, 5, i);
+      }
     },
   },
   // Verschwindet in Rauch und schlägt neben dem Ziel mit der Klinge zu (place in drawBattle).
