@@ -7,8 +7,9 @@ import { PixelIcon } from './PixelIcon.jsx';
 import { Sheet } from './Sheet.jsx';
 
 /** Lager: je Ressource Menge, Grenze und Ausgang. */
-export function StoreSheet({ open, onClose, state, setState }) {
+export function StoreSheet({ open, onClose, state, setState, onSupply }) {
   const cap = capacity(state.base);
+  const outside = state.outposts.length + state.stations.length + state.roadTowers.length > 0;
   const waiting = PENDING.some((id) => state.pending[id] >= 1);
   return (
     <Sheet open={open} onClose={onClose} title="Lager">
@@ -38,6 +39,11 @@ export function StoreSheet({ open, onClose, state, setState }) {
           <button type="button" className="wide" disabled={!waiting} onClick={() => setState(collect)}>
             Einsammeln
           </button>
+          {outside && (
+            <button type="button" className="wide" onClick={onSupply}>
+              Versorgung draußen
+            </button>
+          )}
         </>
       )}
     </Sheet>

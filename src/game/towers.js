@@ -140,10 +140,10 @@ export function removeTower(state, id, now = state.lastTick) {
 }
 
 /**
- * Versorgung in Prozent: die des bestversorgten Außenpostens an seiner Straße. Führt sie nur zu
+ * Versorgung { percent, post } und woher sie kommt (post null: Hauptbasis): die des bestversorgten Außenpostens an seiner Straße. Führt sie nur zu
  * Stationen, ist er voll versorgt, solange die Straße bis zur Basis liegt.
  */
-export function towerSupply(state, tower) {
+export function towerSource(state, tower) {
   const world = worldFor(state.seed);
   const groups = roadGroups(state);
   const near = new Set(around(world, { ...towerSpot(state, tower), w: 1, h: 1 }));
@@ -153,6 +153,12 @@ export function towerSupply(state, tower) {
   }
   const joined = mine.filter(Boolean);
   const posts = outpostsOf(state).filter((o) => joined.some((group) => group.outposts.includes(o.id)));
-  if (posts.length) return Math.max(...posts.map((o) => supplyOf(state, o)));
-  return joined.some((group) => group.home) ? 100 : SUPPLY_MIN;
+  if (posts.length) {
+    const post = posts.reduce((a, b) => (supplyOf(state, b) > supplyOf(state, a) ? b : a));
+    return { percent: supplyOf(state, post), post };
+  }
+  return { percent: joined.some((group) => group.home) ? 100 : SUPPLY_MIN, post: null };
 }
+
+/** Versorgung in Prozent. */
+export const towerSupply = (state, tower) => towerSource(state, tower).percent;

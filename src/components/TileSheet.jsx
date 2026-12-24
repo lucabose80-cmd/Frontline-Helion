@@ -241,7 +241,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
         </p>
       ))}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
-      {building.type === 'command' && <OutpostInfo state={state} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
+      {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
       {building.type === 'turret' && <p className="muted">Deckt alles im Umkreis von {TURRET_RANGE} Kacheln, auch vor Überfällen.</p>}
       {building.type === 'guard' && working && <GuardDuty building={building} now={now} onDuty={onDuty} />}
       {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}

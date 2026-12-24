@@ -54,6 +54,9 @@ import { SiteSheet } from './SiteSheet.jsx';
 import { isStalled } from './status.js';
 import { PeopleSheet } from './PeopleSheet.jsx';
 import { StoreSheet } from './StoreSheet.jsx';
+import { SupplySheet } from './Supply.jsx';
+import { isTrouble, supplyOverview } from '../game/supplyInfo.js';
+import { towerSpot } from '../game/towers.js';
 import { TileSheet } from './TileSheet.jsx';
 import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
@@ -267,6 +270,11 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   const ranges = siege && [...siege.ranges, { ...spot, w: 1, h: 1, own: true }].map((rect) => ({ ...rect, r: towerRange(state), color: rect.own ? '#ffe45c' : '#4fe3ff' }));
 
   const statuses = [...buildingStatuses(state)];
+  const hungryOutside = useMemo(
+    () => supplyOverview(state).some(({ info }) => isTrouble(info)),
+    [state.simTime, state.roads, state.stations, state.outposts, state.roadTowers, state.cuts],
+  );
+
   const stalled = new Set(statuses.filter(([id, status]) => isStalled(status, state.base.buildings.find((b) => b.id === id).type)).map(([id]) => id));
   // Wem Energie, Wasser oder Kristall fehlt, dem gehen die Lichter aus. Ein volles Lager ist kein Mangel.
   const starved = new Set(statuses.filter(([id, status]) => status !== 'full' && stalled.has(id)).map(([id]) => id));
@@ -301,6 +309,20 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     setFocus({ x: offset.x + building.x + w / 2, y: offset.y + building.y + h / 2 });
     // Erst nach dem Schließen öffnen, sonst überlagern sich die Sheets.
     setTimeout(() => selectTile({ x: building.x, y: building.y, place: at }));
+  }
+
+  /** Schließen meldet sich erst danach: Ein inzwischen geöffnetes anderes Sheet bleibt offen. */
+  const leave = (name) => () => setPanel((open) => (open === name ? null : open));
+
+  /** Aus der Versorgungsübersicht zu einem Ort springen und sein Sheet öffnen. */
+  function showSupply(kind, item) {
+    setPanel(null);
+    if (kind === 'station') return openLode(item.lode);
+    if (kind === 'outpost') return jumpTo({ kind: 'build', id: item.buildings.find((b) => b.type === 'command').id });
+    const { x, y } = towerSpot(state, item);
+    setFocus({ x: x + 0.5 - home.origin.x, y: deltaY(world, home.origin.y, y + 0.5) });
+    // Erst nach dem Schließen öffnen, sonst überlagern sich die Sheets.
+    return setTimeout(() => setTowerId({ tower: item.id }));
   }
 
   /** Auf die Fundstelle springen und ihr Sheet öffnen. */
@@ -637,7 +659,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           >
             <PixelIcon id="probe" size={24} />
           </button>
-          <button type="button" className="map__icon" aria-label="Lager" title="Lager" onClick={() => setPanel('store')}>
+          <button type="button" className={`map__icon${hungryOutside ? ' map__icon--alert' : ''}`} aria-label={hungryOutside ? 'Lager, draußen fehlt Versorgung' : 'Lager'} title="Lager" onClick={() => setPanel('store')}>
             <PixelIcon id="store" size={24} />
           </button>
           <button
@@ -676,7 +698,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onShow={showRaid}
       />
       <TowerSheet id={towerId} state={state} setState={setState} now={now} onClose={() => setTowerId(null)} />
-      <StoreSheet open={panel === 'store'} onClose={() => setPanel(null)} state={state} setState={setState} />
+      <StoreSheet open={panel === 'store'} onClose={leave('store')} state={state} setState={setState} onSupply={() => setPanel('supply')} />
+      <SupplySheet open={panel === 'supply'} onClose={leave('supply')} state={state} now={now} onJump={showSupply} />
       <PeopleSheet open={panel === 'people'} onClose={() => setPanel(null)} state={state} now={now} />
       <CrewSheet
         open={panel === 'crew'}

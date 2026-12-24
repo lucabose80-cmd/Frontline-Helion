@@ -27,7 +27,7 @@ function outposts(draft, ledger) {
         if (!need) continue;
         const used = Math.min(need, draft.res[id]);
         draft.res[id] -= used;
-        ledger?.push({ id, type: id === 'energy' ? 'turret' : 'guard', amount: -used });
+        ledger?.push({ id, type: id === 'energy' ? 'turret' : 'guard', amount: -used, place: outpost.id });
         if (used < need) ok = false;
       }
     }
@@ -51,6 +51,6 @@ function stations(draft, ledger) {
     draft.res.energy -= need * part;
     const added = Math.min(room, stationRate(draft, station) * HOURS * part * lineOutput(draft, station, `station:${station.id}`));
     draft.res[resource] += added;
-    ledger?.push({ id: 'energy', type, amount: -need * part }, { id: resource, type, amount: added });
+    ledger?.push({ id: 'energy', type, amount: -need * part, place: station.id }, { id: resource, type, amount: added, place: station.id });
   }
 }

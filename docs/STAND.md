@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.21 · Rückblick zum Vorspulen, eigene Angriffe je Fraktion, Wachen auf Streife**, dazu Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.22 · Versorgung draußen auf einen Blick**, dazu Rückblick zum Vorspulen, eigene Angriffe je Fraktion, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -70,6 +70,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Nachtbetrieb mit Helium und Fernsonde | `time.js`, `ResourceSheet.jsx`, `probes.js` |
 | Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
 | Versorgungskette: Straße von einem Außenposten aus weiterführen, Weg zeigen, Transporter je Teilstrecke, Kisten am Umschlagplatz; Test-Modus "Versorgungskette" | `roads.js` (`roadLegs`, `behind`, `planRoad` mit `from`), `stations.js` (`relayTargets`, `targetName`), `movers.js` (`supplyLegs`), `Outposts.jsx` |
+| Versorgung draußen anzeigen: Bedarf, was ankommt, wann wieder voll; Übersicht im Lager, Kasten in Leitstand, Station und Turm; Test-Modus "Straße unterbrechen", "Energie leer" | `src/game/supplyInfo.js` (nur Auskunft), `Supply.jsx`, `supplyLedger` in `economy.js`, `towerSource` in `towers.js` |
 | Überfälle der Streuner, Straßentürme, Streife, Unterbrechungen, "Trupp schicken" | `src/game/raiders.js`, `towers.js`, `roads.js` (`isLinked`, `isConnected`) |
 | Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
 | Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über "Aussehen der Fraktion" im Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`), `towerArt.js`, `siteArt.js` |
@@ -105,6 +106,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Höchstens 3 (Kern 5, 7, 9), Kosten 2.500 / 5.000 / 9.000 Legierung und 150 / 300 / 600 Titan, 10 min plus Anmarsch. 8 × 8 Kacheln in einem neutralen Sektor, alles gesehen, mindestens 40 Kacheln Boden, Mitte frei, 2 Kacheln Abstand zu Zielen, Fundstellen, fremden Baufeldern und anderen Posten, keine Straße darunter.
 - Gebäude: Leitstand (Stufe höchstens 3, 4, 5 bei Kern 5, 7, 9), Geschütztürme (2, ab Leitstand 3 drei, ab 5 vier), eine Wachstube. Kein Gebäude über dem Leitstand. Gebaut mit den Trupps von zu Hause, mit Anmarsch. Keine Warteschlange.
 - Versorgung 25 bis 100 %: mit Straße und vollem Lager +60 Punkte je Stunde, sonst -15. Turm 6 Energie, Wachstube 10 Nahrung je Stunde mal `LOW[Stufe]`, nach Basis und Stationen.
+- Die Anzeige rechnet nichts Eigenes: Bedarf aus `outpostUse` und `stationUse`, Angekommenes aus dem vorgerechneten nächsten Schritt. Die Zeit bis voll zählt die Unterbrechung und das Absinken bis dahin mit. Fehlt ein Rohstoff im Lager, steht dort keine Zeit, sondern was fehlt.
 - Abwehr = Summe aus (3 + 2 × Stufe) je Turm und Wachstube, mal Versorgung. Gegen Überfälle zählt sie je gedeckter Wegkachel (siehe unten).
 - Je Außenposten eine Station mehr. Sicht 8. Aufgeben: halbe Gründungskosten zurück, laufende Bauten voll.
 - Kette: Versorgung und Fracht laufen durch jeden Außenposten und jede Station hindurch (Lager bleibt nur zu Hause). Ist ein Stück unterbrochen oder ein Posten aufgegeben, trifft es alles, was keinen anderen Weg hat. Schlecht versorgte Posten leiten trotzdem voll weiter.
@@ -252,7 +254,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.10 bis 0.6.20: Schließen die Straßen natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
+1. Der Inhaber spielt 0.6.10 bis 0.6.22: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Schließen die Straßen natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 2. Erst nach der Abnahme: K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
@@ -264,6 +266,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.22 (2026-12-24): Versorgung draußen verständlich: Bedarf, Ankunft, Zeit bis voll, Übersicht im Lager.
 - 0.6.21 (2026-12-24): Rückblick mit Regler, Tempo und sauberem Ende, eigene Angriffsbilder je Fraktion, Wachen laufen Streife.
 - 0.6.20 (2026-12-24): Plätze und Tore an den Straßenenden, Züge je Fraktion und Straßenstufe, Wappen auf Ring und Karte, Leute von Kael in Oliv.
 - 0.6.19 (2026-12-23): Eigene Formen und Namen aller Gebäude, Stationen und Türme für Ferron, Vanta und Kael, je Ausbaustufe.

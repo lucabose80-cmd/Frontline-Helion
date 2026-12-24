@@ -9,11 +9,13 @@ import { lacking } from '../game/resources.js';
 import { damagedPlaces, structureAt } from '../game/repairs.js';
 import { worldFor } from '../game/sight.js';
 import { cancelWork, marchSeconds, targetName } from '../game/stations.js';
-import { removeTower, startTower, towerBlocker, towerCore, towerCost, towerCount, towerLimit, towerName, towerRefund, towerSeconds, towerSupply, towerUpgradeBlocker, towerWork, upgradeTower } from '../game/towers.js';
+import { removeTower, startTower, towerBlocker, towerCore, towerCost, towerCount, towerLimit, towerName, towerRefund, towerSeconds, towerUpgradeBlocker, towerWork, upgradeTower } from '../game/towers.js';
+import { towerSupplyInfo } from '../game/supplyInfo.js';
 import { Condition } from './Condition.jsx';
 import { costText, formatCountdown, formatDuration } from './format.js';
 import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
+import { SupplyBox } from './Supply.jsx';
 
 /** Was ein Überfall trifft. */
 const raidTarget = (state, target, look) => (target.kind === 'road' ? 'Straße' : targetName(state, target.id, look));
@@ -187,6 +189,13 @@ function TowerUpgrade({ state, tower, act }) {
   );
 }
 
+/** Versorgung des Turms und der Ort, von dem sie kommt. */
+function TowerSupply({ state, tower, now }) {
+  const look = useLook();
+  const info = towerSupplyInfo(state, tower);
+  return <SupplyBox info={info} now={now} source={info.status === 'none' ? null : targetName(state, info.from, look)} />;
+}
+
 /** Sheet zu einem Straßenturm. id: { tower } oder { work } (noch im Bau), sonst null. */
 export function TowerSheet({ id, state, setState, now, onClose }) {
   const [leaving, setLeaving] = useState(null);
@@ -213,9 +222,7 @@ export function TowerSheet({ id, state, setState, now, onClose }) {
           <p className="fact">
             <span>Stufe</span> <strong>{tower.lvl}</strong>
           </p>
-          <p className="fact">
-            <span>Versorgung</span> <strong>{Math.round(towerSupply(state, tower))} %</strong>
-          </p>
+          <TowerSupply state={state} tower={tower} now={now} />
           <p className="muted">
             Schießt {towerRange(state)} Kacheln weit, je Kachel Weg mit Stärke {towerDamage(state, tower.lvl, 1)}. Ohne Verbindung zur Basis schießt er nur mit{' '}
             {SUPPLY_MIN} %.

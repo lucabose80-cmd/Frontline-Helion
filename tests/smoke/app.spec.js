@@ -1067,3 +1067,49 @@ test('Versorgungskette: vom Außenposten aus weiterbauen, Versorgungsweg zeigen'
   await page.getByRole('button', { name: 'Schließen' }).click();
   await page.waitForTimeout(500);
 });
+
+test('Versorgung draußen: Bedarf, was ankommt und wann es wieder voll ist', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
+  await dev(page, 'Versorgungskette', '+1000 je Ressource', 'Versorgung 60 %');
+  await expect.poll(async () => (await read()).outposts.length).toBeGreaterThan(0);
+  const overview = page.getByRole('dialog', { name: 'Versorgung' });
+  const open = async () => {
+    await page.getByRole('button', { name: /^Lager/ }).click();
+    await page.getByRole('dialog', { name: 'Lager' }).getByRole('button', { name: 'Versorgung draußen' }).click();
+    await expect(overview).toBeVisible();
+  };
+  await open();
+  await expect(overview.getByRole('button', { name: /^Außenposten 1.*Voll in/ })).toBeVisible();
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('versorgung-uebersicht.png') });
+  // Antippen springt zum Leitstand, dort steht es ausführlich.
+  await overview.getByRole('button', { name: /^Außenposten 1/ }).click();
+  const post = page.getByRole('dialog', { name: 'Leitstand' });
+  await expect(post.getByTestId('supply')).toContainText('Voll versorgt in etwa');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('versorgung-leitstand.png') });
+  await post.getByRole('button', { name: 'Schließen' }).click();
+
+  // Ein Straßenturm nennt den Ort, der ihn versorgt.
+  await dev(page, 'Überfall zum Ansehen');
+  await open();
+  await overview.getByRole('button', { name: /^Straßenturm/ }).click();
+  const tower = page.getByRole('dialog', { name: 'Straßenturm' });
+  await expect(tower.getByTestId('supply')).toContainText(/Kommt über.*(Basis|Außenposten)/);
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('versorgung-turm.png') });
+  await tower.getByRole('button', { name: 'Schließen' }).click();
+
+  // Unterbrochene Straße: Der Knopf warnt, die Übersicht nennt die Restzeit.
+  await dev(page, 'Straße unterbrechen');
+  await expect(page.getByRole('button', { name: 'Lager, draußen fehlt Versorgung' })).toBeVisible();
+  await open();
+  const broken = overview.getByRole('button', { name: /Unterbrochen, noch/ }).first();
+  await expect(broken).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('versorgung-unterbrochen.png') });
+  await overview.getByRole('button', { name: /mine.*Unterbrochen/i }).first().click();
+  await expect(page.getByTestId('supply')).toContainText('Der Weg ist unterbrochen, frei in');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('versorgung-station.png') });
+});
