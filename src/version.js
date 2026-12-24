@@ -1,8 +1,64 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.34';
+export const APP_VERSION = '0.6.40';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.40',
+    date: '2026-12-25',
+    changes: [
+      'Testliste: Während ein Rückblick läuft, macht sich die Leiste klein, damit man den Kampf sieht',
+      'Testliste: „Zum Nest“ springt zuerst zu dem Nest, das deine Hauptbasis angreift, und zur Wachstube führt jetzt immer ein Weg',
+    ],
+  },
+  {
+    version: '0.6.39',
+    date: '2026-12-25',
+    changes: [
+      'Wohin die Wachen gehen, wählst du jetzt mit großen Knöpfen: Wachstube antippen, dann auf „Streife“. Die alte Auswahlliste flimmerte und klappte zu',
+      'Bei Ferron geht dasselbe im Schwarmknoten, dort starten seine Drohnen',
+      'Wachen tragen ihre Waffe auf Streife gesenkt und richten sie erst im Kampf auf den Gegner. Aurora schießt mit einem Lichtgewehr, Ferrons Drohnen feuern kurze rote Schüsse',
+    ],
+  },
+  {
+    version: '0.6.38',
+    date: '2026-12-24',
+    changes: [
+      'Neue Gegner, so fein gezeichnet wie Nest und Boss: Manche Nester brüten Insekten (Hetzer, Stecher, Speier, Panzerkäfer), andere Bestien (Reißer, Schwinge, Giftkröte, Rammbock). Genau diese greifen dich dann auch an',
+      'Jede Horde hat einen eigenen, größeren Anführer',
+      'Kreaturen schauen in ihre Laufrichtung, beißen sichtbar zu und laufen im Angriff mit mehr Abstand',
+      'Test-Modus: „Zum Insekten-Nest“ und „Zum Bestien-Nest“',
+    ],
+  },
+  {
+    version: '0.6.37',
+    date: '2026-12-25',
+    changes: [
+      'Vantas Straßenturm sieht neu aus: eine schwarze Knospe über einem Riss im Boden, die zum Angriff aufklappt und ein goldenes Auge zeigt. Mit jeder Ausbaustufe wachsen mehr Dornen',
+      'Sein erster Schlag: Ein Riss läuft zu den Streunern, dann bricht ein Kranz aus großen Dornen heraus. Beim zweiten Schlag reißen Krallen von hinten. Die Zahlen darüber sind weg, die Stärke bleibt gleich',
+      'Gegenschlag mit Aurora geht jetzt auch gegen den Angriff auf die Hauptbasis. Greift ein Nest dich nicht an, steht dort der Grund',
+      'Kombi-Gebäude sagen klarer, was sie bei deiner Fraktion Besonderes können: ein Name, ein Satz und der Stand jetzt, überall gleich aufgebaut',
+      'Test-Modus: „Gegenschlag bereit“ stellt alles hin, was man dafür braucht',
+    ],
+  },
+  {
+    version: '0.6.36',
+    date: '2026-12-24',
+    changes: [
+      'Bosse und Patrouillen speien Gift auf Sonden statt mit Lasern zu schießen. Solange ein Boss schläft, lässt er Sonden in Ruhe',
+      'Vor einem Überfall kriechen die Tiere einzeln aus dem Nest. Genau diese laufen dann los und greifen an, in derselben Größe. Die vier Bewohner am Nest bewegen sich mehr',
+      'Test-Modus: „Boss wecken“ und „Sonde zum Boss“',
+    ],
+  },
+  {
+    version: '0.6.35',
+    date: '2026-12-25',
+    changes: [
+      'Testliste: Nach „Passt nicht“ mit Notiz blieben die Knöpfe alter Punkte stehen, ließen das Leuchten flackern und verdeckten das Spiel. Jetzt steht immer nur der aktuelle Punkt da',
+      'Testliste: „Zum Nest“ springt zu einem Nest, bei dem der Gegenschlag auch geht, nicht zu dem, das nur die Hauptbasis angreift',
+      'Testliste: Gemeldete Punkte sind herausgenommen',
+    ],
+  },
   {
     version: '0.6.34',
     date: '2026-12-24',

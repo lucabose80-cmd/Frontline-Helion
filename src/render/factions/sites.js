@@ -178,6 +178,45 @@ const STATIONS = {
   },
 };
 
+/**
+ * Vantas Lauerposten: eine schwarze Knospe aus zwei Krallen über einem Riss im Boden, dazwischen ein Auge.
+ * Zum Schlag klappt sie auf. Mit jeder Stufe wachsen mehr Dornen, am Ende mit goldenen Spitzen.
+ */
+function lurker({ rect, oval, poly, outline }, n, open) {
+  const both = (color, dark, points) => {
+    poly(color, points);
+    poly(dark, points.map(([x, y]) => [32 - x, y]));
+  };
+  oval(SHADOW, 16, 28, 15, 3.5);
+  oval('#1d1530', 16, 27, 11, 3);
+  // Dornen rundherum
+  if (n) both('#4f427a', '#33265a', [[1, 28], [2, 17 - n], [6, 28]]);
+  if (n === 2) both('#5f4f94', '#3d3357', [[5, 28], [5, 12], [10, 28]]);
+  if (open) {
+    both('#6b5aa8', '#4f427a', [[9, 28], [4, 21], [0, 11], [3, 3], [5, 12], [10, 19], [14, 28]]);
+    oval('#4b2d7d', 16, 14, 7, 8);
+    oval('#8d5fd6', 16, 14, 5.5, 6.5);
+  } else {
+    both('#6b5aa8', '#4f427a', [[8, 28], [6, 17], [9, 8], [16, 0], [16, 28]]);
+    both('#8270bd', '#5f4f94', [[8, 17], [10, 9], [14, 4], [11, 16]]);
+  }
+  outline();
+  if (open) {
+    oval(GOLD, 16, 14, 4, 5);
+    oval('#fff0a0', 15, 12.5, 1.5, 2);
+    rect('#05030a', 15, 10, 2, 9);
+    both('#b18cff', '#8270bd', [[1, 11], [3, 4], [4, 12]]);
+  } else {
+    // Nur ein Spalt, dahinter das Auge
+    rect('#05030a', 14, 10, 4, 13);
+    rect(GOLD, 15, 13, 2, 6);
+    rect('#fff0a0', 15, 14, 1, 2);
+    rect('#b18cff', 9, 11, 1, 4);
+  }
+  for (const [x, w] of [[5, 3], [11, 4], [18, 3], [24, 3]]) rect('#8d5fd6', x, 28, w, 1);
+  if (n === 2) for (const x of [4, 26]) rect(GOLD, x, 13, 2, 3);
+}
+
 const TOWERS = {
   // Mehr Körbe und Drohnen.
   'tower-ferron'(g, n) {
@@ -198,27 +237,8 @@ const TOWERS = {
     for (const [x, y] of drones) drone(g, x, y);
     if (n === 2) rect(GOLD, 15, 0, 1, 2);
   },
-  // Die Klappe öffnet sich, Dornen fahren aus.
-  'tower-vanta'({ rect, poly, outline }, n) {
-    poly('#1d1530', [[2, 23], [9, 15], [23, 15], [30, 23], [25, 30], [7, 30]]);
-    poly('#2c2148', [[5, 23], [10, 17], [22, 17], [27, 23], [23, 28], [9, 28]]);
-    poly('#3d3357', [[8, 15], [24, 15], [22, 9], [10, 9]]);
-    poly('#8270bd', [[3, 21], [4, 8], [9, 17]]);
-    poly('#8270bd', [[29, 21], [28, 8], [23, 17]]);
-    if (n === 2) poly('#8270bd', [[13, 10], [16, 0], [19, 10]]);
-    outline();
-    rect('#05030a', 9, 19, 14, 6);
-    rect(GOLD, 12, 20, 8, 4);
-    rect('#fff0a0', 13, 21, 3, 1);
-    rect('#05030a', 16, 20, 1, 4);
-    for (const x of [4, 27]) rect('#b18cff', x, 9, 1, 3);
-    for (const x of [7, 24]) rect('#8d5fd6', x, 23, 1, 1);
-    rect(n === 2 ? GOLD : '#8d5fd6', 10, 28, 12, 1);
-    if (n === 2) {
-      rect('#b18cff', 15, 2, 2, 3);
-      rect(GOLD, 11, 11, 10, 1);
-    }
-  },
+  'tower-vanta': (g, n) => lurker(g, n, false),
+  'tower-vanta-open': (g, n) => lurker(g, n, true),
   // Zwei Rohre, mehr Panzerung, am Ende ein Radar.
   'tower-kael'(g, n) {
     const { rect, oval, poly, outline } = g;
@@ -250,5 +270,10 @@ const TOWERS = {
 const staged = (arts, from) =>
   Object.entries(arts).flatMap(([kind, draw]) => [0, 1, 2].slice(from).map((n) => [n ? `${kind}@${n}` : kind, (g) => draw(g, n)]));
 
-/** Bilder nach Namen wie in siteArt.js. Die erste Stufe der Türme steht dort. */
-export const FACTION_SITES = Object.fromEntries([...staged(STATIONS, 0), ...staged(TOWERS, 1)]);
+/** Bilder nach Namen wie in siteArt.js. Die erste Stufe der Türme steht dort, außer bei Vanta. */
+export const FACTION_SITES = Object.fromEntries([
+  ...staged(STATIONS, 0),
+  ...staged(TOWERS, 1),
+  ['tower-vanta', (g) => lurker(g, 0, false)],
+  ['tower-vanta-open', (g) => lurker(g, 0, true)],
+]);

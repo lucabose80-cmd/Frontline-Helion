@@ -9,7 +9,7 @@ const MARCH = 40; // Schritte bis beide Seiten stehen
 
 /**
  * Was in Schritt t zu sehen ist, in Grafik-Pixeln des Baufelds (width breit).
- * guards/beasts: [{ x, y, moving }], shots: [{ from, to, own }], bursts: [{ x, y, age }]
+ * guards: [{ x, y, moving }], beasts: dazu n (Nummer im Rudel), shots: [{ from, to, own }], bursts: [{ x, y, age }]
  */
 export function demoFrame(t, width) {
   const guards = [];
@@ -21,6 +21,7 @@ export function demoFrame(t, width) {
     const x = Math.round(((i + 0.5) * width) / COUNT);
     const guard = { x, y: Math.round((4 - 2.6 * march) * STEPS_PER_TILE), moving: t < MARCH };
     const beast = {
+      n: i,
       x: x + (i % 2 ? 6 : -6),
       y: Math.round((-3 + 3 * march) * STEPS_PER_TILE) - (i % 3) * 5,
       moving: t < MARCH,

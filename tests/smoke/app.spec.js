@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { raidingAurora } from './states.js';
-import { TEST_LIST } from '../../src/testList.js';
+import { dev as step, go, parts, TEST_LIST } from '../../src/testList.js';
 import oldSave from '../unit/fixtures/save-0.6.0.json' with { type: 'json' };
 
 const TABS = ['Karte', 'Ring', 'Truppen', 'Forschung', 'Mehr'];
@@ -300,6 +300,14 @@ test('Boss antippen zeigt, was er tut, und außer Sicht, wo man ihn zuletzt sah'
   await dev(page, 'Alles in Sicht');
   await tap();
   await expect(sheet).toContainText('zuletzt gesehen vor');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  // Geweckt läuft er, und die Sonde steht in seiner Reichweite.
+  await dev(page, 'Boss wecken');
+  await tap();
+  await expect(sheet).toContainText('Er ist unterwegs');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Sonde zum Boss');
+  await expect.poll(() => page.evaluate(() => window.__karte.bosses().some((b) => b.live && !b.resting))).toBe(true);
 });
 
 const figureFrames = (page) => page.evaluate(() => window.__figuren.frames());
@@ -1063,21 +1071,44 @@ test('Wachen: an der Wachstube die Straße wählen', async ({ page }, testInfo) 
   const at = await page.evaluate(([x, y]) => window.__karte.show(x, y), [post.x + guard.x + 1, post.y + guard.y + 1]);
   await page.mouse.click(at.x, at.y);
   const sheet = page.getByRole('dialog', { name: 'Wachstube' });
-  const choice = sheet.getByRole('group', { name: /Wachen einsetzen/ });
-  await expect(choice.getByRole('button', { name: 'Posten', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  const roads = choice.getByRole('combobox', { name: 'Straße für die Streife' });
-  const names = await roads.locator('option:not([disabled])').allTextContents();
-  expect(names[0]).toMatch(/^Zur Basis, /);
-  expect(names[1]).toMatch(/^(Außenposten 2|Titan.*), (Nord|Süd|Ost|West)/);
-  await roads.selectOption(names[1]);
-  await expect(roads).toHaveClass(/chosen/);
-  await expect(sheet).toContainText('Wechsel in');
+  const button = sheet.getByRole('button', { name: /^Streife/ });
+  await expect(button).toHaveText('Streife: Im Außenposten');
   await page.screenshot({ path: testInfo.outputPath('wachstube.png') });
   await expectGoodLayout(page);
   expect(await noScroll(sheet)).toBe(true);
+  await button.click();
+  const choice = page.getByRole('dialog', { name: 'Wohin geht die Streife?' });
+  const roads = choice.getByRole('group').getByRole('button');
+  await expect(roads.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(roads.nth(1)).toHaveText(/^Straße zur Basis, /);
+  await expect(roads.nth(2)).toHaveText(/^Straße zu (Außenposten 2|Titan.*), (Nord|Süd|Ost|West)/);
+  await page.screenshot({ path: testInfo.outputPath('streife.png') });
+  await expectGoodLayout(page);
+  expect(await noScroll(choice)).toBe(true);
+  // Der Takt zeichnet alles jede Sekunde neu, die Knöpfe bleiben dabei dieselben.
+  const before = await roads.nth(2).elementHandle();
+  await page.waitForTimeout(1500);
+  expect(await before.evaluate((el) => el.isConnected)).toBe(true);
+  await roads.nth(2).click();
+  await expect(choice).toBeHidden();
+  await expect(sheet).toBeVisible();
+  await expect(button).toHaveText(/^Streife: zu .* \(in \d:\d\d\)$/);
   await sheet.getByRole('button', { name: 'Schließen' }).click();
   await dev(page, 'Wachen sofort');
   await expect.poll(async () => (await guardOf()).guard).toMatchObject({ duty: 'road', dutyAt: 0, beat: expect.any(Number) });
+
+  // Ferron hat keine Wachstube, dort wählt man im Schwarmknoten.
+  await dev(page, 'Ferron');
+  const node = post.buildings.find((b) => b.type === 'command');
+  const there = await page.evaluate(([x, y]) => window.__karte.show(x, y), [post.x + node.x + 1, post.y + node.y + 1]);
+  await page.mouse.click(there.x, there.y);
+  const knot = page.getByRole('dialog', { name: 'Schwarmknoten' });
+  await knot.getByRole('button', { name: /^Streife/ }).click();
+  await expect(roads.nth(0)).toHaveText(/^Straße zur Basis, /);
+  await roads.nth(1).click();
+  await expect(knot.getByRole('button', { name: /^Streife/ })).toHaveText(/^Streife: zu .* \(in \d:\d\d\)$/);
+  await page.screenshot({ path: testInfo.outputPath('schwarmknoten.png') });
+  expect(await knot.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
 
 test('Fraktionen: eigene Gebäudenamen in Sheet und Baumenü, alles passt', async ({ page }, testInfo) => {
@@ -1176,7 +1207,7 @@ test('Versorgungskette: vom Außenposten aus weiterbauen, Versorgungsweg zeigen'
   sheet = await openPost(near);
   await expect(sheet.getByTestId('supply-way')).toContainText('Außenposten 1');
   // Je nach Gelände hängt der zweite Posten schon am ersten, dann gibt es hier nichts zu tun.
-  const relay = sheet.getByRole('button', { name: 'Von hier weiterleiten' });
+  const relay = sheet.getByRole('button', { name: 'Weiterleiten' });
   if (await relay.count()) {
     await relay.click();
     await expectGoodLayout(page);
@@ -1256,9 +1287,9 @@ test('Aurora: Stoßbetrieb und Gegenschlag', async ({ page }, testInfo) => {
 
   await tapAt(smelter);
   const melt = page.getByRole('dialog', { name: 'Großschmelze' });
-  await melt.getByRole('button', { name: 'Stoßbetrieb · +35 % für 2 h' }).click();
+  await melt.getByRole('button', { name: 'Stoßbetrieb starten' }).click();
   await tapAt(smelter);
-  await expect(melt).toContainText('Stoßbetrieb: +35 % Legierung, noch');
+  await expect(melt).toContainText('Läuft noch');
   await expectGoodLayout(page);
   await page.screenshot({ path: testInfo.outputPath('stossbetrieb.png') });
   await melt.getByRole('button', { name: 'Schließen' }).click();
@@ -1273,8 +1304,20 @@ test('Aurora: Stoßbetrieb und Gegenschlag', async ({ page }, testInfo) => {
   await page.screenshot({ path: testInfo.outputPath('gegenschlag.png') });
 });
 
+/** Eigene Punkte, damit die Prüfung nicht an der aktuellen Testliste hängt. */
+const POINTS = [
+  { id: 'away', text: 'Eine Stunde weg', steps: [step('Lager halb voll'), step('1 Stunde weg')], tap: ['.map__notice'] },
+  { id: 'home', text: 'Zur Basis', steps: [go('home', 'Zur Hauptbasis')] },
+  { id: 'ring', text: 'Ring ansehen', tap: ['Ring'] },
+  { id: 'melt', text: 'Großschmelze', steps: [parts('Großschmelze', 'megasmelter'), step('Großschmelze aufladen')] },
+  { id: 'pack', text: 'Rudel', steps: [step('Rudel sammelt sich', { risky: true })] },
+  { id: 'sortie', text: 'Gegenschlag', steps: [go('raider', 'Zum Nest')], tap: ['Gegenschlag'] },
+];
+const useOwnList = (page) => page.addInitScript((points) => (window.__testliste = [{ version: '0.6.34', title: 'Probe', points }]), POINTS);
+
 test('Testliste: beim Spielen abhaken, Notiz schreiben, Ergebnis kopieren', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await useOwnList(page);
   await page.goto('/');
   await expect(page.getByRole('button', { name: /^Testliste/ })).toHaveCount(0);
 
@@ -1291,6 +1334,12 @@ test('Testliste: beim Spielen abhaken, Notiz schreiben, Ergebnis kopieren', asyn
   await strip.getByRole('button', { name: 'Passt nicht' }).click();
   await strip.getByRole('textbox').fill('Zahl fehlt');
   await expectGoodLayout(page);
+  // Blättern lässt nichts vom vorigen Punkt stehen (Fehler in 0.6.34).
+  for (const name of ['Nächster Punkt', 'Voriger Punkt', 'Nächster Punkt', 'Voriger Punkt']) {
+    await strip.getByRole('button', { name }).click();
+    expect(await strip.locator('.test-steps').count()).toBeLessThan(2);
+  }
+  await expect(strip.getByRole('textbox')).toHaveCount(1);
 
   // Der Punkt steht auch im offenen Test-Modus.
   await page.getByRole('button', { name: 'Test-Modus' }).click();
@@ -1308,20 +1357,21 @@ test('Testliste: beim Spielen abhaken, Notiz schreiben, Ergebnis kopieren', asyn
 });
 
 test('Testliste: Schritte auslösen, der nächste Knopf leuchtet', async ({ page }) => {
+  await useOwnList(page);
   await page.goto('/?dev=1');
   // Jeder Schritt nennt einen Knopf, den es im Test-Modus gibt.
   const names = await page.locator('.dev-chips .button-grid button').allTextContents();
-  const wanted = TEST_LIST.flatMap(({ points }) => points.flatMap((p) => p.steps ?? [])).map((s) => s.dev).filter(Boolean);
+  const wanted = [...TEST_LIST.flatMap(({ points }) => points), ...POINTS].flatMap((p) => p.steps ?? []).map((s) => s.dev).filter(Boolean);
   expect(wanted.filter((name) => !names.includes(name))).toEqual([]);
 
   const test = async (id) => {
-    const nr = TEST_LIST.flatMap(({ points }) => points).findIndex((p) => p.id === id) + 1;
+    const nr = POINTS.findIndex((p) => p.id === id) + 1;
     await page.getByRole('button', { name: /^(Testliste|Liste)/ }).click();
     await page.getByRole('button', { name: `Punkt ${nr} im Spiel testen` }).click();
   };
   const strip = page.getByRole('region', { name: 'Aktueller Testpunkt' });
 
-  await test('away-notice');
+  await test('away');
   await expect(strip.locator('.test-glow')).toHaveText('Lager halb voll');
   await strip.getByRole('button', { name: 'Lager halb voll' }).click();
   await expect(strip.locator('.test-glow')).toHaveText('1 Stunde weg');
@@ -1329,16 +1379,31 @@ test('Testliste: Schritte auslösen, der nächste Knopf leuchtet', async ({ page
   await expect(page.locator('.map__notice')).toHaveAttribute('data-test-glow', '');
   await expectGoodLayout(page);
 
-  await test('boss-ring');
+  await test('ring');
   await expect(page.locator('.tab[data-test-glow]')).toHaveText('Ring');
 
   // Dieser Knopf ließ das Spiel in 0.6.32 abstürzen.
-  await test('melt-burst');
+  await test('melt');
   await strip.getByRole('button', { name: 'Großschmelze aufladen' }).click();
   await expect(strip).toBeVisible();
 
   // Was den Spielstand umbaut, fragt erst nach.
-  await test('nest-pack');
+  await test('pack');
   await strip.getByRole('button', { name: 'Rudel sammelt sich' }).click();
   await expect(strip.getByRole('button', { name: 'Wirklich? Rudel sammelt sich' })).toBeVisible();
+});
+
+test('Testliste: springt zu einem Nest, bei dem der Gegenschlag geht', async ({ page }) => {
+  await useOwnList(page);
+  const { save } = raidingAurora(Date.now());
+  await page.addInitScript((text) => localStorage.getItem('frontline-helion-save') ?? localStorage.setItem('frontline-helion-save', text), save);
+  await page.goto('/?dev=1');
+  await page.getByRole('button', { name: /^Testliste/ }).click();
+  await page.getByRole('button', { name: 'Punkt 6 im Spiel testen' }).click();
+  await page.getByRole('button', { name: 'Zum Nest' }).click();
+  // Das Nest steht in der Bildmitte.
+  await page.waitForTimeout(300);
+  const { x, y } = await page.evaluate(() => { const c = window.__karte.camera(); return window.__karte.show(c.x, c.y); });
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('dialog', { name: 'Nest' }).getByRole('button', { name: /^Gegenschlag ·/ })).toHaveAttribute('data-test-glow', '');
 });

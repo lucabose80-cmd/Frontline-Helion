@@ -7,7 +7,7 @@ import { tilePath, TRAVEL_SECONDS_PER_TILE } from '../game/paths.js';
 import { formatCountdown, formatDuration, formatTravel } from './format.js';
 import { raidPlan, raidsActive } from '../game/raiders.js';
 import { RaidLine } from './Raids.jsx';
-import { sortieAgainst, sortieOffer, startSortie } from '../game/sortie.js';
+import { sortieOffer, startSortie } from '../game/sortie.js';
 import { SORTIE_EVERY_MS, SORTIE_MS } from '../game/balance.js';
 import { Sheet } from './Sheet.jsx';
 
@@ -16,7 +16,7 @@ export const SITE_INFO = {
   nest: { name: 'Nest', text: 'Hier brüten Kreaturen. Vor einem Überfall sammelt sich das Rudel am Nest.', stage: 4 },
   wreck: { name: 'Wrack', text: 'Ein abgestürzter Frachter mit Resten seiner Ladung.', stage: 4 },
   position: { name: 'Stellung', text: 'Ein befestigter Punkt, den man halten kann.', stage: 6 },
-  boss: { name: 'Boss', text: 'Ein riesiges Wesen, das durch diesen Sektor zieht. Sonden schießt es ab, deinen Bauten geht es aus dem Weg.', stage: 4 },
+  boss: { name: 'Boss', text: 'Ein riesiges Wesen, das durch diesen Sektor zieht. Es speit Gift auf Sonden, nur wenn es schläft, nicht. Deinen Bauten geht es aus dem Weg.', stage: 4 },
   lair: { name: 'Bau des Bosses', text: 'Hier schläft der Boss, wenn er nicht durch den Sektor zieht.', stage: 4 },
   ai: { name: 'KI-Basis', text: 'Vom Computer geführt, kein echter Spieler.', stage: null },
 };
@@ -60,9 +60,9 @@ function AiDetails({ layout, look, now, seen }) {
 function Sortie({ state, setState, nest, now }) {
   const offer = sortieOffer(state, nest, now);
   if (!offer) return null;
-  const { power, blocker, ready } = offer;
-  const running = sortieAgainst(state, nest);
+  const { raid, power, blocker, ready, running } = offer;
   const notes = {
+    calm: 'Gegenschlag: Dieses Nest greift dich nicht an. Deine Wache kann nur Nester schwächen, die dich überfallen.',
     unseen: 'Für einen Gegenschlag musst du dieses Nest erst entdecken.',
     done: running && (now < running.start + SORTIE_MS ? `Deine Wache ist unterwegs, da in ${formatCountdown((running.start + SORTIE_MS - now) / 1000)}.` : 'Dieser Überfall ist durch deinen Gegenschlag schon geschwächt.'),
     house: 'Gegenschlag: Dafür brauchst du eine Wachstube.',
@@ -73,7 +73,7 @@ function Sortie({ state, setState, nest, now }) {
   return (
     <>
       <button type="button" className="wide" onClick={() => setState((s) => startSortie(s, nest, Date.now()))}>
-        Gegenschlag · nächster Überfall −{power}
+        Gegenschlag · nächster {raid.target.kind === 'base' ? 'Angriff' : 'Überfall'} −{power}
       </button>
       <p className="muted">
         Deine Wache fehlt dann {(2 * SORTIE_MS) / 60000} min zu Hause. Danach ruht sie, bis {SORTIE_EVERY_MS / 3600000} Stunden um sind.

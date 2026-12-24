@@ -69,7 +69,7 @@ import { OutpostInfo } from './Outposts.jsx';
 import { GuardDuty, SortieNote } from './Raids.jsx';
 import { sendGuards } from '../game/raiders.js';
 import { fighterOf, leaveOutpost, postUse } from '../game/outposts.js';
-import { guardText, gunText, HOME_GUARDS } from './fightText.js';
+import { hitText, guardText, gunText, HOME_GUARDS } from './fightText.js';
 import { homeFighters } from '../game/homeguard.js';
 import { hitOf } from '../game/guns.js';
 
@@ -134,43 +134,42 @@ function roomEffect(state, building) {
   return `Sind nach dem Ausbau alle eingezogen, dauert der nächste Bau ${gain} % kürzer.`;
 }
 
+/** Was nur dieses Kombi-Gebäude bei der eigenen Fraktion kann, bei allen gleich aufgebaut. children: wie weit es gerade ist. */
+function Ability({ state, building, children }) {
+  if (!effectOf(state, building)) return null;
+  const [name, text] = mergeText(state, building.type);
+  return (
+    <div className="ability">
+      <p>
+        <strong>{name}:</strong> {text}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+/** Eine Zeile mit dem heutigen Stand. */
+const Now = ({ label, children }) => (
+  <p className="fact">
+    <span>{label}</span> <span>{children}</span>
+  </p>
+);
+
 /** Die eigene Wirkung einer Großschmelze und wie weit sie damit ist. */
 function Melting({ state, building, onBurst }) {
   const effect = effectOf(state, building);
-  if (effect === 'streak') {
-    return (
-      <p>
-        {streakBonus(building) > 0
-          ? `Serienbetrieb: +${percent(streakBonus(building))} Legierung.`
-          : `Serienbetrieb: +${percent(STREAK_BONUS)} nach einer Stunde ohne Stocken.`}
-      </p>
-    );
-  }
-  if (effect === 'afterglow') {
-    return (
-      <>
-        <p className="muted">{mergeText(state, building.type)}</p>
-        <p className="fact">
-          <span>Glut reicht für</span> <span>{formatDuration(Math.floor((building.glowMs ?? 0) / 60000) * 60)}</span>
-        </p>
-      </>
-    );
-  }
-  if (effect !== 'burst') return null;
   const wait = building.burstMs ?? 0;
   return (
-    <>
-      {isBursting(building) && (
-        <p>
-          Stoßbetrieb: +{percent(BURST_BONUS)} Legierung, noch <strong>{formatCountdown((wait - BURST_EVERY_MS + BURST_MS) / 1000)}</strong>
-        </p>
-      )}
-      {!isBursting(building) && (
+    <Ability state={state} building={building}>
+      {effect === 'streak' && <Now label="Bonus jetzt">+{percent(streakBonus(building))}</Now>}
+      {effect === 'afterglow' && <Now label="Glut reicht für">{formatDuration(Math.floor((building.glowMs ?? 0) / 60000) * 60)}</Now>}
+      {effect === 'burst' && isBursting(building) && <Now label="Läuft noch">{formatCountdown((wait - BURST_EVERY_MS + BURST_MS) / 1000)}</Now>}
+      {effect === 'burst' && !isBursting(building) && (
         <button type="button" className="wide" disabled={!canBurst(state, building)} onClick={onBurst}>
-          {wait > 0 ? `Stoßbetrieb wieder in ${formatDuration(Math.ceil(wait / 60000) * 60)}` : `Stoßbetrieb · +${percent(BURST_BONUS)} für ${BURST_MS / 3600000} h`}
+          {wait > 0 ? `Stoßbetrieb wieder in ${formatDuration(Math.ceil(wait / 60000) * 60)}` : 'Stoßbetrieb starten'}
         </button>
       )}
-    </>
+    </Ability>
   );
 }
 
@@ -219,8 +218,14 @@ function Special({ state, building, now, onIgnite, onBurst }) {
       </>
     );
   }
-  // Was die Miliz tut, steht schon bei den Verteidigern.
-  if (building.type === 'arcology' && effectOf(state, building) !== 'militia') return <p className="muted">{mergeText(state, building.type)}</p>;
+  if (building.type === 'arcology') {
+    const militia = homeFighters(state).find((f) => f.kind === 'guard' && f.building === building);
+    return (
+      <Ability state={state} building={building}>
+        {militia && <Now label="Stärke der Miliz">{hitText(militia.fight, militia.lvl)}</Now>}
+      </Ability>
+    );
+  }
   if (building.type === 'fabricator') {
     return (
       <p className="muted">
@@ -235,9 +240,9 @@ function Special({ state, building, now, onIgnite, onBurst }) {
     const effect = effectOf(state, building);
     return (
       <>
-        {effect && <p className="muted">{mergeText(state, building.type)}</p>}
+        <Ability state={state} building={building} />
         <p className="fact">
-          <span>Ladung (nur Überschuss)</span>{' '}
+          <span>{effect ? 'Speicher für Überschuss' : 'Ladung (nur Überschuss)'}</span>{' '}
           <span data-testid="charge">
             {formatAmount(charge)} / {formatAmount(cap)}
           </span>
@@ -264,9 +269,12 @@ function Merge({ state, building, onMerge }) {
   const own = mergeOptions(state).filter((o) => o.ids.includes(building.id));
   const option = own.find((o) => o.ready) ?? own.find((o) => o.reason === 'level') ?? own[0];
   if (option?.ready) {
+    const [name, text] = mergeText(state, option.type);
     return (
       <div className="merge">
-        <p>{mergeText(state, option.type)} Ausbauen geht dann in einem Zug.</p>
+        <p>
+          <strong>{name}:</strong> {text}
+        </p>
         {mergeBlocker(state, option) === 'crew' && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
         <button
           type="button"
@@ -324,7 +332,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
       {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
       {(building.type === 'turret' || building.type === 'plasma') && <p className="muted">{gunText(state, Math.max(1, building.lvl))}</p>}
-      {squad && <p className="muted">{building.type === 'arcology' && 'Miliz: '}{guardText(state, squad.lvl)} {HOME_GUARDS}</p>}
+      {squad && building.type !== 'arcology' && <p className="muted">{guardText(state, squad.lvl)} {HOME_GUARDS}</p>}
             {building.type === 'guard' && working && !fighterOf(state, 'guard') && <p className="muted">Ruht: Deine Wachen starten {home ? 'vom Kern' : 'vom Leitstand'} aus.</p>}
       {!home && ['guard', 'command'].includes(building.type) && working && fighterOf(state, building.type) && <GuardDuty state={state} outpost={base} building={building} now={now} onDuty={onDuty} />}
       {home && building.type === 'guard' && working && <SortieNote state={state} building={building} now={now} />}

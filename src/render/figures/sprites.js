@@ -54,14 +54,6 @@ export function figureRows(faction, pose) {
   return [...body, ...(legs[pose] ?? legs.stand)];
 }
 
-/** Die kleine Kreatur der Kampf-Vorführung. */
-export const BEAST = {
-  palette: { o: '#0a0e17', a: '#4d7a3a', v: '#ff6b81' },
-  walkA: ['.o...o.', '.oaaao.', 'oavavao', 'oaaaaao', 'o.o.o.o'],
-  walkB: ['.o...o.', '.oaaao.', 'oavavao', 'oaaaaao', '.o.o.o.'],
-  sleep: ['.......', '.......', '.oaaao.', 'oaoaoao', 'ooooooo'],
-};
-
 function paint(rows, palette, extra, mirrored) {
   const canvas = document.createElement('canvas');
   canvas.width = FIGURE_W;
@@ -84,11 +76,5 @@ export function figureSprite(faction, pose, left) {
   if (!cache.has(key)) {
     cache.set(key, paint(figureRows(faction, pose), FACTIONS[faction].palette, TOOLS[pose] ?? [], left));
   }
-  return cache.get(key);
-}
-
-export function beastSprite(pose) {
-  const key = `beast/${pose}`;
-  if (!cache.has(key)) cache.set(key, paint(BEAST[pose], BEAST.palette, [], false));
   return cache.get(key);
 }

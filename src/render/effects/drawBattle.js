@@ -10,9 +10,8 @@ import { towerName } from '../../game/towers.js';
 import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
-import { pointAlong } from '../../game/route.js';
 import { worldToScreen } from '../camera.js';
-import { beastSprite } from '../figures/sprites.js';
+import { broodOf, drawBeast } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
 import { decay } from '../decay.js';
@@ -25,26 +24,28 @@ import { FACTIONS } from '../figures/sprites.js';
 import { stationArt, towerArt } from '../towerArt.js';
 import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
 import { canAim } from '../aimedArt.js';
+import { marching } from '../wildlife.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots, homeHouses, homeSpots } from './patrol.js';
-import { ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, STRIKE_MS, towerOn, turretOn } from './raids.js';
+import { ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, isSecondHit, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
 
 const LINE = '#04060b';
 
-/** Die Streuner eines Rudels: [Kacheln hinter dem Ersten, Versatz x, y]. Große laufen zu dritt nebeneinander. */
-const PACK = [[0, 0, 0], [0.7, -0.5, 0.2], [0.9, 0.55, -0.2], [1.7, -0.2, 0.3], [2, 0.5, 0.1]];
-for (let n = 0; n < 9; n++) PACK.push([2.7 + 0.9 * Math.floor(n / 3) + 0.2 * (n % 2), [-0.6, 0.05, 0.65][n % 3], [0.15, -0.25, 0.2][(n * 2) % 3]]);
+/** Die Streuner eines Rudels: [Kacheln hinter dem Ersten, Kacheln neben dem Weg]. Große laufen zu dritt nebeneinander. */
+const PACK = [[0, 0], [1.2, -0.65], [1.4, 0.65], [2.6, -0.6], [2.8, 0.7]];
+for (let n = 0; n < 9; n++) PACK.push([4.1 + 1.35 * Math.floor(n / 3) + 0.25 * (n % 2), [-1.15, 0.05, 1.15][n % 3]]);
 
-/** size: Der Anführer einer Horde ist größer. */
-function beast(ctx, at, tile, frame, size = 1) {
-  const sprite = beastSprite((frame >> 1) % 2 ? 'walkA' : 'walkB');
-  const width = Math.max(12, tile * 0.95) * size;
-  const height = (width * sprite.height) / sprite.width;
-  ctx.drawImage(sprite, at.x - width / 2, at.y - height / 2, width, height);
+/** Platz eines Tiers im Zug: { x, y, left (Blick nach links) }, side quer zur Laufrichtung. */
+function placeInLine(group, behind, side) {
+  const [front, back] = [raiderPoint(group, behind - 1), raiderPoint(group, behind + 1)];
+  const [dx, dy] = [front.x - back.x, front.y - back.y];
+  const long = Math.hypot(dx, dy) || 1;
+  const on = raiderPoint(group, behind);
+  return { x: on.x - (dy / long) * side, y: on.y + (dx / long) * side, left: dx < 0 };
 }
 
 /** Lichtpunkte steigen auf, wo Streuner besiegt wurden. */
@@ -94,24 +95,30 @@ function conditionBar(ctx, x, y, width, condition) {
 }
 
 /** Wie hoch über der Mitte seiner Kachel ein Straßenturm schießt, in Kacheln. */
-const MUZZLE = { aurora: 0.72, ferron: 0.25, vanta: 0.45, kael: 0.85 };
+const MUZZLE = { aurora: 0.72, ferron: 0.25, vanta: 0.3, kael: 0.85 };
 const CYCLE = 16; // Bilder zwischen zwei Speisalven
 const FLIGHT = 7;
 
 /** Wessen Angriffe zu sehen sind. Ein alter Rückblick zeigt die, mit denen damals gekämpft wurde. */
 const style = ({ faction, replay }) => replay?.entry.faction ?? faction;
 
+/** Das Bauwerk, zu dem ein Turm oder Geschütz gehört. */
+function gunAt({ state, world }, { rects: [rect] }) {
+  const turret = turretOn(state, world, rect);
+  return { turret, tower: turret ? null : towerOn(state, world, rect) };
+}
+
 /** Turm oder Geschütz im Kampf: Er schießt, die Streuner speien zurück, und er nimmt sichtbar Schaden. */
 function gunMover(scene, group, fight, n) {
   const { state, world, camera, view, faction } = scene;
   const [rect] = fight.gun.rects;
   const condition = gunCondition(group, fight);
-  const turret = turretOn(state, world, rect);
-  const tower = turret ? null : towerOn(state, world, rect);
+  const { turret, tower } = gunAt(scene, fight.gun);
   const kind = turret ? 'turret' : 'tower';
   const attack = ATTACKS[kind][style(scene)];
   // Wer einzeln zuschlägt, folgt der Rechnung, alle anderen feuern durchgehend, bis die Überlebenden abziehen.
   const single = shotBeat(group, fight.gun, attack);
+  const again = isSecondHit(group, fight.gun, attack);
   const hot = single === undefined ? fight.firing && group.fading === null && group.over < LEAVE_MS : single !== null;
   // Solange er beschossen wird, sieht man wenigstens Kratzer.
   const stage = Math.max(hot ? 1 : 0, stageOf(condition));
@@ -137,14 +144,14 @@ function gunMover(scene, group, fight, n) {
         const kickBack = hot ? recoil(style(scene), kind, shot) : 0;
         muzzle = paintAimed(ctx, { x: at.x + shake, y: at.y }, tile, turret, faction, angleTo(world, cx, cy, front), { stage, seed: turret.id }, -kickBack);
       } else if (tower) {
-        drawSite(ctx, towerArt(faction, tower), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
+        drawSite(ctx, towerArt(faction, tower, hot), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
       }
       const unit = Math.max(1, Math.round(tile / 14));
       if (stage > 1) smoke(ctx, at.x, at.y - tile * 0.3, unit, frame, stage === 3);
       conditionBar(ctx, at.x, at.y - tile * (turret ? 0.5 : 1) - 8, Math.max(20, tile), condition);
       if (!hot) return;
       const from = muzzle ?? { x: px, y: py - tile * MUZZLE[faction] };
-      attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat });
+      attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat, again });
       if (!spat) return;
       // Grüner Speibatzen im Bogen, dann der Einschlag.
       const aim = { x: at.x, y: at.y - tile * 0.2 };
@@ -160,6 +167,19 @@ function gunMover(scene, group, fight, n) {
       } else if (beat < FLIGHT + 4) sparks(ctx, aim, Math.max(2, unit), frame, ['#a6e34a', '#ffffff', '#ff7a1a']);
     },
   };
+}
+
+/** Was von einem einzelnen Schlag über den Streunern liegt, z. B. Dornen, die zwischen ihnen herausbrechen. */
+function overMovers(scene, group, fights) {
+  return fights.flatMap(({ gun }, n) => {
+    if (isSquad(gun)) return [];
+    const { turret, tower } = gunAt(scene, gun);
+    const attack = ATTACKS[turret ? 'turret' : 'tower'][style(scene)];
+    const beat = attack.over ? (shotBeat(group, gun, attack) ?? null) : null;
+    if (beat === null) return [];
+    const shot = { beat, power: outsideStage((turret ?? tower)?.lvl ?? 1), again: isSecondHit(group, gun, attack) };
+    return [{ ...raiderPoint(group, n % 2 ? 0.9 : 0), paint: (ctx, to, { tile }) => attack.over(ctx, { to, u: Math.max(1, tile / 16), ...shot }) }];
+  });
 }
 
 /** Der Außenposten, zu dem eine Wachstube oder Streife gehört. */
@@ -413,11 +433,11 @@ export function battleMovers(scene) {
     });
     out.push(...fallenMovers(group, seen));
     if (through) out.push(...breakMovers(scene, group));
-    else if (!(group.fading >= 1)) out.push(...packMovers(group, seen, replay));
+    else if (!(group.fading >= 1)) out.push(...packMovers(scene, group, seen));
     // Danach gehen die Wachen wieder Streife.
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
     if (replay) out.push(...defenderMarks(scene, group, fights));
-    out.push(...strikeMarks(group));
+    out.push(...overMovers(scene, group, fights));
     if (replay && group.fading !== null) {
       out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, 'Abgewehrt', '#7ddc6f') });
     }
@@ -435,47 +455,33 @@ export function battleMovers(scene) {
 
 const STRIKE_COLOR = '#d9b8ff';
 
-/** Große Zahl über der Stelle eines Schlags aus dem Versteck: Er trifft nur einmal, das soll man nicht verpassen. */
-function strikeMarks(group) {
-  return ambushesAt(group).map(({ at, age, amount }, n) => ({
-    ...pointAlong(group.points, at),
-    paint(ctx, p, { tile }) {
-      const rise = Math.min(1, age / 400);
-      // Kurz größer beim Einschlag, damit der Blick hinspringt.
-      ctx.font = `bold ${age < 200 ? 34 : 26}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = LINE;
-      ctx.fillStyle = STRIKE_COLOR;
-      ctx.globalAlpha = Math.min(1, (STRIKE_MS - age) / 500);
-      const y = p.y - tile * 0.5 - 38 - rise * 10 - n * 28;
-      ctx.strokeText(`−${amount}`, p.x, y);
-      ctx.fillText(`−${amount}`, p.x, y);
-      ctx.globalAlpha = 1;
-    },
-  }));
-}
+/** Schlüssel des Nests, aus dem ein Rudel kommt. Im Protokoll steht er nur in der id (nest/Zeit). */
+const nestOf = ({ raid }) => raid.nest ?? raid.id.slice(0, raid.id.lastIndexOf('/'));
 
 /** Das laufende Rudel mit seiner Kraft als Balken, oder wie es sich auflöst. */
-function packMovers(group, seen, named) {
+function packMovers({ state, world, now, replay: named }, group, seen) {
   const { size, wave, strength } = group.outlook;
-  const out = PACK.slice(0, size - group.fallen.filter(({ age }) => age >= 0).length).flatMap(([behind, dx, dy], n) => {
-    const on = raiderPoint(group, behind);
-    if (!seen(on) || (n && group.walked < behind)) return [];
+  const brood = broodOf(nestOf(group));
+  const out = PACK.slice(0, size - group.fallen.filter(({ age }) => age >= 0).length).flatMap(([behind, side], n) => {
+    // Live laufen genau die los, die sich am Nest gesammelt haben.
+    const pack = { nest: group.raid.nest, size, start: state.raids[group.raid.nest] };
+    const place = placeInLine(group, behind, side);
+    const on = named || group.fading !== null ? place : marching(world, pack, n, { on: place, behind, walked: group.walked }, now);
+    if (!seen(on) || (named && n && group.walked < behind)) return [];
     return [
       {
-        x: on.x + dx,
-        y: on.y + dy,
+        x: on.x,
+        y: on.y,
         paint(ctx, at, { tile }, frame) {
           if (group.fading !== null) dissolve(ctx, at, Math.max(12, tile), group.fading);
-          else beast(ctx, at, tile, frame + n, wave === 2 && !n ? 1.6 : 1);
+          else drawBeast(ctx, at, tile, frame, { brood, n, wave, pose: on.pose, left: on.left });
         },
       },
     ];
   });
   if (group.fading !== null) return out;
+  // Wer weiter unten steht, verdeckt die anderen.
+  out.sort((a, b) => a.y - b.y);
   out.push({
     ...raiderPoint(group),
     paint(ctx, at, { tile }) {
@@ -498,19 +504,19 @@ function packMovers(group, seen, named) {
 
 /** Gefallene: Sie blitzen auf und lösen sich dort auf, wo sie getroffen wurden. Nichts bleibt liegen. */
 function fallenMovers(group, seen) {
+  const [brood, wave] = [broodOf(nestOf(group)), group.outlook.wave];
   return group.fallen.flatMap(({ at, age }, k) => {
     if (age < 0 || age >= FADE_MS) return [];
-    const [behind, dx, dy] = PACK[group.outlook.size - 1 - k];
-    const on = raiderPoint({ points: group.points, walked: at }, behind);
+    const on = placeInLine({ points: group.points, walked: at }, ...PACK[group.outlook.size - 1 - k]);
     if (!seen(on)) return [];
     return [
       {
-        x: on.x + dx,
-        y: on.y + dy,
+        x: on.x,
+        y: on.y,
         paint(ctx, p, { tile }, frame) {
           const size = Math.max(12, tile);
           if (age < 300) {
-            beast(ctx, p, tile, 0);
+            drawBeast(ctx, p, tile, 0, { brood, n: group.outlook.size - 1 - k, wave, pose: 'look', left: on.left });
             sparks(ctx, p, Math.max(1, Math.round(tile / 14)), frame, ['#ffffff']);
           } else dissolve(ctx, p, size, age / FADE_MS);
         },
@@ -520,7 +526,7 @@ function fallenMovers(group, seen) {
 }
 
 /** Plätze um das Ziel, an dem sie nagen. */
-const BITES = [[0, -0.4], [-0.9, 0.5], [0.9, 0.5], [-0.6, -0.9], [0.7, -0.9]];
+const BITES = [[0, -0.9], [-1.2, 0.2], [1.2, 0.3], [-0.6, 1.1], [0.7, 1.2], [-1.4, -1], [1.4, -1], [-2.3, 0.7], [2.3, 0.8], [0, 2.2], [-1.6, 1.9], [1.7, 2], [-2.6, -0.5], [2.6, -0.5]];
 const FLEE = 2.5; // Kacheln je Sekunde
 const SPREAD_MS = 900; // so lange laufen sie vom Weg zu dem, was sie treffen
 
@@ -536,24 +542,27 @@ function leavers(state, group) {
   const spots = group.outlook.hits.map(({ key }) => structureAt(state, key)).filter(Boolean);
   const gone = Math.max(0, group.over - LEAVE_MS);
   const biting = group.over >= SPREAD_MS && !gone;
-  return PACK.slice(0, alive).map(([behind, ox, oy], n) => {
+  const [brood, wave] = [broodOf(nestOf(group)), group.outlook.wave];
+  return PACK.slice(0, alive).map(([behind, side], n) => {
     const [dx, dy] = BITES[Math.floor(n / Math.max(1, spots.length)) % BITES.length];
     const spot = spots[n % spots.length] ?? end;
     const bite = { x: spot.x + dx, y: end.y + deltaY(world, end.y, spot.y) + dy };
     // Vom Weg zu ihrem Bissen, nach dem Einschlag zurück auf den Weg.
-    const way = raiderPoint(group, gone ? (gone / 1000) * FLEE : behind);
+    const way = placeInLine(group, gone ? (gone / 1000) * FLEE : behind, side);
+    // Beim Nagen schauen sie auf das Ziel, auf dem Rückweg andersherum.
+    const left = biting ? dx > 0 : gone ? !way.left : bite.x < way.x;
     const share = gone ? 1 - Math.min(1, gone / SPREAD_MS) : Math.min(1, group.over / SPREAD_MS);
     return {
-      x: way.x + ox + (bite.x - way.x - ox) * share,
-      y: way.y + oy + (bite.y - way.y - oy) * share,
+      x: way.x + (bite.x - way.x) * share,
+      y: way.y + (bite.y - way.y) * share,
       paint(ctx, p, { tile }, frame) {
         ctx.globalAlpha = Math.min(1, (BITE_MS - group.over) / 1200);
-        beast(ctx, { x: p.x, y: p.y - (biting ? (((frame >> 1) + n) % 2) * 2 : 0) }, tile, frame + n, group.outlook.wave === 2 && !n ? 1.6 : 1);
+        drawBeast(ctx, p, tile, frame, { brood, n, wave, left, pose: biting ? 'eat' : 'walk' });
         ctx.globalAlpha = 1;
         if (biting && (frame + n) % 5 < 2) sparks(ctx, p, Math.max(1, Math.round(tile / 16)), frame);
       },
     };
-  });
+  }).sort((a, b) => a.y - b.y);
 }
 
 /** Streuner, die an einer Stelle nagen. age (ms): Kurz vor BITE_MS verblassen sie. */
@@ -563,7 +572,7 @@ function biters(x, y, count, age) {
     y: y + dy,
     paint(ctx, at, { tile }, frame) {
       ctx.globalAlpha = Math.max(0, Math.min(1, (BITE_MS - age) / 1200));
-      beast(ctx, { x: at.x, y: at.y - (((frame >> 1) + n) % 2) * 2 }, tile, frame + n);
+      drawBeast(ctx, at, tile, frame, { n, left: dx > 0, pose: 'eat' });
       ctx.globalAlpha = 1;
       if ((frame + n) % 5 < 2 && age < LEAVE_MS) sparks(ctx, at, Math.max(1, Math.round(tile / 16)), frame);
     },

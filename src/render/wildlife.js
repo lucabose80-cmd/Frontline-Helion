@@ -1,10 +1,10 @@
 import { WAVES } from '../game/balance.js';
 import { bossesNear, bossesOf, bossSighting, bossTrail } from '../game/boss.js';
-import { raidsActive, waveOf } from '../game/raiders.js';
+import { raidPlan, raidsActive, waveOf } from '../game/raiders.js';
 import { deltaY, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { inSight, isKnown } from '../game/sight.js';
 import { worldToScreen } from './camera.js';
-import { beastSprite } from './figures/sprites.js';
+import { broodOf, drawBeast } from './figures/beast.js';
 import { drawSite } from './siteArt.js';
 
 // Kreaturen um die Nester und die wandernden Bosse. Reine Anzeige aus der Uhrzeit.
@@ -39,18 +39,21 @@ function groundAround(world, site) {
 }
 
 /**
- * Was die n-te Kreatur am Nest gerade tut: { x, y, pose }. Sie läuft ein Stück um das Nest, dann frisst,
+ * Was die n-te Kreatur am Nest gerade tut: { x, y, pose, left (Blick nach links) }. Sie läuft ein Stück um das Nest, dann frisst,
  * schläft oder schaut sie eine Weile. pose: 'walk', 'eat', 'sleep', 'look'.
  */
 export function nestBeast(world, site, n, now) {
   const spots = groundAround(world, site);
   if (!spots.length) return null;
-  const span = 9000 + n * 1700;
+  // Wer zum Rudel gehört, ist unruhig.
+  const herd = n < HERD;
+  const span = herd ? 5600 + n * 900 : 3400 + (n % 5) * 300;
   const turn = Math.floor(now / span);
   const seed = site.x * 131 + site.y * 17 + n * 1009;
   // Jede hat ihr eigenes Viertel, so stehen nie zwei aufeinander.
   const part = spots.length / HERD;
-  const at = (k) => spots[Math.floor((n % HERD) * part) + pick(seed, k, Math.max(1, Math.floor(part)))];
+  const own = herd ? n * part : ((n * 0.382) % 1) * spots.length;
+  const at = (k) => spots[(Math.floor(own) + pick(seed, k, herd ? Math.max(1, Math.floor(part)) : 3)) % spots.length];
   const [from, to] = [at(turn - 1), at(turn)];
   const t = now % span;
   const share = Math.min(1, t / WALK_MS);
@@ -58,33 +61,64 @@ export function nestBeast(world, site, n, now) {
   return {
     x: from.x + (to.x - from.x) * share,
     y: from.y + (to.y - from.y) * share,
-    pose: moving ? 'walk' : ['eat', 'look', 'sleep', 'eat'][pick(seed, turn + 500, 4)],
+    left: to.x < from.x,
+    pose: moving ? 'walk' : (herd ? ['eat', 'look', 'sleep', 'eat'] : ['look', 'eat', 'look', 'look'])[pick(seed, turn + 500, 4)],
   };
 }
 
-/** So viele stehen zusätzlich da, weil bald ein Rudel aufbricht. */
-export function gathering(state, site, now) {
-  if (!raidsActive(state)) return 0;
-  return [site.key, `home/${site.key}`].reduce((sum, key) => {
-    const left = (state.raids[key] ?? -1) - now;
-    return left <= 0 || left > GATHER_MS ? sum : Math.max(sum, Math.ceil(WAVES[waveOf(state, key)].size * (1 - left / GATHER_MS)));
-  }, 0);
+/** Nummer des ersten Tiers dieses Rudels am Nest: Überfall draußen und auf die Hauptbasis getrennt. */
+const firstOf = (nest) => (nest.startsWith('home/') ? HERD + 20 : HERD);
+const HATCH_MS = 3500; // so lange kriecht eines aus dem Nest
+
+/**
+ * Das k-te Tier eines Rudels, das zur Zeit start aufbricht, solange es noch am Nest wartet:
+ * { x, y, pose, grow (0 bis 1) } oder null, solange es nicht geschlüpft ist. Sie kommen einzeln heraus.
+ */
+export function packBeast(world, site, { nest, size, start }, k, now) {
+  const born = start - GATHER_MS + (k * (GATHER_MS - 2 * HATCH_MS)) / size;
+  if (now < born) return null;
+  const spot = nestBeast(world, site, firstOf(nest) + k, now);
+  const grow = Math.min(1, (now - born) / HATCH_MS);
+  if (!spot || grow === 1) return spot && { ...spot, grow };
+  const [x, y] = [site.x + 1, site.y + 1.4];
+  return { x: x + (spot.x - x) * grow, y: y + (spot.y - y) * grow, pose: 'walk', left: spot.x < x, grow };
 }
 
-/** Eine Kreatur am Nest. n versetzt die Bewegungen. */
-function paintBeast(ctx, at, tile, frame, n, pose) {
-  const sprite = beastSprite(pose === 'walk' && (frame >> 1) % 2 ? 'walkB' : pose === 'sleep' ? 'sleep' : 'walkA');
+/** Rudel, die sich an diesem Nest gerade sammeln: [{ nest, wave (Nummer in WAVES), size, start }]. */
+export function gathering(state, site, now) {
+  if (!raidsActive(state)) return [];
+  return raidPlan(state)
+    .filter(({ nest }) => nest.replace('home/', '') === site.key)
+    .map(({ nest }) => ({ nest, wave: waveOf(state, nest), size: WAVES[waveOf(state, nest)].size, start: state.raids[nest] }))
+    .filter(({ start }) => start > now && start - now <= GATHER_MS);
+}
+
+/**
+ * Wo das k-te Tier eines laufenden Rudels ist: Es bricht von seinem Platz am Nest auf, sobald es an der
+ * Reihe ist, und reiht sich ein. on: sein Platz im Zug { x, y, left }, behind: Kacheln hinter dem Ersten.
+ */
+export function marching(world, { nest, size, start }, k, { on, behind, walked }, now) {
+  const share = Math.min(1, Math.max(0, walked - behind) / JOIN);
+  const site = share < 1 && world.sites.find((s) => s.key === nest.replace('home/', ''));
+  const from = site && packBeast(world, site, { nest, size, start }, k, now);
+  if (!from) return { ...on, pose: 'walk' };
+  const left = share ? on.x < from.x : from.left;
+  return { x: from.x + (on.x - from.x) * share, y: from.y + deltaY(world, from.y, on.y) * share, left, pose: share ? 'walk' : from.pose };
+}
+const JOIN = 2; // Wegkacheln, bis eines im Zug läuft
+
+/** Eine Kreatur am Nest. look: wie bei drawBeast, shift versetzt die Bewegungen. */
+function paintBeast(ctx, at, tile, frame, { shift, ...look }) {
+  const { pose, left } = look;
   const dot = Math.max(1, Math.round(tile / 14));
-  const width = Math.max(14, tile * 1.2);
-  const height = (width * sprite.height) / sprite.width;
-  // Beim Fressen nickt sie, im Schlaf atmet sie.
-  const dip = pose === 'eat' ? ((frame + n * 3) >> 1) % 2 : pose === 'sleep' ? ((frame + n * 5) >> 3) % 2 : 0;
-  ctx.drawImage(sprite, at.x - width / 2, at.y - height / 2 + dip * dot, width, height - (pose === 'sleep' ? dip * dot : 0));
+  // Im Schlaf atmet sie.
+  const dip = pose === 'sleep' ? ((frame + shift * 5) >> 3) % 2 : 0;
+  const { width, height } = drawBeast(ctx, { x: at.x, y: at.y + dip * dot }, tile, frame, look);
   if (pose === 'eat') {
     ctx.fillStyle = '#c9e86a';
-    ctx.fillRect(at.x - dot * 2, at.y + height / 2, dot * 4, dot);
+    ctx.fillRect(at.x + (left ? -1 : 1) * width * 0.42 - dot * 2, at.y + height * 0.38, dot * 4, dot);
   }
-  if (pose === 'sleep' && tile >= 16) snore(ctx, at.x + width * 0.4, at.y - height * 0.5, dot, frame + n * 9);
+  if (pose === 'sleep' && tile >= 16) snore(ctx, at.x + (left ? -0.4 : 0.25) * width, at.y - height * 0.3, dot, frame + shift * 9);
 }
 
 /** Zwei aufsteigende z. */
@@ -106,12 +140,15 @@ export function nestMovers({ state, world, camera, view, now, allSight, replay }
   return world.sites
     .filter((s) => s.kind === 'nest' && Math.abs(s.x - camera.x) < wide && Math.abs(deltaY(world, camera.y, s.y)) < high)
     .flatMap((site) => {
-      const extra = gathering(state, site, now);
-      return Array.from({ length: HERD + extra }, (_, n) => {
-        const beast = nestBeast(world, site, n, now);
-        if (!beast || !isKnown(state, world, beast.x, beast.y) || (!allSight && !inSight(state, world, beast.x, beast.y, now))) return null;
-        return { x: beast.x, y: beast.y, paint: (ctx, at, { tile }, frame) => paintBeast(ctx, at, tile, frame, n, n < HERD ? beast.pose : 'look') };
-      }).filter(Boolean);
+      const brood = broodOf(site.key);
+      const herd = Array.from({ length: HERD }, (_, n) => ({ n, shift: n, beast: nestBeast(world, site, n, now) }));
+      const packs = gathering(state, site, now).flatMap((pack) =>
+        Array.from({ length: pack.size }, (_, k) => ({ n: k, shift: firstOf(pack.nest) + k, beast: packBeast(world, site, pack, k, now), wave: pack.wave })),
+      );
+      return [...herd, ...packs].flatMap(({ beast, ...more }) => {
+        if (!beast || !isKnown(state, world, beast.x, beast.y) || (!allSight && !inSight(state, world, beast.x, beast.y, now))) return [];
+        return [{ x: beast.x, y: beast.y, paint: (ctx, at, { tile }, frame) => paintBeast(ctx, at, tile, frame, { brood, ...more, ...beast }) }];
+      });
     });
 }
 

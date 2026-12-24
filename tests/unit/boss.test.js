@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_REST_MS, BOSS_SECONDS_PER_TILE, SHOOT_RANGE } from '../../src/game/balance.js';
+import { BOSS_REST_MS, BOSS_SECONDS_PER_TILE, RAID_SECONDS_PER_TILE, SHOOT_RANGE } from '../../src/game/balance.js';
 import { bossAt, bossesOf, bossSighting, bossTrail } from '../../src/game/boss.js';
 import { sectorOf } from '../../src/game/explore.js';
 import { createWorld, TERRAIN_TYPES } from '../../src/game/ring.js';
+import { homeRaid } from '../../src/game/homeguard.js';
+import { tilePoints } from '../../src/game/roads.js';
+import { pointAlong } from '../../src/game/route.js';
+import { probeAtBoss } from '../../src/components/devBoss.js';
 import { probeFate, shooterAt } from '../../src/game/probes.js';
 import { distance, plotRect, worldFor } from '../../src/game/sight.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
-import { gathering, nestBeast } from '../../src/render/wildlife.js';
+import { gathering, marching, nestBeast, packBeast } from '../../src/render/wildlife.js';
 
 const MINUTE = 60000;
 const setup = (seed = 1) => ({ state: createState(seed, 0), world: worldFor(seed) });
@@ -75,6 +79,24 @@ describe('Wandernder Boss', () => {
     expect(away.some((t) => byBoss(lair, t))).toBe(false);
   });
 
+  it('schläft er, bleibt eine Sonde neben ihm heil', () => {
+    const { state, world } = setup();
+    const boss = bossesOf(world)[0];
+    const asleep = Array.from({ length: 400 }, (_, n) => n * 10000).filter((t) => bossAt(state, world, boss, t).resting);
+    expect(asleep.length).toBeGreaterThan(20);
+    expect(asleep.some((t) => shooterAt(state, world, bossAt(state, world, boss, t), t, 'scout')?.by === 'boss')).toBe(false);
+  });
+
+  it('Test-Modus: geweckt läuft er sofort und schießt auf die Sonde, die vor ihm steht', () => {
+    const { state, world } = setup();
+    for (const now of [0, 3 * MINUTE, 11 * MINUTE]) {
+      const next = probeAtBoss(state, world, { x: 32, y: 60 }, now);
+      const { downs, hitSteps } = probeFate(next, world, next.probes[0]);
+      expect(hitSteps[0].length).toBeGreaterThan(0);
+      expect(downs.every(({ by }) => by === 'boss')).toBe(true);
+    }
+  });
+
   it('merkt sich, wo eine Sonde ihn sah, online wie offline', () => {
     const { state, world } = setup();
     const boss = bossesOf(world)[0];
@@ -115,14 +137,51 @@ describe('Kreaturen am Nest', () => {
     }
   });
 
-  it('vor einem Überfall sammelt sich das Rudel', () => {
+  /** Ein Nest, dessen Rudel in zwei Minuten zur Hauptbasis aufbricht. */
+  const raidSoon = () => {
     const { world, state } = setup();
-    const site = world.sites.find((s) => s.kind === 'nest');
     state.base.buildings[0].lvl = 5;
-    const soon = { ...state, raidPeace: 0, raids: { [site.key]: 10 * MINUTE } };
-    expect(gathering(soon, site, 0)).toBe(0);
-    expect(gathering(soon, site, 9 * MINUTE)).toBeGreaterThan(0);
-    expect(gathering(soon, site, 9.9 * MINUTE)).toBeGreaterThan(gathering(soon, site, 9 * MINUTE));
-    expect(gathering(soon, site, 10 * MINUTE)).toBe(0);
+    state.base.buildings.push({ id: 90, type: 'habitat', x: 0, y: 0, lvl: 2, buildEnd: null, crew: null });
+    const { nest, tiles } = homeRaid({ ...state, raidPeace: 0 });
+    const site = world.sites.find((s) => s.key === nest.replace('home/', ''));
+    return { world, site, tiles, state: { ...state, raidPeace: 0, raids: { [nest]: 2 * MINUTE } } };
+  };
+
+  it('vor einem Überfall schlüpft das Rudel einzeln aus dem Nest', () => {
+    const { world, site, state } = raidSoon();
+    expect(gathering(state, site, -1)).toEqual([]);
+    expect(gathering(state, site, 2 * MINUTE)).toEqual([]);
+    const [pack] = gathering(state, site, 0);
+    const out = (t) => Array.from({ length: pack.size }, (_, k) => packBeast(world, site, pack, k, t)).filter(Boolean);
+    let last = 0;
+    for (let t = 0; t < 2 * MINUTE; t += 1000) {
+      const here = out(t);
+      expect(here.length - last).toBeGreaterThanOrEqual(0);
+      expect(here.length - last).toBeLessThanOrEqual(1);
+      // Wer neu ist, kommt klein aus der Mitte.
+      if (here.length > last) {
+        expect(here.at(-1).grow).toBeLessThan(0.35);
+        expect(distance(world, here.at(-1), { x: site.x + 1, y: site.y + 1.4 })).toBeLessThan(1.5);
+      }
+      last = here.length;
+    }
+    expect(last).toBe(pack.size);
+    expect(out(2 * MINUTE - 1).every(({ grow }) => grow === 1)).toBe(true);
+  });
+
+  it('dieselben Tiere ziehen los, ohne Sprung', () => {
+    const { world, site, tiles, state } = raidSoon();
+    const [pack] = gathering(state, site, 0);
+    const points = tilePoints(world, tiles);
+    for (let k = 0; k < pack.size; k++) {
+      const behind = k * 0.5;
+      let last = packBeast(world, site, pack, k, pack.start - 100);
+      for (let t = pack.start; t < pack.start + 60000; t += 100) {
+        const walked = Math.min(tiles.length - 1, (t - pack.start) / (RAID_SECONDS_PER_TILE * 1000));
+        const here = marching(world, pack, k, { on: pointAlong(points, Math.max(0, walked - behind)), behind, walked }, t);
+        expect(distance(world, last, here)).toBeLessThan(0.5);
+        last = here;
+      }
+    }
   });
 });

@@ -3,13 +3,14 @@ import { buildingStage } from '../stages.js';
 import { ART_TILE, buildingSprite } from '../buildingArt.js';
 import { demoFrame } from './battle.js';
 import { figurePosition, STEPS_PER_TILE } from './crowd.js';
-import { beastSprite, FACTIONS, figureSprite, FIGURE_H, FIGURE_W } from './sprites.js';
+import { beastKind, beastPose, beastSprite } from './beast.js';
+import { FACTIONS, figureSprite, FIGURE_H, FIGURE_W } from './sprites.js';
 
 /** Rand der Figuren-Ebene um das Baufeld, in Grafik-Pixeln. Oben Platz für die Angreifer. */
 export const LAYER_PAD = { x: 8, top: 3 * STEPS_PER_TILE, bottom: 8 };
 
 function sprite(ctx, image, x, y) {
-  ctx.drawImage(image, x - Math.floor(FIGURE_W / 2), y - image.height + 1);
+  ctx.drawImage(image, x - Math.floor(image.width / 2), y - image.height + 1);
 }
 
 function dots(ctx, color, list) {
@@ -55,7 +56,10 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
   } else {
     const scene = demoFrame(demo, width);
     const step = (demo >> 1) % 2 ? 'walkA' : 'walkB';
-    for (const b of scene.beasts) sprite(ctx, beastSprite(b.moving ? step : 'walkA'), b.x, b.y);
+    for (const b of scene.beasts) {
+      const kind = beastKind(0, b.n);
+      sprite(ctx, beastSprite(kind, beastPose(kind, b.moving ? 'walk' : 'look', demo + b.n), b.n % 2 === 1), b.x, b.y);
+    }
     for (const g of scene.guards) sprite(ctx, figureSprite(faction, g.moving ? step : 'shoot', false), g.x, g.y);
     ctx.lineWidth = 1;
     for (const shot of scene.shots) {

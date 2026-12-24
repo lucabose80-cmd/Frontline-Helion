@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { BUILDINGS } from '../game/buildings.js';
 import { mergeHints } from '../game/merge.js';
-import { raidPlan } from '../game/raiders.js';
+import { raidPlan, siteOf } from '../game/raiders.js';
+import { roadsFrom } from '../game/roads.js';
+import { sortieOffer } from '../game/sortie.js';
 
 /** Knöpfe des Test-Modus. Sie sind auch bei geschlossenem Sheet da. */
 const devButtons = () => [...document.querySelectorAll('.dev-chips .button-grid button')];
@@ -19,15 +21,19 @@ export const isDue = (state, { unless }) => !state.base.buildings.some((b) => b.
 const middle = (at, { x, y, type }) => ({ x: at.x + x + BUILDINGS[type].w / 2, y: at.y + y + BUILDINGS[type].h / 2 });
 
 /** Wohin ein Schritt springt: { x, y } in Weltkacheln, { nest } oder null, wenn es das nicht gibt. */
-export function atTarget(state, world, home, target) {
+export function atTarget(state, world, home, target, now) {
   const { origin } = home;
   if (target === 'home') return { x: origin.x + state.base.w / 2, y: origin.y + state.base.h / 2 };
   if (target === 'raider') {
-    const [raid] = raidPlan(state);
-    return raid ? { nest: raid.nest.replace('home/', '') } : null;
+    // Zuerst das Nest, das die Hauptbasis angreift. Ein unentdecktes Nest deckt der Sprung auf. Geht keins, zeigt das Nest wenigstens den Grund.
+    const raids = raidPlan(state).sort((a, b) => (b.target.kind === 'base') - (a.target.kind === 'base'));
+    const offers = [...new Set(raids.map((r) => siteOf(r.nest)))].map((nest) => ({ nest, offer: sortieOffer(state, nest, now) })).filter(({ offer }) => offer);
+    const ready = offers.find(({ offer }) => !offer.blocker) ?? offers.find(({ offer }) => offer.blocker === 'unseen') ?? offers[0];
+    return ready ? { nest: ready.nest } : null;
   }
-  // Draußen zuerst: Um die Wachstube dort geht es, nicht um die zu Hause.
-  for (const post of state.outposts) {
+  // Draußen zuerst: Um die Wachstube dort geht es, nicht um die zu Hause. Am liebsten mit Straßen zur Wahl.
+  const posts = [...state.outposts].sort((a, b) => roadsFrom(state, b).length - roadsFrom(state, a).length);
+  for (const post of posts) {
     const hit = post.buildings.find((b) => b.type === target);
     if (hit) return middle(post, hit);
   }
@@ -65,8 +71,13 @@ export function useGlow(dev, tap, inSheet) {
         ...(inSheet ?? []).flatMap(inGame).filter((el) => el.closest('dialog[open]')),
       ]);
       wanted.delete(undefined);
+      // Eine laufende Animation an der Auswahl selbst baut deren offene Liste am Handy ständig neu auf.
+      for (const el of [...wanted].filter((e) => e.tagName === 'SELECT')) {
+        wanted.delete(el);
+        wanted.add(el.parentElement);
+      }
       clear(wanted);
-      for (const el of wanted) el.dataset.testGlow = '';
+      for (const el of wanted) if (!('testGlow' in el.dataset)) el.dataset.testGlow = '';
     };
     paint();
     const timer = setInterval(paint, 300);

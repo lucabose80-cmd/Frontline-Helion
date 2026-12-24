@@ -5,6 +5,7 @@ import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
 import { activeCoil, capacity, coilCapacity, limitOf } from '../game/economy.js';
 import { stepMs } from '../game/flight.js';
+import { probeAtBoss, wakeBoss } from './devBoss.js';
 import { routeTiles } from '../game/probes.js';
 import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
@@ -12,6 +13,7 @@ import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '..
 import { conditionOf, roadKey } from '../game/condition.js';
 import { homeRaid } from '../game/homeguard.js';
 import { HOME } from '../game/places.js';
+import { broodOf } from '../render/figures/beast.js';
 import { bestHomeSpot, bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
 import { startTower } from '../game/towers.js';
 import { activeCuts, isLinked, roadTiles, roadWay, segmentTile } from '../game/roads.js';
@@ -137,11 +139,11 @@ function homeAttack(state, lead) {
   return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + lead - walkMs(raid) }, raidWarned: {} } : next;
 }
 
-/** Das Nest, das die Hauptbasis angreift, bricht in 100 s auf: Bis dahin sammelt sich das Rudel. */
+/** Das Nest, das die Hauptbasis angreift, bricht in gut 2 min auf: Bis dahin sammelt sich das Rudel. */
 function packGathers(state) {
   const next = homeTarget(state);
   const raid = homeRaid(next);
-  return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 100000 }, raidWarned: {} } : next;
+  return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 125000 }, raidWarned: {} } : next;
 }
 
 /** Türme an den besten Stellen bis zur Höchstzahl und eine Wachstube, alles eine Stufe unter dem Kern. */
@@ -161,6 +163,15 @@ function homeTowers(state) {
   const spot = missing('guard') && nearestAnchor(next.base, 'guard', 5, 7);
   if (spot) add('guard', spot);
   return next;
+}
+
+/** Alles für einen Gegenschlag: ausgeruhte Wachstube, bekannte Nester, Überfälle erst in zwei Stunden. */
+function sortieReady(state, world) {
+  const housed = homeRaid(state) && state.base.buildings.some((b) => b.type === 'guard' && b.lvl > 0);
+  const next = { ...(housed ? homeTarget(state) : homeTowers(state)), sorties: [] };
+  const plan = raidPlan(next);
+  const known = plan.reduce((all, { tiles: [i] }) => revealRect(all, world, { x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }), next.known);
+  return { ...next, known, raids: Object.fromEntries(plan.map(({ nest }) => [nest, next.simTime + 2 * HOUR_MS])), raidWarned: {} };
 }
 
 const [PACK, HORDE] = [1, 2]; // Nummern in WAVES
@@ -462,7 +473,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => meltState(s, { burstMs: 0, glowMs: GLOW_MS, streakMs: STREAK_STEPS * HOUR_MS }))}>
           Großschmelze aufladen
         </button>
-        <button type="button" onClick={() => setState((s) => ({ ...s, sorties: [] }))}>
+        <button type="button" onClick={() => setState((s) => sortieReady(s, world))}>
           Gegenschlag bereit
         </button>
         <button type="button" onClick={() => setState(clearQueue)}>
@@ -495,9 +506,20 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => onSpot('boss')}>
           Zum nächsten Boss
         </button>
+        <button type="button" onClick={() => onSpot('boss', null, wakeBoss)}>
+          Boss wecken
+        </button>
+        <button type="button" onClick={() => onSpot('boss', null, probeAtBoss)}>
+          Sonde zum Boss
+        </button>
         <button type="button" onClick={() => onSpot('nest')}>
           Zum nächsten Nest
         </button>
+        {['Zum Insekten-Nest', 'Zum Bestien-Nest'].map((name, brood) => (
+          <button key={name} type="button" onClick={() => onSpot('nest', (s) => broodOf(s.key) === brood)}>
+            {name}
+          </button>
+        ))}
         <button
           type="button"
           onClick={() => {
