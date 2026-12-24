@@ -8,7 +8,7 @@ import { activeCuts, isConnected, isLinked, roadLegs, roadLevel, roadTarget, sta
 import { ROAD_MAX_LEVEL } from '../game/paving.js';
 import { battleMovers, defendingPosts } from './effects/drawBattle.js';
 import { idleTurrets } from './effects/aim.js';
-import { guardSpots } from './effects/patrol.js';
+import { guardSpots, homeHouses, homeSpots } from './effects/patrol.js';
 import { damageMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
@@ -16,12 +16,14 @@ import { drawDock, isFront } from './dockArt.js';
 import { builtSoFar, docksOf } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { beastSprite, figureSprite } from './figures/sprites.js';
+import { paintGuard } from './figures/guard.js';
 import { drawTrain, trainLength } from './truckArt.js';
 import { drawSite } from './siteArt.js';
 import { buildingAt } from '../game/build.js';
 import { deltaY } from '../game/ring.js';
 import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
 import { outpostsOf } from '../game/places.js';
+import { guardHouse } from '../game/raiders.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert
 // [{ x, y, paint(ctx, at, camera, frame) }]; neue Arten kommen als Eintrag in KINDS dazu.
@@ -212,25 +214,25 @@ function crews({ state, world, now, faction }) {
   return out;
 }
 
-/** Wachen gehen im Außenposten ihre Runde oder laufen als Streife die Straße ab. */
+/** Wachen gehen im Außenposten ihre Runde, laufen die Straße ab oder gehen zu Hause um ihr Haus. */
 function guards(scene) {
   const { state, world, camera, faction, now } = scene;
   if (camera.tile < 14) return [];
   // Wer gerade kämpft, geht nicht zugleich Streife.
   const fighting = defendingPosts(scene);
   const { guards: count } = figureShares(state);
-  return outpostsOf(state)
+  const outside = outpostsOf(state)
     .filter((post) => !fighting.has(post.id))
-    .flatMap((post) => guardSpots(state, world, post, now))
-    .slice(0, count)
-    .map((at) => ({
-      ...at,
-      paint(ctx, p, { tile }, frame) {
-        const sprite = figureSprite(faction, (frame >> 1) % 2 ? 'walkA' : 'walkB', at.left);
-        const scale = tile / 16;
-        ctx.drawImage(sprite, p.x - (sprite.width * scale) / 2, p.y - sprite.height * scale, sprite.width * scale, sprite.height * scale);
-      },
-    }));
+    // Ohne Wachstube sind es nur Bewohner, die kämpfen nicht.
+    .flatMap((post) => guardSpots(state, world, post, now).map((at) => ({ ...at, bare: !guardHouse(state, post) })))
+    .slice(0, count);
+  const home = homeHouses(state)
+    .filter((b) => !fighting.has(`base:${b.id}`))
+    .flatMap((b) => homeSpots(state, world, b, now));
+  return [...outside, ...home].map((at) => ({
+    ...at,
+    paint: (ctx, p, { tile }, frame) => paintGuard(ctx, faction, (frame >> 1) % 2 ? 'walkA' : 'walkB', at.left, p, tile / 16, at.bare),
+  }));
 }
 
 const CARGO = { titan: '#cfe0f5', helium: '#ff7ad9' };

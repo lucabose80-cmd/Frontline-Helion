@@ -6,7 +6,7 @@ import { homeFighters, homeRaid, homeShare, nearestAtHome } from '../../src/game
 import { homePlot, worldFor } from '../../src/game/sight.js';
 import { BUILDINGS } from '../../src/game/buildings.js';
 import { mergeBuildings, mergeOptions, splitBuilding } from '../../src/game/merge.js';
-import { bestHomeSpot, homeEffect, raidLoot, raidOutlook, raidPlan, raidWarning, waveOf, walkMs } from '../../src/game/raiders.js';
+import { bestHomeSpot, homeEffect, raidOutlook, raidPlan, raidTheft, raidWarning, waveOf, walkMs } from '../../src/game/raiders.js';
 import { moveBuilding, startBuild } from '../../src/game/build.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { createState } from '../../src/game/state.js';
@@ -181,15 +181,22 @@ describe('Angriff auf die Hauptbasis', () => {
     expect(after.power).toBeGreaterThan(before.power);
   });
 
-  it('ein abgewehrter Angriff bringt Legierung, mehr bei größeren Wellen', () => {
-    const state = { ...fortress(8, 6, { faction: 'kael', guard: true }), lastTick: 0 };
+  it('ein Durchbruch raubt Legierung, mehr bei größeren Wellen und nie mehr als ein Viertel, Abwehren bringt nichts', () => {
+    const state = { ...fortress(8, 0, { faction: 'kael' }), lastTick: 0 };
     const raid = homeOf(state);
-    const loots = [0, 1, 2, 3].map((n) => ({ ...state, raidWaves: { [raid.nest]: n } })).map((s) => [waveOf(s, raid.nest), raidLoot(s, raid).alloy]);
-    expect(Object.fromEntries(loots)).toEqual({ 0: 538, 1: 845, 2: 1306 });
-    expect(raidOutlook(state, raid).holds).toBe(true);
-    const after = tick({ ...state, raids: { [raid.nest]: 10000 - walkMs(raid) } }, 10000);
-    expect(after.raidNews.won).toBeGreaterThan(0);
-    expect(after.raidNews.loot).toEqual({ alloy: raidLoot(state, raid).alloy });
+    const rich = { ...state, res: { ...state.res, alloy: 1e6 } };
+    const theft = (s) => raidTheft(s, raid, raidOutlook(s, raid));
+    const waves = [0, 1, 2, 3].map((n) => ({ ...rich, raidWaves: { [raid.nest]: n } })).map((s) => [waveOf(s, raid.nest), theft(s).alloy]);
+    expect(Object.fromEntries(waves)).toEqual({ 0: 1075, 1: 1689, 2: 2611 });
+    expect(theft({ ...state, res: { ...state.res, alloy: 400 } })).toEqual({ alloy: 100 });
+    expect(theft({ ...state, res: { ...state.res, alloy: 0 } })).toBeNull();
+    const run = (s) => tick({ ...s, raids: { [raid.nest]: 10000 - walkMs(raid) } }, 10000);
+    const lost = run(rich);
+    expect(lost.raidNews).toMatchObject({ lost: 1, stolen: lost.raidLog[0].stolen.alloy });
+    expect(lost.raidNews.stolen).toBeGreaterThan(400);
+    const strong = { ...fortress(8, 6, { faction: 'kael', guard: true }), lastTick: 0 };
+    expect(theft(strong)).toBeNull();
+    expect(run(strong).raidNews).toEqual({ won: 1, lost: 0 });
   });
 
   it('online und offline mit einem Angriff gleich', () => {
