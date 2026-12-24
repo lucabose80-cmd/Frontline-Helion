@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { parseSave, serialize } from '../game/save.js';
 import { createState } from '../game/state.js';
-import { tick } from '../game/time.js';
+import { tickAway } from '../game/away.js';
 
 export const SAVE_KEY = 'frontline-helion-save';
 
@@ -15,7 +15,7 @@ function load() {
     const text = localStorage.getItem(SAVE_KEY);
     if (text) {
       const save = parseSave(text);
-      if (save) return tick(save, Date.now());
+      if (save) return tickAway(save, Date.now());
       // Unlesbaren Stand aufheben, bevor er überschrieben wird.
       localStorage.setItem(`${SAVE_KEY}-backup`, text);
     }
@@ -33,7 +33,7 @@ export function useGame() {
   const refresh = useCallback(() => {
     const time = Date.now();
     setNow(time);
-    setState((s) => tick(s, time));
+    setState((s) => tickAway(s, time));
   }, []);
 
   useEffect(() => {

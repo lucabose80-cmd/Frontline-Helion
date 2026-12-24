@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.28';
+export const APP_VERSION = '0.6.29';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.29',
+    date: '2026-12-24',
+    changes: [
+      'Jedes Gebäude zeigt, was wirklich ankommt, wenn es weniger oder mehr ist als sonst: bei vollem Lager, Mangel, Schäden oder Zündung. Dazu steht der Grund, bei vollem Lager mit Zahlen',
+      'Kristall und Legierung im Ausgang stehen jetzt oben als kleine Zahl unter dem Lagerstand, bis du einsammelst',
+      'Nach einer Pause sagt ein Hinweis auf der Karte, was dazukam. Antippen zeigt je Rohstoff, warum es nicht mehr wurde',
+      'Test-Modus: „Überfall zum Ansehen“ und „Versorgungskette“ lassen keine Tausende Legierung mehr im Lager zurück. Damit standen danach alle Schmelzen still. Neu ist „Lager halb voll“',
+    ],
+  },
   {
     version: '0.6.28',
     date: '2026-12-24',

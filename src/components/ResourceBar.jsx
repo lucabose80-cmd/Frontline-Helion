@@ -17,6 +17,7 @@ export function ResourceBar({ state, setState, accent }) {
       <ul className={list.length > 7 ? 'resource-bar resource-bar--many' : 'resource-bar'} aria-label="Ressourcen" style={{ '--count': list.length }}>
         {list.map(({ id, name }) => {
           const full = isFull(state, id);
+          const waiting = Math.floor(state.pending[id] ?? 0);
           return (
             <li key={id}>
               <button
@@ -33,7 +34,14 @@ export function ResourceBar({ state, setState, accent }) {
                   {name}
                   {full ? ' (Lager voll)' : ''}:{' '}
                 </span>
-                <span data-testid={`res-${id}`}>{formatAmount(state.res[id])}</span>
+                <span className="resource__amount">
+                  <span data-testid={`res-${id}`}>{formatAmount(state.res[id])}</span>
+                  {waiting >= 1 && (
+                    <small>
+                      <span className="visually-hidden">, im Ausgang </span>+{formatAmount(waiting)}
+                    </small>
+                  )}
+                </span>
               </button>
             </li>
           );
