@@ -1,4 +1,4 @@
-import { CORE_GUARD_LESS, LOW, MIN_CORE, SUPPLY_MIN } from './balance.js';
+import { CORE_GUARD_LESS, LOW, MIN_CORE, SORTIE_MS, SUPPLY_MIN } from './balance.js';
 import { BUILDINGS } from './buildings.js';
 import { strengthShare } from './condition.js';
 import { rulesOf } from './factions.js';
@@ -12,6 +12,9 @@ import { aiHomes, homePlot, plotRect, worldFor } from './sight.js';
 // Verteidigung der Hauptbasis: Plasmatürme, Wachen und Miliz. Wie sie kämpfen, steht in guns.js.
 // state.homeSupply = { energy, food }: Anteil des Bedarfs im letzten Rechenschritt, in Prozent.
 
+/** Ist diese Wache gerade beim Gegenschlag (sortie.js) und fehlt hier? */
+export const isAway = (state, id) => state.sorties.some((s) => s.house === id && s.start <= state.simTime && state.simTime < s.start + 2 * SORTIE_MS);
+
 /**
  * Wer die Hauptbasis verteidigt: [{ building, kind ('plasma' oder 'guard'), fight, range, lvl,
  * use (je Stunde) }]. Ohne Wachstube starten die Wachen vom Kern.
@@ -22,13 +25,13 @@ export function homeFighters(state) {
   const squad = (building, lvl, use) => out.push({ building, kind: 'guard', fight: guard.kind, range: guard.range, lvl, use: scaled(use, lvl) });
   let militia = null;
   for (const b of state.base.buildings) {
-    if (b.lvl < 1) continue;
+    if (b.lvl < 1 || isAway(state, b.id)) continue;
     if (b.type === 'plasma') {
       const { kind, range } = gunOf(state);
       out.push({ building: b, kind: 'plasma', fight: kind, range, lvl: b.lvl, use: scaled(postUse(state, b.type), b.lvl) });
     } else if (b.type === 'guard' && guard.from === 'guard') squad(b, b.lvl, guard.use);
     else if (b.type === 'core' && guard.from !== 'guard' && b.lvl >= MIN_CORE.guard) squad(b, b.lvl - CORE_GUARD_LESS, guard.use);
-    else if (b.type === 'arcology' && rulesOf(state).militia && !(militia?.lvl >= b.lvl)) militia = b;
+    else if (b.type === 'arcology' && rulesOf(state).merge.arcology === 'militia' && !(militia?.lvl >= b.lvl)) militia = b;
   }
   // Die Miliz isst schon als Bewohner. Nur die größte Arkologie stellt eine.
   if (militia) squad(militia, Math.ceil(militia.lvl / 2), {});

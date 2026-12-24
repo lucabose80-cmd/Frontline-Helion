@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.31 · Wachen kämpfen selbst und wählen ihre Straße, keine Beute mehr, Rückblicke gehen weg**, dazu wandernder Boss und Kreaturen um die Nester (H2, 0.6.30), Anzeige der Produktion stimmt mit dem überein, was ankommt (0.6.29), unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.32 · Sonden, Kombi-Gebäude und Gegenschlag je Fraktion (E2)**, dazu Wachen kämpfen selbst und wählen ihre Straße, keine Beute mehr, Rückblicke gehen weg (0.6.31), wandernder Boss und Kreaturen um die Nester (H2, 0.6.30), Anzeige der Produktion stimmt mit dem überein, was ankommt (0.6.29), unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -58,6 +58,9 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Bot-Playtest: `npm run playtest -- --days 7 --seeds 1-5` | `tools/playtest/` |
 | Dunkle Karte, gemerkt je Kachel: Sichtbar ist zu Beginn, was das eigene Baufeld sieht (10 Kacheln) | `src/game/sight.js` |
 | Sonden fliegen selbst gesteckte Wege (höchstens 8 Punkte), decken 6 Kacheln weit auf, werden umgelenkt, angehalten, zurückgerufen, begleitet ("Mitfliegen") und abgeschossen | `src/game/probes.js`, `route.js`, `useRouteMode.js`, `ProbeSheet.jsx` |
+| Vier Sondenarten je Fraktion mit eigenem Bild, Lichtsprung und Abwurf | `PROBES` in `src/game/factions.js`, `src/game/flight.js` (Ort je Drohne), `probes.js`, `src/render/probeArt.js`, `src/components/factionText.js` |
+| Eigene Wirkung der drei Kombi-Gebäude je Fraktion, Test-Modus "Großschmelze aufladen" | `merge` in `factions.js`, `economy.js` (`effectOf`, `startBurst`), `people.js`, `TileSheet.jsx` (`Melting`) |
+| Gegenschlag (nur Aurora) im Sheet des Nests, Test-Modus "Gegenschlag bereit" | `src/game/sortie.js`, `raiders.js` (`raidStrength`), `SiteSheet.jsx` (`Sortie`), `movers.js` (`sorties`) |
 | Patrouillen der Kreaturen: eine je neutralem Sektor | `src/game/patrols.js` |
 | Eigene Ebene für alles Bewegliche draußen (Sonden, Patrouillen, Schüsse, Trümmer), 10 Bilder/s | `src/render/movers.js`, `MoverLayer.jsx` |
 | Wandernder Boss: einer je neutralem Sektor, mit Bau, Trampelpfad, Rast und letzter Sichtung (Karte, Ring, Sheet) | `src/game/boss.js`, `src/render/wildlife.js`, `SiteSheet.jsx` |
@@ -107,7 +110,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - `people = { staff, arrivalMs, hungry }`. Wohnplätze: Kern 1 sechs, je Kernstufe zwei mehr, dazu `HABITAT_ROOM` je Wohnturm. Eine Arkologie zählt vier Türme. Im Ausbau gilt die alte Stufe.
 - Alle Leute bauen. Truppgröße = Leute durch Zahl der Trupps, mindestens 2. Sie bestimmt die Bauzeit (`TEAM_TIME`): 2 Leute doppelt so lang, 16 normal, 40 gut halb so lang. Gilt für alles zu Hause und draußen, nicht für den Anmarsch.
 - Bauzeiten immer über `teamMs` (bzw. `upgradeEnd`). Die Dauer steht beim Start fest (`buildMs` am Gebäude), aus der Warteschlange beim Nachrücken.
-- Je Kopf und Stunde 4 Nahrung und 2 Wasser, in der Arkologie ein Viertel weniger Nahrung. Erst die Basis, dann die Außenposten.
+- Je Kopf und Stunde 4 Nahrung und 2 Wasser, in der Arkologie von Aurora und Ferron ein Viertel weniger Nahrung. Erst die Basis, dann die Außenposten.
 - Alle 10 min zieht jemand ein, solange Platz ist und niemand hungert, auch offline. Bei Hunger oder Durst dauern neue Bauten 1,5-mal so lang (zusammen höchstens 2,5-mal). Niemand geht weg oder stirbt.
 - Figuren: so viele wie Leute, höchstens 24. Je Baustelle 3, ab 16 Leuten je Trupp 4, ab 28 fünf. Wer draußen zu sehen ist, fehlt zu Hause. Je Außenposten gehen 2 Wachen Streife, die Zahl der Leute sinkt dadurch nicht.
 - Spielstand Version 9 (`people`, `buildMs`). Beim Übernehmen sind alle Wohnplätze belegt, laufende Aufträge behalten ihr Ende.
@@ -165,7 +168,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
 ## Regeln je Fraktion
 
-Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, der Test-Modus schaltet Aussehen und Regeln um. Zu Hause gelten sie für Türme und Wachen, sonst für alle dieselben Regeln.
+Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, der Test-Modus schaltet Aussehen und Regeln um. Zu Hause gelten sie für Türme, Wachen und Kombi-Gebäude, sonst für alle dieselben Regeln.
 
 | | Aurora (Militär) | Ferron (Rohstoffe, Ausbreitung) | Vanta (Verstecken) | Kael (Einbunkern) |
 | --- | --- | --- | --- | --- |
@@ -180,7 +183,16 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 | Überfälle | 5 schwächer | wie bisher | nur Nester bis 14 Kacheln | 10 schwächer |
 | Unterbrechung | 20 min | 10 min | 30 min | 20 min |
 | Dazu | Leute auf Straßen doppelt so schnell | Schäden heilen doppelt so schnell, eine Station mehr, Außenposten ein Viertel billiger | Stationen liefern 10 % weniger; Türme bleiben heil, solange die Abwehr hält | |
+| Sonde | Lichtsonde: 2 s je Kachel, Sicht 6, springt einmal je Flug 12 Kacheln, wird 1 Kachel früher getroffen, steht 2 h, Start 50 | Spähdrohnen: zwei im Abstand 8, 3 s, Sicht 4, je 3 Treffer, Ersatz 3 min je Drohne, Start 40 | Schattenauge: 4 s, Sicht 5, 4 Treffer, nur aus halber Entfernung zu treffen, steht 24 h, Ersatz 20 min, Start 40 | Abwurfsonde: fällt 10 s auf gesehenes Land, Sicht 10, 12 Treffer, Patrouillen sehen sie nicht, steht 12 h, kommt nie zurück, Ersatz 20 min, 100 Energie ohne Kachelpreis |
+| Arkologie | ein Viertel weniger Nahrung | ein Viertel weniger Nahrung | Zuzug doppelt so schnell | Miliz |
+| Großschmelze | Stoßbetrieb: auf Tipp 2 h +35 %, alle 12 h | Nachglühen: sammelt 15 % der Laufzeit als Glut, bis 4 h Betrieb ohne Zutaten | Serienbetrieb | Serienbetrieb |
+| Plasmakraftwerk | zwei Ladungen | eine, zündet von selbst | eine, danach je 4 Energie Überschuss 1 Kristall | zwei Ladungen |
 
+- Kombi-Gebäude wirken nur, wenn sie wirklich gebaut und fertig sind (`effectOf` prüft `parts`). `scout` ist die alte Sonde aus früheren Spielständen.
+- Gegenschlag: je Nest, das draußen überfällt, und je Überfall einer. Die Wachstube zieht `5 × 2 × (3 + 2l)` mal Versorgung von der Stärke ab, bei 0 fällt der Überfall aus. 15 min hin, 15 zurück, so lange verteidigt sie nicht. Danach ruht sie bis 12 h nach dem Aufbruch. Beute gibt es keine.
+- Seit Spielstand Version 17 (`probes[].kind`, `hits` je Drohne, `side`, `leapt`, `sorties`).
+- Neue Kacheln je 100 Energie (20 Welten): alte Sonde 165, Aurora 157, Ferron 159, Vanta 161, Kael etwa 157. Kombis bringen gegenüber keiner Wirkung 4,5 bis 7,3 % (7 Tage, sechs Lagen).
+- Bot-Playtest E2 (14 Tage, zwei Welten, sorgfältiger Bot), investierte Legierung im Schnitt vorher/nachher: Aurora 127k/117k, Ferron 89k/92k, Vanta 111k/106k, Kael 101k/100k. Aurora wehrt mit dem Gegenschlag mehr ab (abgewehrt/durchgekommen vorher 98/134, nachher 136/90). Vanta und Kael brauchen mehr Hydrokultur, weil ihre Arkologie nicht mehr spart: Der Bot, der darauf nicht achtet, hungert bei 14 bis 20 % der Besuche.
 - Fehlt Energie für Türme oder Straßen, steht `towersDark` auf wahr und die Türme haben 25 % Kraft (`linesUse` in `supply.js`).
 - Wer mehr Türme hat als erlaubt, behält sie und kann nur keine neuen bauen.
 - Der Rückblick merkt sich Art und Fraktion (`kinds`, `fights`, `faction`), ein Wechsel im Test-Modus ändert alte Kämpfe nicht.
@@ -223,7 +235,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 - Sicht hat drei Stufen: in Sicht (live), gesehen (gedämpft, letzter Stand), unerforscht. Sicht geben das Baufeld (10 Kacheln) und jede Sonde (6). Allein `sight.js` entscheidet darüber.
 - Ein Sektor heißt `segment:0..5`. Ob eine Kachel je gesehen wurde, steht in `known` (7.680 Bits je Segment als Base64).
-- Sonden: eine, ab Kern 4 zwei, ab Kern 7 drei, ohne Bautrupp. 3 s je Kachel, Reichweite 60 Kacheln je Befehl, je Kernstufe über 1 dazu 15. Start 40 Energie plus 2 je Kachel; nicht geflogene Kacheln gibt es beim Umlenken, Anhalten und Zurückrufen zurück, ein neuer Weg in der Luft kostet keinen Start.
+- Sonden: eine, ab Kern 4 zwei, ab Kern 7 drei, ohne Bautrupp. Werte je Fraktion stehen unter "Regeln je Fraktion", hier die alte Sonde: 3 s je Kachel, Reichweite 60 Kacheln je Befehl, je Kernstufe über 1 dazu 15. Start 40 Energie plus 2 je Kachel; nicht geflogene Kacheln gibt es beim Umlenken, Anhalten und Zurückrufen zurück, ein neuer Weg in der Luft kostet keinen Start.
 - Eine Sonde bleibt am Ziel stehen und kehrt 8 h nach dem letzten Befehl heim. Zurückrufen ist ein Heimflug, auf dem sie getroffen werden kann.
 - 6 Kacheln unter Beschuss (im Stand je 3 s) bringen sie herunter. Treffer heilen erst zu Hause. Ersatz nach 10 min, die Absturzstelle bleibt 24 h markiert.
 - Es schießen Stellungen und Bosse (5 Kacheln), KI-Basen (4 um das Baufeld) und Patrouillen (4). Nester nicht.
@@ -255,7 +267,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 - Trennen ist kostenlos, sofort und ohne Trupp. Kein Verschmelzen von Verschmolzenem.
 - Dauer eines laufenden Auftrags immer über `jobSeconds`.
 - Teile zählen für die Höchstzahl weiter (`countOf`). Kosten, Erzeugung und Verbrauch sind die Summe der Teile, die Bauzeit ist die eines Gebäudes.
-- Großschmelze: je volle Stunde ohne Stocken +5 % bis +10 % (`streakMs`). Plasmakraftwerk: zwei Ladungen, Zünden verbraucht eine.
+- Wirkung je Fraktion verschieden, siehe "Regeln je Fraktion". Serienbetrieb: je volle Stunde ohne Stocken +5 % bis +10 % (`streakMs`). Zwei Ladungen: Zünden verbraucht eine.
 - Kommt mit Z2b eine Besetzung dazu, sie beim Verschmelzen zusammenzählen und beim Trennen verteilen.
 - Das Feld `parts` hält die Teile fest. Spielstand-Version bleibt 3.
 - Namen über `buildingName(type, look)` und `stationName(kind, look)` (in der Oberfläche `look` aus `useLook()`, bei fremden Basen deren Fraktion; fehlt ein eigener Name, gilt der allgemeine), Ausbaukosten über `upgradeCost`, Ausbauende über `upgradeEnd`, Platzprüfung nur über `fits` (offen für die Fraktionen).
@@ -311,7 +323,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.31: Laufen und kämpfen die gewohnten Wachen, ist die Wahl der Straße klar, gehen Rückblicke rechtzeitig weg, ist der Raub fair? Aus 0.6.29: Versteht man, was ein Gebäude bringt und warum nichts dazukommt? Aus 0.6.27: Sind die Überfälle jetzt lang und stark genug, sieht man alle Verteidiger mit ihrer eigenen Art? Aus 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
+1. Der Inhaber spielt 0.6.31: Laufen und kämpfen die gewohnten Wachen, ist die Wahl der Straße klar, gehen Rückblicke rechtzeitig weg, ist der Raub fair? Aus 0.6.29: Versteht man, was ein Gebäude bringt und warum nichts dazukommt? Aus 0.6.27: Sind die Überfälle jetzt lang und stark genug, sieht man alle Verteidiger mit ihrer eigenen Art? Aus 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach spielt er E2 (0.6.32): Fühlen sich die vier Sonden verschieden an, merkt man die Wirkung der Kombi-Gebäude, lohnt sich der Gegenschlag?
 2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen jetzt aus jeder Richtung natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 3. Der Inhaber spielt H2: Wirkt die Karte lebendig, ist der Boss bedrohlich, sieht man, dass sich ein Rudel sammelt? Erst nach der Abnahme: Belagerung durch den Boss (H3, ohne Belohnung), K2e Mauern und Berge, dann K2f schwere Waffen.
 
@@ -324,6 +336,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.32 (2026-12-24): E2, eigene Sonden und Wirkung der Kombi-Gebäude je Fraktion, Gegenschlag für Aurora. Spielstand 17.
 - 0.6.31 (2026-12-24): Keine Beute, Raub beim Durchbruch der Hauptbasis, dieselben Wachen auf Streife und im Kampf, Straße der Streife wählbar, angesehene Rückblicke verschwinden. Spielstand bleibt 16.
 - 0.6.30 (2026-12-24): Stand H2: wandernder Boss mit Bau, Trampelpfad und letzter Sichtung, Kreaturen um die Nester. Bots (7 Tage, 3 Welten): Fortschritt gleich, Sondenverluste etwas höher.
 - 0.6.29 (2026-12-24): Gebäude zeigen, was wirklich ankommt und warum, Ausgang oben sichtbar, Bericht nach einer Pause, Test-Knöpfe überfüllen das Lager nicht mehr. Spielstand bleibt 16.

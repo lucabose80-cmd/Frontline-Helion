@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHARGE_CAP, COOLING } from '../../src/game/balance.js';
+import { BURST_BONUS, CHARGE_CAP, COOLING, GLOW_MS, SIPHON } from '../../src/game/balance.js';
 import {
   buildCost,
   cancelBuild,
@@ -10,8 +10,11 @@ import {
 } from '../../src/game/build.js';
 import { BUILDINGS, RECIPES } from '../../src/game/buildings.js';
 import { crewSlots } from '../../src/game/crews.js';
-import { capacity, coilCapacity, cooling, ignite, resourceFlow } from '../../src/game/economy.js';
+import { canIgnite, capacity, coilCapacity, cooling, ignite, isBursting, resourceFlow, startBurst } from '../../src/game/economy.js';
 import { mergeBlocker, mergeBuildings, mergeHints, mergeOptions, splitBuilding } from '../../src/game/merge.js';
+import { arrivalIn, foodUse } from '../../src/game/people.js';
+import { FACTION_IDS } from '../../src/game/factions.js';
+import { homeFighters } from '../../src/game/homeguard.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { createState } from '../../src/game/state.js';
 import { finishBuild, tick } from '../../src/game/time.js';
@@ -119,12 +122,12 @@ describe('Bauzeit', () => {
   });
 
   it('gibt Serienbetrieb und zweite Ladung erst, wenn es fertig ist', () => {
-    const smelting = start(colony(4, ['smelter', 0, 0, 4], ['smelter', 2, 0, 4]));
+    const smelting = { ...start(colony(4, ['smelter', 0, 0, 4], ['smelter', 2, 0, 4])), faction: 'kael' };
     expect(merged(tick(smelting, 60000)).streakMs).toBeUndefined();
     expect(merged(tick(smelting, 300000)).streakMs).toBeLessThanOrEqual(10000);
     let plant = start(colony(4, ['reactor', 0, 0, 4], ['coil', 2, 0, 4]));
-    expect(coilCapacity(merged(plant))).toBe(CHARGE_CAP[4]);
-    expect(coilCapacity(merged(tick(plant, 300000)))).toBe(2 * CHARGE_CAP[4]);
+    expect(coilCapacity(plant, merged(plant))).toBe(CHARGE_CAP[4]);
+    expect(coilCapacity(plant, merged(tick(plant, 300000)))).toBe(2 * CHARGE_CAP[4]);
   });
 });
 
@@ -154,7 +157,7 @@ describe('Verschmolzene Gebäude', () => {
   });
 
   it('Serienbetrieb: je Stunde 5 % bis 10 %, Stocken und Trennen setzen zurück', () => {
-    let state = merge(colony(4, ['smelter', 0, 0], ['smelter', 2, 0], ['reactor', 0, 3, 4]));
+    let state = { ...merge(colony(4, ['smelter', 0, 0], ['smelter', 2, 0], ['reactor', 0, 3, 4])), faction: 'kael' };
     state.res.crystal = 400;
     state.res.alloy = 0;
     const run = tick(state, 3 * HOUR);
@@ -189,5 +192,68 @@ describe('Verschmolzene Gebäude', () => {
       const area = (t) => BUILDINGS[t].w * BUILDINGS[t].h;
       expect(Object.entries(BUILDINGS[type].of).reduce((s, [part, n]) => s + n * area(part), 0)).toBe(area(type));
     }
+  });
+});
+
+describe('Eigene Wirkung je Fraktion', () => {
+  const as = (faction, state) => ({ ...state, faction });
+  /** Großschmelze mit reichlich Kristall und Energie. */
+  const melting = (faction, crystal = 1e5, energy = 1e5) => {
+    const state = as(faction, merge(colony(4, ['smelter', 0, 0], ['smelter', 2, 0])));
+    return { ...state, res: { ...state.res, alloy: 0, crystal, energy }, pending: { ...state.pending, alloy: 0 } };
+  };
+  const alloy = (state) => state.res.alloy + (state.pending.alloy ?? 0);
+
+  it('Arkologie: sparen, schneller einziehen oder mitkämpfen', () => {
+    const state = merge(colony(4, ...towers()));
+    const alone = splitBuilding(state, merged(state).id);
+    const saves = FACTION_IDS.filter((f) => foodUse(as(f, state)) < foodUse(as(f, alone)));
+    expect(saves).toEqual(['aurora', 'ferron']);
+    const few = { ...state, people: { ...state.people, staff: 4 } };
+    expect(arrivalIn(as('vanta', few))).toBe(arrivalIn(as('aurora', few)) / 2);
+    const people = (s) => tick(s, HOUR).people.staff;
+    expect(people(as('vanta', few))).toBeGreaterThan(people(as('aurora', few)));
+    expect(FACTION_IDS.filter((f) => homeFighters(as(f, state)).some((d) => d.building.type === 'arcology'))).toEqual(['kael']);
+  });
+
+  it('Stoßbetrieb: auf Tipp zwei Stunden mehr, alle zwölf, auch über eine lange Abwesenheit', () => {
+    const state = melting('aurora');
+    const id = merged(state).id;
+    const lit = startBurst(state, id);
+    expect(startBurst(lit, id)).toBe(lit);
+    const own = (s) => alloy(tick(s, HOUR / 2)) - alloy(tick({ ...s, base: { ...s.base, buildings: [s.base.buildings[0]] } }, HOUR / 2));
+    expect(own(lit) / own(state)).toBeCloseTo(1 + BURST_BONUS, 5);
+    expect(isBursting(merged(tick(lit, 2 * HOUR - 10000)))).toBe(true);
+    expect(isBursting(merged(tick(lit, 2 * HOUR)))).toBe(false);
+    const later = tick(lit, 11 * HOUR);
+    expect(startBurst(later, id)).toBe(later);
+    const ready = tick(lit, 13 * HOUR);
+    expect(startBurst(ready, id)).not.toBe(ready);
+    expect(startBurst(melting('kael'), id).base.buildings.some((b) => b.burstMs)).toBe(false);
+  });
+
+  it('Nachglühen: sammelt Glut und läuft damit ohne Kristall voll weiter', () => {
+    const run = tick(melting('ferron'), 2 * HOUR);
+    expect(merged(run).glowMs).toBeGreaterThan(0);
+    const dry = { ...run, res: { ...run.res, crystal: 0, alloy: 0 }, pending: { ...run.pending, crystal: 0, alloy: 0 } };
+    const hot = { ...dry, base: { ...dry.base, buildings: dry.base.buildings.map((b) => (b.parts ? { ...b, glowMs: GLOW_MS } : b)) } };
+    const cold = { ...dry, base: { ...dry.base, buildings: dry.base.buildings.map((b) => (b.parts ? { ...b, glowMs: 0 } : b)) } };
+    expect(alloy(tick(hot, 3 * HOUR))).toBeGreaterThan(alloy(tick(cold, 3 * HOUR)) + 30);
+    expect(merged(tick(hot, 7 * HOUR)).glowMs).toBeLessThan(HOUR);
+  });
+
+  it('Plasmakraftwerk: zwei Ladungen, Selbstzünder oder Kristall aus dem Überschuss', () => {
+    const plant = (faction) => {
+      const state = as(faction, merge(colony(4, ['reactor', 0, 0, 4], ['coil', 2, 0, 4])));
+      return { ...state, res: { ...state.res, energy: capacity(state.base), crystal: 0 }, pending: { ...state.pending, crystal: 0 }, charge: CHARGE_CAP[4] };
+    };
+    expect(FACTION_IDS.map((f) => coilCapacity(plant(f), merged(plant(f))) / CHARGE_CAP[4])).toEqual([2, 1, 1, 2]);
+    const auto = tick(plant('ferron'), 10000);
+    expect(auto.boostUntil).toBeGreaterThan(10000);
+    expect(tick(plant('vanta'), 10000).boostUntil).toBe(0);
+    expect(canIgnite(tick(plant('vanta'), 10000))).toBe(true);
+    const crystal = (f) => tick(plant(f), HOUR).res.crystal + tick(plant(f), HOUR).pending.crystal;
+    expect(crystal('vanta') - crystal('kael')).toBeGreaterThan(100 * SIPHON);
+    expect(resourceFlow(plant('vanta'), 'crystal').income.some((e) => e.type === 'plasmaplant')).toBe(true);
   });
 });

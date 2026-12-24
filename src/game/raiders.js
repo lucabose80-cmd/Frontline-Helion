@@ -26,6 +26,7 @@ import {
   RAID_WARN_MS,
   REPLAY_KEEP_MS,
   SCAR_MS,
+  SORTIE_EVERY_MS,
   SPIT_RANGE,
   STEP_MS,
   SUPPLY_MIN,
@@ -36,7 +37,7 @@ import { conditionOf, roadKey, stageAt, strengthShare, wearDown } from './condit
 import { BUILDINGS } from './buildings.js';
 import { rulesOf } from './factions.js';
 import { guardOf, gunOf, strikes } from './guns.js';
-import { homeFighters, homeRaid, homeShare, nearestAtHome } from './homeguard.js';
+import { homeFighters, homeRaid, homeShare, isAway, nearestAtHome } from './homeguard.js';
 import { fits } from './build.js';
 import { supplyOf } from './outposts.js';
 import { flood } from './paths.js';
@@ -79,7 +80,9 @@ const growth = (state) => 1 + Math.min(RAID_GROWTH_MAX, RAID_GROWTH * (state.sta
 export const raidStrength = (state, raid) => {
   const share = raid ? WAVES[waveOf(state, raid.nest)].share : 1;
   if (isHome(raid)) return Math.round(HOME_STRENGTH * coreLvl(state) * coreLvl(state) * rulesOf(state).lure * share);
-  return Math.round(RAID_STRENGTH_PER_CORE * coreLvl(state) * growth(state) * share) - rulesOf(state).road.guard;
+  // Ein Gegenschlag (sortie.js) nimmt genau dem Überfall etwas ab, vor dem er kam.
+  const struck = raid ? state.sorties.filter((s) => s.nest === raid.nest && s.raid === state.raids[raid.nest]).reduce((sum, s) => sum + s.power, 0) : 0;
+  return Math.max(0, Math.round(RAID_STRENGTH_PER_CORE * coreLvl(state) * growth(state) * share) - rulesOf(state).road.guard - struck);
 };
 /** Wie lange ein schwerer Treffer die Versorgung unterbricht. Ausgebaute Straßen sind schneller frei. */
 export const cutMs = (state, target) => CUT_MS * rulesOf(state).road.cut * paceOf(state, targetKey(target));
@@ -198,7 +201,7 @@ export function defenders(state) {
   for (const outpost of outpostsOf(state)) {
     const house = guardHouse(state, outpost);
     for (const b of outpost.buildings) {
-      if (b.lvl < 1 || (b.type !== 'turret' && b !== house)) continue;
+      if (b.lvl < 1 || (b.type !== 'turret' && b !== house) || isAway(state, b.id)) continue;
       const key = `post:${b.id}`;
       const common = { key, lvl: b.lvl, supply: strengthShare(state, key, supplyOf(state, outpost)) };
       const { w, h } = BUILDINGS[b.type];
@@ -441,7 +444,7 @@ function firstRaid(seed, raid, time) {
 }
 
 /** Anteil der Stärke, der am Ziel noch übrig ist. */
-const restOf = ({ strength, damage }) => Math.max(0, 1 - damage.at(-1) / strength);
+const restOf = ({ strength, damage }) => (strength ? Math.max(0, 1 - damage.at(-1) / strength) : 0);
 
 /** Was ein Durchbruch der Hauptbasis aus dem Lager raubt, { alloy } oder null. Draußen gibt es nichts zu holen. */
 export function raidTheft(state, raid, outlook) {
@@ -543,7 +546,7 @@ export function raidWarning(state, now) {
   return (
     raidPlan(state)
       .map((raid) => ({ raid, start: state.raids[raid.nest], arrive: state.raids[raid.nest] + walkMs(raid) }))
-      .filter(({ raid, start, arrive }) => arrive > now && arrive - now <= RAID_WARN_MS && state.raidWarned[raid.nest] !== start)
+      .filter(({ raid, start, arrive }) => arrive > now && raidStrength(state, raid) > 0 && arrive - now <= RAID_WARN_MS && state.raidWarned[raid.nest] !== start)
       .sort((a, b) => a.arrive - b.arrive)[0] ?? null
   );
 }
@@ -568,6 +571,16 @@ export function raidStep(draft) {
   for (const { raid, arrive } of due) {
     const news = draft.raidNews ?? { won: 0, lost: 0 };
     const outlook = raidOutlook(draft, raid);
+    const next = () => {
+      draft.raids = { ...draft.raids, [raid.nest]: draft.raids[raid.nest] + raidEvery(raid) };
+      draft.raidWaves = { ...draft.raidWaves, [raid.nest]: (draft.raidWaves[raid.nest] ?? 0) + 1 };
+    };
+    // Nach einem Gegenschlag kommt vielleicht niemand mehr.
+    if (outlook.strength === 0) {
+      draft.raidNews = { ...news, off: (news.off ?? 0) + 1 };
+      next();
+      continue;
+    }
     const stolen = raidTheft(draft, raid, outlook);
     record(draft, raid, outlook, arrive, stolen);
     wearGuns(draft, outlook);
@@ -581,9 +594,11 @@ export function raidStep(draft) {
         draft.raidNews.stolen = (news.stolen ?? 0) + stolen.alloy;
       }
     }
-    draft.raids = { ...draft.raids, [raid.nest]: draft.raids[raid.nest] + raidEvery(raid) };
-    draft.raidWaves = { ...draft.raidWaves, [raid.nest]: (draft.raidWaves[raid.nest] ?? 0) + 1 };
+    next();
   }
+  // Vorbei ist ein Gegenschlag erst, wenn sein Überfall war und die Wache wieder los kann.
+  const open = (s) => draft.raids[s.nest] === s.raid || time < s.start + SORTIE_EVERY_MS;
+  if (!draft.sorties.every(open)) draft.sorties = draft.sorties.filter(open);
 }
 
 /** Der Rest einer langen Abwesenheit zählt nicht, auch nicht für Überfälle. Verändert draft. */
@@ -608,6 +623,7 @@ export function shiftRaids(state, ms) {
     cuts: state.cuts.map((c) => ({ ...c, at: c.at + ms, until: c.until + ms })),
     raidLog: state.raidLog.map((r) => ({ ...r, at: r.at + ms })),
     raidWarned: Object.fromEntries(Object.entries(state.raidWarned).map(([nest, start]) => [nest, start + ms])),
+    sorties: state.sorties.map((s) => ({ ...s, start: s.start + ms, raid: s.raid + ms })),
     raidPeace: state.raidPeace && state.raidPeace + ms,
     outposts: state.outposts.some((o) => o.buildings.some((b) => b.dutyAt || b.beatAt))
       ? state.outposts.map((o) => ({ ...o, buildings: o.buildings.map(duty) }))

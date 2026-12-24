@@ -1,21 +1,28 @@
 import {
   BOOST_FACTOR,
   BOOST_MIN,
+  BURST_BONUS,
+  BURST_EVERY_MS,
+  BURST_MS,
   CHARGE_CAP,
   COOLING,
   CORE_CAP,
   CORE_SUPPLY,
   CRYSTAL_BONUS,
   DEPOT_CAP,
+  GLOW_GAIN,
+  GLOW_MS,
   HOUR_MS,
   LIMITED,
   PENDING,
+  SIPHON,
   STEP_MS,
   STREAK_BONUS,
   STREAK_STEPS,
 } from './balance.js';
 import { BUILDINGS, roleOf } from './buildings.js';
 import { outerCap } from './stations.js';
+import { rulesOf } from './factions.js';
 import { homeNeed, homeUse } from './homeguard.js';
 import { outputOf } from './condition.js';
 import { supplyStep } from './supply.js';
@@ -105,7 +112,30 @@ export function cooling(base, building) {
   return best;
 }
 
-/** Zusätzlicher Ertragsanteil durch den Serienbetrieb der Großschmelze. */
+/** Eigene Wirkung eines fertigen Kombi-Gebäudes bei dieser Fraktion, sonst null. */
+export const effectOf = (state, building) => (building.parts && !building.merging && building.lvl > 0 ? (rulesOf(state).merge[building.type] ?? null) : null);
+
+/** Läuft der Stoßbetrieb? burstMs zählt vom Tipp an bis zum nächsten möglichen Tipp herunter. */
+export const isBursting = (building) => (building.burstMs ?? 0) > BURST_EVERY_MS - BURST_MS;
+
+/** Kann diese Großschmelze in den Stoßbetrieb gehen? */
+export const canBurst = (state, building) => effectOf(state, building) === 'burst' && !building.burstMs;
+
+export function startBurst(state, id) {
+  const { base } = state;
+  const target = base.buildings.find((b) => b.id === id);
+  if (!target || !canBurst(state, target)) return state;
+  return { ...state, base: { ...base, buildings: base.buildings.map((b) => (b === target ? { ...b, burstMs: BURST_EVERY_MS } : b)) } };
+}
+
+/** Zusätzlicher Ertragsanteil durch die eigene Wirkung einer Großschmelze. */
+function effectBonus(state, building) {
+  const effect = effectOf(state, building);
+  if (effect === 'streak') return streakBonus(building);
+  return effect === 'burst' && isBursting(building) ? BURST_BONUS : 0;
+}
+
+/** Zusätzlicher Ertragsanteil durch den Serienbetrieb. */
 export function streakBonus(building) {
   return Math.min(STREAK_STEPS, Math.floor((building.streakMs ?? 0) / HOUR_MS)) * STREAK_BONUS;
 }
@@ -122,9 +152,8 @@ export function activeCoil(base) {
 }
 
 /** Wie viel Energie sie fasst. Eine Zündung verbraucht immer nur CHARGE_CAP[Stufe]. */
-export function coilCapacity(coil) {
-  // Während des Verschmelzens gilt noch die einfache Spule.
-  return CHARGE_CAP[coil.lvl] * (coil.merging ? 1 : BUILDINGS[coil.type].charges);
+export function coilCapacity(state, coil) {
+  return CHARGE_CAP[coil.lvl] * (effectOf(state, coil) === 'double' ? 2 : 1);
 }
 
 export function isBoosting(state) {
@@ -165,8 +194,12 @@ export function produce(draft, report, ledger) {
   const supply = (id, type, amount, building) => {
     const added = put(draft, id, amount, cap);
     book(id, type, added, building);
-    if (id !== 'energy' || !coil || draft.charge >= coilCapacity(coil)) return;
-    draft.charge = Math.min(coilCapacity(coil), draft.charge + amount - added);
+    if (id !== 'energy' || !coil) return;
+    const spare = amount - added;
+    const loaded = Math.min(spare, Math.max(0, coilCapacity(draft, coil) - draft.charge));
+    draft.charge += loaded;
+    // Ist die Ladung voll, wird der Rest zu Kristall.
+    if (spare > loaded && effectOf(draft, coil) === 'siphon') book('crystal', coil.type, put(draft, 'crystal', (spare - loaded) * SIPHON, cap), coil.id);
   };
   for (const [id, perHour] of Object.entries(CORE_SUPPLY)) supply(id, 'core', perHour * HOURS);
 
@@ -201,8 +234,10 @@ export function produce(draft, report, ledger) {
   for (const { type, id, perHour } of ledger ? guards : []) if (id === 'energy') book(id, type, -perHour * HOURS * power);
   if (power < 1 - EPSILON) for (const { building } of [...working, ...guards.filter(({ id }) => id === 'energy')]) report?.set(building.id, 'energy');
 
-  /** Großschmelzen, die diesen Schritt ohne Stocken durchliefen. */
+  /** Gebäude, die diesen Schritt ohne Stocken durchliefen, solche, die nachglühten, und alle mit Ertrag. */
   const smooth = new Set();
+  const glowing = new Set();
+  const melting = new Set();
   const run = (role) => {
     for (const { building, def, share } of working) {
       if (roleOf(building.type) !== role) continue;
@@ -218,9 +253,15 @@ export function produce(draft, report, ledger) {
         amount *= part;
         if (part < 1 - EPSILON) report?.set(building.id, input);
       }
+      if (amount > 0) melting.add(building.id);
       if (amount >= share * boost * (1 - EPSILON)) smooth.add(building.id);
+      else if (building.glowMs >= STEP_MS && effectOf(draft, building) === 'afterglow') {
+        amount = share * boost;
+        glowing.add(building.id);
+        report?.set(building.id, 'glow');
+      }
       const out =
-        def.rate * amount * siteBonus(base, building) * (1 + cooling(base, building)) * (1 + streakBonus(building));
+        def.rate * amount * siteBonus(base, building) * (1 + cooling(base, building)) * (1 + effectBonus(draft, building));
       book(def.out, building.type, put(draft, def.out, out, cap), building.id);
     }
   };
@@ -243,17 +284,38 @@ export function produce(draft, report, ledger) {
   if (supplied.energy !== draft.homeSupply.energy || supplied.food !== draft.homeSupply.food) draft.homeSupply = supplied;
   run('smelter');
   arrive(draft, drunk && fed);
-  countStreaks(draft, smooth);
+  countEffects(draft, { smooth, glowing, melting });
+  // Erst nach dem Schritt, damit er noch einfach zählt.
+  if (coil && effectOf(draft, coil) === 'auto') Object.assign(draft, ignite(draft));
   supplyStep(draft, ledger);
 }
 
-/** Serienbetrieb fortschreiben. Ersetzt draft.base nur, wenn sich wirklich etwas ändert. */
-function countStreaks(draft, smooth) {
+/** Zähler der Großschmelze nach einem Schritt, null wenn sich nichts ändert. */
+function counters(state, b, { smooth, glowing, melting }) {
+  const effect = effectOf(state, b);
+  if (effect === 'streak') {
+    const streakMs = smooth.has(b.id) ? Math.min(STREAK_STEPS * HOUR_MS, (b.streakMs ?? 0) + STEP_MS) : 0;
+    return streakMs === b.streakMs ? null : { streakMs };
+  }
+  if (effect === 'afterglow') {
+    const glowMs = glowing.has(b.id) ? b.glowMs - STEP_MS : Math.min(GLOW_MS, (b.glowMs ?? 0) + (melting.has(b.id) ? STEP_MS * GLOW_GAIN : 0));
+    return glowMs === b.glowMs ? null : { glowMs };
+  }
+  // Die Pause läuft auch nach einem Wechsel der Fraktion weiter.
+  return b.burstMs > 0 ? { burstMs: Math.max(0, b.burstMs - STEP_MS) } : null;
+}
+
+/** Schreibt die Zähler fort. Ersetzt draft.base nur, wenn sich wirklich etwas ändert. */
+function countEffects(draft, ran) {
   const { base } = draft;
-  const next = (b) => (smooth.has(b.id) ? Math.min(STREAK_STEPS * HOUR_MS, b.streakMs + STEP_MS) : 0);
-  const changed = (b) => b.streakMs !== undefined && b.lvl > 0 && next(b) !== b.streakMs;
-  if (!base.buildings.some(changed)) return;
-  draft.base = { ...base, buildings: base.buildings.map((b) => (changed(b) ? { ...b, streakMs: next(b) } : b)) };
+  const changes = new Map(base.buildings.filter((b) => b.type === 'megasmelter').map((b) => [b.id, counters(draft, b, ran)]).filter(([, c]) => c));
+  if (changes.size) draft.base = { ...base, buildings: base.buildings.map((b) => (changes.has(b.id) ? { ...b, ...changes.get(b.id) } : b)) };
+}
+
+/** Die Pause des Stoßbetriebs vergeht auch, wenn die Basis nach langer Abwesenheit stillsteht. Verändert draft. */
+export function skipBursts(draft, ms) {
+  if (!draft.base.buildings.some((b) => b.burstMs)) return;
+  draft.base = { ...draft.base, buildings: draft.base.buildings.map((b) => (b.burstMs ? { ...b, burstMs: Math.max(0, b.burstMs - ms) } : b)) };
 }
 
 /** Ausgang ins Lager. Gibt denselben Stand zurück, wenn nichts da ist. */

@@ -1,6 +1,26 @@
 // Was die Fraktionen draußen anders machen. Alle Unterschiede stehen hier, der Rest des Spiels fragt nur
 // diese Werte ab und nie nach dem Namen einer Fraktion (ein Test prüft das). Plan: FRAKTIONEN-PLAN.md.
 
+const MINUTE = 60000;
+const HOUR = 60 * MINUTE;
+
+/**
+ * Arten von Sonden. seconds je Kachel und Schritt, sight in Kacheln, drones nebeneinander mit gap Kacheln
+ * Abstand, endurance: so viele Treffer hält jede aus. shot: Schussweite der Gegner als [Faktor, Zuschlag].
+ * stay: so lange bleibt sie stehen. start und tile: Energie, rebuild: Ersatz je verlorener Drohne in ms.
+ * leap: Sprung in Kacheln, einmal je Flug. fall: Sie fliegt nicht, sondern fällt so viele ms lang auf schon
+ * gesehenes Land, gräbt sich ein (Patrouillen bemerken sie nicht) und kommt nie zurück.
+ */
+const PROBE = { drones: 1, gap: 0, endurance: 6, shot: [1, 0], tile: 2, leap: 0, fall: 0 };
+export const PROBES = {
+  // Vor den eigenen Sonden je Fraktion gestartet (Spielstand 16).
+  scout: { ...PROBE, seconds: 3, sight: 6, stay: 8 * HOUR, start: 40, rebuild: 10 * MINUTE },
+  light: { ...PROBE, seconds: 2, sight: 6, shot: [1, 1], stay: 2 * HOUR, start: 50, rebuild: 10 * MINUTE, leap: 12 },
+  pair: { ...PROBE, seconds: 3, sight: 4, drones: 2, gap: 8, endurance: 3, stay: 8 * HOUR, start: 40, rebuild: 3 * MINUTE },
+  shadow: { ...PROBE, seconds: 4, sight: 5, endurance: 4, shot: [0.5, 0], stay: 24 * HOUR, start: 40, rebuild: 20 * MINUTE },
+  drop: { ...PROBE, seconds: 3, sight: 10, endurance: 12, stay: 12 * HOUR, start: 100, tile: 0, rebuild: 20 * MINUTE, fall: 10000 },
+};
+
 /**
  * gun: So kämpfen Straßen- und Geschütztürme (guns.js), range in Kacheln.
  * solo: So viel mehr als üblich (WAVES) schafft ein einzelner Turm oder Trupp von einer Welle.
@@ -11,7 +31,9 @@
  *   dürfen Nester entfernt sein, cut = Dauer einer Unterbrechung, haul = Lieferung, speed = Tempo eigener Leute,
  *   energy je Stunde und Kachel, crew: braucht sie einen Bautrupp?
  * repair: crew = Reparatur belegt einen Trupp, heal = Tempo, mit dem Schäden von selbst heilen.
- * militia: Kämpfen die Bewohner der Arkologie mit, wenn die Hauptbasis angegriffen wird?
+ * probe: Art der Sonden (PROBES).
+ * merge: Eigene Wirkung der Kombi-Gebäude (MERGES in balance.js, economy.js, people.js, homeguard.js).
+ * sortie: Kann die Wache ein Nest angreifen, bevor es losschlägt (sortie.js)?
  * lure: So große Rudel lockt die Hauptbasis an, passend zur Kraft der Türme zu Hause.
  * stations: Stationen mehr, outpostCost: Gründungskosten als Vielfaches.
  */
@@ -26,7 +48,9 @@ const RULES = {
     towerEnergy: 4,
     road: { cost: { ground: 5, ruin: 5, rock: 10, crystal: 10, water: 20 }, seconds: 1, guard: 5, reach: 20, cut: 1, haul: 1, speed: 2, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
-    militia: false,
+    probe: 'light',
+    merge: { arcology: 'thrift', megasmelter: 'burst', plasmaplant: 'double' },
+    sortie: true,
     lure: 1.5,
     stations: 0,
     outpostCost: 1,
@@ -41,7 +65,9 @@ const RULES = {
     towerEnergy: 0,
     road: { cost: { ground: 3, ruin: 3, rock: 3, crystal: 3, water: 3 }, seconds: 0.5, guard: 0, reach: 20, cut: 0.5, haul: 1, speed: 1, energy: 0.1, crew: false },
     repair: { crew: false, heal: 2 },
-    militia: false,
+    probe: 'pair',
+    merge: { arcology: 'thrift', megasmelter: 'afterglow', plasmaplant: 'auto' },
+    sortie: false,
     lure: 1,
     stations: 1,
     outpostCost: 0.75,
@@ -56,7 +82,9 @@ const RULES = {
     towerEnergy: 0,
     road: { cost: { ground: 4, ruin: 4, rock: 6, crystal: 6, water: 16 }, seconds: 1, guard: 0, reach: 14, cut: 1.5, haul: 0.9, speed: 1, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
-    militia: false,
+    probe: 'shadow',
+    merge: { arcology: 'welcome', megasmelter: 'streak', plasmaplant: 'siphon' },
+    sortie: false,
     lure: 0.6,
     stations: 0,
     outpostCost: 1,
@@ -71,7 +99,9 @@ const RULES = {
     towerEnergy: 0,
     road: { cost: { ground: 7, ruin: 7, rock: 14, crystal: 14, water: 28 }, seconds: 1.5, guard: 10, reach: 20, cut: 1, haul: 1, speed: 1, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
-    militia: true,
+    probe: 'drop',
+    merge: { arcology: 'militia', megasmelter: 'streak', plasmaplant: 'double' },
+    sortie: false,
     lure: 1.8,
     stations: 0,
     outpostCost: 1,
@@ -82,3 +112,5 @@ export const FACTION_IDS = Object.keys(RULES);
 
 /** Die Regeln der eigenen Fraktion. */
 export const rulesOf = (state) => RULES[state.faction];
+/** Die Art der Sonden, die man jetzt startet. */
+export const probeType = (state) => PROBES[rulesOf(state).probe];

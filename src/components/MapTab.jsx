@@ -22,9 +22,10 @@ import {
   routeDanger,
   routeTiles,
   startProbe,
-  flightSeconds,
 } from '../game/probes.js';
-import { PROBE_TILE_COST } from '../game/balance.js';
+import { PROBES, rulesOf } from '../game/factions.js';
+import { planRoute } from '../game/route.js';
+import { probeName } from './factionText.js';
 import { wrapY } from '../game/ring.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { mainAction } from '../game/mainAction.js';
@@ -83,12 +84,14 @@ const minutes = (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seco
 /** Was zum geplanten Weg in der Zeile steht, und ob er losfliegen darf. */
 function planSummary(state, world, now, route, far) {
   const probe = state.probes.find((p) => p.id === route.target);
+  const kind = probe?.kind ?? rulesOf(state).probe;
+  const { tile, seconds, fall, sight } = PROBES[kind];
   const from = probe ? probeAt(probe, now) : homeCentre(state, world);
-  const points = orderRoute(state, world, from, route.points, far);
+  const points = fall ? [...route.points, ...route.points] : orderRoute(state, world, from, route.points, far);
   const tiles = route.points.length ? routeTiles(points) : 0;
-  const danger = dangerFields(state, world, now);
-  const crossed = routeDanger(world, points, danger);
-  const cost = probe ? PROBE_TILE_COST * tiles - refundOf(probe, now) : launchCost(tiles);
+  const danger = dangerFields(state, world, now, kind);
+  const crossed = points.length ? routeDanger(world, points, danger, kind) : 0;
+  const cost = probe ? tile * tiles - refundOf(probe, now) : launchCost(state, tiles);
   let blocker = null;
   if (!probe) blocker = probeBlocker(state, world, route.points, now, far);
   else if (!route.points.length) blocker = 'points';
@@ -100,13 +103,15 @@ function planSummary(state, world, now, route, far) {
     rebuild: `Ersatz in ${formatCountdown(wait / 1000)}.`,
     cost: 'Zu wenig Energie.',
     helium: 'Zu wenig Helium-3.',
-    points: 'Tippe an, wohin die Sonde fliegen soll.',
+    dark: 'Sie fällt nur auf Land, das du schon gesehen hast.',
+    points: fall ? 'Tippe an, wo die Sonde landen soll, am besten am Rand des Nebels.' : 'Tippe an, wohin die Sonde fliegen soll.',
   }[blocker];
   const energy = cost < 0 ? `+${formatAmount(-cost)}` : formatAmount(cost);
   const helium = far ? ` · ${FAR_PROBE_HELIUM} Helium-3` : '';
-  const line = `${tiles} von ${probeRange(state, far)} Kacheln · ${energy} Energie${helium} · ${minutes(flightSeconds(tiles))}`;
+  const landing = `${energy} Energie · sieht ${sight} Kacheln weit`;
+  const line = fall ? landing : `${tiles} von ${probeRange(state, far)} Kacheln · ${energy} Energie${helium} · ${minutes(tiles * seconds)}`;
   const warning = crossed ? `Führt durch ${crossed} ${crossed === 1 ? 'Schussfeld' : 'Schussfelder'}.` : null;
-  return { points, danger, blocker, hint: [route.points.length ? line : null, problem, warning].filter(Boolean).join(' · ') };
+  return { points, danger, blocker, fall: fall > 0, hint: [route.points.length ? line : null, problem, warning].filter(Boolean).join(' · ') };
 }
 
 /** Zeile und Vorschau beim Straßenziehen. */
@@ -155,7 +160,7 @@ function mapExtras(state, tile, ghost) {
   if (ghost?.id !== undefined) {
     merges = mergeHints({ ...state, base: moveBuilding(state, ghost.id, ghost.x, ghost.y).base });
   }
-  const charge = coil ? state.charge / coilCapacity(coil) : 0;
+  const charge = coil ? state.charge / coilCapacity(state, coil) : 0;
   return { queue: state.queue, charge, boost: isBoosting(state), cooled, merges };
 }
 
@@ -239,6 +244,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       return ok ? next : (previous ?? []);
     }
     const probe = state.probes.find((p) => p.id === target);
+    // Eine Abwurfsonde hat keinen Weg, der letzte Tipp zählt.
+    if (!probe && PROBES[rulesOf(state).probe].fall) return points.length ? planRoute(world, points.slice(-1)) : [];
     const from = probe ? probeAt(probe, Date.now()) : homeCentre(state, world);
     return orderRoute(state, world, from, points, farProbe).slice(1);
   });
@@ -465,7 +472,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   /** Planen: für eine neue Sonde, sonst für die erste in der Luft. */
   function planRouteFrom(point) {
     if (mode || overlay.shown) return;
-    const target = freeProbes(state, Date.now()) ? null : (state.probes[0]?.id ?? null);
+    // Eine Abwurfsonde lässt sich nicht umlenken.
+    const target = freeProbes(state, Date.now()) ? null : (state.probes.find((p) => !PROBES[p.kind].fall)?.id ?? null);
     setFollow(null);
     planner.open(target, point);
   }
@@ -582,9 +590,9 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           </p>
           <div className="map__row">
             <button type="button" className="main-action" disabled={plan.blocker !== null} onClick={launch}>
-              {offer ? 'Bauen' : 'Losfliegen'}
+              {offer ? 'Bauen' : plan.fall ? 'Abwerfen' : 'Losfliegen'}
             </button>
-            {!offer && (farProbe || state.res.helium >= FAR_PROBE_HELIUM) && (
+            {!offer && !plan.fall && (farProbe || state.res.helium >= FAR_PROBE_HELIUM) && (
               <button type="button" aria-pressed={farProbe} onClick={() => setFarProbe((v) => !v)}>
                 Fern
               </button>
@@ -742,6 +750,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         state={state}
         allSight={devView.sight}
         plot={plot}
+        setState={setState}
         site={siteOpen ? site : null}
         now={now}
         onView={onView}
@@ -831,7 +840,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       )}
       {!warning && !state.notice && lost && !overlay.shown && (
         <button type="button" className="map__notice" onClick={() => showLoss(lost)}>
-          Sonde abgeschossen von {SHOOTERS[lost.by]}. <strong>Ansehen</strong>
+          {probeName(lost.kind)}: abgeschossen von {SHOOTERS[lost.by]}. <strong>Ansehen</strong>
         </button>
       )}
       {!warning && state.notice && (
@@ -839,6 +848,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           {state.notice.raids && 'Neu: Ab Kern 5 überfallen Streuner deine Straßen, frühestens in 24 Stunden. Stelle Türme auf (Knopf mit dem Schild). '}
           {state.notice.faction && 'Neu: Türme, Wachen und Straßen haben jetzt eigene Regeln je Fraktion. Du brauchst weniger Türme, sie sind viel stärker, brauchen aber Energie. '}
           {state.notice.home && 'Neu: Ab Kern 5 greift alle 12 Stunden ein Nest deine Hauptbasis an, frühestens in 24 Stunden. Baue Plasmatürme und eine Wachstube (Baumenü, Verteidigung). '}
+          {state.notice.probes && 'Neu: Sonden, Arkologie, Großschmelze und Plasmakraftwerk können jetzt je Fraktion etwas Eigenes. Tippe sie an. '}
           {state.notice.people && 'Neu: Deine Leute bauen jetzt selbst und essen mit. '}
           {state.notice.refund !== undefined &&
             'Neu: Sonden fliegen den Weg, den du antippst. Außer Sicht bleibt alles auf dem letzten Stand.'}

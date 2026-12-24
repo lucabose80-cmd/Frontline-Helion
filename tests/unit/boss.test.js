@@ -68,7 +68,7 @@ describe('Wandernder Boss', () => {
     const boss = bossesOf(world)[0];
     const lair = boss.points[0];
     const times = Array.from({ length: 200 }, (_, n) => n * MINUTE);
-    const byBoss = (at, t) => shooterAt(state, world, at, t)?.by === 'boss';
+    const byBoss = (at, t) => shooterAt(state, world, at, t, 'scout')?.by === 'boss';
     const away = times.filter((t) => distance(world, lair, bossAt(state, world, boss, t)) > SHOOT_RANGE.boss + 2);
     expect(away.length).toBeGreaterThan(20);
     expect(away.some((t) => byBoss(bossAt(state, world, boss, t), t))).toBe(true);
@@ -79,7 +79,7 @@ describe('Wandernder Boss', () => {
     const { state, world } = setup();
     const boss = bossesOf(world)[0];
     const at = { x: boss.points[0].x, y: boss.points[0].y };
-    const probe = { id: 1, points: [at, at], start: 0, hits: 0, done: 0, tiles: 0, returning: false };
+    const probe = { id: 1, kind: 'scout', side: { x: 0, y: 0 }, leapt: null, points: [at, at], start: 0, hits: [0], done: 0, tiles: 0, returning: false };
     const start = { ...state, immortal: true, probes: [probe] };
     expect(probeFate(start, world, probe).how).toBe('turn');
     let online = start;
