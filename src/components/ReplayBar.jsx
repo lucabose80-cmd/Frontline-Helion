@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { WAVES } from '../game/balance.js';
 import { buildingName } from '../game/buildings.js';
 import { towerName } from '../game/towers.js';
+import { costText } from './format.js';
 import { placeName } from '../render/effects/drawBattle.js';
 import { BREAK_MS, engaged, isSquad, replayAt, replayElapsed, replayMs } from '../render/effects/raids.js';
 
@@ -12,7 +13,7 @@ export function replayPhase(state, look, entry, elapsed) {
   const group = replayAt(state, entry, elapsed);
   const { outlook } = group;
   const name = WAVES[outlook.wave].name;
-  if (group.fading !== null) return `${name} abgewehrt, nichts am Ziel beschädigt.`;
+  if (group.fading !== null) return `${name} abgewehrt. ${entry.loot ? `Beute: ${costText(entry.loot)}.` : 'Am Ziel ist nichts beschädigt.'}`;
   const places = outlook.hits.map(({ key }) => placeName(state, look, key) ?? 'Ziel');
   const [target] = places;
   if (group.over >= BREAK_MS) {

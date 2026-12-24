@@ -393,7 +393,7 @@ export function battleMovers(scene) {
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
     if (replay) out.push(...defenderMarks(scene, group, fights));
     if (replay && group.fading !== null) {
-      out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, 'Abgewehrt', '#7ddc6f') });
+      out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, group.outlook.loot ? 'Abgewehrt, Beute!' : 'Abgewehrt', '#7ddc6f') });
     }
   }
   // Schäden ohne Kampf davor (Test-Modus): Auch dort wird kurz genagt.

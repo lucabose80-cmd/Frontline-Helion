@@ -1,8 +1,20 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.26';
+export const APP_VERSION = '0.6.27';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.27',
+    date: '2026-12-24',
+    changes: [
+      'Kreaturen stehen nicht mehr reglos auf der Karte oder in deinem Außenposten: Patrouillen laufen sichtbar umher und machen einen Bogen um alles, was du draußen gebaut hast',
+      'Rudel und Horden hält draußen kein Turm mehr allein auf. Erst Türme, Geschütze und Wachen zusammen schaffen sie',
+      'Der Rückblick zeigt kurze Kämpfe langsamer: Du siehst alle Verteidiger, auch die Wachen kommen zum Kämpfen',
+      'Der Rückblick beginnt mit dem neuesten Überfall. Vorher kam der älteste zuerst, nach einem Wechsel der Fraktion noch mit dem Lichtstrahl von Aurora',
+      'Die Beute steht jetzt auch im Rückblick',
+      'Streuner laufen live mehr als doppelt so schnell',
+    ],
+  },
   {
     version: '0.6.26',
     date: '2026-12-24',

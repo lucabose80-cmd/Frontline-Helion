@@ -1,4 +1,4 @@
-import { LIMITED, WAVE_ORDER, WAVES } from '../game/balance.js';
+import { LIMITED, WAVE_ORDER } from '../game/balance.js';
 import { buildableIn, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
@@ -136,8 +136,9 @@ function homeTowers(state) {
   return next;
 }
 
-/** Zählerstand, bei dem dieses Nest als Nächstes eine Horde schickt. */
-const hordeAt = (state, nest) => WAVE_ORDER.findIndex((_, n) => waveOf({ ...state, raidWaves: { [nest]: n } }, nest) === WAVES.length - 1);
+const [PACK, HORDE] = [1, 2]; // Nummern in WAVES
+/** Zählerstand, bei dem dieses Nest als Nächstes diese Welle schickt. */
+const waveAt = (state, nest, wave) => WAVE_ORDER.findIndex((_, n) => waveOf({ ...state, raidWaves: { [nest]: n } }, nest) === wave);
 
 /**
  * Ein Überfall zum Ansehen: Außenposten mit Straße, Geschütze, Wachstube und Straßenturm dazu,
@@ -161,15 +162,18 @@ function raidShow(state, world, now, horde = false) {
       for (let i = 0; i < 64; i++) if (step((s) => startBuild(s, type, 7 - (i % 8), i >> 3, now, id))) break;
     }
   }
+  next = { ...next, supply: { ...next.supply, [id]: 100 } };
   const spot = next.roadTowers.length ? null : bestTowerSpot(next);
   if (spot !== null) step((s) => startTower(s, spot, now));
-  if (horde) next = { ...next, raidWaves: Object.fromEntries(raidPlan(next).map(({ nest }) => [nest, hordeAt(next, nest)])) };
-  // Der Überfall, bei dem am längsten geschossen wird, bei einer Horde lieber einer, der durchkommt.
+  const raids = raidPlan(next).filter(({ target }) => target.kind !== 'base');
+  next = { ...next, raidWaves: { ...next.raidWaves, ...Object.fromEntries(raids.map(({ nest }) => [nest, waveAt(next, nest, horde ? HORDE : PACK)])) } };
+  // Der Überfall mit den meisten Arten von Verteidigern, bei einer Horde lieber einer, der durchkommt.
   const rank = (raid) => {
     const { shooters, holds } = raidOutlook(next, raid);
-    return shooters.flat().length + (horde && !holds ? 1000 : 0);
+    const guns = shooters.flat();
+    return guns.length + 100 * new Set(guns.map((d) => d.kind)).size + (horde && !holds ? 1000 : 0);
   };
-  const [raid] = raidPlan(next).sort((a, b) => rank(b) - rank(a));
+  const [raid] = raids.sort((a, b) => rank(b) - rank(a));
   if (!raid) return next;
   return shiftTime({ ...next, raidPeace: 0, raids: { ...next.raids, [raid.nest]: next.simTime + 30000 - walkMs(raid) } }, 60000, now);
 }
@@ -179,7 +183,7 @@ function homeShow(state, now, horde = false) {
   let next = homeAttack(state, 30000);
   const raid = homeRaid(next);
   if (!raid) return next;
-  if (horde) next = { ...next, raidWaves: { ...next.raidWaves, [raid.nest]: hordeAt(next, raid.nest) } };
+  if (horde) next = { ...next, raidWaves: { ...next.raidWaves, [raid.nest]: waveAt(next, raid.nest, HORDE) } };
   return shiftTime(next, 60000, now);
 }
 
@@ -470,7 +474,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
       <h2 className="dev-head">Fraktion: Aussehen und Regeln draußen</h2>
       <div className="button-grid">
         {Object.entries(FACTIONS).map(([id, { name }]) => (
-          <button type="button" key={id} aria-pressed={state.faction === id} onClick={() => setState((s) => ({ ...s, faction: id }))}>
+          <button type="button" key={id} aria-pressed={state.faction === id} onClick={() => setState((s) => ({ ...s, faction: id, raidNews: null }))}>
             {name}
           </button>
         ))}

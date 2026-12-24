@@ -4,7 +4,7 @@ import { DUTY_MS, HOME_RAID_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN, WAVES } from 
 import { coreLevel } from '../game/build.js';
 import { buildingName } from '../game/buildings.js';
 import { gunOf } from '../game/guns.js';
-import { dutyOf, nestKnown, outlookWith, raidCore, raidLoot, raidOutlook, raidPlan, raidsActive, switchDuty, walkMs } from '../game/raiders.js';
+import { dutyOf, nestKnown, outlookWith, raidCore, raidLoot, raidOutlook, raidPlan, raidsActive, replays, switchDuty, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
 import { damagedPlaces, structureAt } from '../game/repairs.js';
@@ -88,11 +88,12 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
   const home = ({ raid }) => raid.target.kind === 'base';
   raids.sort((a, b) => home(b) - home(a) || a.outlook.holds - b.outlook.holds || b.outlook.strength - b.outlook.power - a.outlook.strength + a.outlook.power);
   const damaged = open ? damagedPlaces(state) : [];
+  const log = replays(state);
   // Nach einem Durchbruch in der Hauptbasis sind viele Schäden auf einmal da.
   const listed = damaged.length > 2 ? 1 : damaged.length;
   const shown = SHOWN - Math.min(2, damaged.length);
   const limit = towerLimit(state);
-  let intro = `Draußen alle ${RAID_MS / 3600000} Stunden, an der Hauptbasis alle ${HOME_RAID_MS / 3600000}.`;
+  let intro = `Draußen alle ${RAID_MS / 3600000} Stunden, an der Hauptbasis alle ${HOME_RAID_MS / 3600000}. Rudel und Horden halten nur mehrere Verteidiger zusammen auf.`;
   if (coreLevel(state.base) < raidCore(state)) intro = `Ab Kern ${raidCore(state)} überfallen Streuner aus den Nestern deine Straßen, Stationen und die Hauptbasis.`;
   else if (!active) intro = `Ruhe, Überfälle beginnen in ${formatDuration(Math.max(60, Math.ceil((state.raidPeace - now) / 60000) * 60))}.`;
   else if (!raids.length) intro = 'Es steht noch nichts, was Streuner angreifen könnten.';
@@ -117,9 +118,9 @@ export function RaidSheet({ open, onClose, state, setState, now, onTower, onShow
             ))}
           </div>
           {raids.length > shown && <p className="muted">Und {raids.length - shown} weitere.</p>}
-          {state.raidLog.length > 0 && (
+          {log.length > 0 && (
             <button type="button" className="wide" onClick={onReplay}>
-              Rückblick abspielen ({state.raidLog.length})
+              Rückblick abspielen ({log.length})
             </button>
           )}
           <button type="button" className="wide" disabled={towerCount(state) >= limit || !(state.stations.length || Object.keys(state.roads).length)} onClick={onTower}>

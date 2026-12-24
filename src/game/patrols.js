@@ -3,6 +3,7 @@ import { sectorOf, sectorRect } from './explore.js';
 import { tilePath } from './paths.js';
 import { deltaY, isNeutralSector } from './ring.js';
 import { pathLength, pointAlong } from './route.js';
+import { stationRect } from './roads.js';
 import { distance } from './sight.js';
 
 // Patrouillen der Kreaturen: je neutralem Sektor eine feste Runde zwischen Nest und Stellungen.
@@ -40,6 +41,72 @@ export function patrolOf(world, sector) {
 
 export function patrolAt(patrol, now) {
   return pointAlong(patrol.points, (now / (PATROL_SECONDS_PER_TILE * 1000)) % patrol.length);
+}
+
+const CLEAR = 2.5; // Kacheln Abstand, den sie zu Außenposten und Stationen halten
+const STEP = 0.5;
+
+/** Stelle auf dem Rand eines Rechtecks { x, y, w, h }, s Kacheln im Uhrzeigersinn ab links oben. */
+function onEdge({ x, y, w, h }, s) {
+  const round = 2 * (w + h);
+  const d = ((s % round) + round) % round;
+  if (d < w) return { x: x + d, y };
+  if (d < w + h) return { x: x + w, y: y + d - w };
+  if (d < 2 * w + h) return { x: x + w - (d - w - h), y: y + h };
+  return { x, y: y + h - (d - 2 * w - h) };
+}
+
+/** Umkehrung von onEdge: die nächste Randstelle zu p. */
+function edgeOf({ x, y, w, h }, p) {
+  const [dx, dy] = [Math.min(w, Math.max(0, p.x - x)), Math.min(h, Math.max(0, p.y - y))];
+  return [
+    [dy, dx],
+    [w - dx, w + dy],
+    [h - dy, 2 * w + h - dx],
+    [dx, 2 * (w + h) - dy],
+  ].reduce((a, b) => (b[0] < a[0] ? b : a))[1];
+}
+
+const detours = new WeakMap();
+
+/** Umwege um alles, was man draußen gebaut hat: [{ from, to (Kacheln auf der Runde), rect, start, turn }]. */
+function detoursOf(state, world, patrol) {
+  const known = detours.get(patrol);
+  if (known?.outposts === state.outposts && known.stations === state.stations) return known.list;
+  const list = [];
+  const count = Math.floor(patrol.length / STEP);
+  for (const place of [...state.outposts, ...state.stations]) {
+    const { x, y, w, h } = stationRect(place);
+    const [cx, cy, rx, ry] = [x + w / 2, y + h / 2, w / 2 + CLEAR, h / 2 + CLEAR];
+    const inside = Array.from({ length: count }, (_, n) => {
+      const p = pointAlong(patrol.points, n * STEP);
+      return Math.abs(p.x - cx) < rx && Math.abs(deltaY(world, cy, p.y)) < ry;
+    });
+    if (inside.every(Boolean)) continue;
+    for (let n = 0; n < count; n++) {
+      if (!inside[n] || inside[(n + count - 1) % count]) continue;
+      let end = n;
+      while (inside[end % count]) end++;
+      const [a, b] = [pointAlong(patrol.points, n * STEP), pointAlong(patrol.points, (end % count) * STEP)];
+      const rect = { x: cx - rx, y: a.y + deltaY(world, a.y, cy) - ry, w: 2 * rx, h: 2 * ry };
+      const start = edgeOf(rect, a);
+      const round = 2 * (rect.w + rect.h);
+      const turn = (((edgeOf(rect, { x: b.x, y: a.y + deltaY(world, a.y, b.y) }) - start) % round) + round) % round;
+      list.push({ from: n * STEP, to: end * STEP, rect, start, turn: turn > round / 2 ? turn - round : turn });
+    }
+  }
+  detours.set(patrol, { outposts: state.outposts, stations: state.stations, list });
+  return list;
+}
+
+/** Wo die Patrouille jetzt ist. Um eigene Außenposten und Stationen läuft sie außen herum, im selben Takt. */
+export function patrolSpot(state, world, patrol, now) {
+  const at = (now / (PATROL_SECONDS_PER_TILE * 1000)) % patrol.length;
+  for (const { from, to, rect, start, turn } of detoursOf(state, world, patrol)) {
+    const d = at < from ? at + patrol.length : at;
+    if (d < to) return onEdge(rect, start + (turn * (d - from)) / (to - from));
+  }
+  return pointAlong(patrol.points, at);
 }
 
 /** Patrouillen, deren Sektor höchstens margin Kacheln von (x, y) entfernt ist. */
