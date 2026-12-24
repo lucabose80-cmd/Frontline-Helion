@@ -34,6 +34,7 @@ import {
   isFull,
 } from '../../src/game/economy.js';
 import { mergeBuildings, mergeOptions, splitBuilding } from '../../src/game/merge.js';
+import { FACTION_IDS } from '../../src/game/factions.js';
 import { createRng } from '../../src/game/rng.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
@@ -457,10 +458,10 @@ function check(state) {
 
 const maxed = (state) => state.base.buildings.every((b) => b.lvl >= MAX_LEVEL);
 
-export function play(name, seed, days) {
+export function play(name, seed, days, faction = FACTION_IDS[0]) {
   const bot = BOTS[name];
   const rng = createRng(seed);
-  let state = createState(seed, 0);
+  let state = { ...createState(seed, 0), faction };
   const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, hungry: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0, raidsWon: 0, raidsLost: 0, raidTime: 0, cutTime: 0, output: 0 };
   let lastBuild = 0;
   let seenLoss = -1;

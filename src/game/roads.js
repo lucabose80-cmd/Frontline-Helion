@@ -1,4 +1,5 @@
-import { ROAD_COST, ROAD_REPAIR, ROAD_SECONDS_PER_TILE } from './balance.js';
+import { ROAD_REPAIR } from './balance.js';
+import { rulesOf } from './factions.js';
 import { lodesOf, LODE_SIZE } from './lodes.js';
 import { flood } from './paths.js';
 import { deltaY, MAX_PLOT, ownHomeIndex, SEGMENT, TERRAIN_TYPES, wrapY } from './ring.js';
@@ -10,8 +11,8 @@ import { homePlot, isKnown, worldFor } from './sight.js';
 // Innen wird mit Weltnummern y × 64 + x gerechnet.
 
 /** Legierung je neuer Straßenkachel und Geländeart (Nummer wie in TERRAIN_TYPES). */
-export const roadTileCosts = (state) => TERRAIN_TYPES.map((type) => ROAD_COST[type]);
-export const roadSecondsPerTile = (state) => ROAD_SECONDS_PER_TILE;
+export const roadTileCosts = (state) => TERRAIN_TYPES.map((type) => rulesOf(state).road.cost[type]);
+export const roadSecondsPerTile = (state) => rulesOf(state).road.seconds;
 
 /** Weltnummern aller Straßenkacheln. */
 export function roadTiles(world, roads) {
@@ -171,6 +172,22 @@ export const openTiles = (state) => openNetwork(state).tiles;
 
 /** Dasselbe, auch über Unterbrechungen hinweg. */
 export const linkedTiles = (state) => network(state).tiles;
+
+/** Dieselben Kacheln mit ihrem Weg bis zur Basis: Map von Weltnummer auf Kacheln. */
+export function linkedSteps(state) {
+  const found = network(state);
+  if (found.steps) return found.steps;
+  const world = worldFor(state.seed);
+  found.steps = new Map();
+  // previous ist nach Entfernung geordnet, der Vorgänger steht also schon da.
+  for (const [i, from] of found.previous) {
+    const [x, y] = [i % world.w, Math.floor(i / world.w)];
+    // Durch einen Außenposten liegen zwei Kacheln weiter auseinander.
+    const gap = from === null ? 1 : Math.abs(x - (from % world.w)) + Math.abs(deltaY(world, y, Math.floor(from / world.w)));
+    found.steps.set(i, (found.steps.get(from) ?? 0) + gap);
+  }
+  return found.steps;
+}
 
 /** Liegt eine Straße bis zur Basis, auch wenn sie gerade unterbrochen ist? */
 export const isLinked = (state, target) => network(state).stations.has(target.id);

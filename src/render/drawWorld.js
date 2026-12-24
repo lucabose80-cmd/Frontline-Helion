@@ -14,7 +14,7 @@ import { supplyOf } from '../game/outposts.js';
 import { isConnected, isLinked } from '../game/roads.js';
 import { targetName } from '../game/stations.js';
 import { drawBolt } from './decay.js';
-import { drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
+import { drawHits, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
 import { drawBuilding, drawFarBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -342,7 +342,7 @@ export function drawSymbol(ctx, x, y, { letter, color }, radius = SYMBOL_RADIUS)
  * Zeichnet den sichtbaren Ausschnitt. ctx rechnet in CSS-Pixeln (ratio steckt im Transform).
  * homes: [{ origin, own, color, ai }] für alle belegten Heimatplätze.
  */
-export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, look = 'aurora', state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road, founding, ranges = [], towerGhost }) {
+export function drawWorld(ctx, { world, camera, view, ratio, base, homes, selected, stalled, ghost, now, extras, accent = ACCENT, look = 'aurora', state, time = 0, lines = [], courses = [], plan, danger = [], allSight, road, founding, ranges = [], hits = [], towerGhost }) {
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
@@ -407,6 +407,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawFoundings(ctx, { state, world, camera, view, now, ghost: founding });
   for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);
   drawRanges(ctx, outer, ranges);
+  drawHits(ctx, outer, hits);
   if (towerGhost) drawTowerGhost(ctx, outer, towerGhost);
   drawCourses(ctx, camera, view, world, courses);
   drawDanger(ctx, camera, view, world, danger);

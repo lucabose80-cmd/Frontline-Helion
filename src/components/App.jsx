@@ -34,7 +34,7 @@ export function App() {
   const [view, setView] = useState({ fields: false, sight: false });
   const devView = view.fields ? { ...view, ...everything(world, homes) } : view;
   const [jumps, setJumps] = useState(0);
-  const figureSettings = useFigureSettings();
+  const figureSettings = useFigureSettings(state.faction);
   const { figures } = figureSettings;
   const alarm = useRaidAlarm(state, now);
   // Die Kamera bleibt beim Wechsel zwischen den Tabs erhalten, wird aber nicht gespeichert.
