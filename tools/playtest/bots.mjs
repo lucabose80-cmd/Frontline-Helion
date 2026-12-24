@@ -71,7 +71,7 @@ export const BOTS = {
 };
 
 /** Reihenfolge, in der die vernünftigen Bots Neues bauen. */
-const ORDER = ['reactor', 'drill', 'smelter', 'fabricator', 'pump', 'coil', 'recycler', 'hydro', 'depot', 'habitat'];
+const ORDER = ['reactor', 'drill', 'smelter', 'fabricator', 'pump', 'coil', 'recycler', 'hydro', 'depot', 'habitat', 'guard', 'plasma'];
 
 /** Alle Kachelecken, Kristalladern zuerst (für den Bohrer). */
 function cells(base) {

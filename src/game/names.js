@@ -64,3 +64,7 @@ export const FACTION_NAMES = {
 
 /** Eigener Name der Fraktion look für ein Bauwerk, sonst null. */
 export const factionName = (look, type) => FACTION_NAMES[look]?.[type] ?? null;
+
+/** Trennstelle für Namen, die auf schmalen Karten umbrechen müssen. */
+const SOFT = { Mannschaftsbunker: 'Mannschafts\u00adbunker' };
+export const softName = (name) => SOFT[name] ?? name;

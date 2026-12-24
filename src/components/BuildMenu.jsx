@@ -16,7 +16,7 @@ import {
 import { recipeAt, recipeOf } from '../game/buildInfo.js';
 import { BUILDINGS, buildingName, MAX_LEVEL, roleOf } from '../game/buildings.js';
 import { cooling, coolingPartners, nominalOutput, nominalUse } from '../game/economy.js';
-import { factionName } from '../game/names.js';
+import { factionName, softName } from '../game/names.js';
 import { postUse } from '../game/outposts.js';
 import { roomsOf, teamMs } from '../game/people.js';
 import { HOME, placeById } from '../game/places.js';
@@ -214,7 +214,7 @@ function Card({ id, offer, accent, chosen, onChoose, onBuild }) {
         <BuildingIcon type={id} accent={accent} />
       </span>
       {recipe && <MergeMark />}
-      <span>{(!factionName(look, id) && BUILDINGS[id].shy) || buildingName(id, look)}</span>
+      <span>{(!factionName(look, id) && BUILDINGS[id].shy) || softName(buildingName(id, look))}</span>
       {short ? (
         <small>{short}</small>
       ) : (

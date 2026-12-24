@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildableIn, buildBlocker, countLimit, maxLevel, upgradeBlocker } from '../../src/game/build.js';
 import { buildingStatuses, resourceFlow } from '../../src/game/economy.js';
 import { FACTION_IDS } from '../../src/game/factions.js';
-import { homeFighters, homeShare } from '../../src/game/homeguard.js';
+import { homeFighters, homeRaid, homeShare, nearestAtHome } from '../../src/game/homeguard.js';
+import { homePlot, worldFor } from '../../src/game/sight.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
 
@@ -81,5 +82,30 @@ describe('Schäden in der Basis', () => {
     let online = start;
     for (let t = 1; t <= 48; t++) online = tick(online, (t * HOUR) / 8);
     expect(online).toEqual(tick(start, 6 * HOUR));
+  });
+});
+
+describe('Weg zur Basis', () => {
+  it('kommt vom Nest, macht nur einzelne Schritte und endet neben dem nächsten Gebäude', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const state = { ...colony(6, [['smelter', 2], ['plasma', 3], ['depot', 1]]), seed };
+      const world = worldFor(seed);
+      const { tiles, target } = homeRaid(state);
+      expect(target).toEqual({ kind: 'base' });
+      expect(world.sites.some((s) => s.kind === 'nest' && s.y * world.w + s.x === tiles[0])).toBe(true);
+      for (let n = 1; n < tiles.length; n++) {
+        const dy = Math.abs(Math.floor(tiles[n] / world.w) - Math.floor(tiles[n - 1] / world.w));
+        const dx = Math.abs((tiles[n] % world.w) - (tiles[n - 1] % world.w));
+        expect(dx + Math.min(dy, world.h - dy)).toBe(1);
+      }
+      expect(nearestAtHome(state, tiles.at(-1))[0].steps).toBeLessThanOrEqual(1);
+      const plot = homePlot(state, world);
+      expect(tiles.at(-1) % world.w).toBeGreaterThanOrEqual(plot.x);
+    }
+  });
+
+  it('nur mit Kern oder Baustellen gibt es kein Ziel', () => {
+    expect(homeRaid(colony(6))).toBe(null);
+    expect(homeRaid(colony(6, [['plasma', 0]]))).toBe(null);
   });
 });

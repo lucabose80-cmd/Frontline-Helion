@@ -812,12 +812,12 @@ test('Baumenü: Infos beim Drüberfahren oder Antippen, feste Höhe, Kombi an de
   await look('Überladungsspule');
   await expect(about('Überladungsspule').getByRole('button')).toContainText('Ab Kern 4');
   await page.screenshot({ path: testInfo.outputPath('industrie.png') });
-  for (const [group, text] of [['Verteidigung', 'Türme und Mauern'], ['Armee', 'Kaserne']]) {
+  for (const [group, text] of [['Verteidigung', 'Plasmaturm'], ['Armee', 'Kaserne']]) {
     await menu.getByRole('button', { name: group }).click();
     await expect(menu).toContainText(text);
     await expectGoodLayout(page);
+    await page.screenshot({ path: testInfo.outputPath(`${group}.png`) });
   }
-  await page.screenshot({ path: testInfo.outputPath('armee.png') });
   expect(await height()).toBe(before);
   expect(await noScroll(menu)).toBe(true);
   await expectGoodLayout(page);
