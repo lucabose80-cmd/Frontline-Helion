@@ -31,7 +31,7 @@ for (const name of bots) {
     console.log(`  draußen: ${r.outer}`);
     console.log(
       `  Überfälle: ${r.raidsWon} abgewehrt, ${r.raidsLost} kamen durch · unterbrochen höchstens ` +
-        `${r.raidTime ? Math.round((100 * r.cutTime) / r.raidTime) : 0} % der Zeit · ${r.state.roadTowers.length} Straßentürme`,
+        `${r.raidTime ? Math.round((100 * r.cutTime) / r.raidTime) : 0} % der Zeit · Leistung der Stationen ø ${r.raidTime ? Math.round((100 * r.output) / r.raidTime) : 100} % · ${r.state.roadTowers.length} Straßentürme`,
     );
     console.log(`  Außenposten: ${r.posts.join(' · ') || '-'}`);
     for (const error of r.errors) console.log(`  FEHLER: ${error}`);

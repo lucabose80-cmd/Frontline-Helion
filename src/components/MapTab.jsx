@@ -5,6 +5,7 @@ import { roadOffer, startRoad, STATION_KINDS, targetName } from '../game/station
 import { FAR_PROBE_HELIUM, ROAD_MAX_POINTS } from '../game/balance.js';
 import { deltaY } from '../game/ring.js';
 import { costText } from './format.js';
+import { useLook } from './look.js';
 import { LodeSheet, RoadSheet } from './LodeSheet.jsx';
 import { lacking } from '../game/resources.js';
 import {
@@ -55,6 +56,7 @@ import { StoreSheet } from './StoreSheet.jsx';
 import { TileSheet } from './TileSheet.jsx';
 import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
+import { beforeRaid } from '../render/effects/raids.js';
 import { raidAlert, raidNewsText, RaidSheet, replayText, warningText, TowerBar, TowerSheet } from './Raids.jsx';
 import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning } from '../game/raiders.js';
 import { towerCore, towerSpotBlocker } from '../game/towers.js';
@@ -153,6 +155,7 @@ function mapExtras(state, tile, ghost) {
 
 /** Der zweizeilige Haupt-Knopf: oben die Aktion, unten klein die Trupps. */
 function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
+  const look = useLook();
   const action = mainAction(state);
   const jobs = crewJobs(state);
   const slots = crewSlots(state);
@@ -160,7 +163,7 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
   // Mit mehreren Trupps oder einer Warteschlange gibt es mehr zu sehen als eine Baustelle.
   const sheet = slots > 1 || places > 0;
   const next = jobs[0];
-  const target = next && jobTarget(state, next, now);
+  const target = next && jobTarget(state, next, now, look);
   const left = target && formatCountdown(target.seconds);
 
   let title;
@@ -262,11 +265,10 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   );
   const ranges = siege && [...siege.ranges, { ...spot, w: 1, h: 1, own: true }].map((rect) => ({ ...rect, r: towerRange(state), color: rect.own ? '#ffe45c' : '#4fe3ff' }));
 
-  const stalled = new Set(
-    [...buildingStatuses(state)]
-      .filter(([id, status]) => isStalled(status, state.base.buildings.find((b) => b.id === id).type))
-      .map(([id]) => id),
-  );
+  const statuses = [...buildingStatuses(state)];
+  const stalled = new Set(statuses.filter(([id, status]) => isStalled(status, state.base.buildings.find((b) => b.id === id).type)).map(([id]) => id));
+  // Wem Energie, Wasser oder Kristall fehlt, dem gehen die Lichter aus. Ein volles Lager ist kein Mangel.
+  const starved = new Set(statuses.filter(([id, status]) => status !== 'full' && stalled.has(id)).map(([id]) => id));
 
   function selectTile(next) {
     if (founding || placing !== null) return undefined;
@@ -282,6 +284,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     setPanel(null);
     if (job.kind === 'work') {
       const work = state.works.find((w) => w.id === job.id);
+      if (work.kind === 'pave') return onView({ x: (work.tiles[0] % world.w) + 0.5, y: Math.floor(work.tiles[0] / world.w) + 0.5, tile: 24 });
       if (work.kind === 'tower' || work.kind === 'repair') return onView({ x: work.x, y: work.y, tile: 24 });
       if (work.kind === 'found') return onView({ x: work.x + 4, y: work.y + 4, tile: 24 });
       const station = state.stations.find((s) => s.id === work.station);
@@ -343,8 +346,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   }
 
   // Im Rückblick ist zu Beginn noch alles heil, der Schaden entsteht vor den Augen.
-  const replaying = Boolean(overlay.shown?.replay);
-  const shownState = useMemo(() => (replaying ? { ...state, cuts: [], raidLog: [] } : state), [replaying, state]);
+  const replaying = overlay.shown?.replay?.entry;
+  const shownState = useMemo(() => (replaying ? beforeRaid(state, replaying) : state), [replaying, state]);
 
   /** Vergangenen Überfall list[index] auf der Karte abspielen. */
   function playRaid(list, index) {
@@ -387,7 +390,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
     setFollow(null);
     const target = roadTarget(state, id);
     const legs = roadLegs(state, target);
-    const names = [null, ...legs.map((leg) => leg.to)].map((at) => targetName(state, at)).join(' › ');
+    const names = [null, ...legs.map((leg) => leg.to)].map((at) => targetName(state, at, figures.faction)).join(' › ');
     const tiles = legs.reduce((sum, leg) => sum + leg.tiles.length, 0);
     const ok = isConnected(state, target);
     const lines = legs.map((leg) => {
@@ -471,7 +474,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   // Während etwas geplant oder abgespielt wird, stört keine Meldung.
   const busy = Boolean(route || mode || founding || overlay.shown || placing !== null);
   const warning = busy ? null : raidWarning(state, now);
-  const movingName = layout.selected && buildingName(layout.selected.type);
+  const movingName = layout.selected && buildingName(layout.selected.type, figures.faction);
 
   return (
     <section className="map" aria-labelledby="tab-title">
@@ -488,7 +491,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         now={now}
         selected={tileOpen ? tile : null}
         stalled={stalled}
-        extras={mapExtras(state, tileOpen && !tile?.place ? tile : null, layout.ghost?.place ? null : layout.ghost)}
+        extras={{ ...mapExtras(state, tileOpen && !tile?.place ? tile : null, layout.ghost?.place ? null : layout.ghost), starved }}
         ghost={layout.ghost}
         onGhost={layout.aim}
         focus={focus}
@@ -570,7 +573,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         <div className="map__edit">
           <p className="map__hint" role="status">
             {mode.kind === 'place'
-              ? `${buildingName(mode.type)}: antippen oder ziehen`
+              ? `${buildingName(mode.type, figures.faction)}: antippen oder ziehen`
               : movingName
                 ? `${movingName}: neue Stelle antippen oder ziehen`
                 : 'Umbauen: Gebäude antippen'}

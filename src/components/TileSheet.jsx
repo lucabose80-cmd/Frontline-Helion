@@ -25,7 +25,7 @@ import {
   upgradeBlocker,
   upgradeCost,
 } from '../game/build.js';
-import { BUILDINGS, MAX_LEVEL, RECIPES, roleOf, buildingName, mergeSeconds, upgradeEnd } from '../game/buildings.js';
+import { BUILDINGS, MAX_LEVEL, RECIPES, roleOf, buildingName, recipeText, mergeSeconds, upgradeEnd } from '../game/buildings.js';
 import { mergeBlocker, mergeBuildings, mergeOptions, splitBlocker, splitBuilding } from '../game/merge.js';
 import {
   boostSeconds,
@@ -40,11 +40,14 @@ import {
   nominalUse,
   streakBonus,
 } from '../game/economy.js';
+import { factionName } from '../game/names.js';
 import { RESOURCES } from '../game/resources.js';
 import { BuildMenu } from './BuildMenu.jsx';
 import { BuildingIcon } from './BuildingIcon.jsx';
+import { Condition } from './Condition.jsx';
 import { costText, formatAmount, formatCountdown, formatDuration } from './format.js';
 import { lacking } from '../game/resources.js';
+import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 import { statusText } from './status.js';
 import { HOME, placeById } from '../game/places.js';
@@ -181,6 +184,7 @@ function Special({ state, building, now, onIgnite }) {
 
 /** Verschmelzen anbieten, oder sagen, was dafür fehlt. So findet man die Rezepte ohne Anleitung. */
 function Merge({ state, building, onMerge }) {
+  const look = useLook();
   const own = mergeOptions(state).filter((o) => o.ids.includes(building.id));
   const option = own.find((o) => o.ready) ?? own.find((o) => o.reason === 'level') ?? own[0];
   if (option?.ready) {
@@ -194,13 +198,13 @@ function Merge({ state, building, onMerge }) {
           disabled={mergeBlocker(state, option) !== null}
           onClick={() => onMerge(option)}
         >
-          {BUILDINGS[option.type].action} · <span className="nowrap">{formatDuration(teamMs(state, mergeSeconds(option.lvl)) / 1000)}</span>
+          {factionName(look, option.type) ? `Verschmelzen: ${buildingName(option.type, look)}` : BUILDINGS[option.type].action} · <span className="nowrap">{formatDuration(teamMs(state, mergeSeconds(option.lvl)) / 1000)}</span>
         </button>
       </div>
     );
   }
   if (option) {
-    const name = buildingName(option.type);
+    const name = buildingName(option.type, look);
     return (
       <p className="merge">
         {option.reason === 'level'
@@ -214,13 +218,14 @@ function Merge({ state, building, onMerge }) {
   const locked = coreLevel(state.base) < unlockLevel(type);
   return (
     <p className="muted">
-      {BUILDINGS[type].recipe}
+      {recipeText(type, look)}
       {locked ? ` (ab Kern ${unlockLevel(type)})` : ''}.
     </p>
   );
 }
 
-function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onWay, onLeave, onDuty }) {
+function BuildingDetails({ state, setState, place, building, now, accent, onUpgrade, onCancel, onMove, onIgnite, onQueue, onUnqueue, onMerge, onSplit, onTitan, onRoad, onWay, onLeave, onDuty }) {
+  const look = useLook();
   const base = placeById(state, place);
   const home = place === HOME;
   const working = building.lvl > 0;
@@ -229,6 +234,7 @@ function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCan
   const info = (
     <>
       {status && <p data-testid="status">{status}</p>}
+      <Condition id={`${home ? 'base' : 'post'}:${building.id}`} state={state} setState={setState} now={now} />
       {lines.map(({ label, text }) => (
         <p key={label} className="fact">
           <span>{label}</span> <span>{text}</span>
@@ -275,7 +281,7 @@ function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCan
       ? { full: 'Die Warteschlange ist voll.', cost: `Es fehlen ${short(state, cost)}` }[full]
       : 'Alle Bautrupps sind beschäftigt.',
     queued: `Wartet auf Platz ${slot + 1} auf einen Bautrupp.`,
-    core: home ? 'Erst den Kommandokern ausbauen' : 'Erst den Leitstand ausbauen',
+    core: home ? 'Erst den Kommandokern ausbauen' : `Erst ausbauen: ${buildingName('command', look)}`,
     max: building.lvl < MAX_LEVEL && !home ? 'Höher geht es mit dem nächsten Kommandokern.' : 'Höchststufe erreicht',
     cost: `Es fehlen ${short(state, cost)}`,
   };
@@ -283,7 +289,11 @@ function BuildingDetails({ state, place, building, now, accent, onUpgrade, onCan
     <>
       <div className="building-head">
         <BuildingIcon type={building.type} accent={accent} lvl={building.lvl} />
-        <p>Stufe {building.lvl}</p>
+        <p>
+          Stufe {building.lvl}
+          {/* Heißt es bei der Fraktion anders, steht hier, was es ist. */}
+          {factionName(look, building.type) && <small> · {buildingName(building.type)}</small>}
+        </p>
       </div>
       {home && <Merge state={state} building={building} onMerge={onMerge} />}
       {info}
@@ -331,10 +341,11 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
   const base = placeById(state, place) ?? state.base;
   const building = tile && buildingAt(base, tile.x, tile.y);
   const terrain = tile && base.tiles[tile.y * base.w + tile.x].t;
+  const look = useLook();
   const title = !tile
     ? ''
     : building
-      ? buildingName(building.type)
+      ? buildingName(building.type, look)
       : terrain === 'ruin'
         ? TERRAIN.ruin
         : `Bauen auf ${TERRAIN[terrain]}`;
@@ -367,6 +378,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
       {building && (
         <BuildingDetails
           state={state}
+          setState={setState}
           place={place}
           building={building}
           onRoad={onRoad}

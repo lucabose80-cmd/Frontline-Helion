@@ -1,4 +1,5 @@
 import { HIGH, LOW } from './balance.js';
+import { factionName } from './names.js';
 import { teamMs } from './people.js';
 
 export const MAX_LEVEL = 10;
@@ -119,9 +120,17 @@ export function jobSeconds(building) {
   return (building.march ?? 0) + (building.merging ? mergeSeconds(building.lvl) : buildSeconds(building.lvl));
 }
 
-/** Name eines Gebäudes. Immer hierüber abfragen (später je Fraktion verschieden). */
-export function buildingName(type) {
-  return BUILDINGS[type].name;
+/** Name eines Gebäudes, mit look so, wie es bei dieser Fraktion heißt. Immer hierüber abfragen. */
+export function buildingName(type, look) {
+  return factionName(look, type) ?? BUILDINGS[type].name;
+}
+
+/** Woraus ein Kombi-Gebäude entsteht, in einem Satz ohne Punkt. */
+export function recipeText(type, look) {
+  const { of, how, recipe } = BUILDINGS[type];
+  if (![type, ...Object.keys(of)].some((id) => factionName(look, id))) return recipe;
+  const parts = Object.entries(of).map(([id, n]) => (n > 1 ? `${n} × ` : '') + buildingName(id, look));
+  return `${buildingName(type, look)}: ${parts.join(' und ')}, ${how.replace(/^\d+ /, '').replace('Neben', 'neben')}`;
 }
 
 /** Als was ein Gebäude in der Wirtschaft zählt: Die Großschmelze ist eine Schmelze. */

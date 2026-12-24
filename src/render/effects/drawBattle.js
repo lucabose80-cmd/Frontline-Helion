@@ -1,15 +1,24 @@
+import { structureAt } from '../../game/repairs.js';
+import { STAGES, stageOf } from '../../game/condition.js';
+import { BUILDINGS } from '../../game/buildings.js';
 import { outpostsOf } from '../../game/places.js';
 import { cutPoint } from '../../game/raiders.js';
 import { deltaY } from '../../game/ring.js';
 import { inSight, isKnown } from '../../game/sight.js';
+import { lodeOf, STATION_KINDS } from '../../game/stations.js';
+import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
 import { worldToScreen } from '../camera.js';
 import { beastSprite, figureSprite } from '../figures/sprites.js';
+import { buildingSprite } from '../buildingArt.js';
+import { decay } from '../decay.js';
+import { roadPainter } from '../drawOuter.js';
 import { drawSite } from '../siteArt.js';
-import { towerArt } from '../towerArt.js';
-import { damageAt } from './damage.js';
-import { drawCracks, smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
-import { battlesAt, BITE_MS, BREAK_MS, engaged, isSquad, raiderPoint, squadAt, towerOn, wearNow } from './raids.js';
+import { buildingStage } from '../stages.js';
+import { FACTIONS } from '../figures/sprites.js';
+import { stationArt, towerArt } from '../towerArt.js';
+import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
+import { battlesAt, BITE_MS, BREAK_MS, engaged, gunCondition, isSquad, raiderPoint, squadAt, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
@@ -76,6 +85,14 @@ function beam(ctx, from, to) {
   }
 }
 
+/** Balken mit dem Zustand über etwas, das beschossen wird. */
+function conditionBar(ctx, x, y, width, condition) {
+  ctx.fillStyle = LINE;
+  ctx.fillRect(x - width / 2 - 1, y - 1, width + 2, 6);
+  ctx.fillStyle = ['#7ddc6f', '#ffe45c', '#ff9a2e', '#ff5a5a'][stageOf(condition)];
+  ctx.fillRect(x - width / 2, y, (width * condition) / 100, 4);
+}
+
 const CYCLE = 16; // Bilder zwischen zwei Speisalven
 const FLIGHT = 7;
 
@@ -83,9 +100,12 @@ const FLIGHT = 7;
 function gunMover(scene, group, fight, n) {
   const { state, world, camera, view, faction } = scene;
   const [rect] = fight.gun.rects;
-  const wear = wearNow(group, fight);
+  const condition = gunCondition(group, fight);
   const hot = fight.firing && group.fading === null;
-  const inPost = outpostsOf(state).some((p) => rect.x >= p.x && rect.x < p.x + p.w && deltaY(world, p.y, rect.y) >= 0 && deltaY(world, p.y, rect.y) < p.h);
+  // Solange er beschossen wird, sieht man wenigstens Kratzer.
+  const stage = Math.max(hot ? 1 : 0, stageOf(condition));
+  const turret = turretOn(state, world, rect);
+  const tower = turret ? null : towerOn(state, world, rect);
   const front = raiderPoint(group, n % 2 ? 0.9 : 0);
   return {
     x: rect.x + rect.w / 2,
@@ -93,17 +113,19 @@ function gunMover(scene, group, fight, n) {
     paint(ctx, at, { tile }, frame) {
       const beat = (frame + n * 5) % CYCLE;
       const shake = hot && beat >= FLIGHT && beat < FLIGHT + 3 ? (beat % 2 ? 1 : -1) * Math.max(1, tile / 16) : 0;
-      if (inPost) drawCracks(ctx, { x: at.x + shake, y: at.y }, tile, tile, wear);
-      else {
-        const art = towerArt(faction, towerOn(state, world, rect));
-        drawSite(ctx, art, at.x + shake, at.y - tile * TOWER_UP, tile * TOWER_WIDTH, 12, wear);
+      if (turret) {
+        const image = buildingSprite(turret.type, FACTIONS[faction].accent, buildingStage(turret.type, turret.lvl));
+        ctx.drawImage(decay(image, { stage, seed: turret.id }), at.x + shake - tile / 2, at.y - tile / 2, tile, tile);
+      } else if (tower) {
+        drawSite(ctx, towerArt(faction, tower), at.x + shake, at.y - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
       }
       const unit = Math.max(1, Math.round(tile / 14));
-      if (wear > 0.6) smoke(ctx, at.x, at.y - tile * 0.3, unit, frame);
+      if (stage > 1) smoke(ctx, at.x, at.y - tile * 0.3, unit, frame, stage === 3);
+      conditionBar(ctx, at.x, at.y - tile * (turret ? 0.5 : 1) - 8, Math.max(20, tile), condition);
       if (!hot) return;
       const foe = worldToScreen(camera, view, world, front.x, front.y);
       if ((frame + n * 3) % 10 < 4) {
-        beam(ctx, { x: at.x, y: at.y - tile * (inPost ? 0.4 : 0.75) }, foe);
+        beam(ctx, { x: at.x, y: at.y - tile * (turret ? 0.4 : 0.75) }, foe);
         sparks(ctx, foe, unit, frame);
       }
       // Grüner Speibatzen im Bogen, dann der Einschlag.
@@ -181,38 +203,60 @@ export function defendingPosts(scene) {
   return out;
 }
 
-const RESULT = { road: 'Straße zerstört', station: 'Station fällt aus', outpost: 'Außenposten getroffen' };
+const TARGETS = { road: 'Straße', station: 'Station', outpost: 'Außenposten' };
 
-/** Das Ziel bricht: erst Bisse, dann die Explosion, danach der Schaden. */
+/** Zeichnet das Ziel mit einer Schadensstufe. Die Straße als Kachel, alles andere mit seinem Bild. */
+function paintTarget(ctx, scene, at, { target, tiles }, key, stage) {
+  const { state, world, faction, camera } = scene;
+  const { tile } = camera;
+  if (target.kind === 'road') {
+    const road = new Set(roadTiles(world, state.roads));
+    const i = tiles.at(-1);
+    if (road.has(i)) roadPainter(ctx, { ...scene, look: faction }, road)(i, openTiles(state).has(i), stage);
+  } else if (target.kind === 'station') {
+    const station = state.stations.find((s) => s.id === target.id);
+    const type = stationArt(faction, STATION_KINDS[lodeOf(state, station).kind].type, station.lvl);
+    drawSite(ctx, type, at.x, at.y, tile * 3, 16, { stage, seed: station.id });
+  } else {
+    const building = outpostsOf(state).flatMap((o) => o.buildings).find((b) => key === `post:${b.id}`);
+    if (!building) return;
+    const { w, h } = BUILDINGS[building.type];
+    const image = decay(buildingSprite(building.type, FACTIONS[faction].accent, buildingStage(building.type, building.lvl)), { stage, seed: building.id });
+    ctx.drawImage(image, at.x - (w * tile) / 2, at.y - (h * tile) / 2, w * tile, h * tile);
+  }
+}
+
+/** Das Ziel nimmt Schaden: erst Bisse, dann der Einschlag, danach raucht es je nach Stufe. */
 function breakMovers(scene, group) {
   const { state, replay } = scene;
   const { target } = group.raid;
+  const { key, hit } = group.outlook;
   const end = raiderPoint(group);
   const { over } = group;
   const broken = over >= BREAK_MS;
   const out = [];
-  const centre = target.kind === 'station' && cutPoint(state, target);
-  if (centre) {
-    out.push({ ...centre, paint: (ctx, at, { tile }) => drawCracks(ctx, at, tile * 3, tile * 3, Math.min(1, over / BREAK_MS)) });
+  const spot = structureAt(state, key);
+  // Weit weg reicht das Zeichen aus drawRaids.
+  if (spot && scene.camera.tile >= 9) {
+    const condition = hit[0] + (hit[1] - hit[0]) * Math.min(1, over / BREAK_MS);
+    const stage = stageOf(condition);
+    out.push({
+      x: spot.x,
+      y: spot.y,
+      paint(ctx, at, { tile }, frame) {
+        paintTarget(ctx, scene, at, group.raid, key, stage);
+        if (stage > 1) smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 14)), frame, stage === 3);
+        conditionBar(ctx, at.x, at.y - tile * (target.kind === 'station' ? 1.7 : 0.8) - 6, Math.max(24, tile * 1.2), condition);
+      },
+    });
   }
-  out.push({
-    ...end,
-    paint(ctx, at, { tile }, frame) {
-      if (!broken) {
-        if (target.kind === 'road') drawSite(ctx, 'crater', at.x, at.y, tile * (0.5 + (0.7 * over) / BREAK_MS), 8);
-        return;
-      }
-      if (target.kind !== 'station') drawSite(ctx, 'crater', at.x, at.y, tile * 2, 14);
-      smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 12)), frame);
-    },
-  });
   out.push(...biters(end.x, end.y));
   out.push({
     ...end,
     paint(ctx, at, { tile }) {
       const share = (over - BREAK_MS) / 900;
       if (share >= 0 && share < 1) blast(ctx, at, Math.max(12, tile), share);
-      if (broken && replay) badge(ctx, at.x, at.y - tile * 1.2 - 12, RESULT[target.kind], '#ff5a5a');
+      if (broken && replay) badge(ctx, at.x, at.y - tile * 1.2 - 12, `${TARGETS[target.kind]}: ${STAGES[stageOf(hit[1])].toLowerCase()}`, '#ff5a5a');
     },
   });
   return out;
@@ -246,7 +290,10 @@ export function battleMovers(scene) {
   // Schäden ohne Kampf davor (Test-Modus): Auch dort wird kurz genagt.
   if (!replay) {
     const fought = new Set(state.raidLog.map((entry) => entry.at));
-    for (const { cut, x, y } of damageAt(state, now)) if (now - cut.at < BITE_MS && !fought.has(cut.at)) out.push(...biters(x, y));
+    for (const cut of state.cuts) {
+      const at = now >= cut.at && now - cut.at < BITE_MS && !fought.has(cut.at) && cutPoint(state, cut);
+      if (at) out.push(...biters(at.x, at.y));
+    }
   }
   return out;
 }

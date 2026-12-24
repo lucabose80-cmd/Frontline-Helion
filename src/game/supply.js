@@ -1,5 +1,6 @@
 import { HOUR_MS, STEP_MS, SUPPLY_DOWN, SUPPLY_MIN, SUPPLY_UP } from './balance.js';
 import { outpostUse } from './outposts.js';
+import { commandKey, lineOutput } from './repairs.js';
 import { isConnected } from './roads.js';
 import { lodeOf, outerCap, STATION_KINDS, stationRate, stationUse } from './stations.js';
 
@@ -31,7 +32,7 @@ function outposts(draft, ledger) {
       }
     }
     const before = supply[outpost.id] ?? 100;
-    const after = ok ? Math.min(100, before + SUPPLY_UP * HOURS) : Math.max(SUPPLY_MIN, before - SUPPLY_DOWN * HOURS);
+    const after = ok ? Math.min(100, before + SUPPLY_UP * HOURS * lineOutput(draft, outpost, commandKey(outpost))) : Math.max(SUPPLY_MIN, before - SUPPLY_DOWN * HOURS);
     if (after !== before) supply = { ...supply, [outpost.id]: after };
   }
   draft.supply = supply;
@@ -48,7 +49,7 @@ function stations(draft, ledger) {
     const need = stationUse(draft, station) * HOURS;
     const part = need > draft.res.energy ? draft.res.energy / need : 1;
     draft.res.energy -= need * part;
-    const added = Math.min(room, stationRate(draft, station) * HOURS * part);
+    const added = Math.min(room, stationRate(draft, station) * HOURS * part * lineOutput(draft, station, `station:${station.id}`));
     draft.res[resource] += added;
     ledger?.push({ id: 'energy', type, amount: -need * part }, { id: resource, type, amount: added });
   }

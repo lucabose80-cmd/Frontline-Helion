@@ -75,6 +75,12 @@ export const STATION_ENERGY = 8;
 /** Legierung je neuer Straßenkachel. */
 export const ROAD_COST = { ground: 4, ruin: 4, rock: 8, crystal: 8, water: 16 };
 export const ROAD_SECONDS_PER_TILE = 1;
+/** Straßenstufen 1 bis 3: nötiger Kern, Preis je Kachel als Vielfaches von ROAD_COST, Bauzeit je Kachel. */
+export const ROAD_CORE = [1, 5, 8];
+export const PAVE_COST = [1, 2, 4];
+export const PAVE_SECONDS_PER_TILE = [1, 3, 6];
+/** So lange dauern Unterbrechung, Heilen und Reparatur je Straßenstufe, verglichen mit Stufe 1. */
+export const ROAD_REPAIR = [1, 0.75, 0.5];
 export const ROAD_MAX_POINTS = 8;
 /** Anmarsch des Bautrupps: etwa 1 s je Kachel. */
 export const MARCH_MIN = 10;
@@ -177,6 +183,26 @@ export const CUT_MS = 20 * 60000;
 export const SCAR_MS = 24 * HOUR_MS;
 /** So viele Punkte Versorgung verliert ein getroffener Außenposten. */
 export const RAID_SUPPLY_LOSS = 5;
+// Zustand der Bauwerke (condition.js, repairs.js).
+
+/** Unter diesen Prozentwerten ist etwas angeschlagen, beschädigt, schwer beschädigt. */
+export const STAGE_FROM = [75, 50, 25];
+/** Leistung je Schadensstufe. */
+export const STAGE_OUTPUT = [1, 0.9, 0.8, 0.6];
+/** Schaden am Ziel eines Durchbruchs: fest, dazu je nach durchgekommenem Anteil der Stärke. */
+export const HIT_BASE = 10;
+export const HIT_REST = 30;
+/** Schaden an jedem Turm, der mitgekämpft hat: abgewehrt und durchgebrochen. */
+export const GUN_HIT = [10, 20];
+export const HEAL_PER_HOUR = 5;
+/** So viel Versorgung brauchen Türme und Außenposten, um von selbst zu heilen. */
+export const HEAL_SUPPLY = 50;
+/** Reparatur durch einen Trupp: Sekunden je angefangene 10 fehlende Punkte. */
+export const REPAIR_SECONDS = 60;
+export const REPAIR_MAX_SECONDS = 600;
+/** Unter diesen Prozentwerten sieht man etwas an, dass es schlecht versorgt ist. */
+export const SUPPLY_LOW = [75, 50];
+
 export const TOWER_COST = { alloy: 150, titan: 20 };
 /** Ausbau auf Stufe 2 bis 5: Kosten mal TOWER_COST, Bauzeit in Sekunden. Index = heutige Stufe. */
 export const TOWER_UPGRADE = [1, 2, 4, 7, 12];

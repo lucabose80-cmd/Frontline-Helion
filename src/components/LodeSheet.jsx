@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { activeCuts, isConnected, isLinked, roadStretch, worldTile } from '../game/roads.js';
+import { conditionOf, roadKey } from '../game/condition.js';
+import { lineOutput, roadOutput } from '../game/repairs.js';
+import { paveCore, paveOffer, paveWork, roadCutMinutes, ROAD_MAX_LEVEL, startPaving, stretchLevel } from '../game/paving.js';
+import { isConnected, isLinked, roadStretch, roadWay, segmentTile } from '../game/roads.js';
 import { lodeByKey } from '../game/lodes.js';
 import { worldFor } from '../game/sight.js';
 import {
@@ -16,6 +19,7 @@ import {
   stationCore,
   stationCost,
   STATION_KINDS,
+  stationName,
   stationRate,
   stationSeconds,
   stationUpgradeBlocker,
@@ -27,8 +31,9 @@ import {
 import { lacking } from '../game/resources.js';
 import { teamMs } from '../game/people.js';
 import { costText, formatCountdown, formatDuration } from './format.js';
+import { Condition } from './Condition.jsx';
 import { SupplyWay } from './Outposts.jsx';
-import { CutRow } from './Raids.jsx';
+import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
@@ -50,6 +55,13 @@ const NOTES = {
   helium: () => 'Mehr als ein Heliumsammler geht nicht.',
   busy: () => 'Alle Bautrupps sind beschäftigt.',
 };
+
+/** Schlüssel der schlechtesten Straßenkachel unter tiles, null, wenn alle heil sind. */
+function worstTile(state, tiles) {
+  const world = worldFor(state.seed);
+  const keys = tiles.map((i) => roadKey(segmentTile(world, i))).filter((key) => key in state.wear);
+  return keys.length ? keys.reduce((a, b) => (conditionOf(state, b) < conditionOf(state, a) ? b : a)) : null;
+}
 
 /** Laufender Auftrag draußen mit Abbrechen. */
 function Job({ work, label, now, onCancel }) {
@@ -93,7 +105,10 @@ function Station({ state, setState, station, lode, now, act, onRoad, onWay }) {
   const road = workFor(state, 'road', station.id);
   const connected = isConnected(state, station);
   const linked = isLinked(state, station);
-  const cuts = linked && !connected ? activeCuts(state).filter((c) => c.kind === 'road' || (c.kind === 'station' && c.id === station.id)) : [];
+  const id = `station:${station.id}`;
+  const share = lineOutput(state, station, id);
+  const slow = connected && roadOutput(state, station) < 1;
+  const damagedRoad = (slow || !connected) && worstTile(state, roadWay(state, station));
   const cancel = (work) => () => act((s) => cancelWork(s, work.id, Date.now()));
   const blocker = stationUpgradeBlocker(state, station);
   const cost = stationUpgradeCost(state, station);
@@ -108,15 +123,14 @@ function Station({ state, setState, station, lode, now, act, onRoad, onWay }) {
   return (
     <>
       <p data-testid="status">{status}</p>
-      {cuts.slice(0, 2).map((cut) => (
-        <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
-      ))}
+      <Condition id={id} state={state} setState={setState} now={now} />
+      <Condition id={damagedRoad} state={state} setState={setState} now={now} label={slow ? 'Straße bremst' : 'Straße'} />
       {station.lvl > 0 && (
         <>
           <p className="fact">
             <span>Stufe {station.lvl}: liefert</span>{' '}
             <span>
-              {rate(stationRate(state, station))} {UNIT[lode.kind]} je Stunde
+              {rate(stationRate(state, station) * share)} {UNIT[lode.kind]} je Stunde
             </span>
           </p>
           <p className="fact">
@@ -159,7 +173,8 @@ function Station({ state, setState, station, lode, now, act, onRoad, onWay }) {
 export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad, onWay }) {
   const lode = lodeKey && lodeByKey(worldFor(state.seed), state.seed, lodeKey);
   const station = lode && stationAt(state, lode.key);
-  const title = !lode ? '' : station ? STATION_KINDS[lode.kind].name : lodeName(lode);
+  const look = useLook();
+  const title = !lode ? '' : station ? stationName(lode.kind, look) : lodeName(lode);
   const act = (change) => {
     setState(change);
     onClose();
@@ -176,24 +191,46 @@ export function LodeSheet({ lodeKey, state, setState, now, onClose, onRoad, onWa
   );
 }
 
+/** Ausbau des Straßenstücks auf die nächste Stufe. */
+function Paving({ at, state, setState, stretch, now }) {
+  const work = paveWork(state, stretch);
+  if (work) {
+    return <Job work={work} now={now} label={`Ausbau auf Stufe ${work.lvl}`} onCancel={() => setState((s) => cancelWork(s, work.id, Date.now()))} />;
+  }
+  const { lvl, cost, seconds, blocker } = paveOffer(state, at.x, at.y);
+  if (blocker === 'max') return <p className="muted">Höchste Stufe: Nach Treffern ist die Straße doppelt so schnell wieder heil wie am Anfang.</p>;
+  const note = {
+    core: `Stufe ${lvl} gibt es ab Kern ${paveCore(state, lvl)}.`,
+    busy: NOTES.busy(),
+    cost: `Es fehlen ${costText(lacking(state.res, cost))}.`,
+  }[blocker];
+  return (
+    <>
+      <p className="muted">
+        Stufe {lvl} sieht anders aus und heilt schneller. Ein schwerer Treffer unterbricht sie nur noch {roadCutMinutes(state, lvl)} Minuten.
+      </p>
+      {note && <p className="muted">{note}</p>}
+      <button type="button" className="wide" disabled={blocker !== null} onClick={() => setState((s) => startPaving(s, at.x, at.y, Date.now()))}>
+        Ausbauen auf Stufe {lvl} · {costText(cost)} · <span className="nowrap">{formatDuration(seconds)}</span>
+      </button>
+    </>
+  );
+}
+
 /** Sheet zu einem angetippten Straßenstück. at: { x, y } oder null. */
 export function RoadSheet({ at, state, setState, now, onClose }) {
   const stretch = at ? roadStretch(state, at.x, at.y) : [];
   const tiles = stretch.length;
-  const world = worldFor(state.seed);
-  const here = new Set(stretch);
-  const cuts = activeCuts(state).filter((c) => c.kind === 'road' && here.has(worldTile(world, c)));
   return (
     <Sheet open={tiles > 0} onClose={onClose} title="Straße">
       {tiles > 0 && (
         <>
-          {cuts.slice(0, 2).map((cut) => (
-            <CutRow key={cut.key} state={state} setState={setState} cut={cut} now={now} />
-          ))}
-          <p>
-            Dieses Stück ist {tiles} {tiles === 1 ? 'Kachel' : 'Kacheln'} lang. Reißt du es ab, ist alles dahinter von der
-            Basis getrennt.
+          <Condition id={worstTile(state, stretch)} state={state} setState={setState} now={now} />
+          <p data-testid="status">
+            Stufe {stretchLevel(state, stretch)} von {ROAD_MAX_LEVEL}, {tiles} {tiles === 1 ? 'Kachel' : 'Kacheln'} lang. Reißt du
+            das Stück ab, ist alles dahinter von der Basis getrennt.
           </p>
+          <Paving at={at} state={state} setState={setState} stretch={stretch} now={now} />
           <button
             type="button"
             className="wide"

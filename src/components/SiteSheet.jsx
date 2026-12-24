@@ -24,7 +24,7 @@ export function aiSite(other, base, world) {
 }
 
 /** Was in einer KI-Basis steht und gerade passiert. */
-function AiDetails({ layout, now, seen }) {
+function AiDetails({ layout, look, now, seen }) {
   const { base, job } = aiBaseAt(layout, seen ?? now);
   const busy = base.buildings.find((b) => b.id === job.id);
   const counts = new Map();
@@ -35,18 +35,18 @@ function AiDetails({ layout, now, seen }) {
     <>
       {seen === null ? (
         <p>
-          Baut gerade: <strong>{buildingName(busy.type)}</strong> auf Stufe {busy.lvl + 1}, noch{' '}
+          Baut gerade: <strong>{buildingName(busy.type, look)}</strong> auf Stufe {busy.lvl + 1}, noch{' '}
           {formatCountdown((job.endsAt - now) / 1000)}
         </p>
       ) : (
         <p>
           <strong>Außer Sicht.</strong> Zuletzt gesehen vor {formatDuration(Math.max(60, (now - seen) / 1000))}, damals im Bau:{' '}
-          {buildingName(busy.type)} auf Stufe {busy.lvl + 1}.
+          {buildingName(busy.type, look)} auf Stufe {busy.lvl + 1}.
         </p>
       )}
       <p>
-        {buildingName('core')} Stufe {base.buildings[0].lvl},{' '}
-        {[...counts].map(([type, count]) => `${count} × ${buildingName(type)}`).join(', ')}
+        {buildingName('core', look)} Stufe {base.buildings[0].lvl},{' '}
+        {[...counts].map(([type, count]) => `${count} × ${buildingName(type, look)}`).join(', ')}
       </p>
     </>
   );
@@ -76,7 +76,7 @@ export function SiteSheet({ world, state, allSight, plot, site, now, onView, onR
               <RaidLine state={state} raid={raid} now={now} />
             </p>
           )}
-          {site.kind === 'ai' && <AiDetails layout={site.home.ai} now={now} seen={seen} />}
+          {site.kind === 'ai' && <AiDetails layout={site.home.ai} look={site.home.faction} now={now} seen={seen} />}
           {/* Nebeneinander, damit das Sheet auch auf kleinen Handys nicht scrollt. */}
           <div className={site.kind === 'ai' ? 'button-grid' : undefined}>
             <button type="button" className="wide" onClick={() => onRoute(site, info.name)}>

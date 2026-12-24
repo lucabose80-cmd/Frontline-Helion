@@ -443,6 +443,49 @@ button:disabled {
   inline-size: 100%;
 }
 
+/* Zustand einer beschädigten Stelle */
+.condition {
+  display: grid;
+  gap: 0.25rem;
+  --condition: #7ddc6f;
+}
+
+.condition--1 {
+  --condition: #ffe45c;
+}
+
+.condition--2 {
+  --condition: #ff9a2e;
+}
+
+.condition--3 {
+  --condition: #ff5a5a;
+}
+
+.condition meter {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 6px;
+  border: 0;
+  background: var(--line);
+}
+
+.condition meter::-webkit-meter-inner-element,
+.condition meter::-webkit-meter-bar {
+  block-size: 6px;
+  border: 0;
+  border-radius: 0;
+  background: var(--line);
+}
+
+.condition meter::-webkit-meter-optimum-value {
+  background: var(--condition);
+}
+
+.condition meter::-moz-meter-bar {
+  background: var(--condition);
+}
+
 .fact {
   display: flex;
   justify-content: space-between;
@@ -785,6 +828,9 @@ button.pick[aria-pressed='true'] {
   align-items: center;
   gap: 0.3rem;
 }
+.combine > :last-child {
+  min-inline-size: 0;
+}
 .combine .building-icon {
   max-inline-size: 3.5rem;
   max-block-size: 2rem;
@@ -817,6 +863,9 @@ button.pick[aria-pressed='true'] {
   .combine {
     gap: 0.4rem;
     padding-inline: 0.35rem;
+  }
+  .combine__row {
+    gap: 0.15rem;
   }
   .about {
     gap: 0.2rem;

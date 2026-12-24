@@ -1,8 +1,36 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.16';
+export const APP_VERSION = '0.6.19';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.19',
+    date: '2026-12-23',
+    changes: [
+      'Ferron, Vanta und Kael haben eigene Gebäude: jedes Haus, jede Industrie, jedes Kombi-Gebäude, jede Station und jeder Turm mit eigener Form in jeder Ausbaustufe. Zu sehen in den Basen der anderen auf der Karte',
+      'Die Gebäude heißen auch anders: Bei Vanta wohnt man im Schlupfwinkel, bei Kael im Wohncontainer, bei Ferron im Drohnenstock',
+      'Du spielst weiter Aurora. Die anderen drei schaltest du im Test-Modus unter "Aussehen der Fraktion" um',
+    ],
+  },
+  {
+    version: '0.6.18',
+    date: '2026-12-23',
+    changes: [
+      'Straßen ausbauen: Tippe eine Straße an und baue das ganze Stück bis zur nächsten Kreuzung auf Stufe 2 (ab Kern 5) und Stufe 3 (ab Kern 8) aus',
+      'Jede Stufe sieht anders aus, auch weit herausgezoomt: erst ein zweites Lichtband, dann goldene Kanten',
+      'Ausgebaute Straßen heilen schneller. Ein schwerer Treffer unterbricht sie nur noch 15 oder 10 statt 20 Minuten',
+    ],
+  },
+  {
+    version: '0.6.17',
+    date: '2026-12-23',
+    changes: [
+      'Schäden in vier Stufen: Straßen, Stationen, Straßentürme und Gebäude im Außenposten gehen langsam kaputt und sehen auch so aus, von Kratzern bis zu Rauch und Flammen. Beschädigtes leistet noch 90, 80 oder 60 %, ganz zerstört wird nie etwas',
+      'Je besser deine Abwehr, desto weniger Schaden kommt durch. Türme, die mitkämpfen, bekommen auch etwas ab. Unterbrochen ist eine Straße oder Station erst, wenn sie schwer beschädigt ist',
+      'Schäden heilen langsam von selbst, solange die Stelle versorgt ist. Ein Bautrupp macht sie in Minuten ganz heil, kostenlos',
+      'Schlechte Versorgung sieht man: Die Lichter gehen aus, die Farben werden grau und an Türmen und Außenposten steht ein Blitz, gelb unter 75 %, rot unter 50 %',
+    ],
+  },
   {
     version: '0.6.16',
     date: '2026-12-23',

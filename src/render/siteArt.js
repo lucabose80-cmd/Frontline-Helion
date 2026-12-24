@@ -1,3 +1,6 @@
+import { decay } from './decay.js';
+import { FACTION_SITES } from './factions/sites.js';
+
 // Ziele auf der Karte als im Code gezeichnete Pixelbilder, im Stil der Gebäude: Licht von oben
 // links, dunkle Kontur. Zwei Größen: groß (32 × 32, 16 Grafik-Pixel je Kachel wie die Gebäude)
 // für nahe Zoomstufen, klein (16 × 16, eigens gezeichnet) für weit herausgezoomt und den Ring.
@@ -6,7 +9,8 @@ export const SITE_ART_SIZE = 32;
 export const SITE_ICON_SIZE = 16;
 /** Fundstellen und Stationen sind 3 × 3 Kacheln groß. */
 const LARGE = { titan: 48, helium: 48, titanmine: 48, collector: 48 };
-const baseKind = (kind) => kind.replace(/@\d$/, '');
+/** Ohne Fraktion und Stufe: titanmine-kael@1 ist eine titanmine. */
+const baseKind = (kind) => kind.replace(/(-\w+)?(@\d)?$/, '');
 export const artSize = (kind) => LARGE[baseKind(kind)] ?? SITE_ART_SIZE;
 
 const LINE = '#0a0e17';
@@ -756,6 +760,27 @@ const ICONS = {
       '................',
     ],
   },
+  bolt: {
+    colors: { y: '#ffe45c', w: '#ffffff' },
+    rows: [
+      '................',
+      '........kkkk....',
+      '.......kwyyk....',
+      '......kwyyk.....',
+      '.....kwyyk......',
+      '....kwyyk.......',
+      '...kwyyykkkk....',
+      '...kyyyyyyyk....',
+      '...kkkkyyyk.....',
+      '......kyyk......',
+      '.....kyyk.......',
+      '....kyyk........',
+      '....kyk.........',
+      '....kk..........',
+      '................',
+      '................',
+    ],
+  },
   wrench: {
     colors: { l: '#ffffff', m: '#c3cfdf', d: '#55637d' },
     rows: [
@@ -929,6 +954,8 @@ ICONS['tower-aurora@2'] = grown('tower-aurora', { g: '#ffd34d' }, {
   14: 'kkkkkkkkkkkkkkkk',
 });
 
+Object.assign(ART, FACTION_SITES);
+
 /** Name des Bildes für eine Ausbaustufe (stage ab 0). Ohne eigenes Bild bleibt es beim ersten. */
 export const stagedKind = (kind, stage) => (stage && ART[`${kind}@${stage}`] ? `${kind}@${stage}` : kind);
 
@@ -940,10 +967,25 @@ export function sitePixels(kind) {
   return g.cells;
 }
 
-/** Zellen der kleinen Fassung. */
+/** Verkleinert ein großes Bild auf die kleine Fassung: je Block die häufigste Farbe, Kontur zählt weniger. */
+function shrink(cells, size) {
+  const step = size / SITE_ICON_SIZE;
+  return Array.from({ length: SITE_ICON_SIZE * SITE_ICON_SIZE }, (_, i) => {
+    const [x, y] = [(i % SITE_ICON_SIZE) * step, Math.floor(i / SITE_ICON_SIZE) * step];
+    const votes = new Map();
+    for (let j = 0; j < step * step; j++) {
+      const color = cells[(y + Math.floor(j / step)) * size + x + (j % step)];
+      votes.set(color, (votes.get(color) ?? 0) + (color === LINE || color === SHADOW || color === null ? 1 : 1.6));
+    }
+    const [best] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a));
+    return best === SHADOW ? null : best;
+  });
+}
+
+/** Zellen der kleinen Fassung. Ohne eigene Zeichnung aus der großen verkleinert. */
 export function siteIconPixels(kind) {
   const icon = ICONS[kind];
-  if (!icon) return null;
+  if (!icon) return ART[kind] ? shrink(sitePixels(kind), artSize(kind)) : null;
   return icon.rows.flatMap((row) => [...row].map((c) => (c === '.' ? null : c === 'k' ? LINE : icon.colors[c])));
 }
 
@@ -964,23 +1006,6 @@ function sprite(key, size, cells) {
   return cache.get(key);
 }
 
-const WEAR_STEPS = 4;
-
-/** Dasselbe Bild mit Ruß, Rissen und Glut, share von 0 bis 1. */
-export function worn(cells, size, share) {
-  if (!share) return cells;
-  return cells.map((color, i) => {
-    if (!color || color === SHADOW || color === LINE) return color;
-    const [x, y] = [i % size, Math.floor(i / size)];
-    // Zwei gezackte Risse quer durch das Bild, dazu Rußflecken.
-    const jag = [0, 1, 2, 1][(y >> 1) % 4];
-    const crack = Math.min(Math.abs(x - size * 0.36 - y * 0.2 - jag), Math.abs(x - size * 0.68 + y * 0.18 + jag));
-    if (crack < share) return y % 7 === 3 ? '#ff7a1a' : LINE;
-    const soot = (((x >> 1) * 7 + (y >> 1) * 13) % 11) / 11;
-    return soot < share * 0.3 ? '#3a3440' : color;
-  });
-}
-
 /** Unter dieser Breite (CSS-Pixel) wird die kleine Fassung genommen. */
 const BIG_FROM = 32;
 /** Kleinste Breite der kleinen Fassung. */
@@ -988,16 +1013,15 @@ const ICON_MIN = 24;
 
 /**
  * Bild eines Ziels mit Mitte (x, y). width: Wunschbreite in CSS-Pixeln. Ein Grafik-Pixel ist immer
- * eine ganze Zahl Gerätepixel, damit nichts verwaschen oder ungleich breit wird. wear: Kampfspuren
- * von 0 bis 1.
+ * eine ganze Zahl Gerätepixel, damit nichts verwaschen oder ungleich breit wird. look: { stage, dim,
+ * seed } für Schaden und Unterversorgung (decay.js).
  */
-export function drawSite(ctx, kind, x, y, width, min = ICON_MIN, wear = 0) {
+export function drawSite(ctx, kind, x, y, width, min = ICON_MIN, look = undefined) {
   const ratio = ctx.getTransform().a || 1;
   const big = width >= BIG_FROM;
   const size = big ? artSize(kind) : SITE_ICON_SIZE;
   const step = Math.max(1, Math.round((Math.max(width, min) * ratio) / size)) / ratio;
-  const level = Math.ceil(Math.min(1, wear) * WEAR_STEPS);
-  const image = sprite(`${kind}/${size}/${level}`, size, () => worn(big ? sitePixels(kind) : siteIconPixels(kind), size, level / WEAR_STEPS));
+  const image = decay(sprite(`${kind}/${size}`, size, () => (big ? sitePixels(kind) : siteIconPixels(kind))), look);
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, snap(x - (size * step) / 2), snap(y - (size * step) / 2), size * step, size * step);

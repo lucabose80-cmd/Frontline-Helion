@@ -1,6 +1,9 @@
 import {
   CUT_MS,
   DUTY_MS,
+  GUN_HIT,
+  HIT_BASE,
+  HIT_REST,
   PATROL_TILES,
   PATROL_TILES_PER_LEVEL,
   RAID_CORE,
@@ -16,14 +19,14 @@ import {
   STEP_MS,
   SUPPLY_MIN,
 } from './balance.js';
-import { crewBusy } from './crews.js';
+import { conditionOf, roadKey, stageAt, strengthShare, wearDown } from './condition.js';
+import { BUILDINGS } from './buildings.js';
 import { supplyOf, towerDamage, towerRange } from './outposts.js';
 import { flood } from './paths.js';
 import { outpostsOf } from './places.js';
 import { deltaY, ownHomeIndex } from './ring.js';
-import { activeCuts, rectTiles, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
+import { paceOf, rectTiles, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
 import { isKnown, plotRect, aiHomes, worldFor } from './sight.js';
-import { addWork, marchSeconds } from './stations.js';
 import { towerSpot, towerSpots, towerSupply, withTower } from './towers.js';
 
 // Überfälle: Streuner ziehen von den Nestern auf dem kürzesten Weg zu Straßen, Stationen und
@@ -35,9 +38,12 @@ const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').l
 // Je Fraktion später verschieden, deshalb nur über diese Funktionen.
 export const raidReach = (state) => RAID_REACH;
 export const raidStrength = (state) => RAID_STRENGTH_PER_CORE * coreLvl(state);
-export const cutMs = (state) => CUT_MS;
-/** Wer eine Unterbrechung behebt: Braucht es dafür einen Trupp? */
-export const repairNeedsCrew = (state) => true;
+/** Wie lange ein schwerer Treffer die Versorgung unterbricht. Ausgebaute Straßen sind schneller frei. */
+export const cutMs = (state, target) => CUT_MS * paceOf(state, targetKey(target));
+/** Schaden am Ziel, wenn dieser Anteil der Stärke durchkommt. */
+export const hitDamage = (state, rest) => HIT_BASE + HIT_REST * rest;
+/** Schaden an jedem Turm, der mitgekämpft hat. */
+export const gunDamage = (state, holds) => GUN_HIT[holds ? 0 : 1];
 
 export const raidCore = (state) => RAID_CORE;
 /** Greifen die Nester schon an? */
@@ -102,14 +108,14 @@ export function patrolTiles(state, outpost, lvl) {
   return roadWay(state, outpost).reverse().slice(0, PATROL_TILES + PATROL_TILES_PER_LEVEL * (lvl - 1));
 }
 
-/** Alles, was auf Streuner schießt: [{ key, kind, lvl, supply, rects }]. */
+/** Alles, was auf Streuner schießt: [{ key (wie in wear), kind, lvl, supply (mal Zustand), rects }]. */
 export function defenders(state) {
   const world = worldFor(state.seed);
   const out = state.roadTowers.map((tower) => ({
-    key: `tower${tower.id}`,
+    key: `tower:${tower.id}`,
     kind: 'tower',
     lvl: tower.lvl,
-    supply: towerSupply(state, tower),
+    supply: strengthShare(state, `tower:${tower.id}`, towerSupply(state, tower)),
     rects: [{ ...towerSpot(state, tower), w: 1, h: 1 }],
   }));
   for (const outpost of outpostsOf(state)) {
@@ -120,7 +126,8 @@ export function defenders(state) {
       const rects = patrol
         ? patrolTiles(state, outpost, b.lvl).map((i) => ({ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }))
         : [{ x: outpost.x + b.x, y: outpost.y + b.y, w: size, h: size }];
-      out.push({ key: `post${b.id}`, kind: patrol ? 'patrol' : b.type, lvl: b.lvl, supply: supplyOf(state, outpost), rects });
+      const key = `post:${b.id}`;
+      out.push({ key, kind: patrol ? 'patrol' : b.type, lvl: b.lvl, supply: strengthShare(state, key, supplyOf(state, outpost)), rects });
     }
   }
   return out;
@@ -137,7 +144,8 @@ export function covers(state, world, defender, i) {
 
 /**
  * Wie ein Überfall jetzt ausginge: { strength, power, holds, damage (bis zu jeder Wegkachel),
- * fallsAt (Nummer der Wegkachel, auf der sie besiegt sind, oder -1), shooters (je Wegkachel) }.
+ * fallsAt (Nummer der Wegkachel, auf der sie besiegt sind, oder -1), shooters (je Wegkachel), key und
+ * hit (was am Ziel Schaden nimmt, Zustand vorher und nachher) }.
  */
 export function raidOutlook(state, raid) {
   const world = worldFor(state.seed);
@@ -153,7 +161,17 @@ export function raidOutlook(state, raid) {
   }
   const total = damage.at(-1);
   const fallsAt = damage.findIndex((d) => d >= strength);
-  return { strength, power: Math.floor(total), holds: fallsAt >= 0, damage, fallsAt, shooters };
+  // Türme nehmen im Kampf Schaden: Zustand davor und danach. Leute nicht.
+  for (const d of list) {
+    if (d.kind !== 'tower' && d.kind !== 'turret') continue;
+    const before = conditionOf(state, d.key);
+    d.wear = [before, Math.max(0, before - gunDamage(state, fallsAt >= 0))];
+  }
+  const holds = fallsAt >= 0;
+  const key = wearKey(state, raid.target, raid.tiles.at(-1));
+  const before = conditionOf(state, key);
+  const hit = [before, holds ? before : Math.max(0, before - hitDamage(state, restOf({ strength, damage })))];
+  return { strength, power: Math.floor(total), holds, damage, fallsAt, shooters, key, hit };
 }
 
 /** Kennt man das Nest? Nur dann weiß man, wann und woher sie kommen. */
@@ -201,26 +219,55 @@ function firstRaid(seed, nest, time) {
   return offset + Math.ceil((after - offset) / RAID_MS) * RAID_MS;
 }
 
-const targetKey = (target) => (target.kind === 'road' ? `road:${target.seg}:${target.tile}` : `${target.kind}:${target.id}`);
+/** Anteil der Stärke, der am Ziel noch übrig ist. */
+const restOf = ({ strength, damage }) => Math.max(0, 1 - damage.at(-1) / strength);
 
-/** Ein Überfall ist zur Zeit at durchgekommen. Verändert draft. */
-export function strike(draft, target, at, by) {
+/** Türme, die bis zum Ende des Überfalls geschossen haben, nehmen Schaden. Verändert draft. */
+function wearGuns(draft, { shooters, fallsAt, holds }) {
+  const fought = new Set(shooters.slice(0, holds ? fallsAt + 1 : undefined).flat());
+  for (const gun of fought) if (gun.wear) wearDown(draft, gun.key, gunDamage(draft, holds));
+}
+
+/** Schlüssel des Ziels unter den Unterbrechungen. */
+const targetKey = (target) => (target.kind === 'road' ? roadKey(target) : `${target.kind}:${target.id}`);
+
+/** Was an einem Ziel Schaden nimmt: beim Außenposten das Gebäude, das der Kachel from am nächsten steht. */
+export function wearKey(state, target, from) {
+  if (target.kind !== 'outpost') return targetKey(target);
+  const world = worldFor(state.seed);
+  const outpost = outpostsOf(state).find((o) => o.id === target.id);
+  const far = (b) => {
+    if (from === undefined) return b.type === 'command' ? 0 : 1;
+    const { w, h } = BUILDINGS[b.type];
+    return Math.hypot(outpost.x + b.x + w / 2 - (from % world.w) - 0.5, deltaY(world, Math.floor(from / world.w) + 0.5, outpost.y + b.y + h / 2));
+  };
+  return `post:${outpost.buildings.filter((b) => b.lvl > 0).reduce((x, y) => (far(y) < far(x) ? y : x)).id}`;
+}
+
+/**
+ * Ein Überfall ist zur Zeit at durchgekommen, der Anteil rest seiner Stärke ist übrig. Erst was schwer
+ * beschädigt ist, fällt eine Zeit lang aus. Verändert draft.
+ */
+export function strike(draft, target, at, by, rest = 1, from = undefined) {
   const key = targetKey(target);
-  let until = at + cutMs(draft);
+  const hit = wearKey(draft, target, from);
+  wearDown(draft, hit, hitDamage(draft, rest));
+  let until = at;
   if (target.kind === 'outpost') {
-    until = at;
     const supply = Math.max(SUPPLY_MIN, (draft.supply[target.id] ?? 100) - RAID_SUPPLY_LOSS);
     draft.supply = { ...draft.supply, [target.id]: supply };
-  }
+  } else if (stageAt(draft, hit) === 3) until = at + cutMs(draft, target);
   draft.cuts = [...draft.cuts.filter((c) => c.key !== key), { ...target, key, at, by, until }];
 }
 
 /**
  * Alles, was man braucht, um einen Überfall später noch einmal zu sehen: wer wann wo stand und schoss.
- * guns: Verteidiger, fire: je Wegkachel ihre Nummern.
+ * guns: Verteidiger, fire: je Wegkachel ihre Nummern, wear: Zustand vorher und nachher, des Ziels (hit,
+ * Schlüssel key) und je Verteidiger (guns, null bei Leuten).
  */
 function record(draft, raid, outlook, at) {
   const guns = [];
+  const gunWear = [];
   const index = new Map();
   const fire = outlook.shooters.map((here) =>
     here
@@ -229,13 +276,14 @@ function record(draft, raid, outlook, at) {
         if (!index.has(d.key)) {
           index.set(d.key, guns.length);
           guns.push(d.rects);
+          gunWear.push(d.wear ?? null);
         }
         return index.get(d.key);
       }),
   );
-  const { strength, power, holds, fallsAt } = outlook;
+  const { strength, power, holds, fallsAt, key, hit } = outlook;
   const damage = outlook.damage.map((d) => Math.round(d * 10) / 10);
-  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, strength, power, holds, fallsAt, damage, guns, fire };
+  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, strength, power, holds, fallsAt, damage, guns, fire, wear: { key, hit, guns: gunWear } };
   draft.raidLog = [...draft.raidLog, entry].slice(-RAID_LOG);
 }
 
@@ -274,10 +322,11 @@ export function raidStep(draft) {
     const news = draft.raidNews ?? { won: 0, lost: 0 };
     const outlook = raidOutlook(draft, raid);
     record(draft, raid, outlook, arrive);
+    wearGuns(draft, outlook);
     if (outlook.holds) draft.raidNews = { ...news, won: news.won + 1 };
     else {
       // Wird der Weg unterwegs kürzer, zählt der Schritt, in dem sie da sind.
-      strike(draft, raid.target, Math.max(arrive, time - STEP_MS), raid.nest);
+      strike(draft, raid.target, Math.max(arrive, time - STEP_MS), raid.nest, restOf(outlook), raid.tiles.at(-1));
       draft.raidNews = { ...news, lost: news.lost + 1 };
     }
     draft.raids = { ...draft.raids, [raid.nest]: draft.raids[raid.nest] + RAID_MS };
@@ -323,32 +372,4 @@ export function cutPoint(state, cut) {
   if (!target) return null;
   const { x, y, w, h } = stationRect(target);
   return { x: x + w / 2, y: y + h / 2 };
-}
-
-export const repairWork = (state, cut) => state.works.find((w) => w.kind === 'repair' && w.cut === cut.key);
-
-export function repairMarch(state, cut) {
-  const { x, y } = cutPoint(state, cut);
-  return marchSeconds(state, x, y);
-}
-
-/** Warum kein Trupp geschickt werden kann: 'done', 'pending', 'late', 'busy' oder null. */
-export function repairBlocker(state, cut, now) {
-  if (!activeCuts(state).includes(cut) || !cutPoint(state, cut)) return 'done';
-  if (repairWork(state, cut)) return 'pending';
-  if (now + repairMarch(state, cut) * 1000 >= cut.until) return 'late';
-  return repairNeedsCrew(state) && crewBusy(state) ? 'busy' : null;
-}
-
-/** Ein Trupp läuft hin. Kommt er an, ist die Unterbrechung behoben. */
-export function sendRepair(state, key, now) {
-  const cut = state.cuts.find((c) => c.key === key);
-  if (!cut || repairBlocker(state, cut, now)) return state;
-  const { x, y } = cutPoint(state, cut);
-  return addWork(state, { kind: 'repair', cut: key, x, y, paid: {} }, x, y, 0, now, repairNeedsCrew(state));
-}
-
-/** Der Trupp ist da. Verändert draft. */
-export function fixCut(draft, key, time) {
-  draft.cuts = draft.cuts.map((c) => (c.key === key && c.until > time ? { ...c, until: time, fixed: true } : c));
 }

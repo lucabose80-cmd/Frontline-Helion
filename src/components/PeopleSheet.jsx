@@ -1,7 +1,9 @@
 import { crewSlots } from '../game/crews.js';
 import { arrivalIn, foodUse, housing, sizeFactor, teamSize, waterUse } from '../game/people.js';
 import { HUNGRY_TIME } from '../game/balance.js';
+import { buildingName } from '../game/buildings.js';
 import { formatCountdown } from './format.js';
+import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 
 const decimal = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
@@ -20,13 +22,14 @@ export const HUNGRY_NOTE = 'Deine Leute hungern: Bauen dauert länger.';
 
 /** Die Leute der Basis: Wohnplätze, Zuzug, Verbrauch und was sie für die Bauzeit bringen. */
 export function PeopleSheet({ open, onClose, state, now }) {
+  const look = useLook();
   if (!open) return <Sheet open={false} onClose={onClose} title="Leute" />;
   const { staff, hungry } = state.people;
   const rooms = housing(state.base);
   const slots = crewSlots(state);
   const size = teamSize(state);
   const wait = arrivalIn(state);
-  let next = 'Alle Plätze belegt: Wohnturm bauen oder ausbauen.';
+  let next = `Alle Plätze belegt: ${buildingName('habitat', look)} bauen oder ausbauen.`;
   if (hungry) next = `${shortage(state)} fehlt: Niemand zieht zu.`;
   else if (wait !== null) next = `Der Nächste zieht in ${formatCountdown((wait - (now - state.simTime)) / 1000)} ein.`;
   return (
@@ -50,7 +53,7 @@ export function PeopleSheet({ open, onClose, state, now }) {
       </p>
       {hungry && (
         <p>
-          Hunger oder Durst: Neue Bauten dauern {decimal(HUNGRY_TIME)}-mal so lang. Baue Hydrokultur und Wasserrecycler.
+          Hunger oder Durst: Neue Bauten dauern {decimal(HUNGRY_TIME)}-mal so lang. Baue {buildingName('hydro', look)} und {buildingName('recycler', look)}.
         </p>
       )}
       <p className="muted">Alles, auch draußen, bauen die Leute aus deiner Basis. Mehr Leute bauen schneller, brauchen aber mehr.</p>

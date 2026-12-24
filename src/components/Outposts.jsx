@@ -19,6 +19,7 @@ import { teamMs } from '../game/people.js';
 import { homePlot, worldFor } from '../game/sight.js';
 import { marchSeconds, relayTargets, targetName, workFor } from '../game/stations.js';
 import { costText, formatDuration } from './format.js';
+import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 
 const NOTES = {
@@ -93,9 +94,10 @@ export function GroundSheet({ at, state, onClose, onProbe, onFound }) {
 
 /** Zeile mit den Orten, über die etwas versorgt wird; antippen zeigt den Weg auf der Karte. */
 export function SupplyWay({ state, target, onShow }) {
+  const look = useLook();
   const legs = roadLegs(state, target);
   if (!legs.length) return null;
-  const names = [null, ...legs.map((leg) => leg.to)].map((id) => targetName(state, id));
+  const names = [null, ...legs.map((leg) => leg.to)].map((id) => targetName(state, id, look));
   return (
     <button type="button" className="wide" data-testid="supply-way" onClick={() => onShow(target.id)}>
       Versorgungsweg: {names.join(' › ')}
@@ -105,6 +107,7 @@ export function SupplyWay({ state, target, onShow }) {
 
 /** Straße von diesem Außenposten aus weiterführen. */
 function Relay({ state, outpost, onRoad }) {
+  const look = useLook();
   const [open, setOpen] = useState(false);
   const targets = relayTargets(state, outpost).slice(0, 4);
   if (!targets.length) return <p className="muted">Von hier geht die Versorgung weiter, sobald du eine Station oder einen weiteren Außenposten baust.</p>;
@@ -121,7 +124,7 @@ function Relay({ state, outpost, onRoad }) {
       <div className="button-grid">
         {targets.map(({ id, linked }) => (
           <button type="button" key={id} onClick={() => onRoad(id, outpost.id)}>
-            {targetName(state, id)}
+            {targetName(state, id, look)}
             {linked && ' (zweiter Weg)'}
           </button>
         ))}
@@ -133,12 +136,13 @@ function Relay({ state, outpost, onRoad }) {
 /** Teil des Leitstand-Sheets: Abwehr, Versorgung, Verbrauch, Weg und Aufgeben. */
 export function OutpostInfo({ state, outpost, onRoad, onLeave, onWay }) {
   const [leaving, setLeaving] = useState(false);
+  const look = useLook();
   const connected = isConnected(state, outpost);
   const linked = isLinked(state, outpost);
   const supply = supplyOf(state, outpost);
   const use = outpostUse(state, outpost);
   const pending = workFor(state, 'road', outpost.id);
-  const after = behind(state, outpost).map((id) => targetName(state, id));
+  const after = behind(state, outpost).map((id) => targetName(state, id, look));
   return (
     <>
       <p className="fact">

@@ -3,30 +3,32 @@ import { dequeue, queueSlots, secondsLeft, unlockLevel, upgradeCost } from '../g
 import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
 import { teamSize } from '../game/people.js';
-import { lodeOf, STATION_KINDS } from '../game/stations.js';
+import { lodeOf, stationName } from '../game/stations.js';
 import { towerName } from '../game/towers.js';
 import { findBuilding } from '../game/places.js';
 import { costText, formatCountdown } from './format.js';
+import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 
 /** Name und Restzeit eines laufenden Auftrags. */
-export function jobTarget(state, job, now) {
+export function jobTarget(state, job, now, look) {
   if (job.kind === 'work') {
     const work = state.works.find((w) => w.id === job.id);
     const station = state.stations.find((s) => s.id === work.station);
-    const names = { found: 'Außenposten', tower: towerName(state), repair: 'Reparatur' };
+    const names = { found: 'Außenposten', tower: towerName(state), repair: 'Reparatur', pave: 'Straßenausbau' };
     const name =
-      names[work.kind] ?? (work.kind === 'road' || !station ? 'Straße' : STATION_KINDS[lodeOf(state, station).kind].name);
+      names[work.kind] ?? (work.kind === 'road' || !station ? 'Straße' : stationName(lodeOf(state, station).kind, look));
     return { name, seconds: Math.max(0, work.buildEnd - now) / 1000 };
   }
   const building = findBuilding(state, job.id);
-  return { name: buildingName(building.type), seconds: secondsLeft(building, now) };
+  return { name: buildingName(building.type, look), seconds: secondsLeft(building, now) };
 }
 
 /** Die eingereihten Ausbauten mit Knopf zum Herausnehmen. */
 function Queue({ state, setState }) {
+  const look = useLook();
   const places = queueSlots(state.base);
-  if (!places) return <p className="muted">Warteschlange: Fabrikator bauen (ab Kern {unlockLevel('fabricator')})</p>;
+  if (!places) return <p className="muted">Warteschlange: {buildingName('fabricator', look)} bauen (ab Kern {unlockLevel('fabricator')})</p>;
   return (
     <>
       <h2>
@@ -43,11 +45,11 @@ function Queue({ state, setState }) {
           return (
             <div key={id} className="queue-row">
               <span>
-                {i + 1}. {buildingName(type)} auf Stufe {lvl + 1}
+                {i + 1}. {buildingName(type, look)} auf Stufe {lvl + 1}
               </span>
               <button
                 type="button"
-                aria-label={`${buildingName(type)} herausnehmen, ${costText(cost)} zurück`}
+                aria-label={`${buildingName(type, look)} herausnehmen, ${costText(cost)} zurück`}
                 onClick={() => setState((s) => dequeue(s, id))}
               >
                 Raus (+{costText(cost)})
@@ -62,6 +64,7 @@ function Queue({ state, setState }) {
 
 /** Die drei Bautrupps: Auftrag und Restzeit, frei oder noch gesperrt. Darunter die Warteschlange. */
 export function CrewSheet({ open, onClose, state, setState, now, onJump }) {
+  const look = useLook();
   const jobs = crewJobs(state);
   const slots = crewSlots(state);
   const team = `${teamSize(state)} Leute`;
@@ -72,7 +75,7 @@ export function CrewSheet({ open, onClose, state, setState, now, onJump }) {
           <div className="list">
             {CREW_CORE.map((level, crew) => {
               const job = jobs.find((j) => j.crew === crew);
-              const target = job && jobTarget(state, job, now);
+              const target = job && jobTarget(state, job, now, look);
               return (
                 <button type="button" key={level} disabled={!target} onClick={() => onJump(job)}>
                   Trupp {crew + 1}:{' '}
