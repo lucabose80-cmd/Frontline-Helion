@@ -10,6 +10,7 @@ import { towerName } from '../../game/towers.js';
 import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
+import { pointAlong } from '../../game/route.js';
 import { worldToScreen } from '../camera.js';
 import { beastSprite } from '../figures/sprites.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
@@ -27,7 +28,7 @@ import { canAim } from '../aimedArt.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots, homeHouses, homeSpots } from './patrol.js';
-import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, towerOn, turretOn } from './raids.js';
+import { ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, STRIKE_MS, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
@@ -416,6 +417,7 @@ export function battleMovers(scene) {
     // Danach gehen die Wachen wieder Streife.
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
     if (replay) out.push(...defenderMarks(scene, group, fights));
+    out.push(...strikeMarks(group));
     if (replay && group.fading !== null) {
       out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, 'Abgewehrt', '#7ddc6f') });
     }
@@ -429,6 +431,31 @@ export function battleMovers(scene) {
     }
   }
   return out;
+}
+
+const STRIKE_COLOR = '#d9b8ff';
+
+/** Große Zahl über der Stelle eines Schlags aus dem Versteck: Er trifft nur einmal, das soll man nicht verpassen. */
+function strikeMarks(group) {
+  return ambushesAt(group).map(({ at, age, amount }, n) => ({
+    ...pointAlong(group.points, at),
+    paint(ctx, p, { tile }) {
+      const rise = Math.min(1, age / 400);
+      // Kurz größer beim Einschlag, damit der Blick hinspringt.
+      ctx.font = `bold ${age < 200 ? 34 : 26}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = LINE;
+      ctx.fillStyle = STRIKE_COLOR;
+      ctx.globalAlpha = Math.min(1, (STRIKE_MS - age) / 500);
+      const y = p.y - tile * 0.5 - 38 - rise * 10 - n * 28;
+      ctx.strokeText(`−${amount}`, p.x, y);
+      ctx.fillText(`−${amount}`, p.x, y);
+      ctx.globalAlpha = 1;
+    },
+  }));
 }
 
 /** Das laufende Rudel mit seiner Kraft als Balken, oder wie es sich auflöst. */
@@ -455,6 +482,12 @@ function packMovers(group, seen, named) {
       const width = Math.max(26, tile * 1.4);
       ctx.fillStyle = LINE;
       ctx.fillRect(at.x - width / 2 - 1, at.y - tile * 0.5 - 11, width + 2, 7);
+      // Was ein Schlag aus dem Versteck gerade gekostet hat, blitzt violett nach.
+      const [struck] = ambushesAt(group);
+      if (struck) {
+        ctx.fillStyle = STRIKE_COLOR;
+        ctx.fillRect(at.x - width / 2, at.y - tile * 0.5 - 10, width * struck.before, 5);
+      }
       ctx.fillStyle = '#ff5a5a';
       ctx.fillRect(at.x - width / 2, at.y - tile * 0.5 - 10, width * group.left, 5);
       if (named) badge(ctx, at.x, at.y - tile * 0.5 - 21, `${WAVES[wave].name} ${Math.ceil(strength * group.left)}/${strength}`, '#ff8a8a');

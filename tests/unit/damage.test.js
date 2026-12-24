@@ -13,7 +13,7 @@ import { startRoad, startStation } from '../../src/game/stations.js';
 import { ringGeometry, ringMarks } from '../../src/render/drawRing.js';
 import { damageAt, isDamaged, repairersAway, repairTeam } from '../../src/render/effects/damage.js';
 import { tick } from '../../src/game/time.js';
-import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, beforeRaid, gunCondition, replayMs, replayTile, replayElapsed, squadAt } from '../../src/render/effects/raids.js';
+import { ambushesAt, STRIKE_MS, battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, beforeRaid, gunCondition, replayMs, replayTile, replayElapsed, squadAt } from '../../src/render/effects/raids.js';
 import { battleMovers } from '../../src/render/effects/drawBattle.js';
 import { unlit } from '../../src/render/roadArt.js';
 import { startTower, towerSpots } from '../../src/game/towers.js';
@@ -195,6 +195,22 @@ describe('Kampf', () => {
     expect(said[0]).toBe('Horde rückt an, 14 Streuner.');
     expect(said.some((text) => text.startsWith('Horde ist durch und greift an: '))).toBe(true);
     expect(said.at(-1)).toMatch(/^Getroffen: (.+, .+|\d × .+)\.$/);
+  });
+
+  it('nennt nach einem Schlag aus dem Versteck genau, was er abgezogen hat', () => {
+    const { state, entry } = fought();
+    const quiet = entry.damage.map((_, n) => (n < 3 ? 0 : 25));
+    const struck = { ...entry, holds: false, strength: 100, damage: quiet, kinds: ['tower'], fights: ['ambush'], fire: quiet.map((_, n) => (n === 3 ? [0] : [])) };
+    const total = replayMs(state, struck);
+    const times = Array.from({ length: 401 }, (_, n) => (total * n) / 400);
+    const shown = times.map((ms) => ambushesAt(replayAt(state, struck, ms)));
+    expect(shown[0]).toEqual([]);
+    const seen = times.filter((_, n) => shown[n].length);
+    expect(seen.at(-1) - seen[0]).toBeGreaterThan(STRIKE_MS * 0.9);
+    expect(shown.flat().every(({ amount, before }) => amount === 25 && before === 1)).toBe(true);
+    expect(replayPhase(state, 'vanta', struck, seen[0])).toBe('Schlag aus dem Versteck: −25 Kraft.');
+    // Dauerfeuer bekommt keine Zahl.
+    expect(times.some((ms) => ambushesAt(replayAt(state, { ...struck, fights: ['beam'] }, ms)).length)).toBe(false);
   });
 
   it('zeigt nach einem Durchbruch noch kurz, wie die Streuner am Ziel nagen', () => {

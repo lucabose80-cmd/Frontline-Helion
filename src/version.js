@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.32';
+export const APP_VERSION = '0.6.33';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.33',
+    date: '2026-12-24',
+    changes: [
+      'Schläge aus dem Versteck sind nicht mehr zu übersehen: Bei Vantas Türmen, Geschützen und Wachen steht jetzt drei Sekunden lang groß da, wie viel Kraft der Schlag gekostet hat, live und im Rückblick',
+      'Vantas Türme schlagen jetzt zweimal zu: erst aus dem Versteck, dann noch einmal schwach von hinten. Auf den Stufen 1 und 2 sind sie damit stärker als bisher, auf den hohen Stufen etwas schwächer, damit sie nie die Türme der anderen erreichen',
+      'Dafür überfallen Nester Vanta seltener: draußen alle 8 statt 6 Stunden, die Hauptbasis alle 16 statt 12',
+    ],
+  },
   {
     version: '0.6.32',
     date: '2026-12-24',

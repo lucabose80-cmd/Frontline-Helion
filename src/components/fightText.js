@@ -1,4 +1,4 @@
-import { CHARGE, CHASE, gunOf, guardOf, hitOf, SHELL_GAP } from '../game/guns.js';
+import { CHARGE, CHASE, gunOf, guardOf, hitOf, SECOND_HIT, SHELL_GAP } from '../game/guns.js';
 
 // Wie Türme und Wachen kämpfen, in Worten. Die Zahlen kommen aus guns.js.
 
@@ -10,7 +10,7 @@ export const hitText = (kind, lvl) => number(hitOf(kind, lvl));
 const GUNS = {
   beam: (hit) => `Strahl mit Stärke ${hit} je Kachel Weg. Er wird stärker, solange er trifft: gut an langen, geraden Wegen, schwach an kurzen Ecken.`,
   swarm: (hit) => `Drohnen mit Stärke ${hit} je Kachel Weg. Sie jagen Streuner noch ${CHASE} Kacheln weiter: gut am Anfang des Wegs.`,
-  ambush: (hit) => `Schlägt je Überfall einmal aus dem Versteck zu, Stärke ${hit}. Wie lang der Weg ist, ist egal. Solange die Abwehr hält, bleibt er heil.`,
+  backstab: (hit) => `Schlägt je Überfall aus dem Versteck zu, Stärke ${hit}, und dann noch einmal von hinten, Stärke ${SECOND_HIT}. Solange die Abwehr hält, bleibt er heil.`,
   shell: (hit) => `Schwere Granaten mit Stärke ${hit}, die erste sofort, dann alle ${SHELL_GAP} Kacheln Weg. Mehrere hintereinander decken die Pausen.`,
 };
 

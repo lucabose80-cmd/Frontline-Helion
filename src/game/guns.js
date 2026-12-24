@@ -11,11 +11,14 @@ export const CHASE = 6;
 export const SHELL_GAP = 3;
 /** So viele Wegkacheln kämpft ein Trupp, der den Angreifern entgegenrennt. */
 export const CHARGE = 5;
+/** Stärke des zweiten Schlags von hinten (backstab), auf jeder Stufe gleich. */
+export const SECOND_HIT = 8;
 
 /** Schaden eines einzelnen Treffers (bei Dauerfeuer je Wegkachel, ohne Aufheizen). */
 export function hitOf(kind, lvl) {
   if (kind === 'swarm' || kind === 'drones') return 1 + lvl;
   if (kind === 'ambush') return 15 + 10 * lvl;
+  if (kind === 'backstab') return 20 + 5 * lvl;
   if (kind === 'shell') return 3 * base(lvl);
   if (kind === 'beam') return 2.5 * base(lvl);
   if (kind === 'charge') return 2 * base(lvl);
@@ -25,6 +28,7 @@ export function hitOf(kind, lvl) {
 /** Mittlere Stärke je gedeckter Wegkachel, zum Vergleichen. */
 export function strengthOf(kind, lvl) {
   if (kind === 'ambush') return hitOf(kind, lvl) / 5;
+  if (kind === 'backstab') return (hitOf(kind, lvl) + SECOND_HIT) / 5;
   if (kind === 'shell') return hitOf(kind, lvl) / SHELL_GAP;
   return hitOf(kind, lvl);
 }
@@ -32,16 +36,18 @@ export function strengthOf(kind, lvl) {
 /**
  * Schaden je Wegkachel. near[n]: Ist Wegkachel n in Reichweite?
  * beam heizt auf, solange er am Ziel bleibt. swarm jagt nach. ambush schlägt einmal zu, in der Mitte des
- * ersten Stücks. shell feuert sofort und dann alle drei Kacheln. charge kämpft nur eine kurze Strecke.
+ * ersten Stücks. backstab ebenso und am Ende des Stücks noch einmal schwach, wenn es lang genug ist. shell feuert sofort und dann alle drei Kacheln. charge kämpft nur eine kurze Strecke.
  */
 export function strikes(kind, lvl, near) {
   const hit = hitOf(kind, lvl);
   const out = near.map(() => 0);
-  if (kind === 'ambush') {
+  if (kind === 'ambush' || kind === 'backstab') {
     const from = near.indexOf(true);
     if (from < 0) return out;
-    const end = near.indexOf(false, from);
-    out[(from + (end < 0 ? near.length : end) - 1) >> 1] = hit;
+    const gap = near.indexOf(false, from);
+    const last = (gap < 0 ? near.length : gap) - 1;
+    out[(from + last) >> 1] = hit;
+    if (kind === 'backstab' && last - from >= 2) out[last] = SECOND_HIT;
     return out;
   }
   let run = 0; // Kacheln am Stück in Reichweite
@@ -61,6 +67,9 @@ export function strikes(kind, lvl, near) {
   });
   return out;
 }
+
+/** Schlägt diese Art aus dem Versteck zu? */
+export const isHidden = (kind) => kind === 'ambush' || kind === 'backstab';
 
 export const gunOf = (state) => rulesOf(state).gun;
 export const guardOf = (state) => rulesOf(state).guard;

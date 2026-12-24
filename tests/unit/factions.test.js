@@ -7,7 +7,7 @@ import { FACTION_IDS, rulesOf } from '../../src/game/factions.js';
 import { strikes } from '../../src/game/guns.js';
 import { lodesOf } from '../../src/game/lodes.js';
 import { foundBlocker, startFounding } from '../../src/game/outposts.js';
-import { bestTowerSpot, defenders, raidOutlook, raidPlan, raidStrength, towerHits } from '../../src/game/raiders.js';
+import { raidEvery, bestTowerSpot, defenders, raidOutlook, raidPlan, raidStrength, towerHits } from '../../src/game/raiders.js';
 import { roadCost, roadTiles } from '../../src/game/roads.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { distance, homePlot, revealRect, worldFor } from '../../src/game/sight.js';
@@ -93,6 +93,20 @@ describe('Türme und Wachen je Art', () => {
     expect(total('ambush', '.....')).toBe(0);
   });
 
+  it('Vantas Türme schlagen am Ende des Stücks noch einmal zu, wenn es drei Kacheln lang ist', () => {
+    expect(strikes('backstab', 1, near('.#####..##'))).toEqual([0, 0, 0, 25, 0, 8, 0, 0, 0, 0]);
+    expect(total('backstab', '##')).toBe(25);
+    expect(total('backstab', '###')).toBe(33);
+    expect(total('backstab', '...')).toBe(0);
+  });
+
+  it('Nester greifen Vanta seltener an als die anderen', () => {
+    for (const faction of FACTION_IDS) {
+      const every = ['road', 'base'].map((kind) => raidEvery({ faction }, { target: { kind } }) / HOUR);
+      expect(every).toEqual(faction === 'vanta' ? [8, 16] : [6, 12]);
+    }
+  });
+
   it('Granaten treffen sofort und dann jede dritte Kachel', () => {
     expect(strikes('shell', 1, near('.#######'))).toEqual([0, 15, 0, 0, 15, 0, 0, 15]);
   });
@@ -104,7 +118,7 @@ describe('Türme und Wachen je Art', () => {
   });
 
   it('jede Stufe trifft härter', () => {
-    for (const kind of ['beam', 'swarm', 'ambush', 'shell', 'charge', 'shield', 'drones']) {
+    for (const kind of ['beam', 'swarm', 'ambush', 'backstab', 'shell', 'charge', 'shield', 'drones']) {
       expect(total(kind, '######', 2)).toBeGreaterThan(total(kind, '######', 1));
     }
   });
