@@ -6,7 +6,7 @@ import { grid } from './siteArt.js';
 const SHADOW = '#05070d';
 
 /** Wie viele Formen es je Art gibt. */
-export const ROCKS = { fels: 4, berg: 3, kristall: 3, ruine: 3, kiesel: 3 };
+export const ROCKS = { fels: 4, berg: 3, kristall: 3, ruine: 3, kiesel: 3, strauch: 2 };
 
 /** Einzelner Felsen auf einer Kachel. */
 const FELS = [
@@ -78,27 +78,74 @@ function kristall({ oval, poly, rect, outline }, n) {
   for (const [x, top, , lean] of KRISTALL[n].slice(0, 3)) rect('#ffffff', x + lean - 1, top + 3, 1, 3);
 }
 
+const STONE = { wall: '#8b8274', light: '#b9af9b', dark: '#625a50', deep: '#2a2622' };
+
+/** Mauerwerk: Umriss oben abgebrochen, helle Oberkante, versetzte Fugen. tops: Höhe der Spitze je zwei Pixel. */
+function masonry({ rect }, left, tops, bottom) {
+  tops.forEach((top, i) => {
+    const x = left + i * 2;
+    rect(STONE.wall, x, top, 2, bottom - top);
+    rect(STONE.light, x, top, 2, 1);
+    for (let y = bottom - 4; y > top + 1; y -= 4) {
+      rect(STONE.dark, x, y, 2, 1);
+      if ((i + (y >> 2)) % 3 === 0) rect(STONE.dark, x, y + 1, 1, 3);
+    }
+  });
+}
+
+/** Schutt vor der Mauer: [x, y, Breite]. */
+function rubble({ rect }, stones) {
+  for (const [x, y, w] of stones) {
+    rect(STONE.dark, x, y, w, 3);
+    rect(STONE.wall, x, y, w - 1, 2);
+    rect(STONE.light, x, y, w - 1, 1);
+  }
+}
+
+/** Reste eines Hauses, damit man sie nicht für Pfähle hält: Wand mit Fenster, Torbogen, Hausecke. */
 const RUINE = [
-  [[3, 11, 4], [10, 15, 4], [17, 5, 4]],
-  [[4, 6, 4], [16, 13, 5]],
-  [[3, 15, 5], [11, 8, 4], [18, 12, 4]],
+  (g) => {
+    masonry(g, 2, [6, 4, 4, 5, 5, 8, 9, 12, 14, 17], 21);
+    g.rect(STONE.deep, 6, 9, 5, 6);
+    g.rect(STONE.light, 5, 15, 7, 1);
+    rubble(g, [[16, 20, 5], [12, 21, 3]]);
+  },
+  (g) => {
+    masonry(g, 2, [7, 5, 4, 3, 3, 4, 4, 6, 9, 11], 21);
+    g.oval(STONE.deep, 11.5, 13, 4.5, 4.5);
+    g.rect(STONE.deep, 7, 13, 9, 8);
+    for (const [x, y] of [[6, 10], [8, 8], [11, 7], [14, 8], [16, 10]]) g.rect(STONE.light, x, y, 2, 1);
+    rubble(g, [[13, 20, 4], [18, 20, 4]]);
+  },
+  (g) => {
+    masonry(g, 2, [3, 4, 6], 21);
+    masonry(g, 8, [11, 10, 12, 12, 14, 13, 16], 21);
+    g.rect(STONE.dark, 7, 8, 1, 13);
+    g.rect(STONE.deep, 14, 16, 4, 5);
+    rubble(g, [[9, 21, 4], [18, 20, 4]]);
+  },
 ];
 
-function ruine({ oval, rect, outline }, n) {
-  oval(SHADOW, 12, 22, 11, 2.5);
-  for (const [x, top, w] of RUINE[n]) {
-    rect('#6d5f49', x, top, w, 22 - top);
-    rect('#a8966f', x, top, 2, 22 - top);
-    rect('#8a7a5c', x - 1, 20, w + 2, 2);
-    // Abgebrochene Kante
-    rect('#6d5f49', x + 1, top - 1, 2, 1);
+function ruine(g, n) {
+  g.oval(SHADOW, 12, 22, 11, 2.5);
+  RUINE[n](g);
+  g.outline();
+}
+
+/** Niedriger Strauch: runde Blattballen, oben hell. */
+const STRAUCH = [
+  [[4, 7, 3], [8.5, 7.5, 2.6], [6.5, 4.5, 3]],
+  [[4, 6, 3], [8, 7.5, 2.8]],
+];
+
+function strauch({ oval, rect, outline }, n) {
+  for (const [x, y, r] of STRAUCH[n]) {
+    oval('#24584a', x, y, r, r);
+    oval('#39806a', x - 0.5, y - 0.7, r - 0.9, r - 0.9);
   }
-  rect('#8a7a5c', 11 + n, 19, 6, 3);
   outline();
-  for (const [x, top] of RUINE[n]) {
-    rect('#4f4433', x + 1, top + 3, 2, 1);
-    rect('#c9b88e', x, top, 2, 1);
-  }
+  for (const [x, y] of STRAUCH[n]) rect('#63b08c', Math.floor(x) - 1, Math.floor(y) - 2, 2, 1);
+  rect('#ffb35c', 7, 7, 1, 1);
 }
 
 const KIESEL = [[[0, 1, 3], [5, 3, 2]], [[1, 0, 4]], [[0, 3, 2], [3, 0, 2], [6, 2, 2]]];
@@ -111,9 +158,8 @@ function kiesel({ rect }, n) {
   }
 }
 
-const DRAW = { fels: [24, fels], berg: [37, berg], kristall: [24, kristall], ruine: [24, ruine], kiesel: [9, kiesel] };
+const DRAW = { fels: [24, fels], berg: [37, berg], kristall: [24, kristall], ruine: [24, ruine], kiesel: [9, kiesel], strauch: [12, strauch] };
 const PLANTS = {
-  gras: [[0, 2, 3, '#2f6b5a'], [2, 0, 5, '#4d9a78'], [4, 2, 3, '#2f6b5a'], [5, 1, 4, '#3d8268']],
   leucht: [[1, 2, 4, '#1f5a63'], [5, 4, 2, '#1f5a63']],
 };
 
