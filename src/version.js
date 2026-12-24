@@ -1,8 +1,19 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.33';
+export const APP_VERSION = '0.6.34';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.34',
+    date: '2026-12-24',
+    changes: [
+      'Test-Modus: Die Testliste steht jetzt im Spiel. Der Knopf „Testliste“ zeigt alle offenen Punkte zum Abhaken, mit Platz für Notizen',
+      'Auf Wunsch steht der aktuelle Punkt in einer Leiste über den Tabs, während du spielst, und auch oben im Test-Modus',
+      'Die Schritte eines Punkts lassen sich direkt in der Leiste auslösen. Der nächste Knopf leuchtet, danach auch der, den du im Spiel brauchst. Was deinen Spielstand umbaut, fragt vorher nach',
+      '„Ergebnis kopieren“ macht daraus einen Text zum Einfügen im Chat',
+      'Behoben: Der Knopf „Großschmelze aufladen“ im Test-Modus ließ das Spiel abstürzen',
+    ],
+  },
   {
     version: '0.6.33',
     date: '2026-12-24',

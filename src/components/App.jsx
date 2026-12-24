@@ -14,8 +14,10 @@ import { RingTab } from './RingTab.jsx';
 import { TabBar } from './TabBar.jsx';
 import { TabContent } from './TabContent.jsx';
 import { TABS } from './tabs.js';
+import { CurrentPoint, TestList, TestStrip } from './TestList.jsx';
 import { useFigureSettings } from './useFigureSettings.js';
 import { useGame } from './useGame.js';
+import { useTestList } from './useTestList.js';
 import { useWorld } from './useWorld.js';
 
 /** Für "Schussfelder zeigen": so tun, als kenne man alles. */
@@ -39,6 +41,7 @@ export function App() {
   const figureSettings = useFigureSettings(state.faction);
   const { figures } = figureSettings;
   const alarm = useRaidAlarm(state, now);
+  const testList = useTestList();
   // Die Kamera bleibt beim Wechsel zwischen den Tabs erhalten, wird aber nicht gespeichert.
   const mapRef = useRef({ camera: null, seed: null });
 
@@ -48,6 +51,25 @@ export function App() {
     else mapRef.current.seed = null;
     setActiveTab('map');
     setJumps((n) => n + 1);
+  }
+
+  /** Test-Modus: zum nächsten Boss oder Nest von der eigenen Basis aus, oder zu dem mit diesem Schlüssel. */
+  function goToSpot(kind, wanted) {
+    // Der nächste Boss oder das nächste Nest, von der eigenen Basis aus.
+    const from = { x: home.origin.x + state.base.w / 2, y: home.origin.y + state.base.h / 2 };
+    const spots =
+      kind === 'boss'
+        ? bossesOf(world).map((boss) => ({ key: boss.key, ...bossAt(state, world, boss, Date.now()) }))
+        : world.sites.filter((s) => s.kind === 'nest').map((s) => ({ key: s.key, x: s.x + 1, y: s.y + 1 }));
+    const { key, x, y } = spots.find((s) => s.key === wanted) ?? spots.reduce((a, b) => (distance(world, from, b) < distance(world, from, a) ? b : a));
+    // Aufgedeckt und in Sicht, sonst wäre dort nur Schleier. Der Boss gilt als eben gesehen.
+    setState((s) => ({
+      ...s,
+      known: revealRect(s.known, world, { x: Math.floor(x) - 14, y: Math.floor(y) - 14, w: 28, h: 28 }),
+      seen: kind === 'boss' ? { ...s.seen, [key]: Date.now() } : s.seen,
+    }));
+    setView((v) => ({ ...v, sight: true }));
+    showOnMap({ x, y: wrapY(world, y), tile: 24 });
   }
 
   function selectTab(id) {
@@ -65,42 +87,30 @@ export function App() {
         </header>
         <main className={full ? 'stage stage--full' : 'stage'}>
           {DEV_MODE && (
-            <DevPanel
-              world={world}
-              state={state}
-              figureSettings={figureSettings}
-              onDemo={() => {
-                figureSettings.startDemo();
-                showOnMap(null);
-              }}
-              setState={setState}
-              devView={view}
-              onDevView={(key) => setView((v) => ({ ...v, [key]: !v[key] }))}
-              showFps={showFps}
-              docked={docked}
-              onDock={() => setDocked((v) => !v)}
-              onFps={() => setShowFps((v) => !v)}
-              onSpot={(kind, wanted) => {
-                // Der nächste Boss oder das nächste Nest, von der eigenen Basis aus.
-                const from = { x: home.origin.x + state.base.w / 2, y: home.origin.y + state.base.h / 2 };
-                const spots =
-                  kind === 'boss'
-                    ? bossesOf(world).map((boss) => ({ key: boss.key, ...bossAt(state, world, boss, Date.now()) }))
-                    : world.sites.filter((s) => s.kind === 'nest').map((s) => ({ key: s.key, x: s.x + 1, y: s.y + 1 }));
-                const { key, x, y } = spots.find((s) => s.key === wanted) ?? spots.reduce((a, b) => (distance(world, from, b) < distance(world, from, a) ? b : a));
-                // Aufgedeckt und in Sicht, sonst wäre dort nur Schleier. Der Boss gilt als eben gesehen.
-                setState((s) => ({
-                  ...s,
-                  known: revealRect(s.known, world, { x: Math.floor(x) - 14, y: Math.floor(y) - 14, w: 28, h: 28 }),
-                  seen: kind === 'boss' ? { ...s.seen, [key]: Date.now() } : s.seen,
-                }));
-                setView((v) => ({ ...v, sight: true }));
-                showOnMap({ x, y: wrapY(world, y), tile: 24 });
-              }}
-              onRandomSpot={() =>
-                showOnMap({ x: Math.random() * world.w, y: Math.random() * world.h, tile: 14 })
-              }
-            />
+            <div className="dev-chips">
+              <DevPanel
+                world={world}
+                state={state}
+                figureSettings={figureSettings}
+                hint={testList.pinned && <CurrentPoint list={testList} />}
+                onDemo={() => {
+                  figureSettings.startDemo();
+                  showOnMap(null);
+                }}
+                setState={setState}
+                devView={view}
+                onDevView={(key) => setView((v) => ({ ...v, [key]: !v[key] }))}
+                showFps={showFps}
+                docked={docked}
+                onDock={() => setDocked((v) => !v)}
+                onFps={() => setShowFps((v) => !v)}
+                onSpot={goToSpot}
+                onRandomSpot={() =>
+                  showOnMap({ x: Math.random() * world.w, y: Math.random() * world.h, tile: 14 })
+                }
+              />
+              <TestList list={testList} />
+            </div>
           )}
           {activeTab === 'map' ? (
             <MapTab
@@ -129,6 +139,7 @@ export function App() {
             />
           )}
         </main>
+        {DEV_MODE && testList.pinned && <TestStrip list={testList} state={state} world={world} home={home} onMap={() => setActiveTab('map')} onView={showOnMap} onSpot={goToSpot} />}
         <TabBar active={activeTab} alerts={{ ring: isDamaged(state) && 'Schäden draußen', map: activeTab !== 'map' && raidWarning(state, now) && 'Überfall droht' }} onSelect={selectTab} />
       </div>
     </LookContext>
