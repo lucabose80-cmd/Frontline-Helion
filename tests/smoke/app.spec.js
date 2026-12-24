@@ -277,6 +277,29 @@ test('KI-Basis antippen zeigt Gebäude und Bauauftrag und springt hin', async ({
   await expect.poll(async () => (await camera(page))?.tile).toBeGreaterThan(20);
 });
 
+test('Boss antippen zeigt, was er tut, und außer Sicht, wo man ihn zuletzt sah', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await page.waitForFunction(() => window.__karte);
+  await dev(page, 'Zum nächsten Boss');
+  // Der Sprung stellt ihn in die Bildmitte, die Karte rückt nur am Rand der Welt nach.
+  const tap = async () => {
+    const at = await page.evaluate(() => {
+      const size = [window.innerWidth / 2, window.innerHeight / 2];
+      const far = ({ screen }) => Math.hypot(screen.x - size[0], screen.y - size[1]);
+      return window.__karte.bosses().reduce((a, b) => (far(b) < far(a) ? b : a)).screen;
+    });
+    await press(page, testInfo.project.use, at);
+  };
+  const sheet = page.getByRole('dialog', { name: 'Boss' });
+  await tap();
+  await expect(sheet).toContainText(/Er (schläft|ist unterwegs)/);
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Alles in Sicht');
+  await tap();
+  await expect(sheet).toContainText('zuletzt gesehen vor');
+});
+
 const figureFrames = (page) => page.evaluate(() => window.__figuren.frames());
 
 /** Läuft die Schleife gerade? Zählt Bilder über eine halbe Sekunde. */
@@ -346,6 +369,22 @@ async function dev(page, ...names) {
   for (const name of names) await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: 'Schließen' }).click();
 }
+
+test('Vorspulen zeigt, was dazukam und warum nichts mehr kommt', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await dev(page, '1 Stunde weg');
+  await expect(page.getByTestId('res-alloy').locator('..')).toContainText('+10');
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: /^1 h weg: .*\+10 Legierung/ }).click();
+  const report = page.getByRole('dialog', { name: 'Während du weg warst' });
+  await expect(report.getByTestId('away-alloy')).toContainText('im Ausgang');
+  await report.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByRole('button', { name: /h weg:/ })).toHaveCount(0);
+  await dev(page, '+1000 je Ressource', '1 Stunde weg');
+  await page.getByRole('button', { name: /^1 h weg: Es kam nichts dazu/ }).click();
+  await expect(report.getByTestId('away-alloy')).toContainText('Lager übervoll: 1,2k Legierung, Platz ist für 400');
+  expect(await noScroll(report)).toBe(true);
+});
 
 test('Bauen kostet Legierung, Einsammeln bringt neue', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
@@ -988,9 +1027,13 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
   await expect(page.locator('.replay p')).toHaveText(/^Getroffen: |abgewehrt/);
   await slider.press('Home');
   await expect(slider).not.toHaveAttribute('aria-valuetext', 'Ende');
+  // Angesehen heißt weg, höchstens die ungesehenen bleiben.
+  const watched = (await read()).raidLog.filter((r) => !r.seen).length;
   await page.getByRole('button', { name: 'Schließen' }).click();
+  const left = watched ? (await read()).raidLog.filter((r) => !r.seen).length : 0;
+  expect((await read()).raidLog.some((r) => r.seen)).toBe(true);
   await shield.click();
-  await expect(sheet.getByRole('button', { name: /Rückblick/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /Rückblick/ })).toHaveCount(left ? 1 : 0);
   await expectGoodLayout(page);
   await sheet.getByRole('button', { name: 'Schließen' }).click();
 
@@ -1003,6 +1046,36 @@ test('Überfälle: Übersicht, Turm setzen, Schaden sehen, Trupp schicken', asyn
 
   await dev('Straße beschädigen', 'Draußen abreißen');
   await expect.poll(async () => (await read()).cuts.length).toBe(0);
+});
+
+test('Wachen: an der Wachstube die Straße wählen', async ({ page }, testInfo) => {
+  await page.goto('/?dev=1');
+  await dev(page, 'Versorgungskette', 'Überfall zum Ansehen', 'Alles reparieren');
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')));
+  await expect.poll(async () => (await read()).outposts[0]?.buildings.some((b) => b.type === 'guard')).toBe(true);
+  const guardOf = async () => {
+    const [post] = (await read()).outposts;
+    return { post, guard: post.buildings.find((b) => b.type === 'guard') };
+  };
+  const { post, guard } = await guardOf();
+  const at = await page.evaluate(([x, y]) => window.__karte.show(x, y), [post.x + guard.x + 1, post.y + guard.y + 1]);
+  await page.mouse.click(at.x, at.y);
+  const sheet = page.getByRole('dialog', { name: 'Wachstube' });
+  const choice = sheet.getByRole('group', { name: /Wachen einsetzen/ });
+  await expect(choice.getByRole('button', { name: 'Posten', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const roads = choice.getByRole('combobox', { name: 'Straße für die Streife' });
+  const names = await roads.locator('option:not([disabled])').allTextContents();
+  expect(names[0]).toMatch(/^Zur Basis, /);
+  expect(names[1]).toMatch(/^(Außenposten 2|Titan.*), (Nord|Süd|Ost|West)/);
+  await roads.selectOption(names[1]);
+  await expect(roads).toHaveClass(/chosen/);
+  await expect(sheet).toContainText('Wechsel in');
+  await page.screenshot({ path: testInfo.outputPath('wachstube.png') });
+  await expectGoodLayout(page);
+  expect(await noScroll(sheet)).toBe(true);
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await dev(page, 'Wachen sofort');
+  await expect.poll(async () => (await guardOf()).guard).toMatchObject({ duty: 'road', dutyAt: 0, beat: expect.any(Number) });
 });
 
 test('Fraktionen: eigene Gebäudenamen in Sheet und Baumenü, alles passt', async ({ page }, testInfo) => {

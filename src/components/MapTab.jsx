@@ -61,9 +61,10 @@ import { TileSheet } from './TileSheet.jsx';
 import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
 import { beforeRaid } from '../render/effects/raids.js';
+import { AwaySheet, awayText } from './AwaySheet.jsx';
 import { raidAlert, raidNewsText, RaidSheet, replayText, warningText, TowerBar, TowerSheet } from './Raids.jsx';
 import { WAVES } from '../game/balance.js';
-import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning, replays, towerHits } from '../game/raiders.js';
+import { bestTowerSpot, defenders, knownWay, markSeen, raidOutlook, raidPlan, raidWarning, readWarning, replays, towerHits } from '../game/raiders.js';
 import { towerCore, towerSpotBlocker } from '../game/towers.js';
 import { FoundBar, GroundSheet } from './Outposts.jsx';
 import { foundBlocker, outpostAnchor, outpostCore, towerRange } from '../game/outposts.js';
@@ -625,7 +626,14 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             {overlay.shown.hint}
           </p>
           {overlay.shown.replay && (
-            <ReplayBar state={state} look={figures.faction} replay={overlay.shown.replay} onChange={(replay) => overlay.update({ replay })} />
+            <ReplayBar
+              state={state}
+              look={figures.faction}
+              replay={overlay.shown.replay}
+              onChange={(replay) => overlay.update({ replay })}
+              onSeen={(id) => setState((s) => markSeen(s, id))}
+              onClose={overlay.close}
+            />
           )}
           <div className="map__row">
             {overlay.shown.replay && (
@@ -634,13 +642,28 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
                   Nochmal
                 </button>
                 {overlay.shown.replay.index + 1 < overlay.shown.replay.list.length && (
-                  <button type="button" onClick={() => playRaid(overlay.shown.replay.list, overlay.shown.replay.index + 1)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const { entry, list, index } = overlay.shown.replay;
+                      setState((s) => markSeen(s, entry.id));
+                      playRaid(list, index + 1);
+                    }}
+                  >
                     Nächster
                   </button>
                 )}
               </>
             )}
-            <button type="button" className="main-action" onClick={overlay.close}>
+            <button
+              type="button"
+              className="main-action"
+              onClick={() => {
+                const { replay } = overlay.shown;
+                if (replay) setState((s) => markSeen(s, replay.entry.id));
+                overlay.close();
+              }}
+            >
               Schließen
             </button>
           </div>
@@ -704,6 +727,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       <TowerSheet id={towerId} state={state} setState={setState} now={now} onClose={() => setTowerId(null)} />
       <StoreSheet open={panel === 'store'} onClose={leave('store')} state={state} setState={setState} onSupply={() => setPanel('supply')} />
       <SupplySheet open={panel === 'supply'} onClose={leave('supply')} state={state} now={now} onJump={showSupply} />
+      <AwaySheet open={panel === 'away'} onClose={() => { leave('away')(); setState((s) => ({ ...s, away: null })); }} state={state} />
       <PeopleSheet open={panel === 'people'} onClose={() => setPanel(null)} state={state} now={now} />
       <CrewSheet
         open={panel === 'crew'}
@@ -794,10 +818,15 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           {raidNewsText(state.raidNews)} <strong>Abspielen</strong>
         </button>
       )}
-      {!warning && !state.notice && !lost && !state.raidNews && news && !busy && (
+      {!warning && !state.notice && !lost && !state.raidNews && !state.away && news && !busy && (
         <button type="button" className="map__notice" onClick={() => openLode(news)}>
           {STATION_KINDS[lodeByKey(world, state.seed, news).kind].resource === 'titan' ? 'Titan' : 'Helium-3'} gefunden.{' '}
           <strong>Ansehen</strong>
+        </button>
+      )}
+      {!warning && !state.notice && !lost && !state.raidNews && state.away && !busy && panel !== 'away' && (
+        <button type="button" className="map__notice" onClick={() => setPanel('away')}>
+          {awayText(state.away)} <strong>Ansehen</strong>
         </button>
       )}
       {!warning && !state.notice && lost && !overlay.shown && (

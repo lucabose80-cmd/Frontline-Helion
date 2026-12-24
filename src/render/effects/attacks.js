@@ -233,6 +233,7 @@ const GUARD = {
   // Lichtklinge: zwei schnelle Hiebe über Kreuz, dann ein Stich.
   aurora: {
     cycle: 14,
+    bare: true,
     draw(ctx, { from, to, u, beat }) {
       const angle = Math.atan2(to.y - from.y, to.x - from.x);
       const swing = beat < 5 ? -1.1 + beat * 0.55 : beat < 10 ? 1.1 - (beat - 5) * 0.55 : 0;
@@ -253,6 +254,7 @@ const GUARD = {
   // Lichtbogen: rote Blitze springen über.
   ferron: {
     cycle: 9,
+    bare: true,
     draw(ctx, { from, to, u, beat }) {
       if (beat > 4) return;
       // Zickzack: zwischen den Knicken gerade, an beiden Enden ohne Versatz.
@@ -279,17 +281,15 @@ const GUARD = {
       if (beat >= 15 && beat < 18) ring(ctx, '#3d2f63', to, (beat - 13) * 2 * u, 3 * u, 6, beat);
     },
   },
-  // Hinter einem schweren Schild: Feuerstoß aus drei Kugeln über den Rand, danach laden sie nach.
+  // Hinter ihrem Schild (figures/guard.js): Feuerstoß aus drei Kugeln über den Rand, danach laden sie nach.
   kael: {
     cycle: 13,
+    aims: (beat) => beat < 9,
     draw(ctx, { from, to, u, beat }) {
-      const angle = Math.atan2(to.y - from.y, to.x - from.x);
-      const at = { x: from.x + Math.cos(angle) * 6 * u, y: from.y + Math.sin(angle) * 4 * u + u };
-      box(ctx, LINE, at.x, at.y, 7 * u, 12 * u);
-      box(ctx, '#7a8947', at.x, at.y, 5 * u, 10 * u);
-      box(ctx, '#ff9a2e', at.x, at.y - 2 * u, 5 * u, 2 * u);
+      const side = to.x < from.x ? -1 : 1;
+      const at = { x: from.x + side * u, y: from.y - u };
       // Treffer prallen am Schild ab.
-      if (beat > 8 && beat < 11) star(ctx, { x: at.x + Math.cos(angle) * 4 * u, y: at.y + 2 * u }, 4 * u, u, ['#a6e34a', '#ffffff']);
+      if (beat > 8 && beat < 11) star(ctx, { x: at.x + side * 3 * u, y: at.y + 2 * u }, 4 * u, u, ['#a6e34a', '#ffffff']);
       for (let i = 0; i < 3; i++) {
         const age = beat - i * 2;
         const mouth = { x: at.x, y: at.y - 6 * u };

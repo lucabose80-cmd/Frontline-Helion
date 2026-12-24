@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WAVES } from '../game/balance.js';
 import { buildingName } from '../game/buildings.js';
 import { towerName } from '../game/towers.js';
@@ -13,12 +13,12 @@ export function replayPhase(state, look, entry, elapsed) {
   const group = replayAt(state, entry, elapsed);
   const { outlook } = group;
   const name = WAVES[outlook.wave].name;
-  if (group.fading !== null) return `${name} abgewehrt. ${entry.loot ? `Beute: ${costText(entry.loot)}.` : 'Am Ziel ist nichts beschädigt.'}`;
+  if (group.fading !== null) return `${name} abgewehrt. Nichts ist beschädigt.`;
   const places = outlook.hits.map(({ key }) => placeName(state, look, key) ?? 'Ziel');
   const [target] = places;
   if (group.over >= BREAK_MS) {
     const times = (place) => places.filter((other) => other === place).length;
-    return `Getroffen: ${[...new Set(places)].map((place) => (times(place) > 1 ? `${times(place)} × ${place}` : place)).join(', ')}.`;
+    return `Getroffen: ${[...new Set(places)].map((place) => (times(place) > 1 ? `${times(place)} × ${place}` : place)).join(', ')}.${entry.stolen ? ` Geraubt: ${costText(entry.stolen)}.` : ''}`;
   }
   if (group.over >= 0) return `${name} ist durch und greift an: ${target}.`;
   const firing = engaged(group).filter((fight) => fight.firing).map(({ gun }) => gun);
@@ -34,8 +34,10 @@ export function replayPhase(state, look, entry, elapsed) {
   return `Es verteidigen: ${names.join(', ')}.`;
 }
 
-/** Regler und Tempo des Rückblicks. onChange bekommt den neuen Rückblick. */
-export function ReplayBar({ state, look, replay, onChange }) {
+const LINGER_MS = 6000; // so lange bleibt das Ende stehen, dann geht der Rückblick von selbst zu
+
+/** Regler und Tempo des Rückblicks. onChange bekommt den neuen Rückblick, onSeen(id) kommt am Ende. */
+export function ReplayBar({ state, look, replay, onChange, onSeen, onClose }) {
   const [now, setNow] = useState(Date.now());
   const total = replayMs(state, replay.entry);
   const clock = Math.max(now, replay.start);
@@ -47,6 +49,15 @@ export function ReplayBar({ state, look, replay, onChange }) {
     const timer = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(timer);
   }, [done]);
+
+  const latest = useRef();
+  latest.current = { onSeen, onClose };
+  useEffect(() => {
+    if (!done) return undefined;
+    latest.current.onSeen(replay.entry.id);
+    const timer = setTimeout(() => latest.current.onClose(), LINGER_MS);
+    return () => clearTimeout(timer);
+  }, [done, replay.entry.id]);
 
   function jump(change) {
     const start = Date.now();

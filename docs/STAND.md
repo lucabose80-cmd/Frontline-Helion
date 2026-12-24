@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.28 · Unterbrochene Straßen je Fraktion eigen gezeichnet**, dazu Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.31 · Wachen kämpfen selbst und wählen ihre Straße, keine Beute mehr, Rückblicke gehen weg**, dazu wandernder Boss und Kreaturen um die Nester (H2, 0.6.30), Anzeige der Produktion stimmt mit dem überein, was ankommt (0.6.29), unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -36,6 +36,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Bis zu drei Bautrupps (Kern 1, 4, 7) mit eigenem Sheet und eigenen Figuren | `crews.js`, `CrewSheet.jsx` |
 | Speicherdepot 2 × 3 mit Vorschau beim Platzieren, Versetzen fertiger Gebäude mit Rückgängig | `useLayoutMode.js`, `drawBase.js` |
 | Status je Gebäude, Warnzeichen auf stehenden oder gebremsten Gebäuden, volle Lager markiert | `status.js`, `TileSheet.jsx`, `ResourceBar.jsx` |
+| Wirkliche Erzeugung je Gebäude mit Grund, Ausgang in der Rohstoffleiste, Bericht nach einer Pause ab 5 min (`state.away`, freiwilliges Feld im Spielstand) | `actualOutput` in `economy.js`, `src/game/away.js`, `status.js`, `AwaySheet.jsx` |
 | Test-Modus: 1 und 8 Stunden weg, Lager füllen, Kern +1 Stufe | `DevPanel.jsx` |
 | Pixelbilder für alle Gebäude, im Code gezeichnet (Platzhalter bis Etappe 3); ohne Eintrag erscheint der Buchstabe | `src/render/buildingArt.js`, `BuildingIcon.jsx` |
 | Aussehen je Ausbaustufe: Basis samt Kombis vier Bilder (ab 4, 7, 10), draußen drei (ab 3, 5); auch weit herausgezoomt echte Bilder. Test-Modus: "Alles: nächstes Aussehen" | `src/render/stages.js`, `buildingArt.js`, `siteArt.js` (`@1`, `@2`), `drawFarBuilding` in `drawBase.js` |
@@ -59,7 +60,10 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Sonden fliegen selbst gesteckte Wege (höchstens 8 Punkte), decken 6 Kacheln weit auf, werden umgelenkt, angehalten, zurückgerufen, begleitet ("Mitfliegen") und abgeschossen | `src/game/probes.js`, `route.js`, `useRouteMode.js`, `ProbeSheet.jsx` |
 | Patrouillen der Kreaturen: eine je neutralem Sektor | `src/game/patrols.js` |
 | Eigene Ebene für alles Bewegliche draußen (Sonden, Patrouillen, Schüsse, Trümmer), 10 Bilder/s | `src/render/movers.js`, `MoverLayer.jsx` |
-| Ziele (Nest, Wrack, Ruinenstadt, Stellung, Boss) als Pixelbilder: groß 32 × 32 nah, eigene 16 × 16 weit weg und im Ring | `src/render/siteArt.js` |
+| Wandernder Boss: einer je neutralem Sektor, mit Bau, Trampelpfad, Rast und letzter Sichtung (Karte, Ring, Sheet) | `src/game/boss.js`, `src/render/wildlife.js`, `SiteSheet.jsx` |
+| Kreaturen um jedes Nest, vor einem Überfall sammelt sich das Rudel (nur Anzeige) | `src/render/wildlife.js` |
+| Test-Modus: "Zum nächsten Boss", "Zum nächsten Nest", "Rudel sammelt sich" (decken dort auf und schalten "Alles in Sicht" ein) | `DevPanel.jsx`, `App.jsx` |
+| Ziele (Nest, Wrack, Ruinenstadt, Stellung, Bau des Bosses) als Pixelbilder: groß 32 × 32 nah, eigene 16 × 16 weit weg und im Ring | `src/render/siteArt.js` |
 | Nebel des Krieges über Unerforschtem: dunkler Schleier in drei Tönen mit 4 Pixeln je Kachel, treibende Schlieren, unregelmäßiger Rand (höchstens etwa 2 Kacheln); neu gemalt wird nur, wo sich etwas ändert | `src/render/fog.js` |
 | Ring-Tab mit denselben drei Stufen und den Sonden | `drawRing.js`, `RingTab.jsx` |
 | Außer Sicht gedämpft (Entwurf A), KI-Basen im zuletzt gesehenen Stand, ohne Figuren und Patrouillen | `src/render/dim.js`, `sight.js`, `SiteSheet.jsx` |
@@ -73,7 +77,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Außenposten gründen, bauen, versorgen, aufgeben; Bodenplatten, Bilder, Ring-Übersicht | `src/game/outposts.js`, `places.js`, `supply.js`, `src/render/drawOutposts.js`, `src/components/Outposts.jsx` |
 | Versorgungskette: Straße von einem Außenposten aus weiterführen, Weg zeigen, Transporter je Teilstrecke, Kisten am Umschlagplatz; Test-Modus "Versorgungskette" | `roads.js` (`roadLegs`, `behind`, `planRoad` mit `from`), `stations.js` (`relayTargets`, `targetName`), `movers.js` (`supplyLegs`), `Outposts.jsx` |
 | Versorgung draußen anzeigen: Bedarf, was ankommt, wann wieder voll; Übersicht im Lager, Kasten in Leitstand, Station und Turm; Test-Modus "Straße unterbrechen", "Energie leer" | `src/game/supplyInfo.js` (nur Auskunft), `Supply.jsx`, `supplyLedger` in `economy.js`, `towerSource` in `towers.js` |
-| Eigene Regeln draußen je Fraktion: Türme, Wachen, Straßen, Preise, Beute. Umschalten im Test-Modus samt Regeln, die Vorschau zeigt, wo ein Turm trifft | `src/game/factions.js` (alle Werte), `guns.js` (wie sie treffen), `src/components/fightText.js` (Erklärungen), `raiders.js` (`towerHits`) |
+| Eigene Regeln draußen je Fraktion: Türme, Wachen, Straßen, Preise. Umschalten im Test-Modus samt Regeln, die Vorschau zeigt, wo ein Turm trifft | `src/game/factions.js` (alle Werte), `guns.js` (wie sie treffen), `src/components/fightText.js` (Erklärungen), `raiders.js` (`towerHits`) |
 | Überfälle der Streuner, Straßentürme, Streife, Unterbrechungen, "Trupp schicken" | `src/game/raiders.js`, `towers.js`, `roads.js` (`isLinked`, `isConnected`) |
 | Knopf mit Schild: Übersicht der Überfälle, Turm setzen mit laufender Vorschau, Turm-Sheet, Wachen einsetzen, Meldung nach Überfällen | `src/components/Raids.jsx`, `MapTab.jsx`, `WorldMap.jsx` |
 | Straßen, Transporter und Straßentürme je Fraktion (gespielt wird Aurora, die anderen drei über den Test-Modus); ohne Verbindung zur Basis erlischt die Straße | `roadArt.js` (`drawRoadTile`), `towerArt.js`, `siteArt.js` |
@@ -81,14 +85,14 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Geschütze im Außenposten drehen sich in 16 Richtungen, je Fraktion eigener Sockel und Kopf; ohne Feind suchen sie die Umgebung ab. Ein neues drehbares Gebäude braucht einen Eintrag in `PARTS` und `extras.aimed` | `render/aimedArt.js`, `effects/aim.js` (`paintAimed`, `idleTurrets`), `drawBase.js` |
 | Beschriftung im Rückblick: Welle und Kraft, Ziel in Klammern, Namen der feuernden Abwehr, Schaden in Prozent, ein Satz zum Geschehen | `drawBattle.js` (`aimMark`, `defenderMark`), `ReplayBar.jsx` (`replayPhase`) |
 | Eigene Angriffsbilder je Fraktion für Straßenturm, Geschütz und Wachen | `effects/attacks.js` (`ATTACKS`) |
-| Wachen gehen im Außenposten ihre Runde oder laufen die Straße ab | `effects/patrol.js` (`guardSpots`), `movers.js` (`guards`) |
+| Wachen gehen im Außenposten ihre Runde, laufen die gewählte Straße ab oder gehen zu Hause um ihr Haus. Dieselben Figuren kämpfen | `effects/patrol.js` (`guardSpots`, `homeSpots`), `figures/guard.js` (`paintGuard`), `movers.js` (`guards`), `drawBattle.js` (`squadMovers`) |
 | Streuner mit Kraftbalken, Feuer der Abwehr, Krater, Rauch, Risse, zwei Leute flicken, Transporter stauen sich; weit weg und im Ring Zeichen (antippen springt hin), Punkt am Ring-Tab | `src/render/effects/`, `towerArt.js`, `movers.js`, `drawRing.js` |
 | Rückblick: vergangene Überfälle auf der Karte abspielen, Regler, Tempo 1/2/4-fach, Nochmal, Nächster | `raiders.js` (`raidLog`), `render/effects/raids.js` (`replayAt`, `replayElapsed`), `ReplayBar.jsx`, `MapTab.jsx` (`playRaid`) |
 | Warnung 30 min vor der Ankunft auf der Karte, Punkt am Karten-Tab, am PC auch als Browser-Meldung (Mehr) | `raiders.js` (`raidWarning`), `useRaidAlarm.js` |
 | Schäden in vier Stufen und Unterversorgung als Filter über jedes fertige Bild (jede Ausbaustufe, Fraktion, Kombi) | `src/render/decay.js`, eingehängt in `drawSite`, `drawBuilding`, `drawFarBuilding`, `drawRoadTile` |
 | Zustand, Heilen, Reparieren; Anzeige mit "Trupp schicken" in allen Fenstern | `src/game/condition.js`, `repairs.js`, `src/components/Condition.jsx` |
 | Plasmaturm und Wachstube in der Hauptbasis, Verbrauch, Verteidiger, Weg des Nests zur Basis | `src/game/homeguard.js`, `buildings.js`, `economy.js` (`homeSupply`) |
-| Angriff auf die Hauptbasis: Stärke, Treffer, Beute, bester Turmplatz | `src/game/raiders.js` (`homeEffect`, `bestHomeSpot`, `raidLoot`) |
+| Angriff auf die Hauptbasis: Stärke, Treffer, geraubte Legierung, bester Turmplatz | `src/game/raiders.js` (`homeEffect`, `bestHomeSpot`, `raidTheft`) |
 | Test-Modus: Türme sofort (bis zur Höchstzahl an den besten Stellen, dazu die Wachstube), Nest greift Basis an (in höchstens 80 s da), Basisangriff ansehen und Horde auf Basis ansehen (danach liegt ein Rückblick bereit). Alle heben den Kern auf 5 | `DevPanel.jsx` |
 | Test-Modus: Streuner jetzt, Überfall in 25 min, Überfall zum Ansehen (baut Außenposten, Geschütze, Wachstube und Turm dazu, danach liegt ein Rückblick bereit), Horde zum Ansehen (dasselbe mit der stärksten Welle, möglichst mit Durchbruch), Straße oder Station beschädigen, Alles beschädigen (auch die Hauptbasis), Alles reparieren ("Bau sofort fertig" gilt auch für Türme und Trupps) | `DevPanel.jsx` |
 | Leute: Wohnplätze, Zuzug, Essen und Trinken, Truppgröße und Bauzeit; Knopf und Sheet "Leute" | `src/game/people.js`, `src/components/PeopleSheet.jsx` |
@@ -133,9 +137,10 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Verbunden: `isLinked` heißt, die Straße liegt; `isConnected` heißt, sie ist gerade frei.
 - Straßenturm: ab Kern 4, höchstens Kern minus 3 (mal Anteil der Fraktion), Grundpreis 150 Legierung und 20 Titan, 2 min plus Anmarsch, höchstens 2 Kacheln neben Straße oder Station, Sicht 6. Jeder Turm hat eine eigene Stufe, höchstens die halbe Kernstufe (aufgerundet, bis 5). Ausbau 300, 600, 1.050, 1.800 Legierung und 40, 80, 140, 240 Titan, 4 bis 30 min; so lange schießt er mit der alten Stufe. Abriss gibt die Hälfte von allem zurück.
 - Versorgung des Turms: die des besten Außenpostens an seiner Straße, nur mit Stationen 100 %, ohne Verbindung zur Basis 25 %.
-- Wachen: "Posten" oder "Straße" (12 Kacheln der Straße, +4 je Stufe), wirkt nach 5 min.
+- Wachen: "Posten" oder eine der angeschlossenen Straßen (12 Kacheln vom Posten aus, +4 je Stufe), wirkt nach 5 min (`sendGuards`, `roadsFrom`, Felder `duty`, `beat`, `beatWas`, `beatAt` am Gebäude). Ferron wählt am Leitstand, deckt aber immer auch den Posten. Zur Wahl stehen der Weg zur Basis und je eine Straße zu jedem Ort, der ohne Umweg über andere Orte am Posten hängt. Fehlt die gewählte Straße, gilt die zur Basis. Ohne Wachstube laufen im Posten nur Bewohner ohne Waffe. Test-Modus: "Wachen sofort".
+- Abwehren bringt nichts, weder draußen noch zu Hause.
 - Zeit und Herkunft zeigt die Übersicht nur, wenn man das Nest gesehen hat. In den letzten 30 min vor der Ankunft kennt man die Zeit immer.
-- Rückblick: Die letzten 6 Überfälle liegen mit Weg, Schaden und Verteidigern im Spielstand (`raidLog`). Abgespielt wird nur, was im gesehenen Land lag. Er beginnt rund 4 s vor dem ersten Schuss und bleibt am Ende stehen. Kurze Kämpfe laufen langsamer ab, bis 2,2 s je Kachel (`replayTile`). Der neueste kommt zuerst, nur Überfälle der jetzigen Fraktion (`replays`).
+- Rückblick: Die letzten 6 Überfälle liegen mit Weg, Schaden und Verteidigern im Spielstand (`raidLog`). Abgespielt wird nur, was im gesehenen Land lag. Er beginnt rund 4 s vor dem ersten Schuss und schließt sich 6 s nach dem Ende. Angesehen (zu Ende, geschlossen oder weitergeschaltet) heißt weg (`markSeen`, Feld `seen`), Ungesehenes bleibt höchstens 24 h. Angriffe von Spielern sollen später länger bleiben. Kurze Kämpfe laufen langsamer ab, bis 2,2 s je Kachel (`replayTile`). Der neueste kommt zuerst, nur Überfälle der jetzigen Fraktion (`replays`).
 - Meldung bei geschlossenem Spiel gibt es im Browser nicht. Mit der App (Capacitor, Etappe 9) lassen sich Überfälle beim Schließen als lokale Benachrichtigung vorplanen, ohne Server.
 - Wachen sind heute Bewohner. Sobald es Armeen gibt (Etappe 4), stehen dort Soldaten.
 - Neue Gebäude, auch Kombis, brauchen für jede Nummer aus `stageCount` ein eigenes Bild; ein Test prüft das. Ab wann ein Bild wechselt, steht nur in `stages.js`. Bilder kommen immer über `buildingSprite`, `drawSite` oder `drawRoadTile`.
@@ -151,11 +156,12 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 - Wachen decken das ganze Baufeld. Ferron hat keine Wachstube, dort starten Drohnen vom Kern (zwei Stufen darunter). Bei Kael stellt jede Arkologie eine Miliz.
 - Ab Kern 5 greift das nächste Nest alle 12 h die Hauptbasis an, nach der Übernahme eines alten Stands und bei neuen Kolonien frühestens nach 24 h. Schlüssel `home/<Nest>`, eigene Uhr und eigene Wellen. Der Weg ist fest und endet am nächsten Gebäude. Steht nur der Kern, kommt niemand.
 - Stärke 8 × Kernstufe² × `lure` der Fraktion × Welle. `lure` (Aurora 1,5, Ferron 1, Vanta 0,6, Kael 1,8) gleicht aus, dass volle Türme je Fraktion verschieden viel leisten.
-- Ein Durchbruch trifft bis zu 2, 5 oder 8 Gebäude im Umkreis von 8 Kacheln, alle voll, nie den Kern. Gestohlen oder zerstört wird nichts. Beschädigte Gebäude leisten und verbrauchen weniger, Lager und Wohnplätze bleiben.
-- Jeder abgewehrte Angriff bringt 12 × Kernstufe² × Welle an Legierung.
+- Ein Durchbruch trifft bis zu 2, 5 oder 8 Gebäude im Umkreis von 8 Kacheln, alle voll, nie den Kern. Zerstört wird nichts. Beschädigte Gebäude leisten und verbrauchen weniger, Lager und Wohnplätze bleiben.
+- Ein Durchbruch raubt 24 × Kernstufe² × Welle × Anteil der Überlebenden an Legierung, höchstens ein Viertel des Lagers (`raidTheft`). Abwehren bringt nichts.
 - Versetzen, Verschmelzen und Trennen heilen nicht: Das neue Gebäude übernimmt den schlechtesten Zustand (`carryWear`).
 - Seit Spielstand Version 16 (`homeSupply`).
-- Bot-Playtest 14 Tage, drei Welten, sorgfältiger Bot (`--offen` = ohne Verteidigung): Mit Türmen hält er je nach Fraktion 93 bis 98 % der Angriffe. Investierte Legierung gegenüber 0.6.25: Aurora +9 %, Ferron +2 %, Vanta +3 %, Kael −1 %. Ohne Verteidigung kommt je nach Fraktion gut die Hälfte bis drei Viertel durch, investiert wird dann 2 bis 6 % weniger als mit (Ferron 2 % mehr).
+- Bot-Playtest 14 Tage (0.6.31), drei Welten, sorgfältiger Bot: Mit Türmen hält er 94 bis 100 % der Angriffe. Rein nach investierter Legierung lohnt sich das bei Aurora und Kael nicht mehr als ohne Türme, bei Ferron und Vanta kostet es rund 7 % (die Türme selbst). Auch dreimal so viel Raub ändert das kaum, weil der Bot wenig im Lager hat.
+- Bot-Playtest 14 Tage (0.6.26, noch mit Beute), drei Welten, sorgfältiger Bot (`--offen` = ohne Verteidigung): Mit Türmen hält er je nach Fraktion 93 bis 98 % der Angriffe. Investierte Legierung gegenüber 0.6.25: Aurora +9 %, Ferron +2 %, Vanta +3 %, Kael −1 %. Ohne Verteidigung kommt je nach Fraktion gut die Hälfte bis drei Viertel durch, investiert wird dann 2 bis 6 % weniger als mit (Ferron 2 % mehr).
 
 ## Regeln je Fraktion
 
@@ -173,7 +179,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 | Bauzeit je Kachel | 1 s | 0,5 s, ohne Bautrupp | 1 s | 1,5 s |
 | Überfälle | 5 schwächer | wie bisher | nur Nester bis 14 Kacheln | 10 schwächer |
 | Unterbrechung | 20 min | 10 min | 30 min | 20 min |
-| Dazu | Leute auf Straßen doppelt so schnell; je Sieg 20 Legierung und 0,4 Titan je Kernstufe | Schäden heilen doppelt so schnell, eine Station mehr, Außenposten ein Viertel billiger | Stationen liefern 10 % weniger; Türme bleiben heil, solange die Abwehr hält | |
+| Dazu | Leute auf Straßen doppelt so schnell | Schäden heilen doppelt so schnell, eine Station mehr, Außenposten ein Viertel billiger | Stationen liefern 10 % weniger; Türme bleiben heil, solange die Abwehr hält | |
 
 - Fehlt Energie für Türme oder Straßen, steht `towersDark` auf wahr und die Türme haben 25 % Kraft (`linesUse` in `supply.js`).
 - Wer mehr Türme hat als erlaubt, behält sie und kann nur keine neuen bauen.
@@ -222,6 +228,9 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 - 6 Kacheln unter Beschuss (im Stand je 3 s) bringen sie herunter. Treffer heilen erst zu Hause. Ersatz nach 10 min, die Absturzstelle bleibt 24 h markiert.
 - Es schießen Stellungen und Bosse (5 Kacheln), KI-Basen (4 um das Baufeld) und Patrouillen (4). Nester nicht.
 - Patrouille: 3 Kreaturen auf fester Runde Nest, Stellung, Stellung, 45 s je Kachel, allein aus der Uhrzeit. Um eigene Außenposten und Stationen läuft sie mit 2,5 Kacheln Abstand herum (`patrolSpot`). Die drei Tiere laufen sichtbar um die Mitte (`roam` in `movers.js`, nur Anzeige).
+- Boss: zieht allein aus der Uhrzeit auf fester Runde durch seinen neutralen Sektor, 12 s je Kachel, 4 min Rast an fünf Stellen (Bau und vier Ecken). Die Runde meidet Wasser, Fundstellen (2 Kacheln) und Baufelder (8), um eigene Außenposten und Stationen geht er im Bogen von 4 Kacheln. Er schießt von dort, wo er gerade ist, nur auf Sonden.
+- Außer Sicht steht der Boss blass dort, wo man ihn zuletzt sah. Sonden merken die Uhrzeit in `seen` (Schlüssel der Fundstelle), Bauwerke rechnen eine Runde zurück; gespeichert wird sonst nichts.
+- Am Nest sind immer 4 Kreaturen im Umkreis von 3 Kacheln. In den letzten 2 min vor dem Aufbruch kommt das Rudel in Größe der Welle dazu. Beides ist reine Anzeige, sie schießen nicht.
 - Weg, Startzeit und Welt legen das Ergebnis fest (kein Zufall). Sonden rechnen auch offline, unabhängig vom 8-Stunden-Deckel der Wirtschaft.
 - Spielstand Version 6 (`known`, `seen`, `probes`, `probeReady`, `probeLosses`). Aus Version 5: erkundete Sektoren gelten als gesehen, eine laufende Sektorsonde wird erstattet. Aus 0.6.0 weiter wie bisher: Kosten der Außenposten voll zurück.
 
@@ -229,7 +238,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 - Alle Zahlen stehen in `balance.js` und `buildings.js`.
 - Gerechnet wird in Schritten von 10 s: Kern und Reaktoren, dann Recycler und Bohrer, Hydrokultur, Schmelze. Fehlt Energie, laufen alle Verbraucher anteilig.
-- Bezahlt wird nur aus dem Lager. Die Lagergrenze gilt für Lager plus Ausgang. Ein Gebäude mit vollem Lager steht und verbraucht nichts.
+- Bezahlt wird nur aus dem Lager. Die Lagergrenze gilt für Lager plus Ausgang. Ein Gebäude mit vollem Lager steht und verbraucht nichts. Das gilt auch, wenn der Test-Modus mehr als die Grenze hineinlegt („+1000 je Ressource“): Dann kommt nichts dazu, bis wieder Platz ist.
 - Der Kommandokern liefert immer etwas Nahrung, Wasser, Energie und Legierung, damit es keine Sackgasse gibt.
 - Nahrung und Wasser verbrauchen die Leute (siehe oben).
 - Kühlung: nur die stärkste berührende Pumpe zählt, der Verbrauch bleibt gleich.
@@ -302,9 +311,9 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.27: Sind die Überfälle jetzt lang und stark genug, sieht man alle Verteidiger mit ihrer eigenen Art? Aus 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
+1. Der Inhaber spielt 0.6.31: Laufen und kämpfen die gewohnten Wachen, ist die Wahl der Straße klar, gehen Rückblicke rechtzeitig weg, ist der Raub fair? Aus 0.6.29: Versteht man, was ein Gebäude bringt und warum nichts dazukommt? Aus 0.6.27: Sind die Überfälle jetzt lang und stark genug, sieht man alle Verteidiger mit ihrer eigenen Art? Aus 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
 2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen jetzt aus jeder Richtung natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
-3. Erst nach der Abnahme: Kreaturen um Nester und wandernder Boss (H2), Belagerung durch den Boss (H3), K2e Mauern und Berge, dann K2f schwere Waffen.
+3. Der Inhaber spielt H2: Wirkt die Karte lebendig, ist der Boss bedrohlich, sieht man, dass sich ein Rudel sammelt? Erst nach der Abnahme: Belagerung durch den Boss (H3, ohne Belohnung), K2e Mauern und Berge, dann K2f schwere Waffen.
 
 Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektdateien: `/mnt/project-files/docs/KARTENPLAN.md`.
 
@@ -315,6 +324,9 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
+- 0.6.31 (2026-12-24): Keine Beute, Raub beim Durchbruch der Hauptbasis, dieselben Wachen auf Streife und im Kampf, Straße der Streife wählbar, angesehene Rückblicke verschwinden. Spielstand bleibt 16.
+- 0.6.30 (2026-12-24): Stand H2: wandernder Boss mit Bau, Trampelpfad und letzter Sichtung, Kreaturen um die Nester. Bots (7 Tage, 3 Welten): Fortschritt gleich, Sondenverluste etwas höher.
+- 0.6.29 (2026-12-24): Gebäude zeigen, was wirklich ankommt und warum, Ausgang oben sichtbar, Bericht nach einer Pause, Test-Knöpfe überfüllen das Lager nicht mehr. Spielstand bleibt 16.
 - 0.6.28 (2026-12-24): Unterbrochene Straßen je Fraktion eigen, statt Krater mit Flamme. Nur Darstellung.
 - 0.6.27 (2026-12-24): Patrouillen lebendig und mit Abstand zu eigenen Bauten, große Wellen nur gemeinsam zu halten, Rückblick länger, neuester zuerst, mit Beute. Spielstand bleibt 16.
 - 0.6.26 (2026-12-24): H1, Hauptbasis verteidigen: Plasmaturm, Wachstube, Angriffe aus dem Nest, Beute, je Fraktion verschieden. Spielstand 16.

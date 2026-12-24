@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { startBuild } from '../../src/game/build.js';
 import { BUILDINGS } from '../../src/game/buildings.js';
 import { foundBlocker, startFounding } from '../../src/game/outposts.js';
-import { switchDuty } from '../../src/game/raiders.js';
+import { sendGuards } from '../../src/game/raiders.js';
 import { roadTiles } from '../../src/game/roads.js';
 import { revealRect, worldFor } from '../../src/game/sight.js';
 import { createState } from '../../src/game/state.js';
@@ -79,7 +79,7 @@ describe('Streife der Wachen', () => {
   it('läuft als Straßenwache auf der Straße hin und her', () => {
     const { state, world } = post();
     const guard = state.outposts[0].buildings.find((b) => b.type === 'guard');
-    const later = switchDuty(state, guard.id, 0);
+    const later = sendGuards(state, guard.id, 'road', null, 0);
     const HOUR = 3600000;
     const road = new Set(roadTiles(world, state.roads));
     const way = steps.map((now) => guardSpots(later, world, later.outposts[0], HOUR + now)[0]);
