@@ -478,33 +478,67 @@ const ART = {
     set('#d6ffd0', 23, 5);
   },
 
-  // Boss: gepanzertes Wesen mit Hörnern, Augen und Klauen.
-  boss({ set, rect, oval, poly, outline }) {
-    oval(SHADOW, 16, 27, 15, 5);
-    // Hörner
-    poly('#e8ddc8', [[8, 11], [2, 1], [5, 1], [13, 8]]);
-    poly('#e8ddc8', [[24, 11], [30, 1], [27, 1], [19, 8]]);
-    // Klauenarme
-    poly('#6d1f2c', [[8, 14], [1, 19], [2, 28], [7, 25], [7, 21], [11, 19]]);
-    poly('#6d1f2c', [[24, 14], [31, 19], [30, 28], [25, 25], [25, 21], [21, 19]]);
-    oval('#8e2433', 16, 19, 11, 10);
-    oval('#c22f3f', 15, 15, 9, 7);
-    oval('#ff5a5a', 12, 11, 4, 2.5);
+  boss: (g) => bossPose(g),
+  'boss-walkA': (g) => bossPose(g, { left: -3, right: 1 }),
+  'boss-walkB': (g) => bossPose(g, { left: 1, right: -3 }),
+  'boss-sleep': (g) => bossPose(g, { sleep: true }),
+
+  // Bau des Bosses: Mulde zwischen Felsen, davor abgenagte Knochen.
+  lair({ set, rect, oval, poly, outline }) {
+    oval(SHADOW, 16, 25, 15, 6);
+    poly('#4a4553', [[1, 25], [4, 10], [10, 5], [13, 12], [12, 25]]);
+    poly('#5d5768', [[4, 14], [8, 6], [11, 9], [8, 20]]);
+    poly('#4a4553', [[31, 25], [29, 9], [22, 4], [19, 12], [20, 25]]);
+    poly('#5d5768', [[21, 8], [25, 6], [27, 13], [23, 18]]);
+    poly('#3a3644', [[8, 12], [16, 6], [25, 12], [25, 24], [7, 24]]);
     outline();
-    // Panzerplatten
-    for (const y of [23, 26]) rect('#4d101c', 10, y, 12, 1);
-    // Augen und Maul
-    for (const x of [10, 18]) {
-      poly(LINE, [[x - 1, 13], [x + 5, 13], [x + 4, 18], [x, 18]]);
-      rect('#ffe45c', x, 14, 4, 2);
-      rect('#ff7a1a', x + 1, 16, 2, 1);
+    oval(LINE, 16, 19, 8, 7);
+    oval('#2a0f18', 16, 20, 6, 5);
+    // Kratzspuren
+    for (const x of [4, 6, 27]) rect('#2c2935', x, 15, 1, 5);
+    // Knochen
+    for (const [x, y] of [[4, 27], [21, 28]]) {
+      rect('#f4e3d0', x, y, 6, 1);
+      for (const dx of [0, 5]) rect('#f4e3d0', x + dx, y - 1, 1, 3);
     }
-    rect(LINE, 11, 20, 10, 4);
-    for (const x of [12, 15, 18]) rect('#f4e3d0', x, 20, 2, 2);
-    // Klauenspitzen
-    for (const x of [1, 4, 26, 29]) rect('#f4e3d0', x, 27, 2, 3);
+    oval('#e8ddc8', 14, 28, 2.5, 2);
+    set(LINE, 13, 27);
+    set(LINE, 15, 27);
   },
 };
+
+/** Der Boss: gepanzertes Wesen mit Hörnern, Augen und Klauen. left, right: so weit ist die Pranke gehoben. */
+function bossPose({ set, rect, oval, poly, outline }, { left = 0, right = 0, sleep = false } = {}) {
+  const low = sleep ? 3 : 0;
+  oval(SHADOW, 16, 27, 15, 5);
+  // Hörner
+  poly('#e8ddc8', [[8, 11 + low], [2, 1 + low], [5, 1 + low], [13, 8 + low]]);
+  poly('#e8ddc8', [[24, 11 + low], [30, 1 + low], [27, 1 + low], [19, 8 + low]]);
+  // Klauenarme
+  poly('#6d1f2c', [[8, 14], [1, 19 + left], [2, 28 + left], [7, 25 + left], [7, 21 + left], [11, 19]]);
+  poly('#6d1f2c', [[24, 14], [31, 19 + right], [30, 28 + right], [25, 25 + right], [25, 21 + right], [21, 19]]);
+  oval('#8e2433', 16, 19 + low / 3, 11, 10 - low / 3);
+  oval('#c22f3f', 15, 15 + low, 9, 7);
+  oval('#ff5a5a', 12, 11 + low, 4, 2.5);
+  outline();
+  // Panzerplatten
+  for (const y of [23, 26]) rect('#4d101c', 10, y, 12, 1);
+  // Augen und Maul
+  for (const x of [10, 18]) {
+    if (sleep) {
+      rect(LINE, x - 1, 18, 6, 1);
+      continue;
+    }
+    poly(LINE, [[x - 1, 13], [x + 5, 13], [x + 4, 18], [x, 18]]);
+    rect('#ffe45c', x, 14, 4, 2);
+    rect('#ff7a1a', x + 1, 16, 2, 1);
+  }
+  rect(LINE, 11, 20 + low, 10, sleep ? 2 : 4);
+  for (const x of [12, 15, 18]) rect('#f4e3d0', x, 20 + low, 2, sleep ? 1 : 2);
+  // Klauenspitzen
+  for (const x of [1, 4]) rect('#f4e3d0', x, 27 + left, 2, 3);
+  for (const x of [26, 29]) rect('#f4e3d0', x, 27 + right, 2, 3);
+}
 
 // Kleine Fassung, Zeichen für Zeichen. "." ist frei, "k" die Kontur.
 const ICONS = {
@@ -953,6 +987,8 @@ ICONS['tower-aurora@2'] = grown('tower-aurora', { g: '#ffd34d' }, {
   13: 'kwwwwwwwwbbbbbbk',
   14: 'kkkkkkkkkkkkkkkk',
 });
+
+for (const pose of ['walkA', 'walkB', 'sleep']) ICONS[`boss-${pose}`] = ICONS.boss;
 
 Object.assign(ART, FACTION_SITES);
 

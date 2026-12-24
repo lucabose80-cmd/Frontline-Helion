@@ -14,6 +14,7 @@ import {
   PROBE_TILE_COST,
   SHOOT_RANGE,
 } from './balance.js';
+import { bossAt, bossesNear, bossesOf, markBoss } from './boss.js';
 import { patrolSpot, patrolsNear } from './patrols.js';
 import { pathLength, planRoute, pointAlong } from './route.js';
 import {
@@ -64,7 +65,7 @@ export function freeProbes(state, now) {
 }
 
 const fixedCache = new WeakMap();
-/** Alles, was fest steht und schießt: Stellungen, Bosse und KI-Basen. */
+/** Alles, was fest steht und schießt: Stellungen und KI-Basen. */
 function fixedShooters(seed, world) {
   let bySeed = fixedCache.get(world);
   if (!bySeed) fixedCache.set(world, (bySeed = new Map()));
@@ -72,7 +73,7 @@ function fixedShooters(seed, world) {
   if (!list) {
     list = [
       ...world.sites
-        .filter((s) => s.kind === 'position' || s.kind === 'boss')
+        .filter((s) => s.kind === 'position')
         .map((s) => ({ by: s.kind, x: s.x + 1, y: s.y + 1, w: 0, h: 0, r: SHOOT_RANGE[s.kind] })),
       ...aiHomes(seed).map((index) => ({ by: 'ai', home: index, ...plotRect(world, index), r: SHOOT_RANGE.ai })),
     ];
@@ -85,6 +86,10 @@ function fixedShooters(seed, world) {
 export function shooterAt(state, world, at, time) {
   for (const s of fixedShooters(state.seed, world)) {
     if (distance(world, s, at) <= s.r) return { by: s.by, x: s.x + s.w / 2, y: s.y + s.h / 2 };
+  }
+  for (const boss of bossesNear(world, at, PATROL_MARGIN)) {
+    const p = bossAt(state, world, boss, time);
+    if (distance(world, p, at) <= SHOOT_RANGE.boss) return { by: 'boss', x: p.x, y: p.y };
   }
   for (const patrol of patrolsNear(world, at.x, at.y, PATROL_MARGIN)) {
     const p = patrolSpot(state, world, patrol, time);
@@ -134,6 +139,8 @@ function look(draft, world, probe, step) {
     draft.known = reveal(draft.known, world, source(k));
     markSeen(draft, world, source(k), probe.start + k * STEP);
   }
+  // Auch im Stand kann ein Boss vorbeikommen.
+  for (let k = probe.done + 1; k <= step; k++) markBoss(draft, world, source(k), probe.start + k * STEP);
   // Im Stand zählt für "zuletzt gesehen" nur der letzte Blick.
   if (step > arrive) markSeen(draft, world, source(arrive), probe.start + step * STEP);
 }
@@ -270,7 +277,11 @@ export function dangerFields(state, world, now) {
     .map((patrol) => patrolSpot(state, world, patrol, now))
     .filter((p) => inSight(state, world, p.x, p.y, now))
     .map((p) => ({ by: 'patrol', x: p.x, y: p.y, w: 0, h: 0, r: SHOOT_RANGE.patrol }));
-  return [...fields, ...patrols];
+  const bosses = bossesOf(world)
+    .map((boss) => bossAt(state, world, boss, now))
+    .filter((p) => inSight(state, world, p.x, p.y, now))
+    .map((p) => ({ by: 'boss', x: p.x, y: p.y, w: 0, h: 0, r: SHOOT_RANGE.boss }));
+  return [...fields, ...bosses, ...patrols];
 }
 
 /** Durch wie viele dieser Schussfelder der Weg führt. */

@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
-import { revealRect } from '../game/sight.js';
+import { bossAt, bossesOf } from '../game/boss.js';
+import { wrapY } from '../game/ring.js';
+import { distance, revealRect } from '../game/sight.js';
 import { raidWarning } from '../game/raiders.js';
 import { useRaidAlarm } from './useRaidAlarm.js';
 import { isDamaged } from '../render/effects/damage.js';
@@ -78,6 +80,23 @@ export function App() {
               docked={docked}
               onDock={() => setDocked((v) => !v)}
               onFps={() => setShowFps((v) => !v)}
+              onSpot={(kind, wanted) => {
+                // Der nächste Boss oder das nächste Nest, von der eigenen Basis aus.
+                const from = { x: home.origin.x + state.base.w / 2, y: home.origin.y + state.base.h / 2 };
+                const spots =
+                  kind === 'boss'
+                    ? bossesOf(world).map((boss) => ({ key: boss.key, ...bossAt(state, world, boss, Date.now()) }))
+                    : world.sites.filter((s) => s.kind === 'nest').map((s) => ({ key: s.key, x: s.x + 1, y: s.y + 1 }));
+                const { key, x, y } = spots.find((s) => s.key === wanted) ?? spots.reduce((a, b) => (distance(world, from, b) < distance(world, from, a) ? b : a));
+                // Aufgedeckt und in Sicht, sonst wäre dort nur Schleier. Der Boss gilt als eben gesehen.
+                setState((s) => ({
+                  ...s,
+                  known: revealRect(s.known, world, { x: Math.floor(x) - 14, y: Math.floor(y) - 14, w: 28, h: 28 }),
+                  seen: kind === 'boss' ? { ...s.seen, [key]: Date.now() } : s.seen,
+                }));
+                setView((v) => ({ ...v, sight: true }));
+                showOnMap({ x, y: wrapY(world, y), tile: 24 });
+              }}
               onRandomSpot={() =>
                 showOnMap({ x: Math.random() * world.w, y: Math.random() * world.h, tile: 14 })
               }

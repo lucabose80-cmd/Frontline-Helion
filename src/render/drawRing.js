@@ -1,6 +1,7 @@
 import { towerSpot } from '../game/towers.js';
 import { drawMark, MARKS, marksAt } from './effects/drawRaids.js';
 import { raiderPoint, raidersAt } from './effects/raids.js';
+import { bossesOf, bossSighting } from '../game/boss.js';
 import { probeAt } from '../game/probes.js';
 import { inSight, isKnown } from '../game/sight.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
@@ -151,7 +152,16 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
   for (const site of world.sites) {
     if (site.kind !== 'boss' || !isKnown(state, world, site.x + 1, site.y + 1)) continue;
     const p = ringPoint(geometry, world, site.x + 1, site.y + 1);
+    drawSite(ctx, 'lair', p.x, p.y, 16, 16);
+  }
+  // Der Boss selbst: in Sicht hell, sonst blass, wo man ihn zuletzt sah.
+  for (const boss of bossesOf(world)) {
+    const seen = bossSighting(state, world, boss, now, allSight);
+    if (!seen) continue;
+    const p = ringPoint(geometry, world, seen.x, seen.y);
+    ctx.globalAlpha = seen.live ? 1 : 0.5;
     drawSite(ctx, 'boss', p.x, p.y, 16, 16);
+    ctx.globalAlpha = 1;
   }
   ctx.fillStyle = ROAD_MARK[look];
   for (const i of roadTiles(world, state.roads)) {

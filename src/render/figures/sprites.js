@@ -59,6 +59,7 @@ export const BEAST = {
   palette: { o: '#0a0e17', a: '#4d7a3a', v: '#ff6b81' },
   walkA: ['.o...o.', '.oaaao.', 'oavavao', 'oaaaaao', 'o.o.o.o'],
   walkB: ['.o...o.', '.oaaao.', 'oavavao', 'oaaaaao', '.o.o.o.'],
+  sleep: ['.......', '.......', '.oaaao.', 'oaoaoao', 'ooooooo'],
 };
 
 function paint(rows, palette, extra, mirrored) {
