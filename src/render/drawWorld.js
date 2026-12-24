@@ -394,7 +394,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     drawPlot(ctx, camera, view, world, outpost, outpost, {
       color: accent,
       name: isConnected(state, outpost)
-        ? targetName(state, outpost.id)
+        ? `${targetName(state, outpost.id)}${supplyOf(state, outpost) < 99.5 ? ` · ${Math.round(supplyOf(state, outpost))} % versorgt` : ''}`
         : `${targetName(state, outpost.id)}: ${isLinked(state, outpost) ? 'Straße unterbrochen' : 'abgeschnitten'}`,
       selected: selected?.place === outpost.id ? selected : null,
       ghost: ghost?.place === outpost.id ? ghost : null,

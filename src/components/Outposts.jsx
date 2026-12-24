@@ -7,20 +7,20 @@ import {
   outpostCore,
   outpostCost,
   outpostLimit,
-  outpostUse,
   startFounding,
-  supplyOf,
 } from '../game/outposts.js';
-import { OUTPOST_SECONDS, SUPPLY_DOWN } from '../game/balance.js';
+import { OUTPOST_SECONDS } from '../game/balance.js';
 import { deltaY } from '../game/ring.js';
-import { behind, isConnected, isLinked, roadLegs } from '../game/roads.js';
+import { behind, isLinked, roadLegs } from '../game/roads.js';
 import { lacking } from '../game/resources.js';
 import { teamMs } from '../game/people.js';
 import { homePlot, worldFor } from '../game/sight.js';
 import { marchSeconds, relayTargets, targetName, workFor } from '../game/stations.js';
+import { outpostSupply } from '../game/supplyInfo.js';
 import { costText, formatDuration } from './format.js';
 import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
+import { SupplyBox } from './Supply.jsx';
 
 const NOTES = {
   core: (state) => `Außenposten gibt es ab Kern ${outpostCore(state)}.`,
@@ -134,13 +134,10 @@ function Relay({ state, outpost, onRoad }) {
 }
 
 /** Teil des Leitstand-Sheets: Abwehr, Versorgung, Verbrauch, Weg und Aufgeben. */
-export function OutpostInfo({ state, outpost, onRoad, onLeave, onWay }) {
+export function OutpostInfo({ state, now, outpost, onRoad, onLeave, onWay }) {
   const [leaving, setLeaving] = useState(false);
   const look = useLook();
-  const connected = isConnected(state, outpost);
   const linked = isLinked(state, outpost);
-  const supply = supplyOf(state, outpost);
-  const use = outpostUse(state, outpost);
   const pending = workFor(state, 'road', outpost.id);
   const after = behind(state, outpost).map((id) => targetName(state, id, look));
   return (
@@ -148,24 +145,12 @@ export function OutpostInfo({ state, outpost, onRoad, onLeave, onWay }) {
       <p className="fact">
         <span>Abwehr</span> <strong data-testid="defense">{defense(state, outpost)}</strong>
       </p>
-      <p className="fact">
-        <span>Versorgung</span> <strong>{Math.round(supply)} %</strong>
-      </p>
-      <p className="fact">
-        <span>Verbrauch je Stunde</span>{' '}
-        <span>
-          {Math.round(use.energy)} Energie, {Math.round(use.food)} Nahrung
-        </span>
-      </p>
-      {!connected && (
-        <p className="muted">{linked ? 'Straße unterbrochen' : 'Kein Versorgungsweg'}: Abwehr sinkt um {SUPPLY_DOWN} Punkte Versorgung je Stunde.</p>
-      )}
+      <SupplyBox info={outpostSupply(state, outpost)} now={now} />
       {!linked && !pending && (
         <button type="button" className="wide" onClick={() => onRoad(outpost.id)}>
           Straße ziehen
         </button>
       )}
-      {pending && <p className="muted">Die Straße wird gebaut.</p>}
       <SupplyWay state={state} target={outpost} onShow={onWay} />
       {after.length > 0 && (
         <p className="fact">
