@@ -370,6 +370,22 @@ async function dev(page, ...names) {
   await page.getByRole('button', { name: 'Schließen' }).click();
 }
 
+test('Vorspulen zeigt, was dazukam und warum nichts mehr kommt', async ({ page }) => {
+  await page.goto('/?dev=1');
+  await dev(page, '1 Stunde weg');
+  await expect(page.getByTestId('res-alloy').locator('..')).toContainText('+10');
+  await expectGoodLayout(page);
+  await page.getByRole('button', { name: /^1 h weg: .*\+10 Legierung/ }).click();
+  const report = page.getByRole('dialog', { name: 'Während du weg warst' });
+  await expect(report.getByTestId('away-alloy')).toContainText('im Ausgang');
+  await report.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByRole('button', { name: /h weg:/ })).toHaveCount(0);
+  await dev(page, '+1000 je Ressource', '1 Stunde weg');
+  await page.getByRole('button', { name: /^1 h weg: Es kam nichts dazu/ }).click();
+  await expect(report.getByTestId('away-alloy')).toContainText('Lager übervoll: 1,2k Legierung, Platz ist für 400');
+  expect(await noScroll(report)).toBe(true);
+});
+
 test('Bauen kostet Legierung, Einsammeln bringt neue', async ({ page }, testInfo) => {
   await page.goto('/?dev=1');
   await expect(page.getByTestId('res-alloy')).toHaveText('260');

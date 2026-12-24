@@ -2,7 +2,7 @@
 
 Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 
-**Version 0.6.29 · Wandernder Boss und Kreaturen um die Nester (H2)**, dazu unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
+**Version 0.6.30 · Wandernder Boss und Kreaturen um die Nester (H2)**, dazu Anzeige der Produktion stimmt mit dem überein, was ankommt (0.6.29), unterbrochene Straßen je Fraktion eigen gezeichnet (0.6.28), Überfälle länger und nur gemeinsam zu halten, lebendige Patrouillen, Rückblick mit eigenen Waffen (0.6.27), dazu Hauptbasis verteidigen (H1): Türme, Wachstube, Angriffe aus dem Nest (0.6.26), Wellen verschieden stark, Schaden am Angriffsort, drehende Geschütze, klarer Rückblick (0.6.25), Einfahrten an den Stationen aus jeder Richtung (0.6.24), Versorgung draußen auf einen Blick (0.6.23), dazu Türme, Wachen und Straßen je Fraktion verschieden (E1, 0.6.22), Rückblick zum Vorspulen, Wachen auf Streife (0.6.21), Straßenanschlüsse, Züge und Wappen je Fraktion (0.6.20), eigene Gebäude und Namen für Ferron, Vanta und Kael (0.6.19), Straßen in drei Stufen (0.6.18), Schäden in Stufen und sichtbare Unterversorgung (0.6.17), Versorgung über Außenposten weiterleiten (0.6.16), Aussehen je Ausbaustufe (0.6.15), Aurora-Straßen, sichtbare Treffer und kämpfende Wachen (0.6.14), Rückblick, Warnung und eigene Turmstufen (0.6.13), Überfälle und Abwehr (K2d, 0.6.12), neues Baumenü (0.6.11) und Leute (Z2a, 0.6.10). Wartet auf das Spielen und die Abnahme durch den Inhaber.
 
 ## Fertig
 
@@ -36,6 +36,7 @@ Gesamtstand des Spiels. Wird mit jeder Änderung fortgeschrieben.
 | Bis zu drei Bautrupps (Kern 1, 4, 7) mit eigenem Sheet und eigenen Figuren | `crews.js`, `CrewSheet.jsx` |
 | Speicherdepot 2 × 3 mit Vorschau beim Platzieren, Versetzen fertiger Gebäude mit Rückgängig | `useLayoutMode.js`, `drawBase.js` |
 | Status je Gebäude, Warnzeichen auf stehenden oder gebremsten Gebäuden, volle Lager markiert | `status.js`, `TileSheet.jsx`, `ResourceBar.jsx` |
+| Wirkliche Erzeugung je Gebäude mit Grund, Ausgang in der Rohstoffleiste, Bericht nach einer Pause ab 5 min (`state.away`, freiwilliges Feld im Spielstand) | `actualOutput` in `economy.js`, `src/game/away.js`, `status.js`, `AwaySheet.jsx` |
 | Test-Modus: 1 und 8 Stunden weg, Lager füllen, Kern +1 Stufe | `DevPanel.jsx` |
 | Pixelbilder für alle Gebäude, im Code gezeichnet (Platzhalter bis Etappe 3); ohne Eintrag erscheint der Buchstabe | `src/render/buildingArt.js`, `BuildingIcon.jsx` |
 | Aussehen je Ausbaustufe: Basis samt Kombis vier Bilder (ab 4, 7, 10), draußen drei (ab 3, 5); auch weit herausgezoomt echte Bilder. Test-Modus: "Alles: nächstes Aussehen" | `src/render/stages.js`, `buildingArt.js`, `siteArt.js` (`@1`, `@2`), `drawFarBuilding` in `drawBase.js` |
@@ -235,7 +236,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 - Alle Zahlen stehen in `balance.js` und `buildings.js`.
 - Gerechnet wird in Schritten von 10 s: Kern und Reaktoren, dann Recycler und Bohrer, Hydrokultur, Schmelze. Fehlt Energie, laufen alle Verbraucher anteilig.
-- Bezahlt wird nur aus dem Lager. Die Lagergrenze gilt für Lager plus Ausgang. Ein Gebäude mit vollem Lager steht und verbraucht nichts.
+- Bezahlt wird nur aus dem Lager. Die Lagergrenze gilt für Lager plus Ausgang. Ein Gebäude mit vollem Lager steht und verbraucht nichts. Das gilt auch, wenn der Test-Modus mehr als die Grenze hineinlegt („+1000 je Ressource“): Dann kommt nichts dazu, bis wieder Platz ist.
 - Der Kommandokern liefert immer etwas Nahrung, Wasser, Energie und Legierung, damit es keine Sackgasse gibt.
 - Nahrung und Wasser verbrauchen die Leute (siehe oben).
 - Kühlung: nur die stärkste berührende Pumpe zählt, der Verbrauch bleibt gleich.
@@ -308,7 +309,7 @@ Alles steht in `src/game/factions.js`. Bis zur Fraktionswahl spielt man Aurora, 
 
 ## Als Nächstes
 
-1. Der Inhaber spielt 0.6.27: Sind die Überfälle jetzt lang und stark genug, sieht man alle Verteidiger mit ihrer eigenen Art? Aus 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
+1. Der Inhaber spielt 0.6.29: Versteht man, was ein Gebäude bringt und warum nichts dazukommt? Aus 0.6.27: Sind die Überfälle jetzt lang und stark genug, sieht man alle Verteidiger mit ihrer eigenen Art? Aus 0.6.26: Lohnt sich die Verteidigung der Hauptbasis, spürt man einen Durchbruch, verteidigt jede Fraktion wirklich anders? Aus 0.6.25: Sind die Wellen spürbar und fair, sieht man, wo der Schaden entsteht, versteht man den Rückblick? Sehen die Einfahrten aus jeder Richtung gut aus? Aus 0.6.22 und 0.6.23 noch offen: Versteht man, was Außenposten, Türme und Stationen brauchen und wann sie wieder voll versorgt sind? Fühlen sich Türme, Wachen und Straßen der vier Fraktionen wirklich verschieden an? Danach E2: Sonden und gebaute Kombis je Fraktion.
 2. Noch offen aus 0.6.10 bis 0.6.21: Schließen die Straßen jetzt aus jeder Richtung natürlich an, erkennt man die Fraktionen auf dem Ring? Erkennt man die Gebäude der Fraktionen, passen die Namen? Lohnt sich der Ausbau der Straßen, sieht man die Stufen? Versteht man die Schadensstufen und die Blitze? Findet man sich im Baumenü zurecht? Sieht man, woher die Streuner kommen und was ein Turm bringt? Nerven die Überfälle?
 3. Der Inhaber spielt H2: Wirkt die Karte lebendig, ist der Boss bedrohlich, sieht man, dass sich ein Rudel sammelt? Erst nach der Abnahme: Belagerung durch den Boss (H3, ohne Belohnung), K2e Mauern und Berge, dann K2f schwere Waffen.
 
@@ -321,7 +322,8 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
-- 0.6.29 (2026-12-24): Stand H2: wandernder Boss mit Bau, Trampelpfad und letzter Sichtung, Kreaturen um die Nester. Bots (7 Tage, 3 Welten): Fortschritt gleich, Sondenverluste etwas höher.
+- 0.6.30 (2026-12-24): Stand H2: wandernder Boss mit Bau, Trampelpfad und letzter Sichtung, Kreaturen um die Nester. Bots (7 Tage, 3 Welten): Fortschritt gleich, Sondenverluste etwas höher.
+- 0.6.29 (2026-12-24): Gebäude zeigen, was wirklich ankommt und warum, Ausgang oben sichtbar, Bericht nach einer Pause, Test-Knöpfe überfüllen das Lager nicht mehr. Spielstand bleibt 16.
 - 0.6.28 (2026-12-24): Unterbrochene Straßen je Fraktion eigen, statt Krater mit Flamme. Nur Darstellung.
 - 0.6.27 (2026-12-24): Patrouillen lebendig und mit Abstand zu eigenen Bauten, große Wellen nur gemeinsam zu halten, Rückblick länger, neuester zuerst, mit Beute. Spielstand bleibt 16.
 - 0.6.26 (2026-12-24): H1, Hauptbasis verteidigen: Plasmaturm, Wachstube, Angriffe aus dem Nest, Beute, je Fraktion verschieden. Spielstand 16.
