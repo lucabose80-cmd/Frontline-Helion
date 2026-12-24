@@ -65,7 +65,7 @@ import { beforeRaid } from '../render/effects/raids.js';
 import { AwaySheet, awayText } from './AwaySheet.jsx';
 import { raidAlert, raidNewsText, RaidSheet, replayText, warningText, TowerBar, TowerSheet } from './Raids.jsx';
 import { WAVES } from '../game/balance.js';
-import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning, replays, towerHits } from '../game/raiders.js';
+import { bestTowerSpot, defenders, knownWay, markSeen, raidOutlook, raidPlan, raidWarning, readWarning, replays, towerHits } from '../game/raiders.js';
 import { towerCore, towerSpotBlocker } from '../game/towers.js';
 import { FoundBar, GroundSheet } from './Outposts.jsx';
 import { foundBlocker, outpostAnchor, outpostCore, towerRange } from '../game/outposts.js';
@@ -634,7 +634,14 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             {overlay.shown.hint}
           </p>
           {overlay.shown.replay && (
-            <ReplayBar state={state} look={figures.faction} replay={overlay.shown.replay} onChange={(replay) => overlay.update({ replay })} />
+            <ReplayBar
+              state={state}
+              look={figures.faction}
+              replay={overlay.shown.replay}
+              onChange={(replay) => overlay.update({ replay })}
+              onSeen={(id) => setState((s) => markSeen(s, id))}
+              onClose={overlay.close}
+            />
           )}
           <div className="map__row">
             {overlay.shown.replay && (
@@ -643,13 +650,28 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
                   Nochmal
                 </button>
                 {overlay.shown.replay.index + 1 < overlay.shown.replay.list.length && (
-                  <button type="button" onClick={() => playRaid(overlay.shown.replay.list, overlay.shown.replay.index + 1)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const { entry, list, index } = overlay.shown.replay;
+                      setState((s) => markSeen(s, entry.id));
+                      playRaid(list, index + 1);
+                    }}
+                  >
                     Nächster
                   </button>
                 )}
               </>
             )}
-            <button type="button" className="main-action" onClick={overlay.close}>
+            <button
+              type="button"
+              className="main-action"
+              onClick={() => {
+                const { replay } = overlay.shown;
+                if (replay) setState((s) => markSeen(s, replay.entry.id));
+                overlay.close();
+              }}
+            >
               Schließen
             </button>
           </div>

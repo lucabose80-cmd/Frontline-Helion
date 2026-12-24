@@ -10,7 +10,7 @@ import { activeCuts, isConnected, isLinked, roadLegs, roadLevel, roadTarget, sta
 import { ROAD_MAX_LEVEL } from '../game/paving.js';
 import { battleMovers, defendingPosts } from './effects/drawBattle.js';
 import { idleTurrets } from './effects/aim.js';
-import { guardSpots } from './effects/patrol.js';
+import { guardSpots, homeHouses, homeSpots } from './effects/patrol.js';
 import { damageMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
@@ -18,12 +18,14 @@ import { drawDock, isFront } from './dockArt.js';
 import { builtSoFar, docksOf } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { beastSprite, FACTIONS, figureSprite } from './figures/sprites.js';
+import { paintGuard } from './figures/guard.js';
 import { drawTrain, trainLength } from './truckArt.js';
 import { drawSite } from './siteArt.js';
 import { buildingAt } from '../game/build.js';
 import { deltaY } from '../game/ring.js';
 import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
 import { HOME, outpostsOf } from '../game/places.js';
+import { guardHouse } from '../game/raiders.js';
 import { SORTIE_MS } from '../game/balance.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert
@@ -233,8 +235,7 @@ function sorties({ state, world, camera, now, faction }) {
           return;
         }
         const step = (frame >> 1) % 2 ? 'walkA' : 'walkB';
-        const sprite = figureSprite(faction, fights ? 'shoot' : step, (fights ? nest.x : ahead.x) < at.x);
-        ctx.drawImage(sprite, p.x - (sprite.width * u) / 2, p.y - (sprite.height * u) / 2, sprite.width * u, sprite.height * u);
+        paintGuard(ctx, faction, fights ? 'shoot' : step, (fights ? nest.x : ahead.x) < at.x, p, u, fights);
         if (!fights) return;
         // Lichtklingen blitzen reihum auf.
         const beat = (frame + n * 3 + 3) % 9;
@@ -242,7 +243,7 @@ function sorties({ state, world, camera, now, faction }) {
         ctx.strokeStyle = beat % 2 ? '#e8fbff' : '#4fe3ff';
         ctx.lineWidth = 2 * u;
         ctx.beginPath();
-        ctx.arc(p.x, p.y - 2 * u, 9 * u, beat - 1.5, beat + 0.6);
+        ctx.arc(p.x, p.y - 5 * u, 9 * u, beat - 1.5, beat + 0.6);
         ctx.stroke();
       },
     }));
@@ -340,25 +341,27 @@ function crews({ state, world, now, faction }) {
   return out;
 }
 
-/** Wachen gehen im Außenposten ihre Runde oder laufen als Streife die Straße ab. */
+/** Wachen gehen im Außenposten ihre Runde, laufen die Straße ab oder gehen zu Hause um ihr Haus. */
 function guards(scene) {
   const { state, world, camera, faction, now } = scene;
   if (camera.tile < 14) return [];
   // Wer gerade kämpft, geht nicht zugleich Streife.
   const fighting = defendingPosts(scene);
   const { guards: count } = figureShares(state);
-  return outpostsOf(state)
-    .filter((post) => !fighting.has(post.id) && !state.sorties.some((s) => s.place === post.id && now >= s.start && now < s.start + 2 * SORTIE_MS))
-    .flatMap((post) => guardSpots(state, world, post, now))
-    .slice(0, count)
-    .map((at) => ({
-      ...at,
-      paint(ctx, p, { tile }, frame) {
-        const sprite = figureSprite(faction, (frame >> 1) % 2 ? 'walkA' : 'walkB', at.left);
-        const scale = tile / 16;
-        ctx.drawImage(sprite, p.x - (sprite.width * scale) / 2, p.y - sprite.height * scale, sprite.width * scale, sprite.height * scale);
-      },
-    }));
+  // Wer beim Gegenschlag ist, fehlt so lange.
+  const away = (place, house) => state.sorties.some((s) => s.place === place && (!house || s.house === house) && now >= s.start && now < s.start + 2 * SORTIE_MS);
+  const outside = outpostsOf(state)
+    .filter((post) => !fighting.has(post.id) && !away(post.id))
+    // Ohne Wachstube sind es nur Bewohner, die kämpfen nicht.
+    .flatMap((post) => guardSpots(state, world, post, now).map((at) => ({ ...at, bare: !guardHouse(state, post) })))
+    .slice(0, count);
+  const home = homeHouses(state)
+    .filter((b) => !fighting.has(`base:${b.id}`) && !away(HOME, b.id))
+    .flatMap((b) => homeSpots(state, world, b, now));
+  return [...outside, ...home].map((at) => ({
+    ...at,
+    paint: (ctx, p, { tile }, frame) => paintGuard(ctx, faction, (frame >> 1) % 2 ? 'walkA' : 'walkB', at.left, p, tile / 16, at.bare),
+  }));
 }
 
 const CARGO = { titan: '#cfe0f5', helium: '#ff7ad9' };

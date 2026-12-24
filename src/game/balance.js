@@ -176,14 +176,18 @@ export const RAID_PEACE_MS = 24 * HOUR_MS;
 export const RAID_WARN_MS = 30 * 60000;
 /** So viele Überfälle lassen sich noch einmal abspielen. */
 export const RAID_LOG = 6;
+/** So lange bleibt ein Rückblick liegen, den man nicht ansieht. */
+export const REPLAY_KEEP_MS = 24 * HOUR_MS;
 export const RAID_SECONDS_PER_TILE = 4;
 export const RAID_STRENGTH_PER_CORE = 10;
 /** Angriffe auf die Hauptbasis: Abstand, Ruhe vor dem ersten und Grundstärke mal Kernstufe im Quadrat (Zahl und Stufe der Türme wachsen beide mit). */
 export const HOME_RAID_MS = 12 * HOUR_MS;
 export const HOME_NOTICE_MS = 24 * HOUR_MS;
 export const HOME_STRENGTH = 8;
-/** Legierung aus einem abgewehrten Angriff auf die Hauptbasis, mal Kernstufe im Quadrat und Welle. */
-export const HOME_LOOT = 12;
+/** Legierung, die ein Durchbruch der Hauptbasis raubt, mal Kernstufe im Quadrat, Welle und Anteil der Überlebenden. */
+export const HOME_THEFT = 24;
+/** Nie mehr als dieser Anteil des Lagers. */
+export const HOME_THEFT_MAX = 0.25;
 /** So viele Gebäude der Hauptbasis beschädigt ein Durchbruch, je Welle, höchstens so weit entfernt. */
 export const HOME_HITS = [2, 5, 8];
 export const HOME_REACH = 8;

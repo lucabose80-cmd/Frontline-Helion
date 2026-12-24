@@ -18,13 +18,15 @@ import {
   raidsActive,
   raidStrength,
   strike,
-  switchDuty,
+  sendGuards,
+  markSeen,
+  patrolTiles,
   walkMs,
   waveOf,
   soloOf,
   replays,
 } from '../../src/game/raiders.js';
-import { changeRoads, isConnected, isLinked, neighbours, planRoad, roadTiles } from '../../src/game/roads.js';
+import { changeRoads, isConnected, isLinked, neighbours, planRoad, roadsFrom, roadTiles } from '../../src/game/roads.js';
 import { FACTION_IDS } from '../../src/game/factions.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { distance, homePlot, inSight, revealRect, worldFor } from '../../src/game/sight.js';
@@ -334,14 +336,41 @@ describe('Straßentürme', () => {
 });
 
 describe('Streife', () => {
+  it('läuft die gewählte Straße ab, der Wechsel wirkt nach 5 Minuten, ohne die Straße wieder zur Basis', () => {
+    let state = withPost();
+    const [post] = state.outposts;
+    const world = worldFor(1);
+    const lode = lodesOf(world, 1)
+      .filter((l) => l.kind === 'titan')
+      .sort((l, m) => distance(world, post, l) - distance(world, post, m))
+      .find((l) => startStation(state, l.key, 0) !== state);
+    state = finishBuild(startStation({ ...state, res: { ...state.res, alloy: 1e5, titan: 500 } }, lode.key, 0), 0);
+    const { id } = state.stations[0];
+    state = finishBuild(startRoad({ ...state, res: { ...state.res, alloy: 1e5 } }, id, [], 0, post.id), 0);
+    const roads = roadsFrom(state, state.outposts[0]);
+    expect(roads.map((road) => road.id)).toEqual([null, id]);
+    const house = (s) => s.outposts[0].buildings.find((b) => b.type === 'guard');
+    const at = (s, time) => patrolTiles(s, s.outposts[0], house(s), time);
+    const home = sendGuards(state, house(state).id, 'road', null, 0);
+    const next = sendGuards(home, house(state).id, 'road', id, HOUR);
+    expect(at(next, HOUR + 4 * MINUTE)).toEqual(roads[0].tiles.slice(0, 12));
+    expect(at(next, HOUR + 5 * MINUTE)).toEqual(roads[1].tiles.slice(0, 12));
+    // Zurück geht sofort, und vom Posten aus gilt die Wahl mit dem Ausrücken.
+    expect(at(sendGuards(next, house(state).id, 'road', null, HOUR + MINUTE), HOUR + MINUTE)).toEqual(roads[0].tiles.slice(0, 12));
+    const straight = sendGuards(state, house(state).id, 'road', id, 0);
+    expect(dutyOf(house(straight), MINUTE)).toBe('post');
+    expect(defenders({ ...straight, simTime: 6 * MINUTE }).find((d) => d.kind === 'patrol').rects[0]).toMatchObject({ x: roads[1].tiles[0] % world.w });
+    expect(at({ ...next, stations: [] }, 2 * HOUR)).toEqual(roads[0].tiles.slice(0, 12));
+  });
+
   it('wechselt nach 5 Minuten, auch mitten im Überfall, und lässt sich vorher zurücknehmen', () => {
     const state = withPost();
     const guard = () => state.outposts[0].buildings.find((b) => b.type === 'guard');
-    const next = switchDuty(state, guard().id, 0);
+    const next = sendGuards(state, guard().id, 'road', null, 0);
     const changed = next.outposts[0].buildings.find((b) => b.type === 'guard');
     expect(dutyOf(changed, 4 * MINUTE)).toBe('post');
     expect(dutyOf(changed, 5 * MINUTE)).toBe('road');
-    const undone = switchDuty(next, guard().id, MINUTE).outposts[0].buildings.find((b) => b.type === 'guard');
+    const undone = sendGuards(next, guard().id, 'post', null, MINUTE).outposts[0].buildings.find((b) => b.type === 'guard');
     expect(dutyOf(undone, MINUTE)).toBe('post');
     expect(dutyOf(undone, HOUR)).toBe('post');
     const at = (time) => defenders({ ...next, simTime: time })[0];
@@ -421,11 +450,33 @@ describe('Große Wellen', () => {
     expect(checked).toBeGreaterThan(5);
   });
 
-  it('spielt den neuesten Überfall zuerst ab und nur die mit den eigenen Waffen, Beute steht dabei', () => {
+  it('spielt den neuesten Überfall zuerst ab und nur die mit den eigenen Waffen', () => {
     const state = tick(raidAt(supplied(), HOUR), HOUR + MINUTE + RAID_MS);
     expect(replays(state).map((e) => e.at)).toEqual(state.raidLog.map((e) => e.at).reverse());
     expect(replays({ ...state, faction: 'kael' })).toEqual([]);
-    for (const { holds, loot } of state.raidLog) expect(Boolean(loot)).toBe(holds);
+  });
+
+  it('angesehene Rückblicke verschwinden, mit dem letzten auch die Meldung, ungesehene nach einem Tag', () => {
+    let state = tick(raidAt(supplied(), HOUR), HOUR + MINUTE + RAID_MS);
+    const ids = replays(state).map((e) => e.id);
+    expect(ids.length).toBeGreaterThan(1);
+    for (const [n, id] of ids.entries()) {
+      expect(state.raidNews).not.toBeNull();
+      state = markSeen(state, id);
+      expect(replays(state).map((e) => e.id)).toEqual(ids.slice(n + 1));
+    }
+    expect(state.raidNews).toBeNull();
+    const old = tick(raidAt(supplied(), HOUR), HOUR + MINUTE);
+    expect(replays({ ...old, simTime: old.simTime + 25 * HOUR })).toEqual([]);
+  });
+
+  it('draußen bringt Verteidigen nichts und raubt niemand etwas', () => {
+    for (const faction of FACTION_IDS) {
+      const before = raidAt(supplied(1, 5, faction), HOUR);
+      const after = tick(before, HOUR + MINUTE);
+      expect(after.raidNews).toEqual(expect.not.objectContaining({ stolen: expect.anything() }));
+      expect(after.raidNews).not.toHaveProperty('loot');
+    }
   });
 });
 

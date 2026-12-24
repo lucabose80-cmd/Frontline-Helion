@@ -67,7 +67,7 @@ import { housing, roomsOf, sizeFactor, teamMs } from '../game/people.js';
 import { crewSlots } from '../game/crews.js';
 import { OutpostInfo } from './Outposts.jsx';
 import { GuardDuty, SortieNote } from './Raids.jsx';
-import { switchDuty } from '../game/raiders.js';
+import { sendGuards } from '../game/raiders.js';
 import { fighterOf, leaveOutpost, postUse } from '../game/outposts.js';
 import { guardText, gunText, HOME_GUARDS } from './fightText.js';
 import { homeFighters } from '../game/homeguard.js';
@@ -325,9 +325,8 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
       {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
       {(building.type === 'turret' || building.type === 'plasma') && <p className="muted">{gunText(state, Math.max(1, building.lvl))}</p>}
       {squad && <p className="muted">{building.type === 'arcology' && 'Miliz: '}{guardText(state, squad.lvl)} {HOME_GUARDS}</p>}
-      {building.type === 'command' && working && fighterOf(state, 'command') && <p className="muted">{guardText(state, building.lvl)}</p>}
-      {building.type === 'guard' && working && !fighterOf(state, 'guard') && <p className="muted">Ruht: Deine Wachen starten {home ? 'vom Kern' : 'vom Leitstand'} aus.</p>}
-      {!home && building.type === 'guard' && working && fighterOf(state, 'guard') && <GuardDuty state={state} building={building} now={now} onDuty={onDuty} />}
+            {building.type === 'guard' && working && !fighterOf(state, 'guard') && <p className="muted">Ruht: Deine Wachen starten {home ? 'vom Kern' : 'vom Leitstand'} aus.</p>}
+      {!home && ['guard', 'command'].includes(building.type) && working && fighterOf(state, building.type) && <GuardDuty state={state} outpost={base} building={building} now={now} onDuty={onDuty} />}
       {home && building.type === 'guard' && working && <SortieNote state={state} building={building} now={now} />}
       {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}
       <Special state={state} building={building} now={now} onIgnite={onIgnite} onBurst={onBurst} />
@@ -468,7 +467,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           building={building}
           onRoad={onRoad}
           onWay={onWay}
-          onDuty={() => setState((s) => switchDuty(s, building.id, Date.now()))}
+          onDuty={(duty, beat) => setState((s) => sendGuards(s, building.id, duty, beat, Date.now()))}
           onLeave={() => act((s) => leaveOutpost(s, place, upgradeCost, Date.now()))}
           now={now}
           accent={accent}

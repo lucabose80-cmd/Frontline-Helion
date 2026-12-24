@@ -5,9 +5,10 @@ import {
   HOME_NOTICE_MS,
   HOME_RAID_MS,
   HOME_HITS,
-  HOME_LOOT,
   HOME_REACH,
   HOME_STRENGTH,
+  HOME_THEFT,
+  HOME_THEFT_MAX,
   HIT_BASE,
   HIT_REACH,
   HIT_REST,
@@ -23,6 +24,7 @@ import {
   RAID_STRENGTH_PER_CORE,
   RAID_SUPPLY_LOSS,
   RAID_WARN_MS,
+  REPLAY_KEEP_MS,
   SCAR_MS,
   SORTIE_EVERY_MS,
   SPIT_RANGE,
@@ -42,7 +44,7 @@ import { flood } from './paths.js';
 import { outpostsOf } from './places.js';
 import { deltaY, ownHomeIndex } from './ring.js';
 import { charge } from './resources.js';
-import { paceOf, rectTiles, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
+import { paceOf, rectTiles, roadsFrom, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
 import { homePlot, isKnown, plotRect, aiHomes, worldFor } from './sight.js';
 import { towerSpot, towerSpots, towerSupply, withTower } from './towers.js';
 
@@ -147,21 +149,33 @@ export function dutyOf(guard, time) {
   return time >= (guard.dutyAt ?? 0) ? duty : duty === 'road' ? 'post' : 'road';
 }
 
-/** Zwischen Posten und Streife umschalten, wirkt nach 5 min. Zurück geht vorher sofort. */
-export function switchDuty(state, id, now) {
+/** Welche Straße eine Streife gerade abläuft: id des Ziels, null zur Basis. Vor beatAt gilt noch die alte. */
+export const beatOf = (guard, time) => (time >= (guard.beatAt ?? 0) ? guard.beat : guard.beatWas) ?? null;
+
+/**
+ * Wachen einsetzen: duty 'post' oder 'road', beat ist die Straße (id des Ziels, null zur Basis). Wirkt nach
+ * 5 min. Zurück zu dem, was sie noch tun, geht vorher sofort.
+ */
+export function sendGuards(state, id, duty, beat, now) {
   const change = (b) => {
-    if (b.id !== id || b.type !== 'guard') return b;
-    const duty = (b.duty ?? 'post') === 'post' ? 'road' : 'post';
-    return { ...b, duty, dutyAt: dutyOf(b, now) === duty ? 0 : now + DUTY_MS };
+    if (b.id !== id || b.type !== guardOf(state).from) return b;
+    const next = { ...b, duty, dutyAt: dutyOf(b, now) === duty ? 0 : (b.duty ?? 'post') === duty ? b.dutyAt : now + DUTY_MS };
+    if (duty === 'post') return next;
+    const walking = guardOf(state).from === 'command' || dutyOf(b, now) === 'road';
+    const was = beatOf(b, now);
+    if (!walking || was === beat) return { ...next, beat, beatAt: 0 };
+    return { ...next, beat, beatWas: was, beatAt: b.beat === beat ? b.beatAt : now + DUTY_MS };
   };
   return { ...state, outposts: state.outposts.map((o) => ({ ...o, buildings: o.buildings.map(change) })) };
 }
 
-/** Straßenkacheln, die eine Streife der Stufe lvl abläuft, vom Außenposten aus. */
-export function patrolTiles(state, outpost, lvl) {
+/** Straßenkacheln, die eine Streife zur Zeit time abläuft, vom Außenposten aus. Fehlt ihre Straße, die zur Basis. */
+export function patrolTiles(state, outpost, guard, time) {
   const { stretch } = guardOf(state);
-  const way = roadWay(state, outpost).reverse();
-  return stretch ? way.slice(0, stretch * (PATROL_TILES + PATROL_TILES_PER_LEVEL * (lvl - 1))) : way;
+  const beat = beatOf(guard, time);
+  const chosen = beat !== null && roadsFrom(state, outpost).find(({ id }) => id === beat);
+  const way = chosen ? chosen.tiles : roadWay(state, outpost).reverse();
+  return stretch ? way.slice(0, stretch * (PATROL_TILES + PATROL_TILES_PER_LEVEL * (guard.lvl - 1))) : way;
 }
 
 /** Gebäude im Außenposten, von dem die Wachen kommen, oder undefined. */
@@ -199,7 +213,7 @@ export function defenders(state) {
       const always = guard.from === 'command';
       const patrol = always || dutyOf(b, state.simTime) === 'road';
       const beat = patrol
-        ? patrolTiles(state, outpost, b.lvl).map((i) => ({ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }))
+        ? patrolTiles(state, outpost, b, state.simTime).map((i) => ({ x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }))
         : [];
       out.push({ ...common, kind: patrol ? 'patrol' : 'guard', fight: guard.kind, range: guard.range, rects: patrol && !always ? beat : [here, ...beat] });
     }
@@ -312,8 +326,18 @@ export function soloOf(state, wave) {
   return share >= 1 ? Infinity : share;
 }
 
-/** Überfälle zum Abspielen, der neueste zuerst. Gezeigt werden nur die mit den eigenen Waffen (Test-Modus). */
-export const replays = (state) => state.raidLog.filter((entry) => (entry.faction ?? state.faction) === state.faction).reverse();
+/**
+ * Überfälle zum Abspielen, der neueste zuerst: was noch keiner angesehen hat, höchstens einen Tag lang.
+ * Gezeigt werden nur die mit den eigenen Waffen (Test-Modus).
+ */
+export const replays = (state) =>
+  state.raidLog.filter((entry) => !entry.seen && state.simTime - entry.at < REPLAY_KEEP_MS && (entry.faction ?? state.faction) === state.faction).reverse();
+
+/** Dieser Rückblick ist angesehen. War es der letzte, ist auch die Meldung erledigt. */
+export function markSeen(state, id) {
+  const next = { ...state, raidLog: state.raidLog.map((entry) => (entry.id === id ? { ...entry, seen: true } : entry)) };
+  return replays(next).length ? next : { ...next, raidNews: null };
+}
 
 /** Kennt man das Nest? Nur dann weiß man, wann und woher sie kommen. */
 export function nestKnown(state, raid) {
@@ -419,19 +443,15 @@ function firstRaid(seed, raid, time) {
   return offset + Math.ceil((after - offset) / every) * every;
 }
 
-/**
- * Beute eines abgewehrten Überfalls in ganzen Einheiten oder null. Vor der Hauptbasis bleibt bei allen Legierung
- * liegen, mehr bei größeren Wellen. Manche Fraktionen bekommen nach jedem Überfall etwas.
- */
-export function raidLoot(state, raid) {
-  const core = coreLvl(state);
-  const loot = Object.fromEntries(Object.entries(rulesOf(state).loot ?? {}).map(([id, n]) => [id, Math.floor(n * core)]));
-  if (isHome(raid)) loot.alloy = (loot.alloy ?? 0) + Math.round(HOME_LOOT * core * core * WAVES[waveOf(state, raid.nest)].share);
-  return Object.keys(loot).length ? loot : null;
-}
-
 /** Anteil der Stärke, der am Ziel noch übrig ist. */
 const restOf = ({ strength, damage }) => (strength ? Math.max(0, 1 - damage.at(-1) / strength) : 0);
+
+/** Was ein Durchbruch der Hauptbasis aus dem Lager raubt, { alloy } oder null. Draußen gibt es nichts zu holen. */
+export function raidTheft(state, raid, outlook) {
+  if (!isHome(raid) || outlook.holds) return null;
+  const alloy = Math.min(HOME_THEFT * coreLvl(state) * coreLvl(state) * WAVES[outlook.wave].share * restOf(outlook), state.res.alloy * HOME_THEFT_MAX);
+  return alloy >= 1 ? { alloy: Math.floor(alloy) } : null;
+}
 
 /** Türme, die bis zum Ende des Überfalls geschossen haben, nehmen Schaden. Verändert draft. */
 function wearGuns(draft, { shooters, fallsAt, holds }) {
@@ -491,7 +511,7 @@ export function strike(draft, target, at, by, { hits, force = 1 } = {}) {
  * guns: Verteidiger, fire: je Wegkachel ihre Nummern, wear: Zustand vorher und nachher, des Ziels (hit,
  * Schlüssel key), von allem Getroffenen (hits) und je Verteidiger (guns, null bei Leuten).
  */
-function record(draft, raid, outlook, at, loot) {
+function record(draft, raid, outlook, at, stolen) {
   const guns = [];
   const gunWear = [];
   const kinds = [];
@@ -513,7 +533,7 @@ function record(draft, raid, outlook, at, loot) {
   );
   const { strength, power, holds, fallsAt, wave, size, key, hit, hits } = outlook;
   const damage = outlook.damage.map((d) => Math.round(d * 10) / 10);
-  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, loot, wave, size, strength, power, holds, fallsAt, damage, guns, kinds, fights, faction: draft.faction, fire, wear: { key, hit, hits, guns: gunWear } };
+  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, stolen, wave, size, strength, power, holds, fallsAt, damage, guns, kinds, fights, faction: draft.faction, fire, wear: { key, hit, hits, guns: gunWear } };
   draft.raidLog = [...draft.raidLog, entry].slice(-RAID_LOG);
 }
 
@@ -561,22 +581,18 @@ export function raidStep(draft) {
       next();
       continue;
     }
-    const loot = outlook.holds ? raidLoot(draft, raid) : null;
-    record(draft, raid, outlook, arrive, loot);
+    const stolen = raidTheft(draft, raid, outlook);
+    record(draft, raid, outlook, arrive, stolen);
     wearGuns(draft, outlook);
-    if (outlook.holds) {
-      draft.raidNews = { ...news, won: news.won + 1 };
-      if (loot) {
-        draft.res = charge(draft.res, loot, -1);
-        const sum = { ...news.loot };
-        for (const [id, n] of Object.entries(loot)) sum[id] = (sum[id] ?? 0) + n;
-        draft.raidNews.loot = sum;
-      }
-    }
+    if (outlook.holds) draft.raidNews = { ...news, won: news.won + 1 };
     else {
       // Wird der Weg unterwegs kürzer, zählt der Schritt, in dem sie da sind.
       strike(draft, raid.target, Math.max(arrive, time - STEP_MS), raid.nest, { hits: outlook.hits, force: WAVES[outlook.wave].force });
       draft.raidNews = { ...news, lost: news.lost + 1 };
+      if (stolen) {
+        draft.res = charge(draft.res, stolen);
+        draft.raidNews.stolen = (news.stolen ?? 0) + stolen.alloy;
+      }
     }
     next();
   }
@@ -600,7 +616,8 @@ export function skipRaids(draft) {
 
 /** Alle Zeiten um ms verschieben (gestellte Uhr, Test-Modus). */
 export function shiftRaids(state, ms) {
-  const duty = (b) => (b.dutyAt ? { ...b, dutyAt: b.dutyAt + ms } : b);
+  const later = (b, key) => (b[key] ? { ...b, [key]: b[key] + ms } : b);
+  const duty = (b) => later(later(b, 'dutyAt'), 'beatAt');
   return {
     raids: Object.fromEntries(Object.entries(state.raids).map(([nest, start]) => [nest, start + ms])),
     cuts: state.cuts.map((c) => ({ ...c, at: c.at + ms, until: c.until + ms })),
@@ -608,7 +625,7 @@ export function shiftRaids(state, ms) {
     raidWarned: Object.fromEntries(Object.entries(state.raidWarned).map(([nest, start]) => [nest, start + ms])),
     sorties: state.sorties.map((s) => ({ ...s, start: s.start + ms, raid: s.raid + ms })),
     raidPeace: state.raidPeace && state.raidPeace + ms,
-    outposts: state.outposts.some((o) => o.buildings.some((b) => b.dutyAt))
+    outposts: state.outposts.some((o) => o.buildings.some((b) => b.dutyAt || b.beatAt))
       ? state.outposts.map((o) => ({ ...o, buildings: o.buildings.map(duty) }))
       : state.outposts,
   };

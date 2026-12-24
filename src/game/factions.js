@@ -35,11 +35,10 @@ export const PROBES = {
  * merge: Eigene Wirkung der Kombi-Gebäude (MERGES in balance.js, economy.js, people.js, homeguard.js).
  * sortie: Kann die Wache ein Nest angreifen, bevor es losschlägt (sortie.js)?
  * lure: So große Rudel lockt die Hauptbasis an, passend zur Kraft der Türme zu Hause.
- * stations: Stationen mehr, outpostCost: Gründungskosten als Vielfaches, loot: Beute je abgewehrtem Überfall
- *   und Kernstufe.
+ * stations: Stationen mehr, outpostCost: Gründungskosten als Vielfaches.
  */
 const RULES = {
-  // Militär: wenige starke Türme, die Wachen greifen selbst an, schnelle Wege und Beute nach jedem Sieg.
+  // Militär: wenige starke Türme, die Wachen greifen selbst an, schnelle Wege.
   aurora: {
     solo: 1.5,
     gun: { kind: 'beam', range: 6 },
@@ -55,7 +54,6 @@ const RULES = {
     lure: 1.5,
     stations: 0,
     outpostCost: 1,
-    loot: { alloy: 20, titan: 0.4 },
   },
   // Rohstoffe und Ausbreitung: billig und schnell überall hin, dafür verwundbar.
   ferron: {
@@ -73,7 +71,6 @@ const RULES = {
     lure: 1,
     stations: 1,
     outpostCost: 0.75,
-    loot: null,
   },
   // Verstecken: Nester finden die Straßen schlechter, Türme schlagen einmal aus dem Hinterhalt zu.
   vanta: {
@@ -91,7 +88,6 @@ const RULES = {
     lure: 0.6,
     stations: 0,
     outpostCost: 1,
-    loot: null,
   },
   // Einbunkern: viele schwere Bunker, Schildträger schützen sie, die Straße ist teuer und am sichersten.
   kael: {
@@ -109,7 +105,6 @@ const RULES = {
     lure: 1.8,
     stations: 0,
     outpostCost: 1,
-    loot: null,
   },
 };
 

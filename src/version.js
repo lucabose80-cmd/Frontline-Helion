@@ -1,10 +1,10 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.31';
+export const APP_VERSION = '0.6.32';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
   {
-    version: '0.6.31',
+    version: '0.6.32',
     date: '2026-12-24',
     changes: [
       'Jede Fraktion erkundet jetzt anders: Aurora mit einer schnellen Lichtsonde, die einmal je Flug 12 Kacheln springt. Ferron mit zwei Spähdrohnen nebeneinander. Vanta mit dem langsamen, fast unsichtbaren Schattenauge. Kael wirft eine Sonde auf gesehenes Land, die sich eingräbt und 10 Kacheln weit sieht',
@@ -12,6 +12,17 @@ export const CHANGELOG = [
       'Die Arkologie spart Nahrung nur noch bei Aurora und Ferron. Bei Vanta ziehen neue Leute doppelt so schnell zu, bei Kael stellt sie die Miliz',
       'Aurora kann zurückschlagen: Tippe auf ein Nest, das dich überfallen will, und schicke deine Wache zum Gegenschlag. Der nächste Überfall wird schwächer oder fällt aus, dafür fehlt sie 30 Minuten zu Hause',
       'Test-Modus: „Großschmelze aufladen“ und „Gegenschlag bereit“',
+    ],
+  },
+  {
+    version: '0.6.31',
+    date: '2026-12-24',
+    changes: [
+      'Verteidigen bringt keine Beute mehr, man kann nur verlieren: Kommt ein Angriff in der Hauptbasis durch, rauben die Streuner Legierung, höchstens ein Viertel deines Lagers',
+      'Es kämpfen dieselben Wachen, die sonst Streife gehen: Sie laufen von dort los und kehren danach zurück. Kaels Wachen tragen einen richtigen Schild statt eines Blocks',
+      'Wachen tragen ihre Waffe jetzt immer bei sich, auch in der Hauptbasis gehen sie sichtbar um ihre Wachstube',
+      'Hat ein Außenposten mehrere Straßen, wählst du in der Wachstube, welche die Wachen ablaufen, bei Ferron im Leitstand',
+      'Ein angesehener Rückblick verschwindet und schließt sich am Ende von selbst. Nicht angesehene bleiben höchstens einen Tag',
     ],
   },
   {

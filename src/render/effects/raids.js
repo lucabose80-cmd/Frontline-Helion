@@ -245,7 +245,9 @@ export function towerOn(state, world, { x, y }) {
 export const isHomeSquad = ({ rects }) => rects.length === 2 && rects[1].w === BASE_WIDTH;
 
 const RUSH = 1.5; // Wegkacheln der Streuner, bis die Wachen bei ihnen sind
-const REACH = 1.7; // Kacheln Abstand beim Kämpfen
+/** Kacheln Abstand beim Kämpfen: Schildträger bleiben etwas vor ihnen, Auflauerer im Schatten. */
+const REACH = { shield: 2.6, ambush: 4 };
+const CLOSE = 1.7;
 
 /**
  * Wo die Wachen einer Wachstube oder Streife gerade kämpfen: { x, y, share (0 daheim, 1 am Feind), back }.
@@ -260,14 +262,13 @@ export function squadAt(state, group, { gun, from, to, firing }, spot = null) {
     .reduce((a, b) => (Math.hypot(b.x - first.x, b.y - first.y) < Math.hypot(a.x - first.x, a.y - first.y) ? b : a));
   const there = raiderPoint(group);
   const gap = Math.hypot(home.x - there.x, home.y - there.y);
-  const reach = gap > REACH ? 1 - REACH / gap : 0;
+  const near = REACH[gun.fight] ?? CLOSE;
+  const reach = gap > near ? 1 - near / gap : 0;
   let share = Math.min(1, (group.walked - from) / RUSH);
   if (!firing) share = Math.max(0, Math.min(share, 1 - (group.walked - to - 1) / RUSH));
   if (group.fading !== null) share *= Math.max(0, 1 - group.fading);
   // Sind die Streuner abgezogen, gehen die Wachen heim.
   if (!group.outlook.holds && group.over > LEAVE_MS) share *= Math.max(0, 1 - (group.over - LEAVE_MS) / (BITE_MS - LEAVE_MS));
-  // Schildträger bleiben bei den Türmen, Auflauerer in ihrem Versteck.
-  const stays = gun.fight === 'shield' || gun.fight === 'ambush';
-  const go = stays ? 0 : share * reach;
+  const go = share * reach;
   return { x: home.x + (there.x - home.x) * go, y: home.y + (there.y - home.y) * go, share, back: !firing || group.fading !== null || group.over > LEAVE_MS };
 }

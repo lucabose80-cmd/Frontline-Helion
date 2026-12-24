@@ -102,6 +102,12 @@ function relayNow(state, world, now) {
   return finishBuild(gratis(next, (s) => startRoad(s, stationAt(next, lode.key).id, [], now, far.id)), now);
 }
 
+/** Wachen tun sofort, was eingestellt ist, statt nach 5 min. */
+const guardsNow = (state) => ({
+  ...state,
+  outposts: state.outposts.map((o) => ({ ...o, buildings: o.buildings.map((b) => (b.dutyAt || b.beatAt ? { ...b, dutyAt: 0, beatAt: 0 } : b)) })),
+});
+
 /** Nächster Überfall kommt in höchstens 80 s an. Hebt dafür den Kern. */
 function raidNow(state) {
   let next = { ...state, raidPeace: 0 };
@@ -376,6 +382,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState(supplyAt(30))}>
           Versorgung 30 %
+        </button>
+        <button type="button" onClick={() => setState(guardsNow)}>
+          Wachen sofort
         </button>
         <button type="button" onClick={() => setState(raidNow)}>
           Streuner jetzt
