@@ -10,7 +10,6 @@ import { towerName } from '../../game/towers.js';
 import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
-import { pointAlong } from '../../game/route.js';
 import { worldToScreen } from '../camera.js';
 import { beastSize, drawBeast } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
@@ -29,7 +28,7 @@ import { marching } from '../wildlife.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots, homeHouses, homeSpots } from './patrol.js';
-import { ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, STRIKE_MS, towerOn, turretOn } from './raids.js';
+import { ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, isSecondHit, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
@@ -87,24 +86,30 @@ function conditionBar(ctx, x, y, width, condition) {
 }
 
 /** Wie hoch über der Mitte seiner Kachel ein Straßenturm schießt, in Kacheln. */
-const MUZZLE = { aurora: 0.72, ferron: 0.25, vanta: 0.45, kael: 0.85 };
+const MUZZLE = { aurora: 0.72, ferron: 0.25, vanta: 0.3, kael: 0.85 };
 const CYCLE = 16; // Bilder zwischen zwei Speisalven
 const FLIGHT = 7;
 
 /** Wessen Angriffe zu sehen sind. Ein alter Rückblick zeigt die, mit denen damals gekämpft wurde. */
 const style = ({ faction, replay }) => replay?.entry.faction ?? faction;
 
+/** Das Bauwerk, zu dem ein Turm oder Geschütz gehört. */
+function gunAt({ state, world }, { rects: [rect] }) {
+  const turret = turretOn(state, world, rect);
+  return { turret, tower: turret ? null : towerOn(state, world, rect) };
+}
+
 /** Turm oder Geschütz im Kampf: Er schießt, die Streuner speien zurück, und er nimmt sichtbar Schaden. */
 function gunMover(scene, group, fight, n) {
   const { state, world, camera, view, faction } = scene;
   const [rect] = fight.gun.rects;
   const condition = gunCondition(group, fight);
-  const turret = turretOn(state, world, rect);
-  const tower = turret ? null : towerOn(state, world, rect);
+  const { turret, tower } = gunAt(scene, fight.gun);
   const kind = turret ? 'turret' : 'tower';
   const attack = ATTACKS[kind][style(scene)];
   // Wer einzeln zuschlägt, folgt der Rechnung, alle anderen feuern durchgehend, bis die Überlebenden abziehen.
   const single = shotBeat(group, fight.gun, attack);
+  const again = isSecondHit(group, fight.gun, attack);
   const hot = single === undefined ? fight.firing && group.fading === null && group.over < LEAVE_MS : single !== null;
   // Solange er beschossen wird, sieht man wenigstens Kratzer.
   const stage = Math.max(hot ? 1 : 0, stageOf(condition));
@@ -130,14 +135,14 @@ function gunMover(scene, group, fight, n) {
         const kickBack = hot ? recoil(style(scene), kind, shot) : 0;
         muzzle = paintAimed(ctx, { x: at.x + shake, y: at.y }, tile, turret, faction, angleTo(world, cx, cy, front), { stage, seed: turret.id }, -kickBack);
       } else if (tower) {
-        drawSite(ctx, towerArt(faction, tower), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
+        drawSite(ctx, towerArt(faction, tower, hot), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
       }
       const unit = Math.max(1, Math.round(tile / 14));
       if (stage > 1) smoke(ctx, at.x, at.y - tile * 0.3, unit, frame, stage === 3);
       conditionBar(ctx, at.x, at.y - tile * (turret ? 0.5 : 1) - 8, Math.max(20, tile), condition);
       if (!hot) return;
       const from = muzzle ?? { x: px, y: py - tile * MUZZLE[faction] };
-      attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat });
+      attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat, again });
       if (!spat) return;
       // Grüner Speibatzen im Bogen, dann der Einschlag.
       const aim = { x: at.x, y: at.y - tile * 0.2 };
@@ -153,6 +158,19 @@ function gunMover(scene, group, fight, n) {
       } else if (beat < FLIGHT + 4) sparks(ctx, aim, Math.max(2, unit), frame, ['#a6e34a', '#ffffff', '#ff7a1a']);
     },
   };
+}
+
+/** Was von einem einzelnen Schlag über den Streunern liegt, z. B. Dornen, die zwischen ihnen herausbrechen. */
+function overMovers(scene, group, fights) {
+  return fights.flatMap(({ gun }, n) => {
+    if (isSquad(gun)) return [];
+    const { turret, tower } = gunAt(scene, gun);
+    const attack = ATTACKS[turret ? 'turret' : 'tower'][style(scene)];
+    const beat = attack.over ? (shotBeat(group, gun, attack) ?? null) : null;
+    if (beat === null) return [];
+    const shot = { beat, power: outsideStage((turret ?? tower)?.lvl ?? 1), again: isSecondHit(group, gun, attack) };
+    return [{ ...raiderPoint(group, n % 2 ? 0.9 : 0), paint: (ctx, to, { tile }) => attack.over(ctx, { to, u: Math.max(1, tile / 16), ...shot }) }];
+  });
 }
 
 /** Der Außenposten, zu dem eine Wachstube oder Streife gehört. */
@@ -410,7 +428,7 @@ export function battleMovers(scene) {
     // Danach gehen die Wachen wieder Streife.
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
     if (replay) out.push(...defenderMarks(scene, group, fights));
-    out.push(...strikeMarks(group));
+    out.push(...overMovers(scene, group, fights));
     if (replay && group.fading !== null) {
       out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, 'Abgewehrt', '#7ddc6f') });
     }
@@ -427,29 +445,6 @@ export function battleMovers(scene) {
 }
 
 const STRIKE_COLOR = '#d9b8ff';
-
-/** Große Zahl über der Stelle eines Schlags aus dem Versteck: Er trifft nur einmal, das soll man nicht verpassen. */
-function strikeMarks(group) {
-  return ambushesAt(group).map(({ at, age, amount }, n) => ({
-    ...pointAlong(group.points, at),
-    paint(ctx, p, { tile }) {
-      const rise = Math.min(1, age / 400);
-      // Kurz größer beim Einschlag, damit der Blick hinspringt.
-      ctx.font = `bold ${age < 200 ? 34 : 26}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = LINE;
-      ctx.fillStyle = STRIKE_COLOR;
-      ctx.globalAlpha = Math.min(1, (STRIKE_MS - age) / 500);
-      const y = p.y - tile * 0.5 - 38 - rise * 10 - n * 28;
-      ctx.strokeText(`−${amount}`, p.x, y);
-      ctx.fillText(`−${amount}`, p.x, y);
-      ctx.globalAlpha = 1;
-    },
-  }));
-}
 
 /** Das laufende Rudel mit seiner Kraft als Balken, oder wie es sich auflöst. */
 function packMovers({ state, world, now, replay: named }, group, seen) {

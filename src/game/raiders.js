@@ -70,6 +70,8 @@ export const waveOf = (state, nest) => WAVE_ORDER[((nestHash(state.seed, nest) &
 
 /** Geht dieser Überfall auf die Hauptbasis? */
 const isHome = (raid) => raid?.target?.kind === 'base';
+/** Das Nest auf der Karte, aus dem ein Überfall kommt. */
+export const siteOf = (key) => key.replace('home/', '');
 /** Abstand zwischen zwei Überfällen. */
 export const raidEvery = (state, raid) => Math.round((isHome(raid) ? HOME_RAID_MS : RAID_MS) * rulesOf(state).road.pause);
 
@@ -79,9 +81,9 @@ const growth = (state) => 1 + Math.min(RAID_GROWTH_MAX, RAID_GROWTH * (state.sta
 /** Stärke eines Überfalls (ohne raid: Grundstärke). Eine befestigte Straße nimmt den Angreifern schon etwas ab. */
 export const raidStrength = (state, raid) => {
   const share = raid ? WAVES[waveOf(state, raid.nest)].share : 1;
-  if (isHome(raid)) return Math.round(HOME_STRENGTH * coreLvl(state) * coreLvl(state) * rulesOf(state).lure * share);
   // Ein Gegenschlag (sortie.js) nimmt genau dem Überfall etwas ab, vor dem er kam.
   const struck = raid ? state.sorties.filter((s) => s.nest === raid.nest && s.raid === state.raids[raid.nest]).reduce((sum, s) => sum + s.power, 0) : 0;
+  if (isHome(raid)) return Math.max(0, Math.round(HOME_STRENGTH * coreLvl(state) * coreLvl(state) * rulesOf(state).lure * share) - struck);
   return Math.max(0, Math.round(RAID_STRENGTH_PER_CORE * coreLvl(state) * growth(state) * share) - rulesOf(state).road.guard - struck);
 };
 /** Wie lange ein schwerer Treffer die Versorgung unterbricht. Ausgebaute Straßen sind schneller frei. */

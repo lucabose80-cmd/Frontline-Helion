@@ -164,6 +164,15 @@ function homeTowers(state) {
   return next;
 }
 
+/** Alles für einen Gegenschlag: ausgeruhte Wachstube, bekannte Nester, Überfälle erst in zwei Stunden. */
+function sortieReady(state, world) {
+  const housed = homeRaid(state) && state.base.buildings.some((b) => b.type === 'guard' && b.lvl > 0);
+  const next = { ...(housed ? homeTarget(state) : homeTowers(state)), sorties: [] };
+  const plan = raidPlan(next);
+  const known = plan.reduce((all, { tiles: [i] }) => revealRect(all, world, { x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }), next.known);
+  return { ...next, known, raids: Object.fromEntries(plan.map(({ nest }) => [nest, next.simTime + 2 * HOUR_MS])), raidWarned: {} };
+}
+
 const [PACK, HORDE] = [1, 2]; // Nummern in WAVES
 /** Zählerstand, bei dem dieses Nest als Nächstes diese Welle schickt. */
 const waveAt = (state, nest, wave) => WAVE_ORDER.findIndex((_, n) => waveOf({ ...state, raidWaves: { [nest]: n } }, nest) === wave);
@@ -463,7 +472,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => meltState(s, { burstMs: 0, glowMs: GLOW_MS, streakMs: STREAK_STEPS * HOUR_MS }))}>
           Großschmelze aufladen
         </button>
-        <button type="button" onClick={() => setState((s) => ({ ...s, sorties: [] }))}>
+        <button type="button" onClick={() => setState((s) => sortieReady(s, world))}>
           Gegenschlag bereit
         </button>
         <button type="button" onClick={() => setState(clearQueue)}>

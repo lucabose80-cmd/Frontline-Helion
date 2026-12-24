@@ -5,12 +5,13 @@ import { CHARGE, guardOf, hitOf } from './guns.js';
 import { homeFighters, homeShare } from './homeguard.js';
 import { supplyOf } from './outposts.js';
 import { HOME, outpostsOf } from './places.js';
-import { nestKnown, raidPlan, raidsActive } from './raiders.js';
+import { nestKnown, raidPlan, raidsActive, siteOf } from './raiders.js';
 
 // Gegenschlag: Die Elitewache greift ein Nest an, bevor dessen Streuner aufbrechen. Der nächste Überfall
 // wird dadurch schwächer oder fällt aus. Dafür fehlt die Wache, bis sie zurück ist. Niemand fällt, es gibt
 // keine Beute, und das Ergebnis steht beim Start fest.
-// state.sorties = [{ nest, house (Wachstube), place (Außenposten oder HOME), start, raid (Aufbruch des
+// Er hilft gegen Überfälle draußen und gegen den Angriff auf die Hauptbasis, je nachdem, was zuerst kommt.
+// state.sorties = [{ nest (Schlüssel des Überfalls, zu Hause mit 'home/' davor), house (Wachstube), place (Außenposten oder HOME), start, raid (Aufbruch des
 // Überfalls, den er schwächt), power }].
 
 /** Alle fertigen Wachstuben: [{ building, place, power }], die stärkste zuerst. */
@@ -28,30 +29,44 @@ function houses(state) {
   return [...home, ...outside].sort((a, b) => b.power - a.power || a.building.id - b.building.id);
 }
 
-/** Der Gegenschlag gegen den nächsten Überfall dieses Nests, sonst undefined. */
-export const sortieAgainst = (state, nest) => state.sorties.find((s) => s.nest === nest && s.raid === state.raids[nest]);
+/** Läuft gegen den nächsten Überfall mit diesem Schlüssel schon ein Gegenschlag? Sonst undefined. */
+const against = (state, key) => state.sorties.find((s) => s.nest === key && s.raid === state.raids[key]);
+
+/** Alles, was dieses Nest als Nächstes überfällt, der früheste Aufbruch zuerst. */
+const raidsFrom = (state, nest) =>
+  raidPlan(state)
+    .filter((r) => siteOf(r.nest) === nest && state.raids[r.nest] !== undefined)
+    .sort((a, b) => state.raids[a.nest] - state.raids[b.nest]);
 
 /** Der laufende Gegenschlag dieser Wachstube, sonst undefined. */
 export const sortieOf = (state, id, now) => state.sorties.find((s) => s.house === id && now < s.start + 2 * SORTIE_MS);
 
 /**
- * Was ein Gegenschlag auf dieses Nest brächte: null, wenn die Fraktion keinen kennt oder das Nest nichts
- * Eigenes draußen überfällt, sonst { house, power, blocker, ready }. blocker: 'unseen', 'done' (schon einer
- * unterwegs), 'late' (brechen vorher auf), 'house' (keine Wachstube), 'rest' (alle ruhen bis ready) oder null.
+ * Was ein Gegenschlag auf dieses Nest (Schlüssel auf der Karte) brächte: null, wenn die Fraktion keinen kennt,
+ * sonst { raid, house, power, blocker, ready, running }. raid: der nächste Überfall, den er noch schwächen kann.
+ * blocker: 'calm' (greift nichts von einem an), 'unseen', 'done' (schon einer unterwegs: running), 'late'
+ * (brechen vorher auf), 'house' (keine Wachstube), 'rest' (alle ruhen bis ready) oder null.
  */
 export function sortieOffer(state, nest, now) {
-  if (!rulesOf(state).sortie || !raidsActive(state)) return null;
-  const raid = raidPlan(state).find((r) => r.nest === nest && r.target.kind !== 'base');
-  if (!raid || state.raids[nest] === undefined) return null;
+  if (!rulesOf(state).sortie) return null;
+  const raids = raidsActive(state) ? raidsFrom(state, nest) : [];
+  if (!raids.length) return { raid: null, house: null, power: 0, ready: 0, blocker: 'calm' };
   const all = houses(state);
-  const readyAt = ({ building }) => Math.max(0, ...state.sorties.filter((s) => s.house === building.id).map((s) => s.start + SORTIE_EVERY_MS));
+  const again = (s) => s.start + SORTIE_EVERY_MS;
+  const readyAt = ({ building }) => Math.max(0, ...state.sorties.filter((s) => s.house === building.id).map(again));
   const free = all.find((h) => readyAt(h) <= now);
-  const offer = { house: free ?? null, power: free?.power ?? 0, ready: Math.min(...all.map(readyAt)) };
+  // Wer gerade unterwegs ist, fehlt in houses.
+  const away = state.sorties.filter((s) => now < s.start + 2 * SORTIE_MS);
+  const early = (r) => state.raids[r.nest] >= now + SORTIE_MS;
+  const fresh = raids.find((r) => early(r) && !against(state, r.nest));
+  const raid = (free && fresh) ?? raids.find((r) => against(state, r.nest)) ?? fresh ?? raids[0];
+  const running = against(state, raid.nest);
+  const offer = { raid, running, house: free ?? null, power: free?.power ?? 0, ready: Math.min(...all.map(readyAt), ...away.map(again)) };
   let blocker = null;
   if (!nestKnown(state, raid)) blocker = 'unseen';
-  else if (sortieAgainst(state, nest)) blocker = 'done';
-  else if (!all.length) blocker = 'house';
-  else if (state.raids[nest] < now + SORTIE_MS) blocker = 'late';
+  else if (running) blocker = 'done';
+  else if (!all.length && !away.length) blocker = 'house';
+  else if (!early(raid)) blocker = 'late';
   else if (!free) blocker = 'rest';
   return { ...offer, blocker };
 }
@@ -60,5 +75,6 @@ export function startSortie(state, nest, now) {
   const offer = sortieOffer(state, nest, now);
   if (!offer || offer.blocker) return state;
   const { building, place } = offer.house;
-  return { ...state, sorties: [...state.sorties, { nest, house: building.id, place, start: now, raid: state.raids[nest], power: offer.power }] };
+  const key = offer.raid.nest;
+  return { ...state, sorties: [...state.sorties, { nest: key, house: building.id, place, start: now, raid: state.raids[key], power: offer.power }] };
 }

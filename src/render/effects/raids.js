@@ -164,21 +164,32 @@ const SINGLE = ['shell', 'ambush', 'backstab'];
  * Für Türme und Wachen, die einzeln zuschlagen: das Bild ihres Angriffs, das gerade dran ist, sonst null. Bild
  * impact fällt auf die Mitte der getroffenen Wegkachel. undefined, wenn sie dauernd feuern.
  */
-export function shotBeat(group, gun, { cycle, impact }) {
+export function shotBeat(group, gun, attack) {
   if (!SINGLE.includes(gun.fight)) return undefined;
-  const { walked, over, tile, outlook } = group;
+  return shotNow(group, gun, attack)?.beat ?? null;
+}
+
+/** Der Treffer, dessen Bild gerade läuft: { n (Wegkachel), beat }, sonst null. */
+function shotNow({ walked, over, tile, outlook }, gun, { cycle, impact }) {
   const clock = walked * tile + Math.max(0, over);
   const end = outlook.holds ? outlook.fallsAt : outlook.shooters.length - 1;
   for (let n = end; n >= 0; n--) {
     if (!outlook.shooters[n].includes(gun)) continue;
     // Der letzte Treffer entscheidet, danach lösen sie sich auf.
     const beat = Math.floor((clock - (n + (n === end ? 0 : 0.5)) * tile) / 100) + impact;
-    if (beat >= 0 && beat < cycle) return beat;
+    if (beat >= 0 && beat < cycle) return { n, beat };
   }
   return null;
 }
 
-/** So lange steht da, was ein Schlag aus dem Versteck abgezogen hat. */
+/** Läuft gerade der zweite Schlag eines Turms, der von hinten noch einmal zuschlägt? */
+export function isSecondHit(group, gun, attack) {
+  if (gun.fight !== 'backstab') return false;
+  const shot = shotNow(group, gun, attack);
+  return shot !== null && group.outlook.shooters.findIndex((guns) => guns.includes(gun)) < shot.n;
+}
+
+/** So lange zeigt der Kraftbalken, was ein Schlag aus dem Versteck abgezogen hat. */
 export const STRIKE_MS = 3000;
 
 /**

@@ -7,18 +7,18 @@ const hours = (ms) => `${ms / HOUR_MS} Stunden`;
 const percent = (share) => `${Math.round(share * 100)} %`;
 
 const MERGES = {
-  thrift: 'Dachgärten: Ihre Bewohner essen ein Viertel weniger.',
-  welcome: `Unterschlupf: Neue Leute ziehen ${WELCOME_SPEED === 2 ? 'doppelt' : `${WELCOME_SPEED}-mal`} so schnell zu.`,
-  militia: 'Miliz: Ihre Bewohner verteidigen die Basis mit.',
-  streak: `Serienbetrieb: Läuft sie ohne Stocken, bringt sie je Stunde ${percent(STREAK_BONUS)} mehr, bis ${percent(STREAK_BONUS * STREAK_STEPS)}.`,
-  burst: `Stoßbetrieb: Auf Tipp ${hours(BURST_MS)} lang ${percent(BURST_BONUS)} mehr Legierung, alle ${hours(BURST_EVERY_MS)}.`,
-  afterglow: `Nachglühen: Fehlt Kristall oder Energie, läuft sie bis zu ${hours(GLOW_MS)} aus eigener Glut weiter.`,
-  double: 'Die Spule fasst zwei volle Ladungen.',
-  auto: 'Selbstzünder: Zündet von allein, sobald die Ladung voll ist, auch wenn du weg bist.',
-  siphon: 'Abzweigung: Bei voller Ladung wird Überschuss zu Kristall.',
+  thrift: ['Dachgärten', 'Wer hier wohnt, isst ein Viertel weniger Nahrung.'],
+  welcome: ['Unterschlupf', `Neue Leute ziehen ${WELCOME_SPEED === 2 ? 'doppelt' : `${WELCOME_SPEED}-mal`} so schnell in deine Basis.`],
+  militia: ['Miliz', 'Wer hier wohnt, verteidigt die Basis mit. Bei mehreren kämpft nur die größte.'],
+  streak: ['Serienbetrieb', `Läuft sie ohne Pause, bringt sie jede Stunde ${percent(STREAK_BONUS)} mehr Legierung, höchstens ${percent(STREAK_BONUS * STREAK_STEPS)}. Stockt sie, fängt sie von vorn an.`],
+  burst: ['Stoßbetrieb', `Auf Knopfdruck ${hours(BURST_MS)} lang ${percent(BURST_BONUS)} mehr Legierung. Das geht alle ${hours(BURST_EVERY_MS)}.`],
+  afterglow: ['Nachglühen', `Im Betrieb sammelt sie Glut. Fehlt Kristall oder Energie, läuft sie damit bis zu ${hours(GLOW_MS)} weiter.`],
+  double: ['Doppelspeicher', 'Speichert Energie für zwei Zündungen statt für eine.'],
+  auto: ['Selbstzünder', 'Zündet von allein, sobald der Speicher voll ist, auch wenn du weg bist.'],
+  siphon: ['Abzweigung', 'Ist der Speicher voll, wird aus dem Überschuss Kristall.'],
 };
 
-/** Was dieses Kombi-Gebäude bei der eigenen Fraktion bewirkt. */
+/** Was dieses Kombi-Gebäude bei der eigenen Fraktion besonders macht: [Name, Text]. */
 export const mergeText = (state, type) => MERGES[rulesOf(state).merge[type]];
 
 const minutes = (kind) => PROBES[kind].rebuild / 60000;

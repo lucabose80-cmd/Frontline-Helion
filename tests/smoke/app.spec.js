@@ -1264,9 +1264,9 @@ test('Aurora: Stoßbetrieb und Gegenschlag', async ({ page }, testInfo) => {
 
   await tapAt(smelter);
   const melt = page.getByRole('dialog', { name: 'Großschmelze' });
-  await melt.getByRole('button', { name: 'Stoßbetrieb · +35 % für 2 h' }).click();
+  await melt.getByRole('button', { name: 'Stoßbetrieb starten' }).click();
   await tapAt(smelter);
-  await expect(melt).toContainText('Stoßbetrieb: +35 % Legierung, noch');
+  await expect(melt).toContainText('Läuft noch');
   await expectGoodLayout(page);
   await page.screenshot({ path: testInfo.outputPath('stossbetrieb.png') });
   await melt.getByRole('button', { name: 'Schließen' }).click();
