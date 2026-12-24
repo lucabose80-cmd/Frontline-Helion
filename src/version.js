@@ -1,8 +1,19 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.31';
+export const APP_VERSION = '0.6.32';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.32',
+    date: '2026-12-24',
+    changes: [
+      'Jede Fraktion erkundet jetzt anders: Aurora mit einer schnellen Lichtsonde, die einmal je Flug 12 Kacheln springt. Ferron mit zwei Spähdrohnen nebeneinander. Vanta mit dem langsamen, fast unsichtbaren Schattenauge. Kael wirft eine Sonde auf gesehenes Land, die sich eingräbt und 10 Kacheln weit sieht',
+      'Kombi-Gebäude wirken je Fraktion anders. Großschmelze: Stoßbetrieb auf Tipp bei Aurora, Nachglühen bei Ferron, Serienbetrieb bei Vanta und Kael. Plasmakraftwerk: zwei Ladungen bei Aurora und Kael, Selbstzünder bei Ferron, Kristall aus Überschuss bei Vanta',
+      'Die Arkologie spart Nahrung nur noch bei Aurora und Ferron. Bei Vanta ziehen neue Leute doppelt so schnell zu, bei Kael stellt sie die Miliz',
+      'Aurora kann zurückschlagen: Tippe auf ein Nest, das dich überfallen will, und schicke deine Wache zum Gegenschlag. Der nächste Überfall wird schwächer oder fällt aus, dafür fehlt sie 30 Minuten zu Hause',
+      'Test-Modus: „Großschmelze aufladen“ und „Gegenschlag bereit“',
+    ],
+  },
   {
     version: '0.6.31',
     date: '2026-12-24',

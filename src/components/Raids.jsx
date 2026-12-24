@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { isDamaged } from '../render/effects/damage.js';
-import { DUTY_MS, HOME_RAID_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
+import { DUTY_MS, HOME_RAID_MS, RAID_MS, RAID_WARN_MS, SORTIE_MS, SUPPLY_MIN, WAVES } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
 import { buildingName } from '../game/buildings.js';
 import { gunOf } from '../game/guns.js';
+import { sortieOf } from '../game/sortie.js';
+import { rulesOf } from '../game/factions.js';
 import { beatOf, dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, raidTheft, replays, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
@@ -41,13 +43,15 @@ export function RaidLine({ state, raid, now }) {
   const outlook = raidOutlook(state, raid);
   const { strength, power, holds, wave } = outlook;
   const stolen = raidTheft(state, raid, outlook);
+  const off = strength === 0;
   return (
     <>
       <span className="fact">
         <span>
-          {WAVES[wave].name} auf {raidTarget(state, raid.target, look)}: Abwehr {power} von {strength}
+          {WAVES[wave].name} auf {raidTarget(state, raid.target, look)}
+          {!off && `: Abwehr ${power} von ${strength}`}
         </span>{' '}
-        <strong className={holds ? 'good' : 'bad'}>{holds ? 'hält' : 'reicht nicht'}</strong>
+        <strong className={holds ? 'good' : 'bad'}>{off ? 'fällt aus' : holds ? 'hält' : 'reicht nicht'}</strong>
       </span>
       <small className="muted">
         {arrival(state, raid, now)}
@@ -263,6 +267,18 @@ export function warningText(state, { raid, arrive }, now) {
   return `${WAVES[wave].name} auf dem Weg zu ${{ road: 'deiner Straße', station: 'deiner Station', outpost: 'deinem Außenposten', base: 'deiner Hauptbasis' }[raid.target.kind]}, da in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.`;
 }
 
+/** Ist die Wache beim Gegenschlag, wann kommt sie zurück? Sonst, wie man sie losschickt. */
+export function SortieNote({ state, building, now }) {
+  if (!rulesOf(state).sortie) return null;
+  const sortie = sortieOf(state, building.id, now);
+  if (!sortie) return <p className="muted">Gegenschlag: Tippe ein Nest an, das dich überfällt.</p>;
+  return (
+    <p>
+      Beim Gegenschlag, zurück in <strong>{formatCountdown((sortie.start + 2 * SORTIE_MS - now) / 1000)}</strong>
+    </p>
+  );
+}
+
 const COMPASS = ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'];
 
 /** In welche Richtung eine Straße den Außenposten verlässt, nach ihren ersten Kacheln. */
@@ -293,6 +309,7 @@ export function GuardDuty({ state, outpost, building, now, onDuty }) {
   const from = Math.max(building.dutyAt ?? 0, building.beatAt ?? 0);
   return (
     <>
+      <SortieNote state={state} building={building} now={now} />
       <p className="muted">
         {/* Mit der Wahl der Straße ist sonst auf kleinen Handys kein Platz, die Erklärung steht auch im Baumenü. */}
         {roads.length < 2 && `${guardText(state, building.lvl)} `}Gerade: {name(current)}
@@ -335,7 +352,8 @@ export function GuardDuty({ state, outpost, building, now, onDuty }) {
 }
 
 /** Text der Meldung nach Überfällen. */
-export function raidNewsText({ won, lost, stolen }) {
+export function raidNewsText({ won, lost, stolen, off = 0 }) {
+  if (off) return [`Nach deinem Gegenschlag ${off === 1 ? 'fiel 1 Überfall' : `fielen ${off} Überfälle`} aus.`, won + lost > 0 && raidNewsText({ won, lost, stolen })].filter(Boolean).join(' ');
   const loss = stolen ? ` Geraubt: ${costText({ alloy: stolen })}.` : '';
   const count = (n) => `${n} ${n === 1 ? 'Überfall' : 'Überfälle'}`;
   if (!lost) return `${count(won)} abgewehrt.`;

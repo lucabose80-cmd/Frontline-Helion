@@ -4,7 +4,7 @@ import { changeRoads, rectTiles, stationRect } from './roads.js';
 import { markSeen, reveal, sightSources, worldFor } from './sight.js';
 import { lodeKnown } from './stations.js';
 import { crewJobs, startQueued } from './crews.js';
-import { coilOf, produce } from './economy.js';
+import { coilOf, produce, skipBursts } from './economy.js';
 import { jobSeconds } from './buildings.js';
 import { outpostRect, raiseOutpost } from './outposts.js';
 import { mapBuildings, outpostsOf } from './places.js';
@@ -21,8 +21,6 @@ function finished({ merging, ...b }) {
   delete done.noTitan;
   delete done.march;
   delete done.buildMs;
-  // Erst jetzt zählt die Großschmelze ihren Serienbetrieb.
-  if (merging && b.type === 'megasmelter') done.streakMs = 0;
   return done;
 }
 
@@ -124,6 +122,7 @@ export function tick(state, now) {
   }
   // Der Rest der Abwesenheit zählt nicht.
   if (draft.simTime + STEP_MS <= now) {
+    skipBursts(draft, now - draft.simTime);
     draft.simTime = now;
     skipRaids(draft);
   }

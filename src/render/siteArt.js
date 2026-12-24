@@ -1,5 +1,6 @@
 import { decay } from './decay.js';
 import { FACTION_SITES } from './factions/sites.js';
+import { PROBE_ART } from './probeArt.js';
 
 // Ziele auf der Karte als im Code gezeichnete Pixelbilder, im Stil der Gebäude: Licht von oben
 // links, dunkle Kontur. Zwei Größen: groß (32 × 32, 16 Grafik-Pixel je Kachel wie die Gebäude)
@@ -138,6 +139,7 @@ function bigPillar({ set, rect, oval, poly, outline }, last) {
 }
 
 const ART = {
+  ...PROBE_ART,
   // Titan: helle, kantige Metalladern, die aus dunklem Geröll ragen.
   titan({ set, rect, oval, poly, outline }) {
     oval(SHADOW, 24, 34, 21, 11);

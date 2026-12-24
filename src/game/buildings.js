@@ -60,7 +60,7 @@ export const BUILDINGS = {
   },
   coil: {
     what: 'Sammelt überschüssige Energie. Gezündet läuft die Produktion eine Weile dreifach.',
-    group: 'industry', name: 'Überladungsspule', shy: 'Überladungs\u00adspule', letter: 'U', w: 1, h: 2, terrain: ['ground'], cost: 40, charges: 1,
+    group: 'industry', name: 'Überladungsspule', shy: 'Überladungs\u00adspule', letter: 'U', w: 1, h: 2, terrain: ['ground'], cost: 40, charges: true,
   },
   depot: {
     what: 'Mehr Lagerplatz für alle Rohstoffe.',
@@ -91,7 +91,6 @@ export const BUILDINGS = {
     how: '4 im Quadrat',
     recipe: '4 Wohntürme im Quadrat werden zur Arkologie',
     action: 'Zur Arkologie verschmelzen',
-    bonus: 'Dachgärten: Ihre Bewohner essen ein Viertel weniger.',
   },
   megasmelter: {
     group: 'industry', name: 'Großschmelze', letter: 'G', w: 4, h: 2, terrain: ['ground'],
@@ -100,16 +99,14 @@ export const BUILDINGS = {
     how: '2 nebeneinander',
     recipe: '2 Nanoschmelzen nebeneinander werden zur Großschmelze',
     action: 'Zur Großschmelze verschmelzen',
-    bonus: 'Serienbetrieb: Läuft sie ohne Stocken, bringt sie je Stunde 5 % mehr, bis 10 %.',
   },
   plasmaplant: {
     group: 'industry', name: 'Plasmakraftwerk', letter: 'Z', w: 3, h: 2, terrain: ['ground'],
-    of: { reactor: 1, coil: 1 }, role: 'reactor', charges: 2,
+    of: { reactor: 1, coil: 1 }, role: 'reactor', charges: true,
     out: 'energy', rate: 90, use: {}, factor: HIGH,
     how: 'Nebeneinander',
     recipe: 'Reaktor und Spule nebeneinander werden zum Plasmakraftwerk',
     action: 'Zum Plasmakraftwerk verschmelzen',
-    bonus: 'Die Spule fasst zwei volle Ladungen.',
   },
 };
 

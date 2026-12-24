@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { raidingAurora } from './states.js';
 import oldSave from '../unit/fixtures/save-0.6.0.json' with { type: 'json' };
 
 const TABS = ['Karte', 'Ring', 'Truppen', 'Forschung', 'Mehr'];
@@ -654,11 +655,11 @@ test('Sonde: Weg ins Dunkle stecken, losfliegen, umlenken, Weg zeigen', async ({
   await page.waitForFunction(() => window.__karte);
   await dev(page, 'Sonde unverwundbar');
   // Ein Tipp ins Dunkle setzt den ersten Punkt.
-  const first = await page.evaluate(() => window.__karte.beside(0, -30, 8));
+  const first = await page.evaluate(() => window.__karte.beside(0, -25, 8));
   expect(await page.evaluate((p) => window.__karte.known(p.x, p.y), first)).toBe(false);
   await press(page, use, first.screen);
   const hint = page.getByRole('status');
-  await expect(hint).toContainText('30 von 60 Kacheln · 100 Energie · 1 min 30 s');
+  await expect(hint).toContainText('25 von 60 Kacheln · 100 Energie · 50 s');
   await expectGoodLayout(page);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(page.getByRole('button', { name: 'Losfliegen' })).toBeDisabled();
@@ -668,7 +669,7 @@ test('Sonde: Weg ins Dunkle stecken, losfliegen, umlenken, Weg zeigen', async ({
   await expect(page.getByTestId('main-action')).toContainText('Sonde: noch');
 
   await page.getByRole('button', { name: 'Sonde', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Sonde' });
+  const sheet = page.getByRole('dialog', { name: 'Lichtsonde' });
   await expect(sheet).toContainText('Unterwegs');
   await expectGoodLayout(page);
   expect(await noScroll(sheet)).toBe(true);
@@ -1240,4 +1241,33 @@ test('Versorgung draußen: Bedarf, was ankommt und wann es wieder voll ist', asy
   await expect(page.getByTestId('supply')).toContainText('Der Weg ist unterbrochen, frei in');
   await expectGoodLayout(page);
   await page.screenshot({ path: testInfo.outputPath('versorgung-station.png') });
+});
+
+test('Aurora: Stoßbetrieb und Gegenschlag', async ({ page }, testInfo) => {
+  const { save, nest, smelter } = raidingAurora(Date.now());
+  await page.addInitScript((text) => localStorage.getItem('frontline-helion-save') ?? localStorage.setItem('frontline-helion-save', text), save);
+  await page.goto('/?dev=1');
+  /** Stellt die Stelle in die Bildmitte und tippt sie an. */
+  const tapAt = async ({ x, y }) => {
+    const at = await page.evaluate(([cx, cy]) => window.__karte.show(cx, cy), [x, y]);
+    await page.mouse.click(at.x, at.y);
+  };
+
+  await tapAt(smelter);
+  const melt = page.getByRole('dialog', { name: 'Großschmelze' });
+  await melt.getByRole('button', { name: 'Stoßbetrieb · +35 % für 2 h' }).click();
+  await tapAt(smelter);
+  await expect(melt).toContainText('Stoßbetrieb: +35 % Legierung, noch');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('stossbetrieb.png') });
+  await melt.getByRole('button', { name: 'Schließen' }).click();
+
+  await tapAt(nest);
+  const sheet = page.getByRole('dialog', { name: 'Nest' });
+  await expectGoodLayout(page);
+  await sheet.getByRole('button', { name: /^Gegenschlag · nächster Überfall −/ }).click();
+  await expect(sheet).toContainText('Deine Wache ist unterwegs');
+  await expect(sheet).toContainText('fällt aus');
+  await expectGoodLayout(page);
+  await page.screenshot({ path: testInfo.outputPath('gegenschlag.png') });
 });

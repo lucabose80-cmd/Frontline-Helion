@@ -1,4 +1,6 @@
-import { probeAt, probeEndurance, probeHits, shooterAt } from '../game/probes.js';
+import { dronesAt, isAlive, stepMs, typeOf } from '../game/flight.js';
+import { probeAt, probeHits, shooterAt } from '../game/probes.js';
+import { PROBE_LOOKS } from './probeArt.js';
 import { bossMovers, nestMovers } from './wildlife.js';
 import { patrolSpot, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
@@ -15,15 +17,16 @@ import { lodeOf } from '../game/stations.js';
 import { drawDock, isFront } from './dockArt.js';
 import { builtSoFar, docksOf } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
-import { beastSprite, figureSprite } from './figures/sprites.js';
+import { beastSprite, FACTIONS, figureSprite } from './figures/sprites.js';
 import { paintGuard } from './figures/guard.js';
 import { drawTrain, trainLength } from './truckArt.js';
 import { drawSite } from './siteArt.js';
 import { buildingAt } from '../game/build.js';
 import { deltaY } from '../game/ring.js';
 import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
-import { outpostsOf } from '../game/places.js';
+import { HOME, outpostsOf } from '../game/places.js';
 import { guardHouse } from '../game/raiders.js';
+import { SORTIE_MS } from '../game/balance.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert
 // [{ x, y, paint(ctx, at, camera, frame) }]; neue Arten kommen als Eintrag in KINDS dazu.
@@ -69,57 +72,181 @@ export function roam(n, now) {
 }
 
 function losses({ state, now }) {
-  return state.probeLosses.map(({ x, y, at }) => ({
+  return state.probeLosses.map(({ x, y, at, kind }) => ({
     x,
     y,
     paint(ctx, p, { tile }, frame) {
-      drawSite(ctx, 'debris', p.x, p.y, tile * 1.5, 16);
+      drawSite(ctx, PROBE_LOOKS[kind].wreck, p.x, p.y, tile * 1.5, 16);
       const age = now - at;
       if (age >= EXPLOSION) return;
       for (let i = 0; i < 8; i++) {
         const angle = (i / 8) * Math.PI * 2 + i;
         const radius = 6 + (frame % 6) * 4;
-        ctx.fillStyle = i % 2 ? '#ffe45c' : '#ff7a1a';
+        ctx.fillStyle = i % 2 ? PROBE_LOOKS[kind].color : '#ffe45c';
         ctx.fillRect(p.x + Math.cos(angle) * radius - 2, p.y + Math.sin(angle) * radius - 2, 4, 4);
       }
     },
   }));
 }
 
-/** Schüsse auf eine Sonde und die Sonde selbst. */
+const LEAP_TRAIL = 900; // ms
+const LANDING = 700; // ms, so lange staubt es nach dem Aufschlag
+
+/** Schuss vom Schützen auf eine Sonde, mit Funken am Ziel. */
+function paintShot(ctx, from, at, frame) {
+  for (const [width, color] of [[5, '#ff5a5a88'], [2, '#ffe9a0']]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(at.x, at.y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ffe45c';
+  for (let i = 0; i < 4; i++) ctx.fillRect(at.x + ((i * 11 + frame * 5) % 18) - 9, at.y + ((i * 7 + frame * 3) % 18) - 9, 3, 3);
+}
+
+/** Was um die Sonde herum zu sehen ist: Lichtkreis, Schimmer, Schatten am Boden oder Staub. */
+function paintAura(ctx, kind, at, tile, { frame, still, fall, landed }) {
+  if (kind === 'light') {
+    ctx.fillStyle = frame % 8 < 4 ? '#e8fbff30' : '#e8fbff24';
+    ctx.beginPath();
+    ctx.ellipse(at.x, at.y + tile * 0.6, Math.max(14, tile * 1.3), Math.max(8, tile * 0.7), 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'shadow' && !still) {
+    ctx.fillStyle = '#b18cff28';
+    ctx.beginPath();
+    ctx.ellipse(at.x, at.y + 2, Math.max(13, tile), Math.max(7, tile * 0.5), 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (fall > 0) {
+    ctx.fillStyle = '#04060b66';
+    const r = Math.max(4, tile * 0.8 * (1 - fall / 2));
+    ctx.beginPath();
+    ctx.ellipse(at.x, at.y + 4, r, r / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (landed < LANDING) {
+    ctx.fillStyle = '#b9a58a';
+    const far = 8 + (landed / LANDING) * Math.max(12, tile * 1.2);
+    for (let i = 0; i < 10; i++) ctx.fillRect(at.x + Math.cos(i * 0.63) * far - 2, at.y + 6 + (Math.sin(i * 0.63) * far) / 2 - 2, 4, 4);
+  }
+}
+
+/** Kästchen unter der Sonde: was sie noch aushält. Erst ab dem ersten Treffer. */
+function paintHealth(ctx, at, hits, endurance) {
+  const size = endurance > 6 ? 4 : 6;
+  for (let i = 0; i < endurance; i++) {
+    const x = at.x + (i - endurance / 2) * size;
+    ctx.fillStyle = '#04060b';
+    ctx.fillRect(x, at.y + 13, size, 6);
+    ctx.fillStyle = i < endurance - hits ? '#7ddc6f' : '#8e2433';
+    ctx.fillRect(x + 1, at.y + 14, size - 2, 4);
+  }
+}
+
+/** Die Sonden mit allen Drohnen, die noch fliegen, und den Schüssen auf sie. */
 function probes({ state, world, now }) {
-  return state.probes.map((probe) => {
-    const here = probeAt(probe, now);
-    const shooter = shooterAt(state, world, here, now);
+  return state.probes.flatMap((probe) => {
+    const { kind, start, leapt } = probe;
+    const look = PROBE_LOOKS[kind];
+    const { endurance, fall } = typeOf(probe);
+    const k = (now - start) / stepMs(probe);
     const hits = probeHits(state, world, probe, now);
-    const endurance = probeEndurance(state);
-    return {
-      x: here.x,
-      y: here.y,
-      paint(ctx, at, camera, frame) {
-        if (shooter && frame % 6 < 3) {
-          const from = worldToScreen(camera, this.view, world, shooter.x, shooter.y);
-          for (const [width, color] of [[5, '#ff5a5a88'], [2, '#ffe9a0']]) {
-            ctx.strokeStyle = color;
-            ctx.lineWidth = width;
-            ctx.beginPath();
-            ctx.moveTo(from.x, from.y);
-            ctx.lineTo(at.x, at.y);
-            ctx.stroke();
-          }
-          ctx.fillStyle = '#ffe45c';
-          for (let i = 0; i < 4; i++) ctx.fillRect(at.x + ((i * 11 + frame * 5) % 18) - 9, at.y + ((i * 7 + frame * 3) % 18) - 9, 3, 3);
-        }
-        drawSite(ctx, 'probe', at.x, at.y - ((frame >> 2) % 2), camera.tile * 1.5, 24);
-        if (!hits) return;
-        for (let i = 0; i < endurance; i++) {
+    const still = k >= pathLength(probe.points);
+    // Anteil des Falls, der noch vor ihr liegt.
+    const falling = fall ? Math.max(0, start - now) / fall : 0;
+    return dronesAt(probe, k)
+      .map((here, i) => ({ here, i }))
+      .filter(({ i }) => isAlive({ kind, hits }, i))
+      .map(({ here, i }) => {
+        const shooter = falling || state.immortal ? null : shooterAt(state, world, here, now, kind);
+        return {
+          x: here.x,
+          y: here.y,
+          paint(ctx, at, camera, frame) {
+            const { tile } = camera;
+            if (leapt && now - leapt.at < LEAP_TRAIL) {
+              const from = worldToScreen(camera, this.view, world, leapt.x, leapt.y);
+              ctx.globalAlpha = 1 - (now - leapt.at) / LEAP_TRAIL;
+              for (const [width, color] of [[10, '#4fe3ff55'], [4, '#e8fbff']]) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.beginPath();
+                ctx.moveTo(from.x, from.y);
+                ctx.lineTo(at.x, at.y);
+                ctx.stroke();
+              }
+              ctx.globalAlpha = 1;
+            }
+            if (shooter && frame % 6 < 3) paintShot(ctx, worldToScreen(camera, this.view, world, shooter.x, shooter.y), at, frame);
+            paintAura(ctx, kind, at, tile, { frame, still, fall: falling, landed: now - start });
+            // Im Stand lauert das Schattenauge halb durchsichtig, der Bunker steht fest am Boden.
+            const hidden = kind === 'shadow' && still;
+            const bob = falling || look.stand !== look.fly ? 0 : ((frame + i * 6) >> 2) % 2;
+            ctx.globalAlpha = hidden ? (frame % 40 < 3 ? 0.3 : 0.55) : 1;
+            const lift = falling * Math.max(90, tile * 5);
+            drawSite(ctx, falling ? look.fly : look.stand, at.x, at.y - bob - lift, tile * 1.5, 24);
+            ctx.globalAlpha = 1;
+            if (hits[i]) paintHealth(ctx, at, hits[i], endurance);
+          },
+        };
+      });
+  });
+}
+
+const FIGHT = 0.12; // Anteil eines Wegs, den die Wache am Nest kämpft
+const sortieWays = new Map();
+
+/** Weg einer Elitewache von ihrer Wachstube zum Nest. */
+function sortieWay(state, world, { nest, house, place, start }) {
+  const key = `${state.seed}/${house}/${start}`;
+  let way = sortieWays.get(key);
+  if (!way) {
+    const site = world.sites.find((s) => s.key === nest);
+    const post = place === HOME ? homePlot(state, world) : state.outposts.find((o) => o.id === place);
+    if (!site || !post) return null;
+    if (sortieWays.size >= 16) sortieWays.delete(sortieWays.keys().next().value);
+    sortieWays.set(key, (way = tilePath(world, post, site.x, site.y).points));
+  }
+  return way;
+}
+
+/** Elitewachen beim Gegenschlag: hin, am Nest kämpfen und zurück. */
+function sorties({ state, world, camera, now, faction }) {
+  return state.sorties.flatMap((sortie) => {
+    const t = (now - sortie.start) / SORTIE_MS;
+    const way = t >= 0 && t < 2 ? sortieWay(state, world, sortie) : null;
+    if (!way) return [];
+    const length = pathLength(way);
+    const share = Math.max(0, Math.min(1, t < 1 ? t / (1 - FIGHT) : (2 - t) / (1 - FIGHT)));
+    const fights = share === 1;
+    const at = pointAlong(way, share * length);
+    const ahead = pointAlong(way, share * length + (t < 1 ? 1 : -1));
+    const nest = way.at(-1);
+    return [-1, 0, 1].map((n) => ({
+      x: at.x + n * 0.7,
+      y: at.y + (n ? 0.25 : -0.3),
+      paint(ctx, p, { tile }, frame) {
+        const u = Math.max(1, tile / 16);
+        if (tile < 8) {
           ctx.fillStyle = '#04060b';
-          ctx.fillRect(at.x - endurance * 3 + i * 6, at.y + 13, 6, 6);
-          ctx.fillStyle = i < endurance - hits ? '#7ddc6f' : '#8e2433';
-          ctx.fillRect(at.x - endurance * 3 + i * 6 + 1, at.y + 14, 4, 4);
+          ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+          ctx.fillStyle = FACTIONS[faction].palette.a;
+          ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+          return;
         }
+        const step = (frame >> 1) % 2 ? 'walkA' : 'walkB';
+        paintGuard(ctx, faction, fights ? 'shoot' : step, (fights ? nest.x : ahead.x) < at.x, p, u, fights);
+        if (!fights) return;
+        // Lichtklingen blitzen reihum auf.
+        const beat = (frame + n * 3 + 3) % 9;
+        if (beat > 3) return;
+        ctx.strokeStyle = beat % 2 ? '#e8fbff' : '#4fe3ff';
+        ctx.lineWidth = 2 * u;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 5 * u, 9 * u, beat - 1.5, beat + 0.6);
+        ctx.stroke();
       },
-    };
+    }));
   });
 }
 
@@ -221,13 +348,15 @@ function guards(scene) {
   // Wer gerade kämpft, geht nicht zugleich Streife.
   const fighting = defendingPosts(scene);
   const { guards: count } = figureShares(state);
+  // Wer beim Gegenschlag ist, fehlt so lange.
+  const away = (place, house) => state.sorties.some((s) => s.place === place && (!house || s.house === house) && now >= s.start && now < s.start + 2 * SORTIE_MS);
   const outside = outpostsOf(state)
-    .filter((post) => !fighting.has(post.id))
+    .filter((post) => !fighting.has(post.id) && !away(post.id))
     // Ohne Wachstube sind es nur Bewohner, die kämpfen nicht.
     .flatMap((post) => guardSpots(state, world, post, now).map((at) => ({ ...at, bare: !guardHouse(state, post) })))
     .slice(0, count);
   const home = homeHouses(state)
-    .filter((b) => !fighting.has(`base:${b.id}`))
+    .filter((b) => !fighting.has(`base:${b.id}`) && !away(HOME, b.id))
     .flatMap((b) => homeSpots(state, world, b, now));
   return [...outside, ...home].map((at) => ({
     ...at,
@@ -395,7 +524,7 @@ function depots({ state, world, camera }) {
     }));
 }
 
-const KINDS = [depots, trucks, docks, repairMovers, idleTurrets, guards, crews, nestMovers, patrols, bossMovers, battleMovers, damageMovers, losses, probes];
+const KINDS = [depots, trucks, docks, repairMovers, idleTurrets, guards, crews, nestMovers, patrols, bossMovers, battleMovers, damageMovers, sorties, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {

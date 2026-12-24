@@ -7,6 +7,8 @@ import { tilePath, TRAVEL_SECONDS_PER_TILE } from '../game/paths.js';
 import { formatCountdown, formatDuration, formatTravel } from './format.js';
 import { raidPlan, raidsActive } from '../game/raiders.js';
 import { RaidLine } from './Raids.jsx';
+import { sortieAgainst, sortieOffer, startSortie } from '../game/sortie.js';
+import { SORTIE_EVERY_MS, SORTIE_MS } from '../game/balance.js';
 import { Sheet } from './Sheet.jsx';
 
 export const SITE_INFO = {
@@ -54,6 +56,32 @@ function AiDetails({ layout, look, now, seen }) {
   );
 }
 
+/** Gegenschlag der eigenen Wache auf dieses Nest anbieten, oder sagen, was fehlt. */
+function Sortie({ state, setState, nest, now }) {
+  const offer = sortieOffer(state, nest, now);
+  if (!offer) return null;
+  const { power, blocker, ready } = offer;
+  const running = sortieAgainst(state, nest);
+  const notes = {
+    unseen: 'Für einen Gegenschlag musst du dieses Nest erst entdecken.',
+    done: running && (now < running.start + SORTIE_MS ? `Deine Wache ist unterwegs, da in ${formatCountdown((running.start + SORTIE_MS - now) / 1000)}.` : 'Dieser Überfall ist durch deinen Gegenschlag schon geschwächt.'),
+    house: 'Gegenschlag: Dafür brauchst du eine Wachstube.',
+    late: 'Gegenschlag: zu spät, sie brechen auf, bevor deine Wache da wäre.',
+    rest: `Gegenschlag: Deine Wache ruht noch ${formatDuration(Math.ceil((ready - now) / 60000) * 60)}.`,
+  };
+  if (blocker) return <p className="muted">{notes[blocker]}</p>;
+  return (
+    <>
+      <button type="button" className="wide" onClick={() => setState((s) => startSortie(s, nest, Date.now()))}>
+        Gegenschlag · nächster Überfall −{power}
+      </button>
+      <p className="muted">
+        Deine Wache fehlt dann {(2 * SORTIE_MS) / 60000} min zu Hause. Danach ruht sie, bis {SORTIE_EVERY_MS / 3600000} Stunden um sind.
+      </p>
+    </>
+  );
+}
+
 /** Was der Boss tut, soweit man ihn sieht. */
 function BossDetails({ world, state, allSight, site, now }) {
   const boss = bossesOf(world).find((b) => b.key === site.key);
@@ -69,7 +97,7 @@ function BossDetails({ world, state, allSight, site, now }) {
 }
 
 /** Sheet zu einem Ziel oder einer fremden Basis: nur ansehen. */
-export function SiteSheet({ world, state, allSight, plot, site, now, onView, onRoute, onClose }) {
+export function SiteSheet({ world, state, setState, allSight, plot, site, now, onView, onRoute, onClose }) {
   // Außer Sicht: der Stand von damals, sonst null.
   const ai = site?.kind === 'ai' ? site.home : null;
   const seen =
@@ -93,6 +121,7 @@ export function SiteSheet({ world, state, allSight, plot, site, now, onView, onR
               <RaidLine state={state} raid={raid} now={now} />
             </p>
           ))}
+          {site.kind === 'nest' && <Sortie state={state} setState={setState} nest={site.key} now={now} />}
           {site.kind === 'ai' && <AiDetails layout={site.home.ai} look={site.home.faction} now={now} seen={seen} />}
           {/* Nebeneinander, damit das Sheet auch auf kleinen Handys nicht scrollt. */}
           <div className={site.kind === 'ai' ? 'button-grid' : undefined}>
