@@ -1,8 +1,15 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.27';
+export const APP_VERSION = '0.6.28';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.28',
+    date: '2026-12-24',
+    changes: [
+      'Eine unterbrochene Straße sieht jetzt bei jeder Fraktion anders aus: gesprungene Lichtplatten mit Funken bei Aurora, eine abgestürzte Boje bei Ferron, ein verschütteter Pfad mit violetten Schwaden bei Vanta, aufgerissene Panzerplatten mit Qualm bei Kael',
+    ],
+  },
   {
     version: '0.6.27',
     date: '2026-12-24',

@@ -4,7 +4,7 @@ import { stageOf } from '../../game/condition.js';
 import { BUILDINGS, buildingName } from '../../game/buildings.js';
 import { outpostsOf } from '../../game/places.js';
 import { cutPoint } from '../../game/raiders.js';
-import { deltaY } from '../../game/ring.js';
+import { deltaY, TERRAIN_TYPES } from '../../game/ring.js';
 import { inSight, worldFor } from '../../game/sight.js';
 import { towerName } from '../../game/towers.js';
 import { lodeOf, STATION_KINDS } from '../../game/stations.js';
@@ -14,7 +14,9 @@ import { worldToScreen } from '../camera.js';
 import { beastSprite, figureSprite } from '../figures/sprites.js';
 import { buildingSprite } from '../buildingArt.js';
 import { decay } from '../decay.js';
+import { drawTerrain } from '../drawBase.js';
 import { roadPainter } from '../drawOuter.js';
+import { roadFumes } from '../roadBreak.js';
 import { drawSite } from '../siteArt.js';
 import { buildingStage, outsideStage } from '../stages.js';
 import { FACTIONS } from '../figures/sprites.js';
@@ -233,7 +235,11 @@ function paintTarget(ctx, scene, at, key, stage) {
   const { kind, i, station, tower, building } = structureAt(state, key);
   if (kind === 'road') {
     const road = new Set(roadTiles(world, state.roads));
-    roadPainter(ctx, { ...scene, look: faction }, road)(i, openTiles(state).has(i), stage);
+    const open = openTiles(state);
+    // Erst der Boden: Durch eine zerrissene Straße sähe man sonst die von heute.
+    const ground = TERRAIN_TYPES[world.terrain[i]];
+    drawTerrain(ctx, ground, at.x - tile / 2, at.y - tile / 2, tile, (i % world.w) + Math.floor(i / world.w));
+    roadPainter(ctx, { ...scene, look: faction }, road, undefined, open)(i, open.has(i), stage);
   } else if (kind === 'station') {
     const type = stationArt(faction, STATION_KINDS[lodeOf(state, station).kind].type, station.lvl);
     drawSite(ctx, type, at.x, at.y, tile * 3, 16, { stage, seed: station.id });
@@ -289,7 +295,9 @@ function breakMovers(scene, group) {
       y: spot.y,
       paint(ctx, at, { tile }, frame) {
         paintTarget(ctx, scene, at, key, stage);
-        if (stage > 1) smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 14)), frame, stage === 3);
+        const unit = Math.max(1, Math.round(tile / 14));
+        if (stage > 1 && spot.kind === 'road') roadFumes(ctx, faction, at.x, at.y, unit, frame, stage === 3);
+        else if (stage > 1) smoke(ctx, at.x, at.y, unit, frame, stage === 3);
         const share = (over - BREAK_MS) / 900;
         if (share >= 0 && share < 1) blast(ctx, at, Math.max(12, tile), share);
       },

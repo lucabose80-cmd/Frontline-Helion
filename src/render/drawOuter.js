@@ -81,7 +81,7 @@ export function roadStages(state, world) {
 }
 
 /** Zeichnet einzelne Straßenkacheln: (Weltkachel, lit, stage, lvl). Gibt die Stelle am Bildschirm zurück. */
-export function roadPainter(ctx, { state, world, camera, view, look }, road, planned = new Set()) {
+export function roadPainter(ctx, { state, world, camera, view, look }, road, planned = new Set(), open = road) {
   const has = (j) => road.has(j) || planned.has(j);
   // Die Straße läuft sichtbar in Basis, Stationen und Außenposten hinein.
   const mouths = new Map();
@@ -95,7 +95,7 @@ export function roadPainter(ctx, { state, world, camera, view, look }, road, pla
     if (!at) return null;
     const water = TERRAIN_TYPES[world.terrain[i]] === 'water';
     const [x, y] = [i % world.w, Math.floor(i / world.w)];
-    drawRoadTile(ctx, { look, lit, stage, lvl, plain: docked.has(i) }, at, camera.tile, [...directions(world, i, has), ...(mouths.get(i) ?? [])], water, x + y);
+    drawRoadTile(ctx, { look, lit, stage, lvl, plain: docked.has(i), glow: stage === 3 ? directions(world, i, (j) => open.has(j)) : [] }, at, camera.tile, [...directions(world, i, has), ...(mouths.get(i) ?? [])], water, x + y);
     return at;
   };
 }
@@ -185,7 +185,7 @@ export function drawRoads(ctx, scene) {
   const planned = new Set(preview ?? []);
   const open = openTiles(state);
   const stages = roadStages(state, world);
-  const draw = roadPainter(ctx, scene, road, planned);
+  const draw = roadPainter(ctx, scene, road, planned, open);
   // Beim Ausbau wechselt eine Kachel nach der anderen ihr Aussehen.
   const paved = new Map(state.works.filter((w) => w.kind === 'pave').flatMap((w) => builtSoFar(w, now).map((i) => [i, w.lvl])));
   drawYards(ctx, scene, road, open);

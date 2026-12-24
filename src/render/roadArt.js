@@ -1,4 +1,5 @@
 import { decayRoad } from './decay.js';
+import { breakRoad } from './roadBreak.js';
 
 // Straßen und Transporter je Fraktion als Pixelbilder, 16 Grafik-Pixel je Kachel wie Gebäude und Gelände.
 const LINE = '#0a0e17';
@@ -97,31 +98,44 @@ export function unlit(color) {
   return `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** Farben einer Straßenkachel, 16 × 16. */
+export function roadPixels({ look, lit, lvl = 1, plain = false }, links, water, i) {
+  return Array.from({ length: 256 }, (_, at) => {
+    const [x, y] = [at % 16, at >> 4];
+    const [cx, cy] = [x - 7.5, y - 7.5];
+    let d = Infinity;
+    let t = 0;
+    for (const [dx, dy] of links) {
+      const along = dx ? cx * dx : cy * dy;
+      const off = Math.abs(dx ? cy : cx);
+      if (along > 0 && off < d) [d, t] = [off, dx ? x : y];
+    }
+    if (d === Infinity) [d, t] = Math.abs(cx) > Math.abs(cy) ? [Math.abs(cx), y] : [Math.abs(cy), x];
+    const color = SURFACE[look]({ d: d - 0.5 + 1e-6, t, x, y, i, water, lvl, plain });
+    return (color && !lit ? unlit(color) : color) ?? null;
+  });
+}
+
 const cache = new Map();
-function tileImage({ look, lit, lvl = 1, plain = false }, links, water, i) {
-  const key = `${look}/${lvl}/${lit}/${links.map((l) => l.join()).sort().join('|')}/${water}/${i}/${plain}`;
+function tileImage(style, links, water, i, broken) {
+  const { look, lit, lvl = 1, plain = false, glow = [] } = style;
+  const key = `${look}/${lvl}/${lit}/${links.map((l) => l.join()).sort().join('|')}/${water}/${i}/${plain}/${broken && glow.join('|')}`;
   if (cache.has(key)) return cache.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 16;
   const ctx = canvas.getContext('2d');
-  for (let y = 0; y < 16; y++) {
-    for (let x = 0; x < 16; x++) {
-      const [cx, cy] = [x - 7.5, y - 7.5];
-      let d = Infinity;
-      let t = 0;
-      for (const [dx, dy] of links) {
-        const along = dx ? cx * dx : cy * dy;
-        const off = Math.abs(dx ? cy : cx);
-        if (along > 0 && off < d) [d, t] = [off, dx ? x : y];
-      }
-      if (d === Infinity) [d, t] = Math.abs(cx) > Math.abs(cy) ? [Math.abs(cx), y] : [Math.abs(cy), x];
-      let color = SURFACE[look]({ d: d - 0.5 + 1e-6, t, x, y, i, water, lvl, plain });
-      if (color && !lit) color = unlit(color);
-      if (!color) continue;
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, 1, 1);
-    }
+  let whole = roadPixels(style, links, water, i);
+  if (broken && glow.length) {
+    // An der Bruchstelle leuchtet noch die Seite, die an der Basis hängt.
+    const lively = roadPixels({ ...style, lit: true }, links, water, i);
+    const shines = (x, y) => glow.some(([dx, dy]) => (dx ? x * dx : y * dy) >= Math.max(Math.abs(x), Math.abs(y)));
+    whole = whole.map((color, at) => (shines((at % 16) - 7.5, (at >> 4) - 7.5) ? lively[at] : color));
   }
+  (broken ? breakRoad(whole, look, lvl, links, i) : whole).forEach((color, at) => {
+    if (!color) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(at % 16, at >> 4, 1, 1);
+  });
   cache.set(key, canvas);
   return canvas;
 }
@@ -167,13 +181,17 @@ function far(ctx, { look, lit, stage = 0, lvl = 1 }, at, tile, links, n) {
 }
 
 /**
- * Eine Straßenkachel mit Mitte at. style: { look (Fraktion), lit (hängt an der Basis), stage (Schaden), lvl (Ausbaustufe), plain (Einfahrt) }, links:
+ * Eine Straßenkachel mit Mitte at. style: { look (Fraktion), lit (hängt an der Basis), stage (Schaden), lvl (Ausbaustufe), plain (Einfahrt),
+ * glow (Richtungen, aus denen eine zerrissene Straße noch Licht bekommt) }, links:
  * Richtungen, in die sie weiterführt, n: feste Nummer der Kachel für wiederkehrende Teile.
  */
 export function drawRoadTile(ctx, style, at, tile, links, water, n) {
   if (tile < 10) return far(ctx, style, at, tile, links, n);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(decayRoad(tileImage(style, links, water, n % 4), style.stage, n), at.x - tile / 2, at.y - tile / 2, tile, tile);
+  // Schwer beschädigt zerreißt die Straße, jede Fraktion auf ihre Art.
+  const broken = style.stage === 3;
+  const image = tileImage(style, links, water, n % 4, broken);
+  ctx.drawImage(broken ? image : decayRoad(image, style.stage, n), at.x - tile / 2, at.y - tile / 2, tile, tile);
 }
 
 // Platz unter einer Station, 48 × 48, aus demselben Belag wie die Straße. e: Pixel vom Rand nach innen.

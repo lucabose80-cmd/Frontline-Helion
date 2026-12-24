@@ -3,7 +3,8 @@ import { worldFor } from '../../src/game/sight.js';
 import { roadGates } from '../../src/render/drawOuter.js';
 import { dockPixels } from '../../src/render/dockArt.js';
 import { EMBLEM_SIZE, emblemPixels } from '../../src/render/emblem.js';
-import { yardColor } from '../../src/render/roadArt.js';
+import { roadPixels, yardColor } from '../../src/render/roadArt.js';
+import { breakRoad } from '../../src/render/roadBreak.js';
 import { trainLength } from '../../src/render/truckArt.js';
 
 const LOOKS = ['aurora', 'ferron', 'vanta', 'kael'];
@@ -54,4 +55,22 @@ it('jede Fraktion hat aus jeder Richtung eine eigene Einfahrt', () => {
   const docks = LOOKS.flatMap((look) => ['front', 'side', 'back'].flatMap((view) => [1, 3].map((lvl) => dockPixels(look, lvl, view))));
   for (const cells of docks) expect(cells.every((c) => c === null || /^#[0-9a-f]{6}$/.test(c))).toBe(true);
   expect(new Set(docks.map(String)).size).toBe(docks.length);
+});
+
+it('eine unterbrochene Straße sieht je Fraktion, Stufe und Richtung eigen aus und behält ihren Belag am Rand', () => {
+  const seen = new Set();
+  for (const look of LOOKS) {
+    for (const lvl of [1, 2, 3]) {
+      for (const links of [[[1, 0], [-1, 0]], [[0, 1], [0, -1]]]) {
+        const whole = roadPixels({ look, lit: true, lvl }, links, false, 1);
+        const broken = breakRoad(whole, look, lvl, links, 1);
+        expect(broken).toHaveLength(256);
+        // Boje und Flugbahn von Ferron sind ganz aus.
+        if (look !== 'ferron') expect(broken.some((c, i) => c && c === whole[i])).toBe(true);
+        expect(broken).not.toEqual(whole);
+        if (look !== 'ferron') seen.add(broken.join());
+      }
+    }
+  }
+  expect(seen.size).toBe(18);
 });
