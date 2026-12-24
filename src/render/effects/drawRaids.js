@@ -10,6 +10,7 @@ import { figureSprite } from '../figures/sprites.js';
 import { badge } from '../badge.js';
 import { drawSite } from '../siteArt.js';
 import { drawBolt } from '../decay.js';
+import { roadFumes } from '../roadBreak.js';
 import { damageAt, repairTeams } from './damage.js';
 import { raiderPoint, raidersAt } from './raids.js';
 
@@ -167,7 +168,7 @@ const SMOKES = 8; // so viele Rauchsäulen zugleich
 const RISE = { road: 0, station: 0.8, tower: 0.5 };
 
 /** Rauch und Flammen, oder weit weg das Zeichen. */
-export function damageMovers({ state, camera }) {
+export function damageMovers({ state, camera, faction }) {
   if (camera.tile < FAR) {
     // Liegen Zeichen übereinander, bleibt das dringendste mit einer Zahl.
     const marks = [];
@@ -189,7 +190,11 @@ export function damageMovers({ state, camera }) {
   return smoking.map(({ x, y, kind, stage }) => ({
     x,
     y: y - (RISE[kind] ?? 0.3),
-    paint: (ctx, at, { tile }, frame) => smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 14)), frame, stage === 3),
+    paint(ctx, at, { tile }, frame) {
+      const unit = Math.max(1, Math.round(tile / 14));
+      if (kind === 'road') roadFumes(ctx, faction, at.x, at.y, unit, frame, stage === 3);
+      else smoke(ctx, at.x, at.y, unit, frame, stage === 3);
+    },
   }));
 }
 

@@ -14,7 +14,7 @@ import {
   PROBE_TILE_COST,
   SHOOT_RANGE,
 } from './balance.js';
-import { patrolAt, patrolsNear } from './patrols.js';
+import { patrolSpot, patrolsNear } from './patrols.js';
 import { pathLength, planRoute, pointAlong } from './route.js';
 import {
   aiHomes,
@@ -87,7 +87,7 @@ export function shooterAt(state, world, at, time) {
     if (distance(world, s, at) <= s.r) return { by: s.by, x: s.x + s.w / 2, y: s.y + s.h / 2 };
   }
   for (const patrol of patrolsNear(world, at.x, at.y, PATROL_MARGIN)) {
-    const p = patrolAt(patrol, time);
+    const p = patrolSpot(state, world, patrol, time);
     if (distance(world, p, at) <= SHOOT_RANGE.patrol) return { by: 'patrol', x: p.x, y: p.y };
   }
   return null;
@@ -267,7 +267,7 @@ export function dangerFields(state, world, now) {
     s.by === 'ai' ? state.seen[s.home] !== undefined : isKnown(state, world, s.x, s.y),
   );
   const patrols = patrolsNear(world, homeCentre(state, world).x, homeCentre(state, world).y, world.h)
-    .map((patrol) => patrolAt(patrol, now))
+    .map((patrol) => patrolSpot(state, world, patrol, now))
     .filter((p) => inSight(state, world, p.x, p.y, now))
     .map((p) => ({ by: 'patrol', x: p.x, y: p.y, w: 0, h: 0, r: SHOOT_RANGE.patrol }));
   return [...fields, ...patrols];

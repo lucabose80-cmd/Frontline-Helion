@@ -1,8 +1,58 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.23';
+export const APP_VERSION = '0.6.28';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.28',
+    date: '2026-12-24',
+    changes: [
+      'Eine unterbrochene Straße sieht jetzt bei jeder Fraktion anders aus: gesprungene Lichtplatten mit Funken bei Aurora, eine abgestürzte Boje bei Ferron, ein verschütteter Pfad mit violetten Schwaden bei Vanta, aufgerissene Panzerplatten mit Qualm bei Kael',
+    ],
+  },
+  {
+    version: '0.6.27',
+    date: '2026-12-24',
+    changes: [
+      'Kreaturen stehen nicht mehr reglos auf der Karte oder in deinem Außenposten: Patrouillen laufen sichtbar umher und machen einen Bogen um alles, was du draußen gebaut hast',
+      'Rudel und Horden hält draußen kein Turm mehr allein auf. Erst Türme, Geschütze und Wachen zusammen schaffen sie',
+      'Der Rückblick zeigt kurze Kämpfe langsamer: Du siehst alle Verteidiger, auch die Wachen kommen zum Kämpfen',
+      'Der Rückblick beginnt mit dem neuesten Überfall. Vorher kam der älteste zuerst, nach einem Wechsel der Fraktion noch mit dem Lichtstrahl von Aurora',
+      'Die Beute steht jetzt auch im Rückblick',
+      'Streuner laufen live mehr als doppelt so schnell',
+    ],
+  },
+  {
+    version: '0.6.26',
+    date: '2026-12-24',
+    changes: [
+      'Die Hauptbasis kann sich verteidigen: Plasmatürme und eine Wachstube im Baumenü unter Verteidigung, ab Kern 4. Das Menü zeigt, was ein Turm an dieser Stelle gegen den nächsten Angriff bringt',
+      'Ab Kern 5 greift alle 12 Stunden ein Nest deine Hauptbasis an, als Spähtrupp, Rudel oder Horde. Vorschau, Warnung und Rückblick gibt es wie draußen',
+      'Ein Durchbruch beschädigt je nach Welle bis zu 2, 5 oder 8 Gebäude dort, wo die Streuner ankommen. Beschädigte Gebäude leisten weniger, bis sie repariert sind. Zerstört wird nichts, der Kern bleibt heil',
+      'Abgewehrte Angriffe auf die Hauptbasis bringen Legierung, große Wellen mehr',
+      'Jede Fraktion verteidigt anders: Aurora wenige Lichtstrahlen und eine Elitewache, Ferron viele Drohnentürme und Drohnen am Kern, Vanta Hinterhalte und eine schwer zu findende Basis, Kael viele Geschütze, Schildträger und eine Miliz aus der Arkologie',
+      'Türme zu Hause drehen sich zum Ziel und haben je Fraktion vier Ausbaustufen. Ohne Energie treffen sie schwächer',
+    ],
+  },
+  {
+    version: '0.6.25',
+    date: '2026-12-24',
+    changes: [
+      'Überfälle kommen jetzt als Spähtrupp, Rudel oder Horde: 4, 8 oder 14 Streuner, verschieden stark. Je mehr du draußen gebaut hast, desto stärker werden sie. Die Übersicht sagt dir vorher, was kommt',
+      'Ein Durchbruch tut richtig weh: Rudel und Horde beschädigen mehrere Bauwerke, der Außenposten verliert mehr Versorgung',
+      'Schaden entsteht nur noch dort, wo die Streuner ankommen und zubeißen. Türme leiden nur, wenn sie dicht an ihnen vorbeilaufen',
+      'Geschütze im Außenposten drehen sich zum Ziel, bei jeder Fraktion mit eigenem Aufbau. Ohne Feind suchen sie langsam die Umgebung ab',
+      'Rückblick mit Beschriftung: Welle und Kraft über den Streunern, Klammern um das Ziel, Namen an der Abwehr, die gerade schießt, Schaden in Prozent und ein Satz, was gerade passiert',
+    ],
+  },
+  {
+    version: '0.6.24',
+    date: '2026-12-24',
+    changes: [
+      'Straßen schließen jetzt aus jeder Richtung sauber an Titanminen und Helium-Stationen an: Jede Fraktion hat dafür eigene Einfahrten, von vorn, von der Seite und von hinten',
+      'Transporter fahren sichtbar unter das Dach der Einfahrt, statt vor der Wand zu verschwinden',
+    ],
+  },
   {
     version: '0.6.23',
     date: '2026-12-24',

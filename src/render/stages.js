@@ -4,11 +4,13 @@ import { BUILDINGS } from '../game/buildings.js';
 // Kombi-Gebäude: In der Basis (Stufe 1 bis 10) gibt es vier Bilder, draußen (Stufe 1 bis 5) drei.
 const BASE = [4, 7, 10];
 const OUTSIDE = [3, 5];
+/** Die Wachstube steht draußen wie zu Hause und soll auf jeder Stufe überall gleich aussehen. */
+const BOTH = [3, 5, 8];
 
 const count = (steps, lvl) => steps.filter((step) => lvl >= step).length;
 
 /** Welche Stufen draußen gelten: Außenposten, Straßentürme und Stationen. */
-const stepsOf = (type) => (BUILDINGS[type].where === 'outpost' ? OUTSIDE : BASE);
+const stepsOf = (type) => ({ outpost: OUTSIDE, both: BOTH })[BUILDINGS[type].where] ?? BASE;
 
 /** Nummer des Bildes ab 0. Baustellen (Stufe 0) zeigen schon das erste. */
 export const buildingStage = (type, lvl) => count(stepsOf(type), lvl);

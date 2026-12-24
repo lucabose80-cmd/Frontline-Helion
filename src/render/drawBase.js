@@ -2,7 +2,8 @@ import { BUILDINGS, jobSeconds, roleOf } from '../game/buildings.js';
 import { buildingAt } from '../game/build.js';
 import { buildingStage } from './stages.js';
 import { decay } from './decay.js';
-import { ART_TILE, buildingSprite, CHARGE_CORES } from './buildingArt.js';
+import { canAim, socketSprite } from './aimedArt.js';
+import { ART_TILE, buildingSprite, CHARGE_CORES, lookOf } from './buildingArt.js';
 
 // Platzhalter-Grafik bis Etappe 3: farbige Kacheln, Gebäude aus buildingArt.js.
 
@@ -195,7 +196,7 @@ function drawRising(ctx, image, left, top, def, s, progress) {
 /**
  * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), boost, cooled (ids zum Hervorheben),
  * merges (Rahmen zum Verschmelzen, zeichnet drawWorld). worn(building): Schaden und Versorgung, auch im
- * Außenposten.
+ * Außenposten. aimed: Drehbare Türme nur als Sockel, den Kopf zeichnet effects/aim.js.
  */
 export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = false, extras = {}) {
   const def = BUILDINGS[building.type];
@@ -237,6 +238,10 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
       // Leuchtende Kante dort, wo gerade gebaut wird.
       ctx.fillStyle = MERGE;
       ctx.fillRect(x, top + def.h * s * (1 - progress) - 1, w, 2);
+    } else if (extras.aimed && canAim(building.type)) {
+      // Der Kopf dreht sich und liegt deshalb bei allem, was sich bewegt (effects/aim.js).
+      const socket = socketSprite(building.type, lookOf(accent), buildingStage(building.type, building.lvl));
+      ctx.drawImage(decay(socket, extras.worn?.(building)), left, top, s, s);
     } else ctx.drawImage(image, left, top, def.w * s, def.h * s);
     // Stufe auf dunklem Schild unten rechts.
     const size = Math.max(8, Math.round(s * 0.3));

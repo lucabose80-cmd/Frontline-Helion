@@ -4,7 +4,8 @@ import { outpostsOf } from '../../game/places.js';
 import { tilePoints } from '../../game/roads.js';
 import { pointAlong } from '../../game/route.js';
 import { deltaY } from '../../game/ring.js';
-import { worldFor } from '../../game/sight.js';
+import { homePlot, worldFor } from '../../game/sight.js';
+import { BASE_WIDTH } from '../../game/terrain.js';
 import { towerSpot } from '../../game/towers.js';
 
 // Wo die Streuner gerade laufen, als reine Funktion der Zeit. Das Ergebnis rechnet game/raiders.js.
@@ -37,14 +38,14 @@ export function raidersAt(state, now) {
   });
 }
 
-/** Größe eines Rudels. Der Erste hält bis zuletzt durch. */
-export const PACK_SIZE = 5;
-
-/** Wo auf dem Weg (in Kacheln) nacheinander ein Streuner fällt: je ein Fünftel ihrer Stärke. */
-function fallenOf({ damage, strength }, end) {
+/**
+ * Wo auf dem Weg (in Kacheln) nacheinander ein Streuner fällt: jeder trägt den gleichen Teil ihrer Stärke.
+ * Der Erste hält bis zuletzt durch.
+ */
+function fallenOf({ damage, strength, size }, end) {
   const out = [];
-  for (let k = 1; k < PACK_SIZE; k++) {
-    const need = (strength * k) / PACK_SIZE;
+  for (let k = 1; k < size; k++) {
+    const need = (strength * k) / size;
     const n = damage.findIndex((d) => d >= need);
     if (n < 0 || n > end) break;
     const before = n ? damage[n - 1] : 0;
@@ -79,10 +80,11 @@ function groupAt(state, raid, outlook, age, tile) {
   };
 }
 
-const REPLAY_TILE = 700; // ms je Kachel beim Abspielen
+const REPLAY_TILE = [700, 2200]; // ms je Kachel beim Abspielen, mindestens und höchstens
+const REPLAY_FIGHT = 13000; // ms, so lange soll vom ersten Schuss bis zur Entscheidung zu sehen sein
 const REPLAY_START = 600; // ms, bis es losgeht
 const REPLAY_END = [9500, 4500]; // ms Nachspiel: Einschlag und Abzug, oder Auflösen
-const REPLAY_LEAD = 6; // Kacheln Anmarsch vor dem ersten Schuss
+const REPLAY_LEAD = 4200; // ms Anmarsch vor dem ersten Schuss
 
 /**
  * Mit welcher Wegkachel das Abspielen beginnt: im gesehenen Land und kurz vor dem ersten Schuss. Fiel
@@ -92,14 +94,22 @@ export function replayFrom(state, entry) {
   const end = replayEnd(entry);
   const shot = entry.fire.findIndex((here) => here.length);
   const known = entry.tiles.length - knownWay(state, entry).length;
-  return Math.max(0, Math.min(Math.max(known, (shot < 0 ? end : shot) - REPLAY_LEAD), end - REPLAY_LEAD));
+  const lead = Math.ceil(REPLAY_LEAD / replayTile(entry));
+  return Math.max(0, Math.min(Math.max(known, (shot < 0 ? end : shot) - lead), end - lead));
 }
 
 const replayEnd = (entry) => (entry.holds ? entry.fallsAt : entry.tiles.length - 1);
 
+/** ms je Kachel: Kurze Kämpfe laufen langsamer ab, damit man alle Verteidiger sieht. */
+export function replayTile(entry) {
+  const shot = entry.fire.findIndex((here) => here.length);
+  if (shot < 0) return REPLAY_TILE[0];
+  return Math.min(REPLAY_TILE[1], Math.max(REPLAY_TILE[0], REPLAY_FIGHT / Math.max(1, replayEnd(entry) - shot)));
+}
+
 /** Dauer in ms. */
 export const replayMs = (state, entry) =>
-  REPLAY_START + Math.max(0, replayEnd(entry) - replayFrom(state, entry)) * REPLAY_TILE + REPLAY_END[entry.holds ? 1 : 0];
+  REPLAY_START + Math.max(0, replayEnd(entry) - replayFrom(state, entry)) * replayTile(entry) + REPLAY_END[entry.holds ? 1 : 0];
 
 /**
  * Wie weit ein Rückblick ist (ms). replay: { entry, start (Uhrzeit), at (ms, bei denen er da stand), speed }.
@@ -117,7 +127,8 @@ function shootersOf(entry) {
 /** Ein vergangener Überfall, elapsed ms nach Beginn des Abspielens, wie ein Eintrag von raidersAt. */
 export function replayAt(state, entry, elapsed) {
   const from = replayFrom(state, entry);
-  return groupAt(state, entry, { ...entry, ...entry.wear, shooters: shootersOf(entry) }, from * REPLAY_TILE + Math.max(0, elapsed - REPLAY_START), REPLAY_TILE);
+  const tile = replayTile(entry);
+  return groupAt(state, entry, { ...entry, ...entry.wear, shooters: shootersOf(entry) }, from * tile + Math.max(0, elapsed - REPLAY_START), tile);
 }
 
 export const raiderPoint = ({ points, walked }, behind = 0) => pointAlong(points, Math.max(0, walked - behind));
@@ -199,24 +210,25 @@ export function gunCondition(group, { gun, from, to }) {
   return before + (after - before) * share;
 }
 
-/** Geschützturm im Außenposten auf dieser Kachel, sonst null. */
+/** Geschütz- oder Plasmaturm auf dieser Kachel, sonst null. */
 export function turretOn(state, world, { x, y }) {
   for (const post of outpostsOf(state)) {
     const found = post.buildings.find((b) => b.type === 'turret' && post.x + b.x === x && deltaY(world, post.y + b.y, y) === 0);
     if (found) return found;
   }
-  return null;
+  const plot = homePlot(state, world);
+  return state.base.buildings.find((b) => b.type === 'plasma' && plot.x + b.x === x && deltaY(world, plot.y + b.y, y) === 0) ?? null;
 }
 
 /** Der Stand, wie er vor einem abgespielten Überfall war: Der Schaden entsteht vor den Augen. */
 export function beforeRaid(state, entry) {
   const world = worldFor(state.seed);
-  const wear = { ...state.wear, [entry.wear.key]: entry.wear.hit[0] };
+  const wear = { ...state.wear, [entry.wear.key]: entry.wear.hit[0], ...Object.fromEntries(entry.wear.hits.map(({ key, hit }) => [key, hit[0]])) };
   entry.guns.forEach((rects, n) => {
     if (!entry.wear.guns[n]) return;
     const tower = towerOn(state, world, rects[0]);
     const turret = tower ? null : turretOn(state, world, rects[0]);
-    if (tower ?? turret) wear[tower ? `tower:${tower.id}` : `post:${turret.id}`] = entry.wear.guns[n][0];
+    if (tower ?? turret) wear[tower ? `tower:${tower.id}` : `${turret.type === 'plasma' ? 'base' : 'post'}:${turret.id}`] = entry.wear.guns[n][0];
   });
   return { ...state, cuts: [], raidLog: [], wear };
 }
@@ -229,6 +241,9 @@ export function towerOn(state, world, { x, y }) {
   });
 }
 
+/** Wachen der Hauptbasis: erst ihr Haus, dann das ganze Baufeld. */
+export const isHomeSquad = ({ rects }) => rects.length === 2 && rects[1].w === BASE_WIDTH;
+
 const RUSH = 1.5; // Wegkacheln der Streuner, bis die Wachen bei ihnen sind
 const REACH = 1.7; // Kacheln Abstand beim Kämpfen
 
@@ -240,7 +255,7 @@ const REACH = 1.7; // Kacheln Abstand beim Kämpfen
 export function squadAt(state, group, { gun, from, to, firing }, spot = null) {
   const world = worldFor(state.seed);
   const first = group.points[from];
-  const home = spot ? { x: spot.x, y: first.y + deltaY(world, first.y, spot.y) } : gun.rects
+  const home = spot ? { x: spot.x, y: first.y + deltaY(world, first.y, spot.y) } : (isHomeSquad(gun) ? gun.rects.slice(0, 1) : gun.rects)
     .map((r) => ({ x: r.x + r.w / 2, y: first.y + deltaY(world, first.y, r.y + r.h / 2) + (r.w > 1 ? 1 : 0) }))
     .reduce((a, b) => (Math.hypot(b.x - first.x, b.y - first.y) < Math.hypot(a.x - first.x, a.y - first.y) ? b : a));
   const there = raiderPoint(group);

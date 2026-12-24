@@ -1,6 +1,7 @@
 import { CORE_TITAN, COST, MIN_CORE, QUEUE_SLOTS } from './balance.js';
 import { canPay, charge } from './resources.js';
 import { BUILDABLE, BUILDINGS, OUTPOST_BUILDABLE, buildSeconds, jobSeconds, MAX_LEVEL, upgradeEnd } from './buildings.js';
+import { carryWear } from './condition.js';
 import { crewBusy, freeCrew, startQueued } from './crews.js';
 import { rulesOf } from './factions.js';
 import { guardOf } from './guns.js';
@@ -77,7 +78,7 @@ export function coreLevel(base) {
 
 /** Was sich an diesem Ort setzen lässt. Eine Wachstube braucht nur, wessen Wachen dort wohnen. */
 export const buildableIn = (placeId, state) =>
-  placeId === HOME ? BUILDABLE : OUTPOST_BUILDABLE.filter((type) => type !== 'guard' || guardOf(state).from === 'guard');
+  (placeId === HOME ? BUILDABLE : OUTPOST_BUILDABLE).filter((type) => type !== 'guard' || guardOf(state).from === 'guard');
 
 /** Wie viele Gebäude dieses Typs erlaubt sind. state: für die Regeln der Fraktion. */
 export function countLimit(type, base, state) {
@@ -87,7 +88,8 @@ export function countLimit(type, base, state) {
   if (type === 'guard') return 1;
   if (type === 'depot' || type === 'pump') return coreLevel(base) < 6 ? 1 : 2;
   if (type === 'fabricator' || type === 'coil') return 1;
-  return BUILDINGS[type].max * (1 + Math.floor(coreLevel(base) / 3));
+  const limit = BUILDINGS[type].max * (1 + Math.floor(coreLevel(base) / 3));
+  return type === 'plasma' ? Math.ceil(limit * rulesOf(state).towers) : limit;
 }
 
 /** Wie viele Gebäude dieses Typs stehen. Verschmolzene zählen mit ihren Teilen. */
@@ -95,9 +97,9 @@ export function countOf(base, type) {
   return base.buildings.reduce((n, b) => n + (b.type === type ? 1 : (BUILDINGS[b.type].of?.[type] ?? 0)), 0);
 }
 
-/** Kernstufe, ab der ein Typ gebaut werden kann. */
-export function unlockLevel(type) {
-  return MIN_CORE[type] ?? 1;
+/** Kernstufe, ab der ein Typ gebaut werden kann. In Außenposten geht alles sofort. */
+export function unlockLevel(type, placeId = HOME) {
+  return placeId === HOME ? (MIN_CORE[type] ?? 1) : 1;
 }
 
 /** Legierung für den Schritt von Stufe lvl auf lvl + 1. */
@@ -119,7 +121,7 @@ export function upgradeCost(state, building) {
 export function buildBlocker(state, type, x, y, placeId = HOME) {
   const place = placeById(state, placeId);
   if (!place || !buildableIn(placeId, state).includes(type)) return 'type';
-  if (coreLevel(place) < unlockLevel(type)) return 'locked';
+  if (coreLevel(place) < unlockLevel(type, placeId)) return 'locked';
   if (countOf(place, type) >= countLimit(type, place, state)) return 'limit';
   // Große Gebäude dürfen irgendwo stehen, der Platz wird in der Vorschau gewählt.
   const room = isLarge(type) ? nearestAnchor(place, type, x, y) : findAnchor(place, type, x, y);
@@ -129,9 +131,11 @@ export function buildBlocker(state, type, x, y, placeId = HOME) {
   return null;
 }
 
+const isOutside = (state, building) => (placeOf(state, building.id) ?? HOME) !== HOME;
+
 /** Höchste Stufe, die dieses Gebäude überhaupt erreichen kann. */
 export function maxLevel(state, building) {
-  return BUILDINGS[building.type].where === 'outpost' ? commandLimit(state) : MAX_LEVEL;
+  return isOutside(state, building) ? commandLimit(state) : MAX_LEVEL;
 }
 
 /** Anmarsch zu einem Außenposten in Sekunden, zu Hause 0. */
@@ -167,7 +171,7 @@ export function queueBlocker(state, building) {
   const upgrade = upgradeBlocker(state, building);
   if (['building', 'queued', 'max', 'core'].includes(upgrade)) return upgrade;
   // Die Warteschlange gilt nur zu Hause.
-  const slots = BUILDINGS[building.type].where ? 0 : queueSlots(state.base);
+  const slots = isOutside(state, building) ? 0 : queueSlots(state.base);
   if (!slots) return 'none';
   if (!crewBusy(state)) return 'free';
   if (state.queue.length >= slots) return 'full';
@@ -236,6 +240,9 @@ export function startUpgrade(state, id, now) {
   );
 }
 
+/** Die ids, die restoreParts den Teilen gibt. */
+export const partIds = (base, building) => building.parts.map((_, i) => base.nextId + i);
+
 /** base ohne das verschmolzene Gebäude, dafür wieder mit seinen Teilen an ihrem Platz. */
 export function restoreParts(base, building) {
   const parts = building.parts.map(({ type, dx, dy }, i) => ({
@@ -260,7 +267,7 @@ export function cancelBuild(state, id, now = state.lastTick) {
   if (!target || target.buildEnd === null) return state;
   // Verschmelzen ist kostenlos, also gibt es auch nichts zurück.
   if (target.merging) {
-    const apart = { ...state, base: restoreParts(state.base, target) };
+    const apart = { ...state, wear: carryWear(state, [id], partIds(state.base, target)), base: restoreParts(state.base, target) };
     startQueued(apart, now);
     return apart;
   }

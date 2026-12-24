@@ -67,15 +67,20 @@ export const BUILDINGS = {
     group: 'industry', name: 'Speicherdepot', letter: 'S', w: 2, h: 3, terrain: ['ground'], cost: 50,
   },
 
-  // Nur in Außenposten (where). Der Leitstand begrenzt dort die Stufen der anderen.
+  plasma: {
+    what: 'Verteidigt die Hauptbasis. Am besten am Rand, wo der Weg der Streuner ankommt.',
+    group: 'defense', name: 'Plasmaturm', letter: 'X', w: 1, h: 1, terrain: ['ground'], cost: 40, max: 2,
+  },
+
+  // where: 'outpost' gibt es nur in Außenposten, 'both' auch zu Hause. Der Leitstand begrenzt dort die Stufen der anderen.
   command: { group: 'special', name: 'Leitstand', letter: 'L', w: 2, h: 2, terrain: ['ground'], unique: true, cost: 100, where: 'outpost' },
   turret: {
     what: 'Schützt den Außenposten und deckt das Land ringsum.',
     group: 'defense', name: 'Geschützturm', letter: 'T', w: 1, h: 1, terrain: ['ground'], cost: 60, where: 'outpost',
   },
   guard: {
-    what: 'Wachen verteidigen den Außenposten.',
-    group: 'defense', name: 'Wachstube', letter: 'V', w: 2, h: 2, terrain: ['ground'], cost: 60, where: 'outpost',
+    what: 'Wachen verteidigen den Ort, an dem sie wohnen.',
+    group: 'defense', name: 'Wachstube', letter: 'V', w: 2, h: 2, terrain: ['ground'], cost: 60, where: 'both',
   },
 
   // Verschmolzene Gebäude. "of": aus welchen Teilen sie entstehen (Reihenfolge = Vorrang der Rezepte).
@@ -153,9 +158,9 @@ export function upgradeEnd(state, building, time) {
 
 /** Die Gebäude, die man selbst setzen kann. Der Kommandokern steht von Anfang an. */
 export const BUILDABLE = Object.keys(BUILDINGS).filter(
-  (type) => !BUILDINGS[type].unique && !BUILDINGS[type].of && !BUILDINGS[type].where,
+  (type) => !BUILDINGS[type].unique && !BUILDINGS[type].of && BUILDINGS[type].where !== 'outpost',
 );
 /** Was man in einem Außenposten setzen kann. */
 export const OUTPOST_BUILDABLE = Object.keys(BUILDINGS).filter(
-  (type) => BUILDINGS[type].where === 'outpost' && !BUILDINGS[type].unique,
+  (type) => BUILDINGS[type].where && !BUILDINGS[type].unique,
 );
