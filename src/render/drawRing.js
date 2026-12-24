@@ -4,6 +4,8 @@ import { raiderPoint, raidersAt } from './effects/raids.js';
 import { probeAt } from '../game/probes.js';
 import { inSight, isKnown } from '../game/sight.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
+import { drawEmblem } from './emblem.js';
+import { FACTIONS } from './figures/sprites.js';
 import { dimImage } from './dim.js';
 import { drawDrift, drawSymbol, segmentImages } from './drawWorld.js';
 import { FOG_PIXELS, fogImage } from './fog.js';
@@ -177,14 +179,14 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
     const p = ringPoint(geometry, world, station.x + 1.5, station.y + 1.5);
     drawSite(ctx, stationArt(look, STATION_KINDS[lodeOf(state, station).kind].type, station.lvl), p.x, p.y, 16, 16);
   }
-  for (const { origin, own, color, index } of homes) {
+  for (const { origin, own, faction, index } of homes) {
     if (!own && state.seen[index] === undefined) continue;
     const p = ringPoint(geometry, world, origin.x + base.w / 2, origin.y + base.h / 2);
-    drawSymbol(ctx, p.x, p.y, own ? { letter: 'K', color: '#4fe3ff' } : { letter: '', color }, own ? 10 : 6);
+    drawEmblem(ctx, own ? look : faction, p.x, p.y, 22, own);
   }
   for (const outpost of state.outposts) {
     const p = ringPoint(geometry, world, outpost.x + outpost.w / 2, outpost.y + outpost.h / 2);
-    drawSymbol(ctx, p.x, p.y, { letter: 'A', color: '#7ddc6f' }, 8);
+    drawSymbol(ctx, p.x, p.y, { letter: 'A', color: FACTIONS[look].accent }, 8);
   }
   for (const probe of state.probes) {
     const at = probeAt(probe, now);
