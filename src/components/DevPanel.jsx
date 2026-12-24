@@ -1,4 +1,4 @@
-import { GLOW_MS, LIMITED, STREAK_STEPS, WAVE_ORDER } from '../game/balance.js';
+import { GLOW_MS, HOUR_MS, LIMITED, STREAK_STEPS, WAVE_ORDER } from '../game/balance.js';
 import { buildableIn, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
@@ -337,7 +337,7 @@ function prepare(state, type) {
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
-export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo }) {
+export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo, hint }) {
   const { figures, toggleFrozen, toggleMany } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
@@ -346,6 +346,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
   };
   return (
     <ChipSheet label="Test-Modus" title="Test-Modus" className="chip--dev">
+      {hint}
       <div className="button-grid">
         <button type="button" onClick={() => setState((s) => ({ ...s, res: addResources(s.res, GIFT) }))}>
           +1000 je Ressource
@@ -458,7 +459,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => ({ ...s, boostUntil: 0 }))}>
           Zündung beenden
         </button>
-        <button type="button" onClick={() => setState((s) => meltState(s, { burstMs: 0, glowMs: GLOW_MS, streakMs: STREAK_STEPS * HOUR }))}>
+        <button type="button" onClick={() => setState((s) => meltState(s, { burstMs: 0, glowMs: GLOW_MS, streakMs: STREAK_STEPS * HOUR_MS }))}>
           Großschmelze aufladen
         </button>
         <button type="button" onClick={() => setState((s) => ({ ...s, sorties: [] }))}>
