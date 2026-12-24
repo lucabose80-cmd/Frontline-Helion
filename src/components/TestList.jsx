@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { TEST_LIST } from '../testList.js';
 import { APP_VERSION } from '../version.js';
 import { Sheet } from './Sheet.jsx';
 import { testReport } from './testReport.js';
 import { atTarget, isDue, jumpTo, pressDev, useAim, useGlow } from './testGuide.js';
-import { POINTS } from './useTestList.js';
+import { LIST, POINTS } from './useTestList.js';
 
 function Note({ list, point, rows = '2' }) {
   return (
@@ -79,7 +78,7 @@ function Points({ list }) {
       <button type="button" className="wide" aria-pressed={list.pinned} onClick={() => (list.pin(!list.pinned), list.setOpen(false))}>
         {list.pinned ? 'Leiste beim Spielen ausblenden' : 'Punkt für Punkt beim Spielen zeigen'}
       </button>
-      {TEST_LIST.map(({ version, title, points }) => (
+      {LIST.map(({ version, title, points }) => (
         <section key={version + title}>
           <h2 className="dev-head">
             {title} <small>{version}</small>
@@ -166,7 +165,7 @@ function Steps({ point, state, world, home, onMap, onView, onSpot }) {
       pressDev(step.dev, step.off);
       onMap();
     } else {
-      const target = atTarget(state, world, home, step.go);
+      const target = atTarget(state, world, home, step.go, Date.now());
       setMissing(!target);
       if (!target) return undefined;
       jumpTo(target, { onView, onSpot });
@@ -178,7 +177,7 @@ function Steps({ point, state, world, home, onMap, onView, onSpot }) {
   if (!steps.length) return null;
   return (
     <>
-      {missing && <p role="status">Das gibt es bei dir noch nicht.</p>}
+      {missing && <p role="status">Das gibt es bei dir gerade nicht.</p>}
       <div className="test-steps" ref={row}>
         {steps.map((step) => {
           const name = step.label ?? step.dev;
@@ -213,8 +212,8 @@ export function TestStrip({ list, ...game }) {
       </div>
       {!folded && finished && <p className="good">Alles geprüft. In der Liste kannst du das Ergebnis kopieren.</p>}
       <div className="test-strip__body" hidden={folded}>
-        <Steps key={current.id} point={current} {...game} />
-        {(status === 'bad' || note) && <Note key={current.id} list={list} point={current} rows="1" />}
+        <Steps key={`steps-${current.id}`} point={current} {...game} />
+        {(status === 'bad' || note) && <Note key={`note-${current.id}`} list={list} point={current} rows="1" />}
         <div className="test-strip__row">
           <button type="button" aria-label="Voriger Punkt" onClick={() => list.step(-1)}>
             ‹

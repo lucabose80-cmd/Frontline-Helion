@@ -6,7 +6,9 @@ import { numbered } from './testReport.js';
 const KEY = 'frontline-helion-testliste';
 const EMPTY = { marks: {}, general: '', at: null, pinned: false };
 
-export const POINTS = numbered(TEST_LIST);
+/** Der Rauchtest setzt eine eigene Liste ein, damit er nicht an den aktuellen Punkten hängt. */
+export const LIST = window.__testliste ?? TEST_LIST;
+export const POINTS = numbered(LIST);
 
 function load() {
   try {
