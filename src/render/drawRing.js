@@ -9,7 +9,8 @@ import { SEGMENT, wrapY } from '../game/ring.js';
 import { drawEmblem } from './emblem.js';
 import { FACTIONS } from './figures/sprites.js';
 import { dimImage } from './dim.js';
-import { drawDrift, drawSymbol, segmentImages } from './drawWorld.js';
+import { drawDrift, drawSymbol } from './drawWorld.js';
+import { segmentImage } from './ground.js';
 import { FOG_PIXELS, fogImage } from './fog.js';
 import { drawSite } from './siteArt.js';
 import { stationArt } from './towerArt.js';
@@ -127,7 +128,7 @@ export function drawRing(ctx, { world, homes, base, view, geometry, state, time 
   ctx.stroke();
 
   // Segmentbilder in schmale Streifen schneiden und um die Mitte drehen.
-  const images = segmentImages(world);
+  const images = world.segmentIds.map((_, i) => segmentImage(world, i));
   const arc = (STRIP / world.h) * Math.PI * 2;
   const width = arc * outer + 1;
   const pixels = images[0].height / SEGMENT.h;

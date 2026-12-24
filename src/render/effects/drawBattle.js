@@ -4,7 +4,7 @@ import { stageOf } from '../../game/condition.js';
 import { BUILDINGS, buildingName } from '../../game/buildings.js';
 import { outpostsOf } from '../../game/places.js';
 import { cutPoint } from '../../game/raiders.js';
-import { deltaY, TERRAIN_TYPES } from '../../game/ring.js';
+import { deltaY } from '../../game/ring.js';
 import { homePlot, inSight, worldFor } from '../../game/sight.js';
 import { towerName } from '../../game/towers.js';
 import { lodeOf, STATION_KINDS } from '../../game/stations.js';
@@ -15,7 +15,7 @@ import { broodOf, drawBeast } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
 import { decay } from '../decay.js';
-import { drawTerrain } from '../drawBase.js';
+import { drawGroundTile } from '../ground.js';
 import { roadPainter } from '../drawOuter.js';
 import { roadFumes } from '../roadBreak.js';
 import { drawSite } from '../siteArt.js';
@@ -273,8 +273,7 @@ function paintTarget(ctx, scene, at, key, stage) {
     const road = new Set(roadTiles(world, state.roads));
     const open = openTiles(state);
     // Erst der Boden: Durch eine zerrissene Straße sähe man sonst die von heute.
-    const ground = TERRAIN_TYPES[world.terrain[i]];
-    drawTerrain(ctx, ground, at.x - tile / 2, at.y - tile / 2, tile, (i % world.w) + Math.floor(i / world.w));
+    drawGroundTile(ctx, world, i, at, tile);
     roadPainter(ctx, { ...scene, look: faction }, road, undefined, open)(i, open.has(i), stage);
   } else if (kind === 'station') {
     const type = stationArt(faction, STATION_KINDS[lodeOf(state, station).kind].type, station.lvl);

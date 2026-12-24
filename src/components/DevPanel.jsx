@@ -349,7 +349,7 @@ function prepare(state, type) {
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
 export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo, hint }) {
-  const { figures, toggleFrozen, toggleMany } = figureSettings;
+  const { figures, toggleFrozen, toggleMany, togglePlainGround } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
     e.target.closest('dialog').close();
@@ -538,6 +538,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" aria-pressed={figures.frozen} onClick={toggleFrozen}>
           Figuren {figures.frozen ? 'weiterlaufen' : 'einfrieren'}
+        </button>
+        <button type="button" aria-pressed={figures.plainGround} onClick={togglePlainGround}>
+          Alter Boden
         </button>
         <button type="button" onClick={toggleMany}>
           {figures.limit > 24 ? '24 Figuren' : '100 Figuren'}

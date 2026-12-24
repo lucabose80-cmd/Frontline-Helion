@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MAX_FIGURES } from '../render/figures/crowd.js';
+import { isPlainGround, setPlainGround } from '../render/ground.js';
 
 /** Eigener Schlüssel, die Anzeige gehört nicht in den Spielstand. */
 export const FIGURES_KEY = 'frontline-helion-figuren';
@@ -18,6 +19,7 @@ export function useFigureSettings(faction) {
   const [frozen, setFrozen] = useState(false);
   const [limit, setLimit] = useState(MAX_FIGURES);
   const [demo, setDemo] = useState(0);
+  const [plainGround, setPlain] = useState(isPlainGround);
 
   function toggle() {
     setShown(!shown);
@@ -29,10 +31,14 @@ export function useFigureSettings(faction) {
   }
 
   return {
-    figures: { shown, faction, frozen, limit, demo },
+    figures: { shown, faction, frozen, limit, demo, plainGround },
     toggle,
     toggleFrozen: () => setFrozen((v) => !v),
     toggleMany: () => setLimit((v) => (v === MAX_FIGURES ? 100 : MAX_FIGURES)),
+    togglePlainGround: () => {
+      setPlainGround(!plainGround);
+      setPlain(!plainGround);
+    },
     // Jeder Druck startet die Vorführung neu.
     startDemo: () => setDemo((n) => n + 1),
     endDemo: () => setDemo(0),

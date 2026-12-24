@@ -52,7 +52,10 @@ async function expectGoodLayout(page) {
 
 test('jeder Tab öffnet und passt ohne Scrollen', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('list', { name: 'Ressourcen' }).getByRole('listitem')).toHaveCount(6);
+  // Sechs, und acht, sobald nach dem ersten Takt eine Fundstelle in Sicht ist.
+  const resources = page.getByRole('list', { name: 'Ressourcen' }).getByRole('listitem');
+  await expect(resources.first()).toBeVisible();
+  expect([6, 8]).toContain(await resources.count());
   for (const name of TABS) {
     const tab = page.getByRole('navigation').getByRole('button', { name });
     await tab.click();
@@ -358,6 +361,10 @@ test('Test-Modus: Fraktion, 100 Figuren, einfrieren und Kampf vorführen', async
   await close();
   expect(await framesPassing(page)).toBe(0);
   await open('Figuren weiterlaufen');
+  await close();
+  await open('Alter Boden');
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Alter Boden' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('dialog').getByRole('button', { name: 'Alter Boden' }).click();
   await close();
   await open('Kampf vorführen');
   await expect(page.getByRole('dialog')).toHaveCount(0);

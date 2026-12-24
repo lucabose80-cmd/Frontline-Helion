@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.40';
+export const APP_VERSION = '0.6.41';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.41',
+    date: '2026-12-25',
+    changes: [
+      'Neuer Boden, der erste Schritt der aufgewerteten Grafik: Erde und Staub statt Schachbrett, Seen mit Ufer, richtige Felsen, Berge, Kristalle und Ruinen',
+      'Basis und Außenposten stehen auf Bodenplatten, jede Fraktion auf ihren eigenen. Die kleinen Punkte zeigen die Kacheln',
+      'Auch weit herausgezoomt und auf dem Ring',
+      'Test-Modus: „Alter Boden“ zum Vergleichen',
+    ],
+  },
   {
     version: '0.6.40',
     date: '2026-12-25',
