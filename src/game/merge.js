@@ -1,6 +1,7 @@
 import { CHARGE_CAP } from './balance.js';
-import { buildingAt, coreLevel, restoreParts, unlockLevel } from './build.js';
+import { buildingAt, coreLevel, partIds, restoreParts, unlockLevel } from './build.js';
 import { BUILDINGS, mergeSeconds, RECIPES } from './buildings.js';
+import { carryWear } from './condition.js';
 import { crewBusy, freeCrew } from './crews.js';
 import { coilOf } from './economy.js';
 import { teamMs } from './people.js';
@@ -81,7 +82,7 @@ export function mergeBuildings(state, type, ids, now) {
   const buildMs = teamMs(state, mergeSeconds(lvl));
   const merged = { id: base.nextId, type, x, y, lvl, buildEnd: now + buildMs, buildMs, crew: freeCrew(state), parts, merging: true };
   const buildings = [...base.buildings.filter((b) => !option.ids.includes(b.id)), merged];
-  return { ...state, base: { ...base, nextId: base.nextId + 1, buildings } };
+  return { ...state, wear: carryWear(state, option.ids, [merged.id]), base: { ...base, nextId: base.nextId + 1, buildings } };
 }
 
 /** Warum nicht getrennt werden kann: 'single', 'building', 'queued' oder null. */
@@ -96,7 +97,7 @@ export function splitBlocker(state, building) {
 export function splitBuilding(state, id) {
   const target = state.base.buildings.find((b) => b.id === id);
   if (splitBlocker(state, target)) return state;
-  const next = { ...state, base: restoreParts(state.base, target) };
+  const next = { ...state, wear: carryWear(state, [id], partIds(state.base, target)), base: restoreParts(state.base, target) };
   // Eine einzelne Spule fasst nur eine Ladung.
   const coil = coilOf(next.base);
   if (coil) next.charge = Math.min(next.charge, CHARGE_CAP[coil.lvl]);

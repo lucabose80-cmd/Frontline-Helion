@@ -1,5 +1,5 @@
 import { fits } from './build.js';
-import { BUILDABLE } from './buildings.js';
+import { BUILDABLE, BUILDINGS } from './buildings.js';
 import { createRng } from './rng.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
@@ -14,6 +14,9 @@ export function aiSlots(ownIndex, homeCount) {
   return AI_OFFSETS.map((offset) => (ownIndex + offset) % homeCount);
 }
 
+/** Angegriffen werden KI-Basen nicht, deshalb haben sie keine Türme. */
+const CHOICES = BUILDABLE.filter((type) => BUILDINGS[type].group !== 'defense');
+
 /** Feste Anlage einer KI-Basis: Gelände, Gebäudeplätze, höchste Stufe und Taktversatz. */
 export function aiLayout(seed, index) {
   const own = (seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0;
@@ -26,7 +29,7 @@ export function aiLayout(seed, index) {
   };
   const count = 7 + rng.int(5);
   for (let tries = 0; base.buildings.length <= count && tries < 600; tries++) {
-    const type = BUILDABLE[rng.int(BUILDABLE.length)];
+    const type = CHOICES[rng.int(CHOICES.length)];
     // Dicht um den Kern, damit es nach einer Siedlung aussieht.
     const x = 1 + rng.int(10);
     const y = 3 + rng.int(10);

@@ -174,6 +174,8 @@ const MIGRATIONS = {
     raidWaves: {},
     raidLog: save.raidLog.map((r) => ({ ...r, wave: 1, size: 5, wear: { ...r.wear, hits: r.holds ? [] : [{ key: r.wear.key, hit: r.wear.hit }] } })),
   }),
+  // Türme und Wachen in der Hauptbasis.
+  15: (save) => ({ ...save, v: 16, homeSupply: { energy: 100, food: 100 }, notice: { ...save.notice, home: true } }),
 };
 
 export function serialize(state) {
@@ -192,6 +194,8 @@ function isValid(save) {
     typeof save.people.hungry === 'boolean' &&
     FACTION_IDS.includes(save.faction) &&
     typeof save.towersDark === 'boolean' &&
+    Number.isFinite(save.homeSupply?.energy) &&
+    Number.isFinite(save.homeSupply.food) &&
     Array.isArray(save.queue) &&
     Array.isArray(save.outposts) &&
     save.outposts.every((o) => Array.isArray(o.tiles) && o.tiles.length === o.w * o.h && o.buildings?.every((b) => b.type in BUILDINGS)) &&

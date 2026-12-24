@@ -21,6 +21,8 @@ import {
   switchDuty,
   walkMs,
   waveOf,
+  soloOf,
+  replays,
 } from '../../src/game/raiders.js';
 import { changeRoads, isConnected, isLinked, neighbours, planRoad, roadTiles } from '../../src/game/roads.js';
 import { FACTION_IDS } from '../../src/game/factions.js';
@@ -265,7 +267,7 @@ describe('Straßentürme', () => {
     for (let seed = 1; seed <= 12; seed++) {
       let state = supplied(seed, 5, faction);
       const alone = raidPlan(state).map((raid) => raidOutlook(state, raid));
-      expect(alone.every((o) => !o.holds && o.power === 0)).toBe(true);
+      expect(alone.every((o) => !o.holds)).toBe(true);
       for (let n = 0; n < towerLimit(state); n++) state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
       state = { ...state, roadTowers: state.roadTowers.map((t) => ({ ...t, lvl: towerMaxLevel(state) })) };
       const [raid] = raidPlan(state);
@@ -278,7 +280,8 @@ describe('Straßentürme', () => {
         if (raidOutlook(state, r).holds) repelled++;
       }
     }
-    expect(repelled / raids).toBeGreaterThan(0.5);
+    // Mit nur einem Turm hält draußen kaum eine Welle, die übrigen brauchen Geschütze und Wachen.
+    expect(repelled / raids).toBeGreaterThan(towerLimit(supplied(1, 5, faction)) > 1 ? 0.5 : 0.15);
   });
 
   it('haben eine eigene Stufe, unabhängig vom Leitstand', () => {
@@ -394,6 +397,35 @@ describe('Warnung und Rückblick', () => {
     state = { ...done, raidPeace: -1e12 };
     for (let n = 1; n < 12; n++) state = shiftTime(state, 6 * HOUR, HOUR + MINUTE);
     expect(state.raidLog).toHaveLength(6);
+  });
+});
+
+describe('Große Wellen', () => {
+  it('hält kein Turm allein auf, auch nicht der stärkste', () => {
+    let checked = 0;
+    for (const [faction, seed] of FACTION_IDS.flatMap((id) => [1, 2, 3].map((n) => [id, n]))) {
+      let state = supplied(seed, 9, faction);
+      state = finishBuild(startTower(state, bestTowerSpot(state), 0), 0);
+      state = { ...state, roadTowers: state.roadTowers.map((t) => ({ ...t, lvl: 500 })) };
+      // Nur Wege, auf denen nicht auch noch die Leute von zu Hause helfen.
+      const bare = { ...state, roadTowers: [] };
+      const raid = raidPlan(state).find((r) => r.target.kind !== 'base' && raidOutlook(state, r).power > 0 && raidOutlook(bare, r).power === 0);
+      if (!raid) continue;
+      checked++;
+      const seen = [0, 1, 2, 3].map((n) => raidOutlook({ ...state, raidWaves: { [raid.nest]: n } }, raid));
+      for (const { wave, holds, power, strength } of seen) {
+        expect(holds).toBe(wave === 0);
+        if (wave) expect(power / strength).toBeCloseTo(soloOf(state, wave), 1);
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
+  });
+
+  it('spielt den neuesten Überfall zuerst ab und nur die mit den eigenen Waffen, Beute steht dabei', () => {
+    const state = tick(raidAt(supplied(), HOUR), HOUR + MINUTE + RAID_MS);
+    expect(replays(state).map((e) => e.at)).toEqual(state.raidLog.map((e) => e.at).reverse());
+    expect(replays({ ...state, faction: 'kael' })).toEqual([]);
+    for (const { holds, loot } of state.raidLog) expect(Boolean(loot)).toBe(holds);
   });
 });
 

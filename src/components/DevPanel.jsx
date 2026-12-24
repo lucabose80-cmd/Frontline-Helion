@@ -1,5 +1,5 @@
-import { LIMITED, WAVE_ORDER, WAVES } from '../game/balance.js';
-import { buildableIn, coreLevel, countLimit, dequeue, startBuild, unlockLevel } from '../game/build.js';
+import { LIMITED, WAVE_ORDER } from '../game/balance.js';
+import { buildableIn, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
@@ -10,7 +10,9 @@ import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
 import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '../game/stations.js';
 import { conditionOf, roadKey } from '../game/condition.js';
-import { bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
+import { homeRaid } from '../game/homeguard.js';
+import { HOME } from '../game/places.js';
+import { bestHomeSpot, bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
 import { startTower } from '../game/towers.js';
 import { activeCuts, isLinked, roadTiles, roadWay, segmentTile } from '../game/roads.js';
 import { pave, ROAD_MAX_LEVEL, stretchLevel } from '../game/paving.js';
@@ -101,8 +103,42 @@ function warnNow(state) {
   return { ...next, raids: Object.fromEntries(raidPlan(next).map((raid) => [raid.nest, next.simTime + 25 * 60000 - walkMs(raid)])) };
 }
 
-/** Zählerstand, bei dem dieses Nest als Nächstes eine Horde schickt. */
-const hordeAt = (state, nest) => WAVE_ORDER.findIndex((_, n) => waveOf({ ...state, raidWaves: { [nest]: n } }, nest) === WAVES.length - 1);
+/** Hebt den Kern, bis die Hauptbasis angegriffen wird, und stellt etwas zum Angreifen hin. */
+function homeTarget(state) {
+  let next = { ...state, raidPeace: 0 };
+  while (coreLevel(next.base) < raidCore(next)) next = raiseCore(next);
+  return homeRaid(next) ? next : placeRecipe(next, 'arcology');
+}
+
+/** Das Nest greift die Hauptbasis in lead ms an. */
+function homeAttack(state, lead) {
+  const next = homeTarget(state);
+  const raid = homeRaid(next);
+  return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + lead - walkMs(raid) }, raidWarned: {} } : next;
+}
+
+/** Türme an den besten Stellen bis zur Höchstzahl und eine Wachstube, alles eine Stufe unter dem Kern. */
+function homeTowers(state) {
+  let next = homeTarget(state);
+  const lvl = coreLevel(next.base) - 1;
+  const add = (type, { x, y }) => {
+    const { base } = next;
+    next = { ...next, base: { ...base, nextId: base.nextId + 1, buildings: [...base.buildings, { id: base.nextId, type, x, y, lvl, buildEnd: null, crew: null }] } };
+  };
+  const missing = (type) => buildableIn(HOME, next).includes(type) && countOf(next.base, type) < countLimit(type, next.base, next);
+  while (missing('plasma')) {
+    const spot = bestHomeSpot(next);
+    if (!spot) break;
+    add('plasma', spot);
+  }
+  const spot = missing('guard') && nearestAnchor(next.base, 'guard', 5, 7);
+  if (spot) add('guard', spot);
+  return next;
+}
+
+const [PACK, HORDE] = [1, 2]; // Nummern in WAVES
+/** Zählerstand, bei dem dieses Nest als Nächstes diese Welle schickt. */
+const waveAt = (state, nest, wave) => WAVE_ORDER.findIndex((_, n) => waveOf({ ...state, raidWaves: { [nest]: n } }, nest) === wave);
 
 /**
  * Ein Überfall zum Ansehen: Außenposten mit Straße, Geschütze, Wachstube und Straßenturm dazu,
@@ -129,15 +165,26 @@ function raidShow(state, world, now, horde = false) {
   next = { ...next, supply: { ...next.supply, [id]: 100 } };
   const spot = next.roadTowers.length ? null : bestTowerSpot(next);
   if (spot !== null) step((s) => startTower(s, spot, now));
-  if (horde) next = { ...next, raidWaves: Object.fromEntries(raidPlan(next).map(({ nest }) => [nest, hordeAt(next, nest)])) };
-  // Der Überfall, bei dem am längsten geschossen wird, bei einer Horde lieber einer, der durchkommt.
+  const raids = raidPlan(next).filter(({ target }) => target.kind !== 'base');
+  next = { ...next, raidWaves: { ...next.raidWaves, ...Object.fromEntries(raids.map(({ nest }) => [nest, waveAt(next, nest, horde ? HORDE : PACK)])) } };
+  // Der Überfall mit den meisten Arten von Verteidigern, bei einer Horde lieber einer, der durchkommt.
   const rank = (raid) => {
     const { shooters, holds } = raidOutlook(next, raid);
-    return shooters.flat().length + (horde && !holds ? 1000 : 0);
+    const guns = shooters.flat();
+    return guns.length + 100 * new Set(guns.map((d) => d.kind)).size + (horde && !holds ? 1000 : 0);
   };
-  const [raid] = raidPlan(next).sort((a, b) => rank(b) - rank(a));
+  const [raid] = raids.sort((a, b) => rank(b) - rank(a));
   if (!raid) return next;
   return shiftTime({ ...next, raidPeace: 0, raids: { ...next.raids, [raid.nest]: next.simTime + 30000 - walkMs(raid) } }, 60000, now);
+}
+
+/** Ein Angriff auf die Hauptbasis ist eben vorbei und lässt sich abspielen. */
+function homeShow(state, now, horde = false) {
+  let next = homeAttack(state, 30000);
+  const raid = homeRaid(next);
+  if (!raid) return next;
+  if (horde) next = { ...next, raidWaves: { ...next.raidWaves, [raid.nest]: waveAt(next, raid.nest, HORDE) } };
+  return shiftTime(next, 60000, now);
 }
 
 /** Straße (Mitte des Wegs zur ersten angebundenen Stelle) oder Station treffen lassen. */
@@ -315,6 +362,18 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => raidShow(s, world, Date.now(), true))}>
           Horde zum Ansehen
+        </button>
+        <button type="button" onClick={() => setState(homeTowers)}>
+          Türme sofort
+        </button>
+        <button type="button" onClick={() => setState((s) => homeAttack(s, 80000))}>
+          Nest greift Basis an
+        </button>
+        <button type="button" onClick={() => setState((s) => homeShow(s, Date.now()))}>
+          Basisangriff ansehen
+        </button>
+        <button type="button" onClick={() => setState((s) => homeShow(s, Date.now(), true))}>
+          Horde auf Basis ansehen
         </button>
         <button type="button" onClick={() => setState((s) => hit(s, 'road'))}>
           Straße beschädigen

@@ -24,7 +24,7 @@ import { canAim } from '../aimedArt.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots } from './patrol.js';
-import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, towerOn, turretOn } from './raids.js';
+import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
@@ -161,6 +161,7 @@ function gunMover(scene, group, fight, n) {
 
 /** Der Außenposten, zu dem eine Wachstube oder Streife gehört. */
 function postOf({ state, world }, gun) {
+  if (isHomeSquad(gun)) return null;
   const [rect] = gun.rects;
   const far = (p) => Math.hypot(p.x + p.w / 2 - rect.x, deltaY(world, p.y + p.h / 2, rect.y));
   return outpostsOf(state).reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
@@ -274,7 +275,9 @@ function breakMovers(scene, group) {
   const bars = [];
   const labels = [];
   const taken = { frame: null, spots: [] };
-  for (const { key, hit } of group.outlook.hits) {
+  // Bei vielen Treffern trägt nur das Ziel seinen Namen.
+  const many = group.outlook.hits.length > 3;
+  for (const [n, { key, hit }] of group.outlook.hits.entries()) {
     const spot = structureAt(state, key);
     // Weit weg reicht das Zeichen aus drawRaids.
     if (!spot || scene.camera.tile < 9) continue;
@@ -301,7 +304,7 @@ function breakMovers(scene, group) {
       x: spot.x,
       y: spot.y,
       paint(ctx, at, { tile }, frame) {
-        const text = `${placeName(state, faction, key)} −${hit[0] - hit[1]} %`;
+        const text = `${many && n ? '' : `${placeName(state, faction, key)} `}−${hit[0] - hit[1]} %`;
         if (taken.frame !== frame) Object.assign(taken, { frame, spots: [] });
         badge(ctx, at.x, freeRow(taken.spots, at.x, at.y - tile * high - 18, text.length * 8), text, '#ff8a8a');
       },
@@ -337,14 +340,30 @@ function aimMark({ state, faction }, group) {
   ];
 }
 
-/** Zeigt im Rückblick, wer gerade verteidigt: Name in der Farbe der Fraktion. */
-function defenderMark({ state, faction }, group, fight) {
-  if (!fight.firing || group.fading !== null || group.over >= LEAVE_MS) return [];
-  const [rect] = fight.gun.rects;
-  const squad = isSquad(fight.gun);
-  const at = squad ? squadAt(state, group, fight) : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
-  const text = squad ? 'Wachen' : fight.gun.kind === 'turret' ? buildingName('turret', faction) : towerName(state);
-  return [{ x: at.x, y: at.y, paint: (ctx, p, { tile }) => badge(ctx, p.x, p.y + tile * 0.5 + 10, text, FACTIONS[faction].accent) }];
+const TOGETHER = 4; // so nah stehende gleiche Geschütze teilen sich ein Schild
+
+/** Zeigt im Rückblick, wer gerade verteidigt: Name in der Farbe der Fraktion, Nachbarn zusammen. */
+function defenderMarks({ state, faction }, group, fights) {
+  if (group.fading !== null || group.over >= LEAVE_MS) return [];
+  const marks = [];
+  for (const fight of fights.filter(({ firing }) => firing)) {
+    const [rect] = fight.gun.rects;
+    const squad = isSquad(fight.gun);
+    const at = squad ? squadAt(state, group, fight) : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+    const text = squad ? 'Wachen' : fight.gun.kind !== 'tower' ? buildingName(fight.gun.kind, faction) : towerName(state);
+    const near = marks.find((m) => m.text === text && Math.abs(m.x - at.x) <= TOGETHER && Math.abs(m.y - at.y) <= TOGETHER);
+    if (!near) marks.push({ ...at, text, count: 1 });
+    else {
+      near.count++;
+      // Das Schild steht unter dem untersten.
+      if (at.y > near.y) Object.assign(near, { x: at.x, y: at.y });
+    }
+  }
+  return marks.map(({ x, y, text, count }) => ({
+    x,
+    y,
+    paint: (ctx, p, { tile }) => badge(ctx, p.x, p.y + tile * 0.5 + 10, count > 1 ? `${count} × ${text}` : text, FACTIONS[faction].accent),
+  }));
 }
 
 /**
@@ -372,7 +391,7 @@ export function battleMovers(scene) {
     else if (!(group.fading >= 1)) out.push(...packMovers(group, seen, replay));
     // Danach gehen die Wachen wieder Streife.
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
-    if (replay) out.push(...fights.flatMap((fight) => defenderMark(scene, group, fight)));
+    if (replay) out.push(...defenderMarks(scene, group, fights));
     if (replay && group.fading !== null) {
       out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, group.outlook.loot ? 'Abgewehrt, Beute!' : 'Abgewehrt', '#7ddc6f') });
     }

@@ -203,6 +203,24 @@ export const KAEL = {
     sandbags(g, n === 2 ? [3, 9] : [3, 9], 13);
     if (n) sandbags(g, [6], 12);
   },
+  // Geschützstand: niedrige Panzerkuppel mit einem dicken Rohr zwischen Sandsäcken.
+  plasma(g, n) {
+    const { rect, oval, outline } = g;
+    const wide = n > 1;
+    rect(K.steel, wide ? 5 : 6, [3, 1, 1, 0][n], wide ? 6 : 4, 8);
+    oval(K.mid, 8, 10, [4.6, 5, 5.6, 6][n], [3.6, 4, 4, 4.4][n]);
+    outline();
+    rect(K.bright, wide ? 5 : 6, [3, 1, 1, 0][n], 1, 6);
+    rect(LINE, 7, [3, 1, 1, 0][n], 2, 1);
+    rect(K.orange, wide ? 5 : 6, [4, 2, 2, 1][n], wide ? 6 : 4, n === 3 ? 2 : 1);
+    if (n === 3) rect(K.deep, 7, 4, 2, 2);
+    rect(K.light, 6, 7, 4, 1);
+    rect(LINE, 5, 10, 6, 1);
+    rect(K.orange, 7, 10, 2, 1);
+    if (n) hazard(g, 5, 12, 6, 1);
+    sandbags(g, [3, 9], 13);
+    if (wide) sandbags(g, [6], 13);
+  },
   // Nachschublager: Kisten unter einem Tarnnetz, grüne Zeichen.
   hydro(g, n) {
     const { rect, poly, outline } = g;
@@ -369,7 +387,7 @@ export const KAEL = {
   // Wachzelt: Zelt mit Panzerrahmen und Sandsäcken.
   guard(g, n) {
     const { rect, poly, outline } = g;
-    const top = [8, 6, 4][n];
+    const top = [8, 6, 4, 4][n];
     poly(K.dark, [[3, 27], [12, top], [20, top], [29, 27]]);
     poly(K.mid, [[3, 27], [12, top], [15, top], [12, 27]]);
     if (n) for (const x of [4, 26]) rect(K.steel, x, 10, 2, 17);
@@ -378,8 +396,13 @@ export const KAEL = {
     poly(LINE, [[12, 27], [15, top + 8], [18, top + 8], [21, 27]]);
     poly('#ffe9a0', [[14, 27], [16, top + 11], [17, top + 11], [19, 27]]);
     if (n) for (const x of [4, 26]) rect(K.orange, x, 9, 2, 2);
-    sandbags(g, n === 2 ? [3, 8, 20, 25] : [3, 25], 27);
-    if (n === 2) {
+    sandbags(g, n > 1 ? [3, 8, 20, 25] : [3, 25], 27);
+    if (n > 2) {
+      hazard(g, 10, 24, 12);
+      for (const x of [7, 22]) rect(K.bright, x, 15, 3, 9);
+      for (const x of [7, 22]) rect(K.orange, x, 15, 3, 1);
+    }
+    if (n > 1) {
       rect(LINE, 15, 0, 3, 5);
       rect(K.bright, 16, 0, 1, 5);
       rect(K.orange, 17, 0, 5, 3);

@@ -13,7 +13,7 @@ import { startRoad, startStation } from '../../src/game/stations.js';
 import { ringGeometry, ringMarks } from '../../src/render/drawRing.js';
 import { damageAt, isDamaged, repairersAway, repairTeam } from '../../src/render/effects/damage.js';
 import { tick } from '../../src/game/time.js';
-import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, beforeRaid, gunCondition, replayMs, replayElapsed, squadAt } from '../../src/render/effects/raids.js';
+import { battlesAt, engaged, isSquad, raiderPoint, raidersAt, replayAt, replayFrom, beforeRaid, gunCondition, replayMs, replayTile, replayElapsed, squadAt } from '../../src/render/effects/raids.js';
 import { battleMovers } from '../../src/render/effects/drawBattle.js';
 import { unlit } from '../../src/render/roadArt.js';
 import { startTower, towerSpots } from '../../src/game/towers.js';
@@ -218,10 +218,13 @@ describe('Kampf', () => {
       const foe = raiderPoint(group);
       return { ...here, gap: Math.hypot(here.x - foe.x, here.y - foe.y) };
     };
+    const tile = replayTile(guarded);
     expect(at(600).share).toBe(0);
-    expect(at(600 + 3 * 700)).toMatchObject({ share: 1, back: false });
-    expect(at(600 + 3 * 700).gap).toBeLessThan(2);
-    const home = at(600 + 4 * 700 + 2500);
+    expect(at(600 + 3 * tile)).toMatchObject({ share: 1, back: false });
+    expect(at(600 + 3 * tile).gap).toBeLessThan(2);
+    const home = at(600 + 4 * tile + 2500);
+    // Auch ein kurzer Kampf ist lange genug zu sehen.
+    expect(4 * tile).toBeGreaterThan(8000);
     expect(home).toMatchObject({ share: 0, back: true, x: post.x + 1 });
   });
 });

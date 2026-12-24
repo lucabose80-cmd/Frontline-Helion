@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROBE_RETURN_MS } from '../../src/game/balance.js';
-import { patrolAt, patrolOf, neutralSectors } from '../../src/game/patrols.js';
+import { patrolAt, patrolOf, patrolSpot, neutralSectors } from '../../src/game/patrols.js';
 import {
   dangerFields,
   freeProbes,
@@ -15,7 +15,7 @@ import {
   routeDanger,
   startProbe,
 } from '../../src/game/probes.js';
-import { createWorld, SOLO_SEGMENTS } from '../../src/game/ring.js';
+import { createWorld, deltaY, SOLO_SEGMENTS } from '../../src/game/ring.js';
 import { planRoute, pathLength } from '../../src/game/route.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { aiHomes, inSight, isKnown, lastSeen, revealRect, worldFor } from '../../src/game/sight.js';
@@ -169,6 +169,22 @@ describe('Abschuss', () => {
       expect(patrolAt(patrol, 123456789)).toEqual(patrolAt(patrolOf(again, sector), 123456789));
     }
   });
+
+  it('laufen um eigene Außenposten herum, ohne zu springen', () => {
+    const { state, world } = colony();
+    for (const sector of neutralSectors(world)) {
+      const patrol = patrolOf(world, sector);
+      const middle = patrolAt(patrol, patrol.length * 0.4 * 45000);
+      const post = { id: 9, x: Math.floor(middle.x) - 4, y: Math.floor(middle.y) - 4, w: 8, h: 8, buildings: [] };
+      const built = { ...state, outposts: [post] };
+      const spots = Array.from({ length: 600 }, (_, n) => patrolSpot(built, world, patrol, (patrol.length * 45000 * n) / 600));
+      for (const p of spots) expect(Math.max(Math.abs(p.x - post.x - 4), Math.abs(deltaY(world, post.y + 4, p.y)))).toBeGreaterThan(6);
+      spots.forEach((p, n) => {
+        const next = spots[(n + 1) % 600];
+        expect(Math.hypot(next.x - p.x, deltaY(world, p.y, next.y))).toBeLessThan(2.5);
+      });
+    }
+  });
 });
 
 describe('Zuletzt gesehen und Spielstand', () => {
@@ -216,7 +232,7 @@ describe('Zuletzt gesehen und Spielstand', () => {
     expect(loaded.explored).toBeUndefined();
     expect(loaded.probe).toBeUndefined();
     expect(loaded.res.energy).toBeCloseTo(saved.res.energy + 160, 5);
-    expect(loaded.notice).toEqual({ refund: 0, energy: 160, people: true, raids: true, faction: true });
+    expect(loaded.notice).toEqual({ refund: 0, energy: 160, people: true, raids: true, faction: true, home: true });
     for (const id of saved.explored) {
       const [segment, index] = id.split(':').map(Number);
       expect(isKnown(loaded, world, (index % 2) * 32, segment * 120 + Math.floor(index / 2) * 40)).toBe(true);

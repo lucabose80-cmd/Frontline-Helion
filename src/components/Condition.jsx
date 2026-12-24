@@ -1,4 +1,5 @@
 import { HEAL_SUPPLY } from '../game/balance.js';
+import { BUILDINGS } from '../game/buildings.js';
 import { conditionOf, outputOf, stageAt, STAGES } from '../game/condition.js';
 import { healedAt, repairBlocker, repairGroup, repairTime, repairWork, sendRepair, structureAt } from '../game/repairs.js';
 import { activeCuts, isLinked } from '../game/roads.js';
@@ -34,8 +35,10 @@ export function Condition({ state, setState, id, now, label }) {
   const condition = conditionOf(state, id);
   const stage = stageAt(state, id);
   const blocker = repairBlocker(state, id);
-  // Schäden an der Hauptbasis gibt es bisher nur zum Ansehen im Test-Modus.
-  const output = id.startsWith('base:') ? 1 : outputOf(state, id);
+  // Lager, Wohnplätze und Kühlung bleiben in der Basis auch beschädigt voll erhalten.
+  const { kind, building } = structureAt(state, id);
+  const { out, group } = BUILDINGS[building?.type] ?? {};
+  const output = kind === 'base' && !out && group !== 'defense' ? 1 : outputOf(state, id);
   const title = condition === 100 ? 'Heil, anderes hier ist beschädigt' : stage ? STAGES[stage] : 'Kratzer';
   return (
     <div className={`condition condition--${stage}`} data-testid="condition">

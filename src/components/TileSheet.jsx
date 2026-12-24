@@ -58,7 +58,8 @@ import { OutpostInfo } from './Outposts.jsx';
 import { GuardDuty } from './Raids.jsx';
 import { switchDuty } from '../game/raiders.js';
 import { fighterOf, leaveOutpost, postUse } from '../game/outposts.js';
-import { guardText, gunText } from './fightText.js';
+import { guardText, gunText, HOME_GUARDS } from './fightText.js';
+import { homeFighters } from '../game/homeguard.js';
 import { hitOf } from '../game/guns.js';
 
 const TERRAIN = { ground: 'Boden', rock: 'Fels', crystal: 'Kristallader', water: 'Wasser', ruin: 'Ruine' };
@@ -232,6 +233,8 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
   const working = building.lvl > 0;
   const status = working ? statusText(buildingStatus(state, building), building.type) : null;
   const lines = working ? figuresOf(state, base, building) : [];
+  // Wachen und Miliz der Hauptbasis, die in diesem Gebäude wohnen.
+  const squad = home && homeFighters(state).find((f) => f.kind === 'guard' && f.building === building);
   const info = (
     <>
       {status && <p data-testid="status">{status}</p>}
@@ -243,10 +246,11 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
       ))}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
       {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
-      {building.type === 'turret' && <p className="muted">{gunText(state, Math.max(1, building.lvl))}</p>}
+      {(building.type === 'turret' || building.type === 'plasma') && <p className="muted">{gunText(state, Math.max(1, building.lvl))}</p>}
+      {squad && <p className="muted">{building.type === 'arcology' && 'Miliz: '}{guardText(state, squad.lvl)} {HOME_GUARDS}</p>}
       {building.type === 'command' && working && fighterOf(state, 'command') && <p className="muted">{guardText(state, building.lvl)}</p>}
-      {building.type === 'guard' && working && !fighterOf(state, 'guard') && <p className="muted">Ruht: Deine Wachen starten vom Leitstand aus.</p>}
-      {building.type === 'guard' && working && fighterOf(state, 'guard') && <GuardDuty state={state} building={building} now={now} onDuty={onDuty} />}
+      {building.type === 'guard' && working && !fighterOf(state, 'guard') && <p className="muted">Ruht: Deine Wachen starten {home ? 'vom Kern' : 'vom Leitstand'} aus.</p>}
+      {!home && building.type === 'guard' && working && fighterOf(state, 'guard') && <GuardDuty state={state} building={building} now={now} onDuty={onDuty} />}
       {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}
       <Special state={state} building={building} now={now} onIgnite={onIgnite} />
     </>

@@ -1,4 +1,7 @@
 // Bots für den Playtest. Sie spielen nur über src/game/, mit denselben Funktionen wie die Oberfläche.
+import { WAVES } from '../../src/game/balance.js';
+import { homeRaid } from '../../src/game/homeguard.js';
+import { outputOf } from '../../src/game/condition.js';
 import {
   buildBlocker,
   buildCost,
@@ -53,7 +56,7 @@ import { housing, teamSize, teamTime } from '../../src/game/people.js';
 import { pathLength } from '../../src/game/route.js';
 import { isKnown, worldFor } from '../../src/game/sight.js';
 import { defense, foundBlocker, outpostCost, outpostLimit, startFounding, supplyOf } from '../../src/game/outposts.js';
-import { bestTowerSpot, raidOutlook, raidPlan, raidsActive } from '../../src/game/raiders.js';
+import { bestHomeSpot, bestTowerSpot, raidOutlook, raidPlan, raidsActive, raidStrength, waveOf } from '../../src/game/raiders.js';
 import { damagedPlaces, lineOutput, sendRepair } from '../../src/game/repairs.js';
 import { startTower, towerCount, towerLimit, towerSpots, upgradeTower } from '../../src/game/towers.js';
 import { OUTPOST_BUILDABLE } from '../../src/game/buildings.js';
@@ -71,7 +74,7 @@ export const BOTS = {
 };
 
 /** Reihenfolge, in der die vernünftigen Bots Neues bauen. */
-const ORDER = ['reactor', 'drill', 'smelter', 'fabricator', 'pump', 'coil', 'recycler', 'hydro', 'depot', 'habitat'];
+const ORDER = ['reactor', 'drill', 'smelter', 'fabricator', 'pump', 'coil', 'recycler', 'hydro', 'depot', 'habitat', 'guard', 'plasma'];
 
 /** Alle Kachelecken, Kristalladern zuerst (für den Bohrer). */
 function cells(base) {
@@ -79,13 +82,15 @@ function cells(base) {
   return all.sort((a, b) => (b.t === 'crystal') - (a.t === 'crystal'));
 }
 
-function build(state, type, now) {
+function build(state, type, now, random) {
   if (isLarge(type)) {
     const anchor = nearestAnchor(state.base, type, 5, 7);
     return anchor ? startBuildAt(state, type, anchor.x, anchor.y, now) : state;
   }
   const spots = cells(state.base).filter((c) => findAnchor(state.base, type, c.x, c.y));
   let spot = spots[0];
+  // Türme an den Weg des Nests.
+  if (type === 'plasma' && !random) spot = bestHomeSpot(state) ?? spot;
   if (type === 'pump') {
     // Dorthin, wo sie die meisten noch ungekühlten Schmelzen erreicht.
     const gain = (c) =>
@@ -108,15 +113,24 @@ function build(state, type, now) {
   return spot ? startBuild(state, type, spot.x, spot.y, now) : state;
 }
 
+/** Reicht die Abwehr der Hauptbasis für die nächste Horde, kommen Türme und Wachstube zuletzt. */
+function defenseLast(state) {
+  const raid = homeRaid(state);
+  const horde = raid && (raidStrength(state, raid) * WAVES[2].share) / WAVES[waveOf(state, raid.nest)].share;
+  const safe = !raid || raidOutlook(state, raid).power > horde;
+  return (o) => safe && BUILDINGS[o.type].group === 'defense';
+}
+
 /** Am Ende des Besuchs: die Warteschlange mit den billigsten Stufen füllen. */
 function fillQueue(state, bot, rng) {
   let next = state;
+  const late = defenseLast(state);
   for (;;) {
     const open = next.base.buildings.filter((b) => queueBlocker(next, b) === null);
     if (!open.length) return next;
     const chosen = bot.random
       ? open[rng.int(open.length)]
-      : open.sort((a, b) => a.lvl - b.lvl || (a.type === 'core') - (b.type === 'core'))[0];
+      : open.sort((a, b) => late(a) - late(b) || a.lvl - b.lvl || (a.type === 'core') - (b.type === 'core'))[0];
     next = enqueue(next, chosen.id);
   }
 }
@@ -238,18 +252,19 @@ function options(state) {
 }
 
 function choose(state, bot, rng) {
-  const all = options(state);
+  const all = options(state).filter((o) => !bot.open || BUILDINGS[o.type].group !== 'defense');
   if (bot.random) {
     const affordable = all.filter((o) => o.cost <= state.res.alloy);
     return affordable.length ? affordable[rng.int(affordable.length)] : null;
   }
+  const late = defenseLast(state);
   const rank = (o) => ORDER.indexOf(o.type);
   const fresh = all
     .filter((o) => o.id === undefined && (isLarge(o.type) || cells(state.base).some((c) => findAnchor(state.base, o.type, c.x, c.y))))
     .sort((a, b) => rank(a) - rank(b));
-  if (fresh.length) return fresh[0];
+  if (fresh.length && !late(fresh[0])) return fresh[0];
   // Sonst die niedrigste Stufe zuerst, bei Gleichstand der Kern zuletzt.
-  return all.sort((a, b) => a.lvl - b.lvl || (a.type === 'core') - (b.type === 'core') || rank(a) - rank(b))[0];
+  return all.sort((a, b) => late(a) - late(b) || a.lvl - b.lvl || (a.type === 'core') - (b.type === 'core') || rank(a) - rank(b))[0];
 }
 
 /** So viele unbekannte Kacheln liegen am Weg (grob abgetastet). */
@@ -429,7 +444,7 @@ function act(state, bot, rng, now) {
     if (!option || option.cost > next.res.alloy) break;
     if (bot.reserve && option.lvl > 0 && next.res.alloy - option.cost < bot.reserve * capacity(next.base)) break;
     const before = next;
-    next = option.id === undefined ? build(next, option.type, now) : startUpgrade(next, option.id, now);
+    next = option.id === undefined ? build(next, option.type, now, bot.random) : startUpgrade(next, option.id, now);
     if (next === before) break;
     started++;
   }
@@ -458,13 +473,15 @@ function check(state) {
 
 const maxed = (state) => state.base.buildings.every((b) => b.lvl >= MAX_LEVEL);
 
-export function play(name, seed, days, faction = FACTION_IDS[0]) {
-  const bot = BOTS[name];
+/** open: Die Hauptbasis bekommt weder Türme noch Wachstube. */
+export function play(name, seed, days, faction = FACTION_IDS[0], open = false) {
+  const bot = { ...BOTS[name], open };
   const rng = createRng(seed);
   let state = { ...createState(seed, 0), faction };
-  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, hungry: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0, raidsWon: 0, raidsLost: 0, raidTime: 0, cutTime: 0, output: 0 };
+  const result = { name, seed, rows: [], errors: [], gap: 0, visits: 0, short: 0, full: 0, hungry: 0, crewDay: {}, busy: 0, slots: 0, boosts: 0, queued: 0, merges: 0, sent: 0, lost: 0, raidsWon: 0, raidsLost: 0, homeWon: 0, homeLost: 0, raidTime: 0, cutTime: 0, output: 0 };
   let lastBuild = 0;
   let seenLoss = -1;
+  let seenRaid = -1;
 
   for (let day = 0; day < days; day++) {
     const visits = day === 0 ? [[0, 20], ...bot.visits] : bot.visits;
@@ -484,6 +501,8 @@ export function play(name, seed, days, faction = FACTION_IDS[0]) {
           const outputs = state.stations.map((s) => lineOutput(state, s, `station:${s.id}`));
           result.output += (span * outputs.reduce((a, b) => a + b, 0)) / outputs.length;
         }
+        for (const raid of state.raidLog.filter((r) => r.at > seenRaid && r.target.kind === 'base')) result[raid.holds ? 'homeWon' : 'homeLost']++;
+        seenRaid = Math.max(seenRaid, ...state.raidLog.map((r) => r.at));
         if (state.raidNews) {
           result.raidsWon += state.raidNews.won;
           result.raidsLost += state.raidNews.lost;
@@ -542,6 +561,7 @@ export function play(name, seed, days, faction = FACTION_IDS[0]) {
     for (let lvl = 0; lvl < b.lvl; lvl++) sum += buildCost(b.type, lvl);
     return sum;
   }, 0);
+  result.works = state.base.buildings.filter((b) => b.lvl > 0).reduce((sum, b, _, all) => sum + outputOf(state, `base:${b.id}`) / all.length, 0);
   result.merged = state.base.buildings.filter((b) => b.parts).map((b) => BUILDINGS[b.type].name);
   result.cooled = state.base.buildings.filter((b) => cooling(state.base, b) > 0).length;
   result.known = knownShare(state);

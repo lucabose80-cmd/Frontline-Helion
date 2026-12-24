@@ -23,10 +23,11 @@ export function replayPhase(state, look, entry, elapsed) {
   if (group.over >= 0) return `${name} ist durch und greift an: ${target}.`;
   const firing = engaged(group).filter((fight) => fight.firing).map(({ gun }) => gun);
   if (!firing.length) return `${name} rückt an, ${outlook.size} Streuner.`;
-  const count = { turret: 0, tower: 0, squad: 0 };
-  for (const gun of firing) count[isSquad(gun) ? 'squad' : gun.kind === 'turret' ? 'turret' : 'tower']++;
+  const count = { turret: 0, plasma: 0, tower: 0, squad: 0 };
+  for (const gun of firing) count[isSquad(gun) ? 'squad' : gun.kind in count ? gun.kind : 'tower']++;
   const names = [
     count.turret && `${count.turret} × ${buildingName('turret', look)}`,
+    count.plasma && `${count.plasma} × ${buildingName('plasma', look)}`,
     count.tower && `${count.tower} × ${towerName(state)}`,
     count.squad && 'Wachen',
   ].filter(Boolean);

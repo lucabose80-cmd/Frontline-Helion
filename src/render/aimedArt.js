@@ -5,11 +5,17 @@ import { FACTIONS } from './figures/sprites.js';
 // Türme, die sich zum Ziel drehen: das Bild aus buildingArt.js, geteilt in Sockel und drehbaren Kopf.
 
 /**
- * Wo der Kopf aufhört. ops: Aurora zeichnet mit Rechtecken, die ersten sind der Sockel. rows: Bei den anderen
+ * Wo der Kopf aufhört. ops: Aurora zeichnet mit Rechtecken, die ersten sind der Sockel (als Liste je Ausbaustufe). rows: Bei den anderen
  * gehören alle Zeilen darüber zum Kopf. pivot: Drehpunkt in Grafik-Pixeln. lean: Ruhelage des Bilds, von oben
  * im Uhrzeigersinn.
  */
 const PARTS = {
+  plasma: {
+    aurora: { ops: [6, 7, 11, 11], pivot: [8, 7] },
+    ferron: { rows: 12, pivot: [8, 7.5], fill: '#3a4152' },
+    vanta: { rows: 10, pivot: [8, 11], lean: 0.35, fill: '#33265a' },
+    kael: { rows: 12, pivot: [8, 9.5], fill: '#7a8947' },
+  },
   turret: {
     aurora: { ops: 3, pivot: [8, 10] },
     ferron: { rows: 11, pivot: [8, 8], fill: '#3a4152' },
@@ -30,8 +36,9 @@ function split(type, look, stage) {
   const part = PARTS[type][look];
   const cells = { base: Array(ART_TILE ** 2).fill(null), head: Array(ART_TILE ** 2).fill(null) };
   if (part.ops) {
+    const socket = part.ops[stage] ?? part.ops;
     buildingOps(type, FACTIONS[look].accent, stage).forEach(([color, x, y, w, h], n) => {
-      const target = n < part.ops ? cells.base : cells.head;
+      const target = n < socket ? cells.base : cells.head;
       for (let j = Math.max(0, y); j < Math.min(ART_TILE, y + h); j++) for (let i = Math.max(0, x); i < Math.min(ART_TILE, x + w); i++) target[j * ART_TILE + i] = color;
     });
     return { ...cells, part };

@@ -28,3 +28,12 @@ export const dimOf = (supply) => SUPPLY_LOW.filter((from) => supply < from).leng
 export function wearDown(draft, key, points) {
   draft.wear = { ...draft.wear, [key]: Math.max(0, conditionOf(draft, key) - points) };
 }
+
+/** Gebäude der Basis werden verschmolzen oder getrennt: Die neuen übernehmen den schlechtesten Zustand. */
+export function carryWear(state, from, to) {
+  const worst = Math.min(...from.map((id) => conditionOf(state, `base:${id}`)));
+  if (worst === 100) return state.wear;
+  const old = new Set(from.map((id) => `base:${id}`));
+  const rest = Object.entries(state.wear).filter(([key]) => !old.has(key));
+  return Object.fromEntries([...rest, ...to.map((id) => [`base:${id}`, worst])]);
+}
