@@ -197,7 +197,7 @@ describe('Kampf', () => {
     expect(said.at(-1)).toMatch(/^Getroffen: (.+, .+|\d × .+)\.$/);
   });
 
-  it('nennt nach einem Schlag aus dem Versteck genau, was er abgezogen hat', () => {
+  it('zeigt nach einem Schlag aus dem Versteck im Kraftbalken, was er abgezogen hat', () => {
     const { state, entry } = fought();
     const quiet = entry.damage.map((_, n) => (n < 3 ? 0 : 25));
     const struck = { ...entry, holds: false, strength: 100, damage: quiet, kinds: ['tower'], fights: ['ambush'], fire: quiet.map((_, n) => (n === 3 ? [0] : [])) };
@@ -208,7 +208,7 @@ describe('Kampf', () => {
     const seen = times.filter((_, n) => shown[n].length);
     expect(seen.at(-1) - seen[0]).toBeGreaterThan(STRIKE_MS * 0.9);
     expect(shown.flat().every(({ amount, before }) => amount === 25 && before === 1)).toBe(true);
-    expect(replayPhase(state, 'vanta', struck, seen[0])).toBe('Schlag aus dem Versteck: −25 Kraft.');
+    expect(replayPhase(state, 'vanta', struck, seen[0])).toBe('Schlag aus dem Versteck!');
     // Dauerfeuer bekommt keine Zahl.
     expect(times.some((ms) => ambushesAt(replayAt(state, { ...struck, fights: ['beam'] }, ms)).length)).toBe(false);
   });

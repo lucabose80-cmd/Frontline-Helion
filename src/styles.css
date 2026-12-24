@@ -993,6 +993,18 @@ button[aria-pressed='true']:not(.tab) {
 }
 
 /* Verschmelzen im Gebäude-Sheet */
+/* Was ein Kombi-Gebäude bei der eigenen Fraktion besonders macht. */
+.ability {
+  margin-block: var(--gap);
+  padding-inline-start: 0.6rem;
+  border-inline-start: 3px solid #ffe45c;
+}
+.ability strong {
+  color: #ffe45c;
+}
+.ability > :last-child {
+  margin-block-end: 0;
+}
 .merge {
   color: #ffe45c;
 }

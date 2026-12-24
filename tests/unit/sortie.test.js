@@ -4,7 +4,7 @@ import { FACTION_IDS } from '../../src/game/factions.js';
 import { CHARGE, hitOf } from '../../src/game/guns.js';
 import { homeFighters } from '../../src/game/homeguard.js';
 import { lodesOf } from '../../src/game/lodes.js';
-import { raidOutlook, raidPlan, raidStrength, walkMs } from '../../src/game/raiders.js';
+import { raidOutlook, raidPlan, raidStrength, siteOf, walkMs } from '../../src/game/raiders.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { distance, homePlot, revealRect, worldFor } from '../../src/game/sight.js';
 import { sortieOffer, startSortie } from '../../src/game/sortie.js';
@@ -86,9 +86,20 @@ describe('Gegenschlag', () => {
     expect(why(state, 2 * HOUR - SORTIE_MS + 1)).toBe('late');
     expect(why(state, 2 * HOUR - SORTIE_MS)).toBeNull();
     expect(FACTION_IDS.filter((faction) => sortieOffer({ ...state, faction }, nest, 0))).toEqual(['aurora']);
-    // Gegen das Rudel vor der Hauptbasis hilft er nicht.
+    expect(why({ ...state, base: { ...state.base, buildings: state.base.buildings.map((b) => (b.type === 'core' ? { ...b, lvl: 1 } : b)) } })).toBe('calm');
+    expect(sortieOffer(state, 'gibt-es-nicht', 0).blocker).toBe('calm');
+  });
+
+  it('schwächt auch den Angriff auf die Hauptbasis, wenn der zuerst kommt', () => {
+    const { state } = colony();
     const home = raidPlan(state).find((r) => r.target.kind === 'base');
-    expect(sortieOffer(state, home.nest, 0)).toBeNull();
+    const early = { ...state, raids: { ...state.raids, [home.nest]: HOUR } };
+    const site = siteOf(home.nest);
+    const offer = sortieOffer(early, site, 0);
+    expect(offer).toMatchObject({ blocker: null, raid: { nest: home.nest } });
+    const sent = startSortie(early, site, 0);
+    expect(sent.sorties[0]).toMatchObject({ nest: home.nest, raid: HOUR, power: offer.power });
+    expect(raidStrength(sent, home)).toBe(raidStrength(early, home) - offer.power);
   });
 
   it('übersteht Speichern und Vorspulen', () => {

@@ -25,7 +25,7 @@ import { buildingAt } from '../game/build.js';
 import { deltaY } from '../game/ring.js';
 import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
 import { HOME, outpostsOf } from '../game/places.js';
-import { guardHouse } from '../game/raiders.js';
+import { guardHouse, siteOf } from '../game/raiders.js';
 import { SORTIE_MS } from '../game/balance.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert
@@ -201,7 +201,7 @@ function sortieWay(state, world, { nest, house, place, start }) {
   const key = `${state.seed}/${house}/${start}`;
   let way = sortieWays.get(key);
   if (!way) {
-    const site = world.sites.find((s) => s.key === nest);
+    const site = world.sites.find((s) => s.key === siteOf(nest));
     const post = place === HOME ? homePlot(state, world) : state.outposts.find((o) => o.id === place);
     if (!site || !post) return null;
     if (sortieWays.size >= 16) sortieWays.delete(sortieWays.keys().next().value);
