@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { isDamaged } from '../render/effects/damage.js';
 import { DUTY_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN } from '../game/balance.js';
 import { coreLevel } from '../game/build.js';
-import { towerDamage, towerRange } from '../game/outposts.js';
+import { gunOf } from '../game/guns.js';
 import { dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, switchDuty, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
@@ -13,6 +13,7 @@ import { removeTower, startTower, towerBlocker, towerCore, towerCost, towerCount
 import { towerSupplyInfo } from '../game/supplyInfo.js';
 import { Condition } from './Condition.jsx';
 import { costText, formatCountdown, formatDuration } from './format.js';
+import { guardText, gunText, hitText } from './fightText.js';
 import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 import { SupplyBox } from './Supply.jsx';
@@ -182,7 +183,7 @@ function TowerUpgrade({ state, tower, act }) {
       {blocker === 'busy' && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
       {blocker === 'cost' && <p className="muted">Es fehlen {costText(lacking(state.res, cost))}.</p>}
       <button type="button" className="wide" disabled={blocker !== null} onClick={() => act((s) => upgradeTower(s, tower.id, Date.now()))}>
-        Stufe {tower.lvl + 1} (Stärke {towerDamage(state, tower.lvl + 1, 1)}) · {costText(cost)} ·{' '}
+        Stufe {tower.lvl + 1} (Stärke {hitText(gunOf(state).kind, tower.lvl + 1)}) · {costText(cost)} ·{' '}
         <span className="nowrap">{formatDuration(Math.round(teamMs(state, towerSeconds(state, tower.lvl)) / 1000))}</span>
       </button>
     </>
@@ -224,8 +225,7 @@ export function TowerSheet({ id, state, setState, now, onClose }) {
           </p>
           <TowerSupply state={state} tower={tower} now={now} />
           <p className="muted">
-            Schießt {towerRange(state)} Kacheln weit, je Kachel Weg mit Stärke {towerDamage(state, tower.lvl, 1)}. Ohne Verbindung zur Basis schießt er nur mit{' '}
-            {SUPPLY_MIN} %.
+            {gunText(state, tower.lvl)} Ohne Verbindung zur Basis hat er nur {SUPPLY_MIN} % Kraft.
           </p>
           <Condition id={`tower:${tower.id}`} state={state} setState={setState} now={now} />
           <TowerUpgrade state={state} tower={tower} act={act} />
@@ -256,14 +256,14 @@ export function warningText(state, { raid, arrive }, now) {
 }
 
 /** Was die Wachstube tut: am Posten bleiben oder die Straße ablaufen. */
-export function GuardDuty({ building, now, onDuty }) {
+export function GuardDuty({ state, building, now, onDuty }) {
   const wanted = building.duty ?? 'post';
   const current = dutyOf(building, now);
   const names = { post: 'Posten', road: 'Straße' };
   return (
     <>
       <p className="muted">
-        {current === 'road' ? 'Die Wachen laufen die Straße ab und schützen sie.' : 'Die Wachen schützen den Außenposten.'}
+        {guardText(state, building.lvl)} {current === 'road' ? 'Gerade laufen sie die Straße ab.' : 'Gerade schützen sie den Außenposten.'}
         {current !== wanted && ` Wechsel zu "${names[wanted]}" in ${formatCountdown((building.dutyAt - now) / 1000)}.`}
       </p>
       <div className="button-grid" role="group" aria-label={`Wachen einsetzen, wirkt nach ${DUTY_MS / 60000} Minuten`}>
@@ -278,9 +278,10 @@ export function GuardDuty({ building, now, onDuty }) {
 }
 
 /** Text der Meldung nach Überfällen. */
-export function raidNewsText({ won, lost }) {
+export function raidNewsText({ won, lost, loot }) {
+  const gain = loot ? ` Beute: ${costText(loot)}.` : '';
   const count = (n) => `${n} ${n === 1 ? 'Überfall' : 'Überfälle'}`;
-  if (!lost) return `${count(won)} abgewehrt.`;
+  if (!lost) return `${count(won)} abgewehrt.${gain}`;
   if (!won) return `${count(lost)} ${lost === 1 ? 'kam' : 'kamen'} durch.`;
-  return `${count(won)} abgewehrt, ${lost} ${lost === 1 ? 'kam' : 'kamen'} durch.`;
+  return `${count(won)} abgewehrt, ${lost} ${lost === 1 ? 'kam' : 'kamen'} durch.${gain}`;
 }

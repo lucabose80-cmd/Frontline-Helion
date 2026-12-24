@@ -1,5 +1,5 @@
 import { LIMITED } from '../game/balance.js';
-import { coreLevel, dequeue, startBuild, unlockLevel } from '../game/build.js';
+import { buildableIn, coreLevel, countLimit, dequeue, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
@@ -102,7 +102,7 @@ function warnNow(state) {
 }
 
 /**
- * Ein Überfall zum Ansehen: Außenposten mit Straße, zwei Geschütze, Wachstube und Straßenturm dazu,
+ * Ein Überfall zum Ansehen: Außenposten mit Straße, Geschütze, Wachstube und Straßenturm dazu,
  * dann ist eben einer vorbei. Vorhandenes bleibt stehen.
  */
 function raidShow(state, world, now) {
@@ -116,8 +116,9 @@ function raidShow(state, world, now) {
     return made !== rich;
   };
   if (!isLinked(next, next.outposts[0])) step((s) => startRoad(s, id, [], now));
-  for (const [type, count] of [['turret', 2], ['guard', 1]]) {
-    const missing = count - next.outposts[0].buildings.filter((b) => b.type === type).length;
+  for (const type of ['turret', 'guard']) {
+    if (!buildableIn(id, next).includes(type)) continue;
+    const missing = Math.min(type === 'turret' ? 2 : 1, countLimit(type, next.outposts[0], next)) - next.outposts[0].buildings.filter((b) => b.type === type).length;
     for (let n = 0; n < missing; n++) {
       for (let i = 0; i < 64; i++) if (step((s) => startBuild(s, type, 7 - (i % 8), i >> 3, now, id))) break;
     }
@@ -250,7 +251,7 @@ function prepare(state, type) {
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
 export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onRandomSpot, figureSettings, onDemo }) {
-  const { figures, setFaction, toggleFrozen, toggleMany } = figureSettings;
+  const { figures, toggleFrozen, toggleMany } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
     e.target.closest('dialog').close();
@@ -400,10 +401,10 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
           </button>
         ))}
       </div>
-      <h2 className="dev-head">Aussehen der Fraktion</h2>
+      <h2 className="dev-head">Fraktion: Aussehen und Regeln draußen</h2>
       <div className="button-grid">
         {Object.entries(FACTIONS).map(([id, { name }]) => (
-          <button type="button" key={id} aria-pressed={figures.faction === id} onClick={() => setFaction(id)}>
+          <button type="button" key={id} aria-pressed={state.faction === id} onClick={() => setState((s) => ({ ...s, faction: id }))}>
             {name}
           </button>
         ))}

@@ -62,7 +62,7 @@ import { useLayoutMode } from './useLayoutMode.js';
 import { WorldMap } from './WorldMap.jsx';
 import { beforeRaid } from '../render/effects/raids.js';
 import { raidAlert, raidNewsText, RaidSheet, replayText, warningText, TowerBar, TowerSheet } from './Raids.jsx';
-import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning } from '../game/raiders.js';
+import { bestTowerSpot, defenders, knownWay, raidOutlook, raidPlan, raidWarning, readWarning, towerHits } from '../game/raiders.js';
 import { towerCore, towerSpotBlocker } from '../game/towers.js';
 import { FoundBar, GroundSheet } from './Outposts.jsx';
 import { foundBlocker, outpostAnchor, outpostCore, towerRange } from '../game/outposts.js';
@@ -263,11 +263,13 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         ? null
         : {
             lines: raidPlan(state).map((raid) => ({ points: tilePoints(world, knownWay(state, raid)), color: RAID_COLOR })).filter((l) => l.points.length > 1),
-            ranges: defenders(state).filter((d) => d.kind !== 'patrol').flatMap((d) => d.rects),
+            ranges: defenders(state).filter((d) => d.kind !== 'patrol').flatMap((d) => d.rects.map((rect) => ({ ...rect, r: d.range }))),
           },
     [placing === null, state.roads, state.stations, state.outposts, state.roadTowers, state.known],
   );
-  const ranges = siege && [...siege.ranges, { ...spot, w: 1, h: 1, own: true }].map((rect) => ({ ...rect, r: towerRange(state), color: rect.own ? '#ffe45c' : '#4fe3ff' }));
+  const ranges = siege && [...siege.ranges, { ...spot, w: 1, h: 1, r: towerRange(state), own: true }].map((rect) => ({ ...rect, color: rect.own ? '#ffe45c' : '#4fe3ff' }));
+  // Welche Wegkacheln der neue Turm trifft, aus derselben Rechnung wie der Überfall.
+  const hits = useMemo(() => (placing === null ? null : towerHits(state, placing)), [placing, state.roads, state.stations, state.outposts, state.known, state.faction]);
 
   const statuses = [...buildingStatuses(state)];
   const hungryOutside = useMemo(
@@ -529,6 +531,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
         onFounding={(point) => (placing === null ? setFounding(outpostAnchor(world, point)) : setPlacing(worldIndex(point)))}
         towerGhost={spot && { ...spot, ok: towerSpotBlocker(state, placing) === null }}
         ranges={ranges ?? undefined}
+        hits={hits ?? undefined}
         onTower={(id) => !mode && !overlay.shown && setTowerId(id)}
         defence={
           coreLevel(state.base) >= towerCore(state) && (
@@ -804,6 +807,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       {!warning && state.notice && (
         <button type="button" className="map__notice" onClick={() => setState((s) => ({ ...s, notice: null }))}>
           {state.notice.raids && 'Neu: Ab Kern 5 überfallen Streuner deine Straßen, frühestens in 24 Stunden. Stelle Türme auf (Knopf mit dem Schild). '}
+          {state.notice.faction && 'Neu: Türme, Wachen und Straßen haben jetzt eigene Regeln je Fraktion. Du brauchst weniger Türme, sie sind viel stärker, brauchen aber Energie. '}
           {state.notice.people && 'Neu: Deine Leute bauen jetzt selbst und essen mit. '}
           {state.notice.refund !== undefined &&
             'Neu: Sonden fliegen den Weg, den du antippst. Außer Sicht bleibt alles auf dem letzten Stand.'}

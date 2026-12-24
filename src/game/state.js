@@ -1,8 +1,9 @@
+import { FACTION_IDS } from './factions.js';
 import { PENDING, START_RESOURCES, START_STAFF } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -19,6 +20,8 @@ export function createState(seed, now) {
   return {
     v: SAVE_VERSION,
     seed,
+    // Bestimmt die Regeln draußen (factions.js). Bis zur Fraktionswahl Aurora, umschaltbar im Test-Modus.
+    faction: FACTION_IDS[0],
     lastTick: now,
     // Bis hierhin ist die Produktion gerechnet (in Schritten von 10 s).
     simTime: now,
@@ -52,6 +55,8 @@ export function createState(seed, now) {
     // Straßentürme (towers.js). Überfälle (raiders.js): nächster Aufbruch je Nest, Unterbrechungen,
     // Ruhe bis, Ergebnis seit dem letzten Blick.
     roadTowers: [],
+    // Fehlt ihnen gerade Energie? (supply.js)
+    towersDark: false,
     raids: {},
     cuts: [],
     // Zustand beschädigter Bauwerke in Prozent (condition.js).

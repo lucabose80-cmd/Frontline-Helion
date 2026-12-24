@@ -1,15 +1,28 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.22';
+export const APP_VERSION = '0.6.23';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
   {
-    version: '0.6.22',
+    version: '0.6.23',
     date: '2026-12-24',
     changes: [
       'Versorgung auf einen Blick: Leitstand, Station und Straßenturm zeigen, was sie brauchen, ob es ankommt und in welcher Zeit sie wieder voll versorgt sind',
       'Neu im Lager: „Versorgung draußen“ listet alles auf, das Dringendste zuerst. Antippen springt hin',
       'Fehlt draußen etwas, leuchtet das Lager auf der Karte. Am Außenposten steht, zu wie viel Prozent er versorgt ist',
+    ],
+  },
+  {
+    version: '0.6.22',
+    date: '2026-12-24',
+    changes: [
+      'Türme, Wachen und Straßen spielen sich jetzt bei jeder Fraktion anders. Im Test-Modus schaltest du unter "Fraktion: Aussehen und Regeln draußen" zwischen allen vier um',
+      'Du spielst Aurora: Türme sind zweieinhalbmal so stark, teurer und brauchen je 4 Energie pro Stunde. Neu bauen darfst du nur noch halb so viele, deine vorhandenen Türme bleiben alle stehen',
+      'Auroras Wachen rennen den Streunern entgegen, auf deinen Straßen sind deine Leute doppelt so schnell, und jeder abgewehrte Überfall bringt Legierung und Titan',
+      'Kael bunkert sich ein: viele Türme mit schweren Granaten, Schildträger davor und die sicherste, teuerste Straße',
+      'Ferron breitet sich aus: billige Straßen ohne Bautrupp, eine Station mehr, billigere Außenposten und Drohnen, die Streunern nachjagen',
+      'Vanta versteckt sich: Weniger Nester finden die Straße, Türme schlagen einmal hart aus dem Hinterhalt zu',
+      'Beim Setzen eines Turms siehst du, an welchen Stellen des Wegs er trifft',
     ],
   },
   {

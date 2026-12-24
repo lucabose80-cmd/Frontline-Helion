@@ -117,7 +117,7 @@ describe('Versorgung', () => {
     expect(isConnected(state, post)).toBe(false);
     expect(supplyOf(shiftTime(state, HOUR, 0), post)).toBeCloseTo(85, 0);
     expect(supplyOf(shiftTime(state, 8 * HOUR, 0), post)).toBe(25);
-    expect(defense(shiftTime(state, 8 * HOUR, 0), post)).toBe(1);
+    expect(defense(shiftTime(state, 8 * HOUR, 0), post)).toBe(3);
   });
 
   it('bleibt voll mit Straße und vollem Lager und verbraucht Energie', () => {
@@ -126,7 +126,7 @@ describe('Versorgung', () => {
     expect(isConnected(state, post)).toBe(true);
     const later = shiftTime(state, HOUR, 0);
     expect(supplyOf(later, post)).toBe(100);
-    expect(defense(later, post)).toBe(5);
+    expect(defense(later, post)).toBe(13);
   });
 
   it('rechnet am Stück wie in vielen Schritten', () => {

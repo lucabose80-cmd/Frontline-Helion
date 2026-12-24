@@ -51,13 +51,15 @@ import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 import { statusText } from './status.js';
 import { HOME, placeById } from '../game/places.js';
-import { OUTPOST_USE, LOW, TURRET_RANGE } from '../game/balance.js';
+import { LOW } from '../game/balance.js';
 import { housing, roomsOf, sizeFactor, teamMs } from '../game/people.js';
 import { crewSlots } from '../game/crews.js';
 import { OutpostInfo } from './Outposts.jsx';
 import { GuardDuty } from './Raids.jsx';
 import { switchDuty } from '../game/raiders.js';
-import { leaveOutpost } from '../game/outposts.js';
+import { fighterOf, leaveOutpost, postUse } from '../game/outposts.js';
+import { guardText, gunText } from './fightText.js';
+import { hitOf } from '../game/guns.js';
 
 const TERRAIN = { ground: 'Boden', rock: 'Fels', crystal: 'Kristallader', water: 'Wasser', ruin: 'Ruine' };
 
@@ -69,7 +71,7 @@ const percent = (share) => `${Math.round(share * 100)} %`;
 const smelters = (count) => (count === 1 ? '1 Schmelze' : `${count} Schmelzen`);
 
 /** Zeilen "jetzt → nach dem Ausbau" für Erzeugung, Verbrauch und Lagerplatz. */
-function figuresOf(base, building) {
+function figuresOf(state, base, building) {
   const next = building.lvl < MAX_LEVEL && !building.merging ? { ...building, lvl: building.lvl + 1 } : null;
   const line = (label, now, then, unit) => ({
     label,
@@ -80,12 +82,11 @@ function figuresOf(base, building) {
   if (output) {
     lines.push(line(`Erzeugt ${NAMES[output.id]}`, output.perHour, next && nominalOutput(next, base).perHour, ' je Stunde'));
   }
-  for (const [id, perHour] of Object.entries(OUTPOST_USE[building.type] ?? {})) {
+  for (const [id, perHour] of Object.entries(postUse(state, building.type))) {
     lines.push(line(`Braucht ${NAMES[id]}`, perHour * LOW[building.lvl], next && perHour * LOW[next.lvl], ' je Stunde'));
   }
-  if (building.type === 'turret' || building.type === 'guard') {
-    lines.push(line('Stärke', 3 + 2 * building.lvl, next && 3 + 2 * next.lvl, ''));
-  }
+  const fighter = fighterOf(state, building.type);
+  if (fighter) lines.push(line('Stärke', hitOf(fighter.kind, building.lvl), next && hitOf(fighter.kind, next.lvl), ''));
   nominalUse(building).forEach(({ id, perHour }, i) => {
     lines.push(line(`Braucht ${NAMES[id]}`, perHour, next && nominalUse(next)[i].perHour, ' je Stunde'));
   });
@@ -230,7 +231,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
   const home = place === HOME;
   const working = building.lvl > 0;
   const status = working ? statusText(buildingStatus(state, building), building.type) : null;
-  const lines = working ? figuresOf(base, building) : [];
+  const lines = working ? figuresOf(state, base, building) : [];
   const info = (
     <>
       {status && <p data-testid="status">{status}</p>}
@@ -242,8 +243,10 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
       ))}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
       {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
-      {building.type === 'turret' && <p className="muted">Deckt alles im Umkreis von {TURRET_RANGE} Kacheln, auch vor Überfällen.</p>}
-      {building.type === 'guard' && working && <GuardDuty building={building} now={now} onDuty={onDuty} />}
+      {building.type === 'turret' && <p className="muted">{gunText(state, Math.max(1, building.lvl))}</p>}
+      {building.type === 'command' && working && fighterOf(state, 'command') && <p className="muted">{guardText(state, building.lvl)}</p>}
+      {building.type === 'guard' && working && !fighterOf(state, 'guard') && <p className="muted">Ruht: Deine Wachen starten vom Leitstand aus.</p>}
+      {building.type === 'guard' && working && fighterOf(state, 'guard') && <GuardDuty state={state} building={building} now={now} onDuty={onDuty} />}
       {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}
       <Special state={state} building={building} now={now} onIgnite={onIgnite} />
     </>

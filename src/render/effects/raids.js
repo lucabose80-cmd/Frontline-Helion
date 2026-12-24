@@ -71,6 +71,8 @@ function groupAt(state, raid, outlook, age, tile) {
     left: Math.max(0, 1 - dealt / outlook.strength),
     // Zeit seit dem Ende des Wegs, negativ, solange sie laufen.
     over,
+    // Dauer einer Wegkachel in ms.
+    tile,
     fading: outlook.holds && over >= 0 ? over / FADE_MS : null,
     fallen,
     outlook,
@@ -108,7 +110,7 @@ export const replayElapsed = (state, { entry, start, at, speed }, now) =>
 
 /** Wer je Wegkachel schoss, mit demselben Objekt für denselben Verteidiger. */
 function shootersOf(entry) {
-  const guns = entry.guns.map((rects, n) => ({ supply: 1, rects, wear: entry.wear.guns[n] }));
+  const guns = entry.guns.map((rects, n) => ({ supply: 1, rects, wear: entry.wear.guns[n], kind: entry.kinds?.[n], fight: entry.fights?.[n] }));
   return entry.fire.map((here) => here.map((n) => guns[n]));
 }
 
@@ -141,17 +143,46 @@ export const battlesAt = ({ state, now, replay }) =>
   replay ? [replayAt(state, replay.entry, replayElapsed(state, replay, now))] : [...raidersAt(state, now), ...justThrough(state, now)];
 
 /** Schießen hier Leute und kein Turm? Wachstuben sind zwei Kacheln breit, Streifen haben viele Stellen. */
-export const isSquad = ({ rects }) => rects.length > 1 || rects[0].w === 2;
+export const isSquad = ({ kind, rects }) => (kind ? kind === 'guard' || kind === 'patrol' : rects.length > 1 || rects[0].w === 2);
+
+/** Kampfarten, die einzeln zuschlagen statt dauernd zu feuern. */
+const SINGLE = ['shell', 'ambush'];
+
+/**
+ * Für Türme und Wachen, die einzeln zuschlagen: das Bild ihres Angriffs, das gerade dran ist, sonst null. Bild
+ * impact fällt auf die Mitte der getroffenen Wegkachel. undefined, wenn sie dauernd feuern.
+ */
+export function shotBeat(group, gun, { cycle, impact }) {
+  if (!SINGLE.includes(gun.fight)) return undefined;
+  const { walked, over, tile, outlook } = group;
+  const clock = walked * tile + Math.max(0, over);
+  const end = outlook.holds ? outlook.fallsAt : outlook.shooters.length - 1;
+  for (let n = end; n >= 0; n--) {
+    if (!outlook.shooters[n].includes(gun)) continue;
+    // Der letzte Treffer entscheidet, danach lösen sie sich auf.
+    const beat = Math.floor((clock - (n + (n === end ? 0 : 0.5)) * tile) / 100) + impact;
+    if (beat >= 0 && beat < cycle) return beat;
+  }
+  return null;
+}
+
+const AHEAD_MS = 1500; // so früh erscheint, wer gleich einzeln zuschlägt
 
 /** Verteidiger, die bis jetzt eingegriffen haben: [{ gun, from, to (Wegkacheln), firing }]. */
-export function engaged({ outlook, step }) {
+export function engaged({ outlook, step, tile }) {
   const seen = new Map();
+  const end = outlook.holds ? outlook.fallsAt : outlook.shooters.length - 1;
   for (let n = 0; n <= step; n++) {
     for (const gun of outlook.shooters[n]) {
       if (gun.supply <= 0) continue;
       const known = seen.get(gun);
       if (known) known.to = n;
       else seen.set(gun, { gun, from: n, to: n });
+    }
+  }
+  for (let n = step + 1; n <= Math.min(end, step + Math.ceil(AHEAD_MS / tile)); n++) {
+    for (const gun of outlook.shooters[n]) {
+      if (gun.supply > 0 && SINGLE.includes(gun.fight) && !seen.has(gun)) seen.set(gun, { gun, from: n, to: n - 1 });
     }
   }
   return [...seen.values()].map((e) => ({ ...e, firing: e.to === step }));
@@ -162,7 +193,9 @@ const WEAR_TILES = 6; // Wegkacheln unter Beschuss, bis der ganze Schaden da ist
 /** Zustand eines Turms mitten im Kampf, zwischen vorher und nachher. */
 export function gunCondition(group, { gun, from, to }) {
   const [before, after] = gun.wear;
-  const share = group.fading !== null || group.over >= 0 ? 1 : Math.min(1, (to - from + 1) / WEAR_TILES);
+  // Wer einzeln zuschlägt, wird auch zwischen zwei Treffern beschossen.
+  const reached = SINGLE.includes(gun.fight) && to >= from ? group.step : to;
+  const share = group.fading !== null || group.over >= 0 ? 1 : Math.min(1, (reached - from + 1) / WEAR_TILES);
   return before + (after - before) * share;
 }
 
@@ -218,6 +251,8 @@ export function squadAt(state, group, { gun, from, to, firing }, spot = null) {
   if (group.fading !== null) share *= Math.max(0, 1 - group.fading);
   // Sind die Streuner abgezogen, gehen die Wachen heim.
   if (!group.outlook.holds && group.over > LEAVE_MS) share *= Math.max(0, 1 - (group.over - LEAVE_MS) / (BITE_MS - LEAVE_MS));
-  const go = share * reach;
+  // Schildträger bleiben bei den Türmen, Auflauerer in ihrem Versteck.
+  const stays = gun.fight === 'shield' || gun.fight === 'ambush';
+  const go = stays ? 0 : share * reach;
   return { x: home.x + (there.x - home.x) * go, y: home.y + (there.y - home.y) * go, share, back: !firing || group.fading !== null || group.over > LEAVE_MS };
 }

@@ -141,7 +141,17 @@ describe('Stationen, Türme und Übersicht', () => {
     })();
     const tower = { id: 'tx', ...segmentTile(worldFor(1), y * worldFor(1).w + x), lvl: 1 };
     const info = towerSupplyInfo(state, tower);
-    expect(info).toMatchObject({ from: state.outposts[0].id, percent: 40, status: 'filling', needs: [] });
+    expect(info).toMatchObject({ from: state.outposts[0].id, percent: 40, status: 'filling' });
+    // Aurora braucht Energie für den Turm selbst, Ferron für die Straßen, Kael gar keine.
+    const armed = { ...state, roadTowers: [tower] };
+    const inFaction = (faction, res = {}) => towerSupplyInfo({ ...armed, faction, ...res }, tower);
+    expect(inFaction('aurora').needs).toMatchObject([{ id: 'energy', perHour: 4, road: false }]);
+    expect(inFaction('ferron').needs[0].road).toBe(true);
+    expect(inFaction('kael').needs).toEqual([]);
+    const empty = { towersDark: true, res: { ...state.res, energy: 0 }, base: { ...state.base, buildings: state.base.buildings.map((b) => ({ ...b, lvl: 0 })) } };
+    expect(inFaction('aurora', empty)).toMatchObject({ status: 'short', percent: 25, from: null });
+    expect(inFaction('ferron', empty).status).toBe('short');
+    expect(inFaction('aurora', { towersDark: true }).status).toBe('filling');
   });
 
   it('stellt das Dringendste nach oben und ändert den Spielstand nicht', () => {

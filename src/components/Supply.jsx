@@ -73,10 +73,10 @@ export function SupplyBox({ info, now, source }) {
         </p>
       )}
       {status !== 'rest' &&
-        needs.map(({ id, perHour, gets }) => (
+        needs.map(({ id, perHour, gets, road }) => (
           <p className="fact" key={id}>
             <span className="supply__need">
-              <PixelIcon id={id} /> {nameOf(id)}
+              <PixelIcon id={id} /> {nameOf(id)}{road && ' für alle Straßen'}
             </span>
             <span className={gets < perHour * 0.999 ? 'supply__short' : 'supply__ok'}>
               {gets < perHour * 0.999 ? `${amount(gets)} von ${amount(perHour)} je Stunde` : `${amount(perHour)} je Stunde, kommt an`}

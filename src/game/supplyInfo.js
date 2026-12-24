@@ -1,11 +1,13 @@
-import { HOUR_MS, SUPPLY_DOWN, SUPPLY_MIN, SUPPLY_UP } from './balance.js';
+import { HOUR_MS, STEP_MS, SUPPLY_DOWN, SUPPLY_MIN, SUPPLY_UP } from './balance.js';
 import { outputOf, roadKey } from './condition.js';
 import { supplyLedger } from './economy.js';
+import { rulesOf } from './factions.js';
 import { outpostUse, supplyOf } from './outposts.js';
 import { commandKey, lineOutput, repairWork } from './repairs.js';
 import { activeCuts, isConnected, isLinked, roadWay, segmentTile } from './roads.js';
 import { worldFor } from './sight.js';
 import { lodeOf, outerCap, STATION_KINDS, stationUse, workFor } from './stations.js';
+import { LINES, linesUse } from './supply.js';
 import { towerSource } from './towers.js';
 
 // Auskunft zur Versorgung draußen, nur zum Anzeigen: was etwas braucht, ob es ankommt und wann es
@@ -80,13 +82,23 @@ export function stationSupply(state, station, ledger = supplyLedger(state)) {
 }
 
 /**
- * Ein Straßenturm verbraucht selbst nichts, er bekommt, was der beste Außenposten an seiner Straße hat.
+ * Ein Straßenturm bekommt, was der beste Außenposten an seiner Straße hat. Energie brauchen je nach
+ * Fraktion die Türme selbst oder ihre Straßen (road: true, dann für alle Straßen zusammen).
  * from: dieser Außenposten, null bei der Hauptbasis und ohne Verbindung.
  */
 export function towerSupplyInfo(state, tower, ledger = supplyLedger(state)) {
   const { percent, post } = towerSource(state, tower);
-  if (post) return { ...outpostSupply(state, post, ledger), percent, needs: [], from: post.id };
-  return { status: percent >= 100 ? 'ok' : 'none', percent, needs: [], backAt: null, fullAt: null, from: null };
+  const { towerEnergy } = rulesOf(state);
+  const total = linesUse(state);
+  const [all] = needsOf({ energy: total }, ledger, LINES);
+  const perHour = towerEnergy || total;
+  const needs = all ? [{ ...all, perHour, gets: (perHour * all.gets) / total, road: !towerEnergy }] : [];
+  const own = { percent, needs, backAt: null, fullAt: null, from: post?.id ?? null };
+  if (needs.some((n) => n.gets < n.perHour * ENOUGH)) return { ...own, status: 'short' };
+  // Die Energie ist wieder da, im nächsten Schritt gehen die Türme an.
+  if (state.towersDark) return { ...own, status: 'filling', fullAt: state.simTime + STEP_MS };
+  if (post) return { ...outpostSupply(state, post, ledger), percent, needs, from: post.id };
+  return { ...own, status: percent >= 100 ? 'ok' : 'none' };
 }
 
 const URGENT = ['none', 'cut', 'short', 'road', 'filling', 'rest', 'ok'];

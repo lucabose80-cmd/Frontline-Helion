@@ -72,10 +72,7 @@ export const STATION_RATE = { titan: 3, helium: 4 };
 export const RICH_FACTOR = 2;
 /** Energie je Stunde auf Stufe 1, aus dem Hauptlager. */
 export const STATION_ENERGY = 8;
-/** Legierung je neuer Straßenkachel. */
-export const ROAD_COST = { ground: 4, ruin: 4, rock: 8, crystal: 8, water: 16 };
-export const ROAD_SECONDS_PER_TILE = 1;
-/** Straßenstufen 1 bis 3: nötiger Kern, Preis je Kachel als Vielfaches von ROAD_COST, Bauzeit je Kachel. */
+/** Straßenstufen 1 bis 3: nötiger Kern, Preis je Kachel als Vielfaches der Straßenkosten (factions.js), Bauzeit je Kachel. */
 export const ROAD_CORE = [1, 5, 8];
 export const PAVE_COST = [1, 2, 4];
 export const PAVE_SECONDS_PER_TILE = [1, 3, 6];
@@ -152,13 +149,12 @@ export const OUTPOST_MIN_GROUND = 40;
 /** Abstand zu Zielen, Fundstellen und Fremdem in Kacheln. */
 export const OUTPOST_GAP = 2;
 export const OUTPOST_SIGHT = 8;
-/** Verbrauch je Stunde auf Stufe 1, aus dem Hauptlager. */
-export const OUTPOST_USE = { turret: { energy: 6 }, guard: { food: 10 } };
+/** Verbrauch je Stunde auf Stufe 1, aus dem Hauptlager. Den der Wachen nennt factions.js. */
+export const OUTPOST_USE = { turret: { energy: 6 } };
 /** Versorgung in Prozent: so weit sinkt sie, so schnell steigt und fällt sie je Stunde. */
 export const SUPPLY_MIN = 25;
 export const SUPPLY_UP = 60;
 export const SUPPLY_DOWN = 15;
-export const TURRET_RANGE = 6;
 
 // Überfälle der Streuner und Straßentürme.
 
@@ -169,8 +165,6 @@ export const RAID_MS = 6 * HOUR_MS;
 export const RAID_NOTICE_MS = 30 * 60000;
 /** Ruhe nach der Übernahme eines älteren Stands. */
 export const RAID_PEACE_MS = 24 * HOUR_MS;
-/** So weit (Wegkosten) dürfen Nester entfernt sein; das nächste greift immer an. */
-export const RAID_REACH = 20;
 /** So lange vor der Ankunft warnt das Spiel, auch wenn das Nest unbekannt ist. */
 export const RAID_WARN_MS = 30 * 60000;
 /** So viele Überfälle lassen sich noch einmal abspielen. */

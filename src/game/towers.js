@@ -1,5 +1,6 @@
 import { SUPPLY_MIN, TOWER_CORE_OFFSET, TOWER_COST, TOWER_GAP, TOWER_MAX_LEVEL, TOWER_SECONDS, TOWER_UPGRADE } from './balance.js';
 import { crewBusy } from './crews.js';
+import { rulesOf } from './factions.js';
 import { commandLimit, supplyOf } from './outposts.js';
 import { outpostsOf } from './places.js';
 import { canPay, charge } from './resources.js';
@@ -16,11 +17,11 @@ const coreLvl = (state) => state.base.buildings.find((b) => b.type === 'core').l
 
 // Je Fraktion später verschieden, deshalb nur über diese Funktionen.
 export const towerName = (state) => 'Straßenturm';
-export const towerLimit = (state) => Math.max(0, coreLvl(state) - TOWER_CORE_OFFSET);
+export const towerLimit = (state) => Math.ceil(Math.max(0, coreLvl(state) - TOWER_CORE_OFFSET) * rulesOf(state).towers);
 export const towerCore = (state) => TOWER_CORE_OFFSET + 1;
 /** Kosten und Bauzeit (s) von Stufe lvl auf die nächste, 0 = Neubau. */
 export const towerCost = (state, lvl = 0) =>
-  Object.fromEntries(Object.entries(TOWER_COST).map(([id, amount]) => [id, amount * TOWER_UPGRADE[lvl]]));
+  Object.fromEntries(Object.entries(TOWER_COST).map(([id, amount]) => [id, Math.round(amount * TOWER_UPGRADE[lvl] * rulesOf(state).towerCost[id])]));
 export const towerSeconds = (state, lvl = 0) => TOWER_SECONDS[lvl];
 /** Höchste Stufe: wie bei Stationen die halbe Kernstufe, aufgerundet. */
 export const towerMaxLevel = (state) => Math.min(TOWER_MAX_LEVEL, Math.ceil(coreLvl(state) / 2));
@@ -144,6 +145,8 @@ export function removeTower(state, id, now = state.lastTick) {
  * Stationen, ist er voll versorgt, solange die Straße bis zur Basis liegt.
  */
 export function towerSource(state, tower) {
+  // Ohne Energie sind Türme fast aus (supply.js).
+  if (state.towersDark) return { percent: SUPPLY_MIN, post: null };
   const world = worldFor(state.seed);
   const groups = roadGroups(state);
   const near = new Set(around(world, { ...towerSpot(state, tower), w: 1, h: 1 }));

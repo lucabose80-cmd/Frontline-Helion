@@ -1,4 +1,5 @@
 import { HOUR_MS, STEP_MS, SUPPLY_DOWN, SUPPLY_MIN, SUPPLY_UP } from './balance.js';
+import { rulesOf } from './factions.js';
 import { outpostUse } from './outposts.js';
 import { commandKey, lineOutput } from './repairs.js';
 import { isConnected } from './roads.js';
@@ -13,6 +14,28 @@ const HOURS = STEP_MS / HOUR_MS;
 export function supplyStep(draft, ledger) {
   stations(draft, ledger);
   outposts(draft, ledger);
+  lines(draft, ledger);
+}
+
+/** Straßentürme und Straßen zusammen, als Ort im Buch der Zu- und Abgänge. */
+export const LINES = 'lines';
+
+/** Energie je Stunde, die Straßentürme und Straßen selbst brauchen. */
+export function linesUse(state) {
+  const { towerEnergy, road } = rulesOf(state);
+  const tiles = road.energy ? Object.values(state.roads).reduce((sum, list) => sum + list.length, 0) : 0;
+  return state.roadTowers.length * towerEnergy + tiles * road.energy;
+}
+
+/** Fehlt den Türmen und Straßen die Energie, schießen die Türme nur noch schwach (towerSupply). */
+function lines(draft, ledger) {
+  const need = linesUse(draft) * HOURS;
+  const used = Math.min(need, draft.res.energy);
+  if (used) {
+    draft.res.energy -= used;
+    ledger?.push({ id: 'energy', type: rulesOf(draft).towerEnergy ? 'roadtower' : 'road', amount: -used, place: LINES });
+  }
+  draft.towersDark = used < need;
 }
 
 /** Außenposten verbrauchen nach den Stationen. Versorgt steigt ihr Wert, sonst sinkt er. */
