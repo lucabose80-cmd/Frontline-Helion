@@ -259,6 +259,7 @@ function breakMovers(scene, group) {
   const { state, faction, replay } = scene;
   const { over } = group;
   const out = [];
+  const labels = [];
   for (const { key, hit } of group.outlook.hits) {
     const spot = structureAt(state, key);
     // Weit weg reicht das Zeichen aus drawRaids.
@@ -274,13 +275,19 @@ function breakMovers(scene, group) {
         if (stage > 1) smoke(ctx, at.x, at.y, Math.max(1, Math.round(tile / 14)), frame, stage === 3);
         const share = (over - BREAK_MS) / 900;
         if (share >= 0 && share < 1) blast(ctx, at, Math.max(12, tile), share);
+      },
+    });
+    labels.push({
+      x: spot.x,
+      y: spot.y,
+      paint(ctx, at, { tile }) {
         conditionBar(ctx, at.x, at.y - tile * high - 6, Math.max(24, tile * 1.2), condition);
         if (replay && over >= BREAK_MS) badge(ctx, at.x, at.y - tile * high - 18, `${placeName(state, faction, key)} −${hit[0] - hit[1]} %`, '#ff8a8a');
       },
     });
   }
-  // Die Tiere liegen über allem, was sie anknabbern.
-  return [...out, ...leavers(state, group)];
+  // Die Tiere liegen über allem, was sie anknabbern, die Schrift über allem.
+  return [...out, ...leavers(state, group), ...labels];
 }
 
 /** Zeigt im Rückblick, worauf sie es abgesehen haben. */

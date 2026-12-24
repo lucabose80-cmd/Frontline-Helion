@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { worldFor } from '../../src/game/sight.js';
 import { roadGates } from '../../src/render/drawOuter.js';
+import { dockPixels } from '../../src/render/dockArt.js';
 import { EMBLEM_SIZE, emblemPixels } from '../../src/render/emblem.js';
 import { yardColor } from '../../src/render/roadArt.js';
 import { trainLength } from '../../src/render/truckArt.js';
@@ -47,4 +48,10 @@ it('jede Fraktion hat ein eigenes Wappen, auch ohne Farbe', () => {
     return cells.map((c) => (c && c !== '#0a0e17' ? 1 : 0)).join('');
   });
   expect(new Set(shapes).size).toBe(4);
+});
+
+it('jede Fraktion hat aus jeder Richtung eine eigene Einfahrt', () => {
+  const docks = LOOKS.flatMap((look) => ['front', 'side', 'back'].flatMap((view) => [1, 3].map((lvl) => dockPixels(look, lvl, view))));
+  for (const cells of docks) expect(cells.every((c) => c === null || /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+  expect(new Set(docks.map(String)).size).toBe(docks.length);
 });

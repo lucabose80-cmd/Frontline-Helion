@@ -131,7 +131,8 @@ describe('Überfälle', () => {
     if (hit.cuts[0].kind === 'station') expect(isConnected(hit, station)).toBe(false);
     expect(isConnected(before, station)).toBe(true);
     expect(isConnected(tick(state, 31 * MINUTE), station)).toBe(true);
-    expect(tick(tick(state, HOUR), 26 * HOUR).cuts.every((c) => c.at > 10 * MINUTE)).toBe(true);
+    // Alte Spuren räumt der nächste Schritt nach der Rückkehr weg.
+    expect(tick(tick(tick(state, HOUR), 26 * HOUR), 26 * HOUR + MINUTE).cuts.every((c) => c.at > 10 * MINUTE)).toBe(true);
   });
 
   it('eine unterbrochene Straße liefert nichts, ist aber noch gebaut', () => {
@@ -397,6 +398,17 @@ describe('Warnung und Rückblick', () => {
 });
 
 describe('Spielstand', () => {
+  it('übernimmt Rückblicke aus Stand 14 als Rudel mit einem Treffer', () => {
+    const { raidWaves, ...old } = supplied();
+    const wear = { key: 'road:1', hit: [100, 70], guns: [] };
+    const loaded = parseSave(serialize({ ...old, v: 14, raidLog: [{ holds: false, wear, tiles: [], damage: [] }, { holds: true, wear, tiles: [], damage: [] }] }));
+    expect(loaded).toMatchObject({ v: SAVE_VERSION, raidWaves: {} });
+    expect(loaded.raidLog).toMatchObject([
+      { wave: 1, size: 5, wear: { hits: [{ key: 'road:1', hit: [100, 70] }] } },
+      { wave: 1, size: 5, wear: { hits: [] } },
+    ]);
+  });
+
   it('gibt Türmen aus Stand 10 die Stufe des höchsten Leitstands', () => {
     const { raidLog, raidWarned, ...old } = finishBuild(startTower(withPost(), bestTowerSpot(withPost()), 0), 0);
     const [{ lvl, ...tower }] = old.roadTowers;

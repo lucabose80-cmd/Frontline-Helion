@@ -11,7 +11,8 @@ import { guardSpots } from './effects/patrol.js';
 import { damageMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
-import { builtSoFar } from './drawOuter.js';
+import { drawDock, isFront } from './dockArt.js';
+import { builtSoFar, docksOf } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { beastSprite, figureSprite } from './figures/sprites.js';
 import { drawTrain, trainLength } from './truckArt.js';
@@ -327,6 +328,14 @@ function trucks({ state, world, camera, now, faction }) {
   });
 }
 
+/** Die Tore der Einfahrten noch einmal über den Zügen: So fahren sie sichtbar darunter hindurch. */
+function docks({ state, world, camera, faction }) {
+  if (camera.tile < 10) return [];
+  return docksOf({ state, world, look: faction })
+    .filter(({ dir, style }) => style.lit && !isFront(dir))
+    .map(({ x, y, dir, style }) => ({ x, y, paint: (ctx, p, { tile }) => drawDock(ctx, style, p, tile, dir, false) }));
+}
+
 /** Platz für Kisten: im Außenposten neben dem Tor der Straße, ist dort nichts frei, im Tor selbst. */
 function depotSpot(world, post, start) {
   const x = Math.min(post.w - 1, Math.max(0, Math.floor(start.x) - post.x));
@@ -363,7 +372,7 @@ function depots({ state, world, camera }) {
     }));
 }
 
-const KINDS = [depots, trucks, repairMovers, idleTurrets, guards, crews, patrols, battleMovers, damageMovers, losses, probes];
+const KINDS = [depots, trucks, docks, repairMovers, idleTurrets, guards, crews, patrols, battleMovers, damageMovers, losses, probes];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {

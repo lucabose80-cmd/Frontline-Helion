@@ -516,7 +516,8 @@ button:disabled {
   --condition: #ff5a5a;
 }
 
-.condition meter {
+.condition meter,
+.supply meter {
   appearance: none;
   inline-size: 100%;
   block-size: 6px;
@@ -524,6 +525,8 @@ button:disabled {
   background: var(--line);
 }
 
+.supply meter::-webkit-meter-inner-element,
+.supply meter::-webkit-meter-bar,
 .condition meter::-webkit-meter-inner-element,
 .condition meter::-webkit-meter-bar {
   block-size: 6px;
@@ -532,12 +535,68 @@ button:disabled {
   background: var(--line);
 }
 
-.condition meter::-webkit-meter-optimum-value {
+.condition meter::-webkit-meter-optimum-value,
+.supply meter::-webkit-meter-optimum-value {
   background: var(--condition);
 }
 
-.condition meter::-moz-meter-bar {
+.condition meter::-moz-meter-bar,
+.supply meter::-moz-meter-bar {
   background: var(--condition);
+}
+
+/* Versorgung draußen */
+.supply {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.sheet .supply p {
+  margin: 0;
+}
+
+.supply--ok {
+  --condition: #7ddc6f;
+}
+
+.supply--filling {
+  --condition: #ffe45c;
+}
+
+.supply--trouble {
+  --condition: #ff5a5a;
+}
+
+.supply__need {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.supply__ok {
+  color: #7ddc6f;
+}
+
+.supply__short {
+  color: #ff7a7a;
+}
+
+.supply-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.supply-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--gap);
+  text-align: start;
+  border-inline-start: 4px solid var(--condition);
+}
+
+.supply-row small {
+  grid-column: 1 / -1;
+  color: var(--condition);
 }
 
 .fact {

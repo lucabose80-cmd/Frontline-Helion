@@ -1,8 +1,36 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.22';
+export const APP_VERSION = '0.6.25';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.25',
+    date: '2026-12-24',
+    changes: [
+      'Überfälle kommen jetzt als Spähtrupp, Rudel oder Horde: 4, 8 oder 14 Streuner, verschieden stark. Je mehr du draußen gebaut hast, desto stärker werden sie. Die Übersicht sagt dir vorher, was kommt',
+      'Ein Durchbruch tut richtig weh: Rudel und Horde beschädigen mehrere Bauwerke, der Außenposten verliert mehr Versorgung',
+      'Schaden entsteht nur noch dort, wo die Streuner ankommen und zubeißen. Türme leiden nur, wenn sie dicht an ihnen vorbeilaufen',
+      'Geschütze im Außenposten drehen sich zum Ziel, bei jeder Fraktion mit eigenem Aufbau. Ohne Feind suchen sie langsam die Umgebung ab',
+      'Rückblick mit Beschriftung: Welle und Kraft über den Streunern, Klammern um das Ziel, Namen an der Abwehr, die gerade schießt, Schaden in Prozent und ein Satz, was gerade passiert',
+    ],
+  },
+  {
+    version: '0.6.24',
+    date: '2026-12-24',
+    changes: [
+      'Straßen schließen jetzt aus jeder Richtung sauber an Titanminen und Helium-Stationen an: Jede Fraktion hat dafür eigene Einfahrten, von vorn, von der Seite und von hinten',
+      'Transporter fahren sichtbar unter das Dach der Einfahrt, statt vor der Wand zu verschwinden',
+    ],
+  },
+  {
+    version: '0.6.23',
+    date: '2026-12-24',
+    changes: [
+      'Versorgung auf einen Blick: Leitstand, Station und Straßenturm zeigen, was sie brauchen, ob es ankommt und in welcher Zeit sie wieder voll versorgt sind',
+      'Neu im Lager: „Versorgung draußen“ listet alles auf, das Dringendste zuerst. Antippen springt hin',
+      'Fehlt draußen etwas, leuchtet das Lager auf der Karte. Am Außenposten steht, zu wie viel Prozent er versorgt ist',
+    ],
+  },
   {
     version: '0.6.22',
     date: '2026-12-24',

@@ -13,8 +13,12 @@ export function replayPhase(state, look, entry, elapsed) {
   const { outlook } = group;
   const name = WAVES[outlook.wave].name;
   if (group.fading !== null) return `${name} abgewehrt, nichts am Ziel beschädigt.`;
-  const [target, ...more] = outlook.hits.map(({ key }) => placeName(state, look, key) ?? 'Ziel');
-  if (group.over >= BREAK_MS) return `Getroffen: ${[target, ...more].join(', ')}.`;
+  const places = outlook.hits.map(({ key }) => placeName(state, look, key) ?? 'Ziel');
+  const [target] = places;
+  if (group.over >= BREAK_MS) {
+    const times = (place) => places.filter((other) => other === place).length;
+    return `Getroffen: ${[...new Set(places)].map((place) => (times(place) > 1 ? `${times(place)} × ${place}` : place)).join(', ')}.`;
+  }
   if (group.over >= 0) return `${name} ist durch und greift an: ${target}.`;
   const firing = engaged(group).filter((fight) => fight.firing).map(({ gun }) => gun);
   if (!firing.length) return `${name} rückt an, ${outlook.size} Streuner.`;

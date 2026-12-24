@@ -17,6 +17,9 @@ export function supplyStep(draft, ledger) {
   lines(draft, ledger);
 }
 
+/** Straßentürme und Straßen zusammen, als Ort im Buch der Zu- und Abgänge. */
+export const LINES = 'lines';
+
 /** Energie je Stunde, die Straßentürme und Straßen selbst brauchen. */
 export function linesUse(state) {
   const { towerEnergy, road } = rulesOf(state);
@@ -30,7 +33,7 @@ function lines(draft, ledger) {
   const used = Math.min(need, draft.res.energy);
   if (used) {
     draft.res.energy -= used;
-    ledger?.push({ id: 'energy', type: rulesOf(draft).towerEnergy ? 'roadtower' : 'road', amount: -used });
+    ledger?.push({ id: 'energy', type: rulesOf(draft).towerEnergy ? 'roadtower' : 'road', amount: -used, place: LINES });
   }
   draft.towersDark = used < need;
 }
@@ -47,7 +50,7 @@ function outposts(draft, ledger) {
         if (!need) continue;
         const used = Math.min(need, draft.res[id]);
         draft.res[id] -= used;
-        ledger?.push({ id, type: id === 'energy' ? 'turret' : 'guard', amount: -used });
+        ledger?.push({ id, type: id === 'energy' ? 'turret' : 'guard', amount: -used, place: outpost.id });
         if (used < need) ok = false;
       }
     }
@@ -71,6 +74,6 @@ function stations(draft, ledger) {
     draft.res.energy -= need * part;
     const added = Math.min(room, stationRate(draft, station) * HOURS * part * lineOutput(draft, station, `station:${station.id}`));
     draft.res[resource] += added;
-    ledger?.push({ id: 'energy', type, amount: -need * part }, { id: resource, type, amount: added });
+    ledger?.push({ id: 'energy', type, amount: -need * part, place: station.id }, { id: resource, type, amount: added, place: station.id });
   }
 }

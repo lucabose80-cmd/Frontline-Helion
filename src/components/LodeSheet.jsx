@@ -24,17 +24,18 @@ import {
   stationSeconds,
   stationUpgradeBlocker,
   stationUpgradeCost,
-  stationUse,
   upgradeStation,
   workFor,
 } from '../game/stations.js';
 import { lacking } from '../game/resources.js';
 import { teamMs } from '../game/people.js';
 import { costText, formatCountdown, formatDuration } from './format.js';
+import { stationSupply } from '../game/supplyInfo.js';
 import { Condition } from './Condition.jsx';
 import { SupplyWay } from './Outposts.jsx';
 import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
+import { SupplyBox } from './Supply.jsx';
 
 const rate = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
 
@@ -133,9 +134,7 @@ function Station({ state, setState, station, lode, now, act, onRoad, onWay }) {
               {rate(stationRate(state, station) * share)} {UNIT[lode.kind]} je Stunde
             </span>
           </p>
-          <p className="fact">
-            <span>Braucht Energie</span> <span>{rate(stationUse(state, station))} je Stunde</span>
-          </p>
+          <SupplyBox info={stationSupply(state, station)} now={now} />
         </>
       )}
       {build && <Job work={build} now={now} label={station.lvl ? 'Ausbau' : 'Station'} onCancel={cancel(build)} />}
