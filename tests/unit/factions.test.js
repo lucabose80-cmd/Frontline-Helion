@@ -7,7 +7,7 @@ import { FACTION_IDS, rulesOf } from '../../src/game/factions.js';
 import { strikes } from '../../src/game/guns.js';
 import { lodesOf } from '../../src/game/lodes.js';
 import { foundBlocker, startFounding } from '../../src/game/outposts.js';
-import { bestTowerSpot, defenders, raidLoot, raidOutlook, raidPlan, raidStrength, towerHits } from '../../src/game/raiders.js';
+import { bestTowerSpot, defenders, raidOutlook, raidPlan, raidStrength, towerHits } from '../../src/game/raiders.js';
 import { roadCost, roadTiles } from '../../src/game/roads.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { distance, homePlot, revealRect, worldFor } from '../../src/game/sight.js';
@@ -178,10 +178,6 @@ describe('Unterschiede', () => {
       expect(same).toBe(plain);
     }
     expect(faster).toBeGreaterThan(3);
-  });
-
-  it('nur Aurora bekommt Beute', () => {
-    expect(each(raidLoot)).toEqual({ aurora: { alloy: 100, titan: 2 }, ferron: null, vanta: null, kael: null });
   });
 
   it('Auroras Türme brauchen Energie und schießen ohne sie schwach', () => {

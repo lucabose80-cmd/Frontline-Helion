@@ -5,13 +5,14 @@ import { BUILDINGS, buildingName } from '../../game/buildings.js';
 import { outpostsOf } from '../../game/places.js';
 import { cutPoint } from '../../game/raiders.js';
 import { deltaY, TERRAIN_TYPES } from '../../game/ring.js';
-import { inSight, worldFor } from '../../game/sight.js';
+import { homePlot, inSight, worldFor } from '../../game/sight.js';
 import { towerName } from '../../game/towers.js';
 import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
 import { worldToScreen } from '../camera.js';
-import { beastSprite, figureSprite } from '../figures/sprites.js';
+import { beastSprite } from '../figures/sprites.js';
+import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
 import { decay } from '../decay.js';
 import { drawTerrain } from '../drawBase.js';
@@ -25,14 +26,13 @@ import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
 import { canAim } from '../aimedArt.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
-import { guardSpots } from './patrol.js';
+import { guardSpots, homeHouses, homeSpots } from './patrol.js';
 import { battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
 
 const LINE = '#04060b';
-const NEAR = 14; // Kachelgröße, ab der Figuren statt Punkten zu sehen sind
 
 /** Die Streuner eines Rudels: [Kacheln hinter dem Ersten, Versatz x, y]. Große laufen zu dritt nebeneinander. */
 const PACK = [[0, 0, 0], [0.7, -0.5, 0.2], [0.9, 0.55, -0.2], [1.7, -0.2, 0.3], [2, 0.5, 0.1]];
@@ -169,57 +169,72 @@ function postOf({ state, world }, gun) {
   return outpostsOf(state).reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
 }
 
-/** Zwei Wachen laufen von ihrer Streife aus den Streunern entgegen und greifen selbst an. */
+/** Das Haus der Hauptbasis, zu dem diese Wachen gehören. Die Miliz hat keins, vor dem sie sonst ginge. */
+function houseOf({ state, world }, gun) {
+  if (!isHomeSquad(gun)) return null;
+  const plot = homePlot(state, world);
+  const [rect] = gun.rects;
+  return homeHouses(state).find((b) => plot.x + b.x === rect.x && deltaY(world, plot.y + b.y, rect.y) === 0) ?? null;
+}
+
+/** Wo die Wachen dieses Trupps ohne den Kampf gerade gingen, je Wache eine Stelle oder null. */
+function squadSpots(scene, gun) {
+  const { state, world, now } = scene;
+  const post = postOf(scene, gun);
+  if (post) return guardSpots(state, world, post, now);
+  const house = houseOf(scene, gun);
+  return house ? homeSpots(state, world, house, now) : [null, null];
+}
+
+/** Die beiden Wachen, die sonst Streife gehen, laufen den Streunern entgegen und greifen selbst an. */
 function squadMovers(scene, group, fight) {
-  const { state, world, camera, view, faction, now } = scene;
-  const post = postOf(scene, fight.gun);
-  const spots = post ? guardSpots(state, world, post, now) : [null, null];
+  const { state, world, camera, view, faction } = scene;
   const foe = raiderPoint(group);
   const attack = ATTACKS.guard[style(scene)];
   const single = shotBeat(group, fight.gun, attack);
-  return spots.map((spot, n) => {
+  return squadSpots(scene, fight.gun).map((spot, n) => {
     const side = n ? 1 : -1;
     const at = squadAt(state, group, fight, spot);
     // Nebeneinander, quer zur Richtung des Feinds.
     const gap = Math.max(0.1, Math.hypot(foe.x - at.x, foe.y - at.y));
     const [sx, sy] = [(-(foe.y - at.y) / gap) * 0.45 * at.share, ((foe.x - at.x) / gap) * 0.45 * at.share];
     const shoots = single === undefined ? fight.firing && !at.back && at.share > 0.5 : single !== null;
+    // Solange die Streuner laufen, laufen sie mit.
+    const walks = at.share < 1 || group.over < 0;
     return {
       x: at.x + sx * side,
       y: at.y + sy * side,
       paint(ctx, p, { tile }, frame) {
         const target = worldToScreen(camera, view, world, foe.x, foe.y);
-        const left = target.x < p.x !== at.back;
-        const u = Math.max(1, tile / 16);
+        const left = at.share > 0 || !spot ? target.x < p.x !== at.back : spot.left;
+        // Auch weit herausgezoomt bleiben es Figuren.
+        const u = Math.max(1.3, tile / 16);
         const beat = single ?? (frame + n * 5) % attack.cycle;
         const place = shoots ? (attack.place?.(beat) ?? 'home') : 'home';
-        const body = place === 'foe' ? { x: target.x + side * 9 * u, y: target.y } : p;
-        if (tile < NEAR) {
-          ctx.fillStyle = LINE;
-          ctx.fillRect(body.x - 4, body.y - 4, 8, 8);
-          ctx.fillStyle = FACTIONS[faction].palette.a;
-          ctx.fillRect(body.x - 3, body.y - 3, 6, 6);
-        } else if (place !== 'gone') {
-          const pose = at.share < 1 ? ((frame >> 1) % 2 ? 'walkA' : 'walkB') : shoots ? 'shoot' : 'stand';
-          const sprite = figureSprite(faction, pose, place === 'foe' ? side > 0 : left);
-          const [w, h] = [sprite.width * u, sprite.height * u];
-          ctx.drawImage(sprite, body.x - w / 2, body.y - h / 2, w, h);
+        const aims = shoots && attack.aims?.(beat);
+        if (place !== 'gone') {
+          const pose = aims ? 'shoot' : walks ? ((frame >> 1) % 2 ? 'walkA' : 'walkB') : 'stand';
+          const body = place === 'foe' ? { x: target.x + side * 9 * u, y: target.y + WAIST * u } : p;
+          paintGuard(ctx, faction, pose, place === 'foe' ? side > 0 : left, body, u, shoots && attack.bare);
         }
         if (!shoots) return;
-        attack.draw(ctx, { from: { x: p.x + (left ? -4 : 4) * u, y: p.y + u }, to: target, u, beat, power: 0 });
+        attack.draw(ctx, { from: { x: p.x + (left ? -4 : 4) * u, y: p.y - (WAIST - 1) * u }, to: target, u, beat, power: 0 });
       },
     };
   });
 }
 
-/** Posten, deren Wachen gerade kämpfen. */
+/** Wo Wachen gerade kämpfen statt Streife zu gehen: Außenposten (ids) und Häuser der Hauptbasis ("base:id"). */
 export function defendingPosts(scene) {
   const out = new Set();
   for (const group of battlesAt(scene)) {
     if (isDone(group)) continue;
     for (const { gun } of engaged(group)) {
-      const post = isSquad(gun) && postOf(scene, gun);
+      if (!isSquad(gun)) continue;
+      const post = postOf(scene, gun);
+      const house = houseOf(scene, gun);
       if (post) out.add(post.id);
+      if (house) out.add(`base:${house.id}`);
     }
   }
   return out;
@@ -342,7 +357,7 @@ function aimMark({ state, faction }, group) {
             ctx.fillRect(at.x + sx * reach - 1, at.y + sy * reach - (sy > 0 ? arm : 0), 3, arm);
           }
         }
-        badge(ctx, at.x, at.y + reach + 12, `Ziel: ${placeName(state, faction, key)}`, '#ff8a8a');
+        badge(ctx, at.x, at.y - reach - 12, `Ziel: ${placeName(state, faction, key)}`, '#ff8a8a');
       },
     },
   ];
@@ -351,13 +366,14 @@ function aimMark({ state, faction }, group) {
 const TOGETHER = 4; // so nah stehende gleiche Geschütze teilen sich ein Schild
 
 /** Zeigt im Rückblick, wer gerade verteidigt: Name in der Farbe der Fraktion, Nachbarn zusammen. */
-function defenderMarks({ state, faction }, group, fights) {
+function defenderMarks(scene, group, fights) {
+  const { state, faction } = scene;
   if (group.fading !== null || group.over >= LEAVE_MS) return [];
   const marks = [];
   for (const fight of fights.filter(({ firing }) => firing)) {
     const [rect] = fight.gun.rects;
     const squad = isSquad(fight.gun);
-    const at = squad ? squadAt(state, group, fight) : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+    const at = squad ? squadAt(state, group, fight, squadSpots(scene, fight.gun)[0]) : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
     const text = squad ? 'Wachen' : fight.gun.kind !== 'tower' ? buildingName(fight.gun.kind, faction) : towerName(state);
     const near = marks.find((m) => m.text === text && Math.abs(m.x - at.x) <= TOGETHER && Math.abs(m.y - at.y) <= TOGETHER);
     if (!near) marks.push({ ...at, text, count: 1 });
@@ -401,7 +417,7 @@ export function battleMovers(scene) {
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
     if (replay) out.push(...defenderMarks(scene, group, fights));
     if (replay && group.fading !== null) {
-      out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, group.outlook.loot ? 'Abgewehrt, Beute!' : 'Abgewehrt', '#7ddc6f') });
+      out.push({ ...front, paint: (ctx, at, { tile }) => badge(ctx, at.x, at.y - tile * 0.8 - 10, 'Abgewehrt', '#7ddc6f') });
     }
   }
   // Schäden ohne Kampf davor (Test-Modus): Auch dort wird kurz genagt.

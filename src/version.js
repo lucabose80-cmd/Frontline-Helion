@@ -1,8 +1,19 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.30';
+export const APP_VERSION = '0.6.31';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.31',
+    date: '2026-12-24',
+    changes: [
+      'Verteidigen bringt keine Beute mehr, man kann nur verlieren: Kommt ein Angriff in der Hauptbasis durch, rauben die Streuner Legierung, höchstens ein Viertel deines Lagers',
+      'Es kämpfen dieselben Wachen, die sonst Streife gehen: Sie laufen von dort los und kehren danach zurück. Kaels Wachen tragen einen richtigen Schild statt eines Blocks',
+      'Wachen tragen ihre Waffe jetzt immer bei sich, auch in der Hauptbasis gehen sie sichtbar um ihre Wachstube',
+      'Hat ein Außenposten mehrere Straßen, wählst du in der Wachstube, welche die Wachen ablaufen, bei Ferron im Leitstand',
+      'Ein angesehener Rückblick verschwindet und schließt sich am Ende von selbst. Nicht angesehene bleiben höchstens einen Tag',
+    ],
+  },
   {
     version: '0.6.30',
     date: '2026-12-24',

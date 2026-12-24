@@ -4,10 +4,12 @@ import { DUTY_MS, HOME_RAID_MS, RAID_MS, RAID_WARN_MS, SUPPLY_MIN, WAVES } from 
 import { coreLevel } from '../game/build.js';
 import { buildingName } from '../game/buildings.js';
 import { gunOf } from '../game/guns.js';
-import { dutyOf, nestKnown, outlookWith, raidCore, raidLoot, raidOutlook, raidPlan, raidsActive, replays, switchDuty, walkMs } from '../game/raiders.js';
+import { beatOf, dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, raidTheft, replays, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
 import { damagedPlaces, structureAt } from '../game/repairs.js';
+import { deltaY } from '../game/ring.js';
+import { roadsFrom } from '../game/roads.js';
 import { worldFor } from '../game/sight.js';
 import { cancelWork, marchSeconds, targetName } from '../game/stations.js';
 import { removeTower, startTower, towerBlocker, towerCore, towerCost, towerCount, towerLimit, towerName, towerRefund, towerSeconds, towerUpgradeBlocker, towerWork, upgradeTower } from '../game/towers.js';
@@ -36,8 +38,9 @@ function arrival(state, raid, now) {
 /** Stärke gegen Abwehr eines Überfalls. */
 export function RaidLine({ state, raid, now }) {
   const look = useLook();
-  const { strength, power, holds, wave } = raidOutlook(state, raid);
-  const loot = holds && raidLoot(state, raid);
+  const outlook = raidOutlook(state, raid);
+  const { strength, power, holds, wave } = outlook;
+  const stolen = raidTheft(state, raid, outlook);
   return (
     <>
       <span className="fact">
@@ -48,7 +51,7 @@ export function RaidLine({ state, raid, now }) {
       </span>
       <small className="muted">
         {arrival(state, raid, now)}
-        {loot && ` · Beute ${costText(loot)}`}
+        {stolen && ` · raubt ${costText(stolen)}`}
       </small>
     </>
   );
@@ -260,33 +263,82 @@ export function warningText(state, { raid, arrive }, now) {
   return `${WAVES[wave].name} auf dem Weg zu ${{ road: 'deiner Straße', station: 'deiner Station', outpost: 'deinem Außenposten', base: 'deiner Hauptbasis' }[raid.target.kind]}, da in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.`;
 }
 
-/** Was die Wachstube tut: am Posten bleiben oder die Straße ablaufen. */
-export function GuardDuty({ state, building, now, onDuty }) {
-  const wanted = building.duty ?? 'post';
-  const current = dutyOf(building, now);
-  const names = { post: 'Posten', road: 'Straße' };
+const COMPASS = ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'];
+
+/** In welche Richtung eine Straße den Außenposten verlässt, nach ihren ersten Kacheln. */
+function roadHeading(world, { x, y, w, h }, tiles) {
+  const i = tiles[Math.min(tiles.length - 1, 5)];
+  const turn = Math.atan2(deltaY(world, y + h / 2, Math.floor(i / world.w) + 0.5), (i % world.w) + 0.5 - x - w / 2);
+  return COMPASS[(Math.round((turn / Math.PI) * 4) + 8) % 8];
+}
+
+/**
+ * Was die Wachen tun: am Posten bleiben oder eine der angeschlossenen Straßen ablaufen. Wachen aus dem
+ * Leitstand decken Posten und Straße zugleich, dort wählt man nur die Straße. onDuty(duty, Straße).
+ */
+export function GuardDuty({ state, outpost, building, now, onDuty }) {
+  const look = useLook();
+  const world = worldFor(state.seed);
+  const always = building.type === 'command';
+  const roads = roadsFrom(state, outpost);
+  const known = (id) => (roads.some((road) => road.id === id) ? id : null);
+  const wanted = { duty: always ? 'road' : (building.duty ?? 'post'), beat: known(building.beat ?? null) };
+  const current = { duty: always ? 'road' : dutyOf(building, now), beat: known(beatOf(building, now)) };
+  const name = ({ duty, beat }) => {
+    if (duty === 'post') return 'Posten';
+    if (roads.length < 2) return 'Straße';
+    return `${beat === null ? 'Zur Basis' : targetName(state, beat, look)}, ${roadHeading(world, outpost, roads.find(({ id }) => id === beat).tiles)}`;
+  };
+  const same = (a, b) => a.duty === b.duty && (a.duty === 'post' || a.beat === b.beat);
+  const from = Math.max(building.dutyAt ?? 0, building.beatAt ?? 0);
   return (
     <>
       <p className="muted">
-        {guardText(state, building.lvl)} {current === 'road' ? 'Gerade laufen sie die Straße ab.' : 'Gerade schützen sie den Außenposten.'}
-        {current !== wanted && ` Wechsel zu "${names[wanted]}" in ${formatCountdown((building.dutyAt - now) / 1000)}.`}
+        {/* Mit der Wahl der Straße ist sonst auf kleinen Handys kein Platz, die Erklärung steht auch im Baumenü. */}
+        {roads.length < 2 && `${guardText(state, building.lvl)} `}Gerade: {name(current)}
+        {!same(current, wanted) && ` (Wechsel in ${formatCountdown(Math.max(0, from - now) / 1000)})`}.
       </p>
-      <div className="button-grid" role="group" aria-label={`Wachen einsetzen, wirkt nach ${DUTY_MS / 60000} Minuten`}>
-        {Object.entries(names).map(([duty, name]) => (
-          <button type="button" key={duty} aria-pressed={wanted === duty} onClick={() => wanted !== duty && onDuty()}>
-            {name}
-          </button>
-        ))}
-      </div>
+      {(!always || roads.length > 1) && (
+        <div className="button-grid button-grid--duty" role="group" aria-label={`Wachen einsetzen, wirkt nach ${DUTY_MS / 60000} Minuten`}>
+          {!always && (
+            <button type="button" aria-pressed={wanted.duty === 'post'} onClick={() => wanted.duty !== 'post' && onDuty('post', null)}>
+              Posten
+            </button>
+          )}
+          {roads.length > 1 ? (
+            <select
+              aria-label="Straße für die Streife"
+              className={wanted.duty === 'road' ? 'chosen' : undefined}
+              value={wanted.duty === 'post' ? '' : String(wanted.beat)}
+              onChange={(e) => onDuty('road', e.target.value === 'null' ? null : Number(e.target.value))}
+            >
+              {wanted.duty === 'post' && (
+                <option value="" disabled>
+                  Straße wählen
+                </option>
+              )}
+              {roads.map(({ id }) => (
+                <option key={id} value={String(id)}>
+                  {name({ duty: 'road', beat: id })}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <button type="button" aria-pressed={wanted.duty === 'road'} onClick={() => wanted.duty !== 'road' && onDuty('road', null)}>
+              Straße
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }
 
 /** Text der Meldung nach Überfällen. */
-export function raidNewsText({ won, lost, loot }) {
-  const gain = loot ? ` Beute: ${costText(loot)}.` : '';
+export function raidNewsText({ won, lost, stolen }) {
+  const loss = stolen ? ` Geraubt: ${costText({ alloy: stolen })}.` : '';
   const count = (n) => `${n} ${n === 1 ? 'Überfall' : 'Überfälle'}`;
-  if (!lost) return `${count(won)} abgewehrt.${gain}`;
-  if (!won) return `${count(lost)} ${lost === 1 ? 'kam' : 'kamen'} durch.`;
-  return `${count(won)} abgewehrt, ${lost} ${lost === 1 ? 'kam' : 'kamen'} durch.${gain}`;
+  if (!lost) return `${count(won)} abgewehrt.`;
+  if (!won) return `${count(lost)} ${lost === 1 ? 'kam' : 'kamen'} durch.${loss}`;
+  return `${count(won)} abgewehrt, ${lost} ${lost === 1 ? 'kam' : 'kamen'} durch.${loss}`;
 }

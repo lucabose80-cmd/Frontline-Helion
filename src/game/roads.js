@@ -113,7 +113,7 @@ function cacheOf(state) {
   if (!byStations) caches.set(state.roads, (byStations = new WeakMap()));
   let cache = byStations.get(state.stations);
   if (!cache || cache.outposts !== state.outposts) {
-    byStations.set(state.stations, (cache = { outposts: state.outposts, networks: new Map(), groups: null }));
+    byStations.set(state.stations, (cache = { outposts: state.outposts, networks: new Map(), from: new Map(), groups: null }));
   }
   return cache;
 }
@@ -264,6 +264,41 @@ export function roadLegs(state, target) {
 
 /** Straßenkacheln von der Basis zum Ziel, leer ohne Straße. Durch Orte dazwischen springt der Weg. */
 export const roadWay = (state, target) => roadLegs(state, target).flatMap((leg) => leg.tiles);
+
+/**
+ * Straßen, die an einem Ort hängen, von dort aus: [{ id (nächster Ort, null ist die Basis), tiles }]. Der Weg
+ * zur Basis steht vorn und führt auch durch andere Orte, alle übrigen enden am nächsten.
+ */
+export function roadsFrom(state, place) {
+  const cache = cacheOf(state);
+  // Der Weg zur Basis hängt von den Unterbrechungen ab.
+  const key = `${place.id}/${activeCuts(state).map((c) => c.key).join()}`;
+  if (cache.from.has(key)) return cache.from.get(key);
+  const world = worldFor(state.seed);
+  const road = new Set(roadTiles(world, state.roads));
+  const legs = roadLegs(state, place);
+  const others = targets(state)
+    .filter(({ id }) => id !== place.id && !(legs.length && id === legs.at(-1).from))
+    .map((s) => ({ id: s.id, edge: ringAround(world, stationRect(s)) }));
+  const previous = new Map();
+  for (const i of ringAround(world, stationRect(place))) if (road.has(i)) previous.set(i, null);
+  const found = new Map();
+  // Eine Map gibt auch zurück, was beim Durchlaufen dazukommt.
+  for (const i of previous.keys()) {
+    for (const { id, edge } of others) {
+      if (found.has(id) || !edge.has(i)) continue;
+      const tiles = [];
+      for (let at = i; at !== null; at = previous.get(at)) tiles.unshift(at);
+      found.set(id, tiles);
+    }
+    for (const j of neighbours(world, i)) if (road.has(j) && !previous.has(j)) previous.set(j, i);
+  }
+  const home = legs.flatMap((leg) => leg.tiles).reverse();
+  const all = [...(home.length ? [{ id: null, tiles: home }] : []), ...others.flatMap(({ id }) => (found.has(id) ? [{ id, tiles: found.get(id) }] : []))];
+  if (cache.from.size >= 16) cache.from.clear();
+  cache.from.set(key, all);
+  return all;
+}
 
 /** Was nur über diesen Ort mit der Basis verbunden ist (ids). */
 export function behind(state, target) {
