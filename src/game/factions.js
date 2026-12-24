@@ -10,6 +10,8 @@
  *   dürfen Nester entfernt sein, cut = Dauer einer Unterbrechung, haul = Lieferung, speed = Tempo eigener Leute,
  *   energy je Stunde und Kachel, crew: braucht sie einen Bautrupp?
  * repair: crew = Reparatur belegt einen Trupp, heal = Tempo, mit dem Schäden von selbst heilen.
+ * militia: Kämpfen die Bewohner der Arkologie mit, wenn die Hauptbasis angegriffen wird?
+ * lure: So große Rudel lockt die Hauptbasis an, passend zur Kraft der Türme zu Hause.
  * stations: Stationen mehr, outpostCost: Gründungskosten als Vielfaches, loot: Beute je abgewehrtem Überfall
  *   und Kernstufe.
  */
@@ -23,6 +25,8 @@ const RULES = {
     towerEnergy: 4,
     road: { cost: { ground: 5, ruin: 5, rock: 10, crystal: 10, water: 20 }, seconds: 1, guard: 5, reach: 20, cut: 1, haul: 1, speed: 2, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
+    militia: false,
+    lure: 1.5,
     stations: 0,
     outpostCost: 1,
     loot: { alloy: 20, titan: 0.4 },
@@ -36,6 +40,8 @@ const RULES = {
     towerEnergy: 0,
     road: { cost: { ground: 3, ruin: 3, rock: 3, crystal: 3, water: 3 }, seconds: 0.5, guard: 0, reach: 20, cut: 0.5, haul: 1, speed: 1, energy: 0.1, crew: false },
     repair: { crew: false, heal: 2 },
+    militia: false,
+    lure: 1,
     stations: 1,
     outpostCost: 0.75,
     loot: null,
@@ -49,6 +55,8 @@ const RULES = {
     towerEnergy: 0,
     road: { cost: { ground: 4, ruin: 4, rock: 6, crystal: 6, water: 16 }, seconds: 1, guard: 0, reach: 14, cut: 1.5, haul: 0.9, speed: 1, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
+    militia: false,
+    lure: 0.6,
     stations: 0,
     outpostCost: 1,
     loot: null,
@@ -62,6 +70,8 @@ const RULES = {
     towerEnergy: 0,
     road: { cost: { ground: 7, ruin: 7, rock: 14, crystal: 14, water: 28 }, seconds: 1.5, guard: 10, reach: 20, cut: 1, haul: 1, speed: 1, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
+    militia: true,
+    lure: 1.8,
     stations: 0,
     outpostCost: 1,
     loot: null,

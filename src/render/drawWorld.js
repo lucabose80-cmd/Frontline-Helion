@@ -387,7 +387,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     stalled,
     ghost: ghost && !ghost.place ? ghost : null,
     now,
-    extras: { ...extras, worn: wornLook(state, 'base', (b) => (extras?.starved?.has(b.id) ? 2 : 0)) },
+    extras: { ...extras, aimed: true, worn: wornLook(state, 'base', (b) => (extras?.starved?.has(b.id) ? 2 : 0)) },
   });
   drawGates(ctx, outer, base, { ...own.origin, w: base.w, h: base.h });
   for (const outpost of state.outposts) {

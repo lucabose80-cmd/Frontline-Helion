@@ -94,7 +94,7 @@ export const FAR_PROBE_FACTOR = 2;
 // Kühlpumpe, Fabrikator und Überladungsspule. Index = Stufe, 0 = im Bau.
 
 /** Kernstufe, ab der ein Typ gebaut werden kann. Fehlt ein Typ: ab Kern 1. */
-export const MIN_CORE = { pump: 2, fabricator: 3, coil: 4, arcology: 3, megasmelter: 3, plasmaplant: 4 };
+export const MIN_CORE = { pump: 2, fabricator: 3, coil: 4, arcology: 3, megasmelter: 3, plasmaplant: 4, plasma: 4, guard: 4 };
 /** So viel mehr Legierung gewinnt eine gekühlte Schmelze. */
 export const COOLING = [0, 0.15, 0.17, 0.19, 0.21, 0.23, 0.25, 0.28, 0.31, 0.35, 0.4];
 /** Plätze in der Warteschlange des Fabrikators. */
@@ -150,7 +150,9 @@ export const OUTPOST_MIN_GROUND = 40;
 export const OUTPOST_GAP = 2;
 export const OUTPOST_SIGHT = 8;
 /** Verbrauch je Stunde auf Stufe 1, aus dem Hauptlager. Den der Wachen nennt factions.js. */
-export const OUTPOST_USE = { turret: { energy: 6 } };
+export const OUTPOST_USE = { turret: { energy: 6 }, plasma: { energy: 6 } };
+/** Ohne Wachstube starten die Wachen zu Hause vom Kern, so viele Stufen unter ihm. */
+export const CORE_GUARD_LESS = 2;
 /** Versorgung in Prozent: so weit sinkt sie, so schnell steigt und fällt sie je Stunde. */
 export const SUPPLY_MIN = 25;
 export const SUPPLY_UP = 60;
@@ -171,6 +173,15 @@ export const RAID_WARN_MS = 30 * 60000;
 export const RAID_LOG = 6;
 export const RAID_SECONDS_PER_TILE = 10;
 export const RAID_STRENGTH_PER_CORE = 10;
+/** Angriffe auf die Hauptbasis: Abstand, Ruhe vor dem ersten und Grundstärke mal Kernstufe im Quadrat (Zahl und Stufe der Türme wachsen beide mit). */
+export const HOME_RAID_MS = 12 * HOUR_MS;
+export const HOME_NOTICE_MS = 24 * HOUR_MS;
+export const HOME_STRENGTH = 8;
+/** Legierung aus einem abgewehrten Angriff auf die Hauptbasis, mal Kernstufe im Quadrat und Welle. */
+export const HOME_LOOT = 12;
+/** So viele Gebäude der Hauptbasis beschädigt ein Durchbruch, je Welle, höchstens so weit entfernt. */
+export const HOME_HITS = [2, 5, 8];
+export const HOME_REACH = 8;
 /** So lange ist eine getroffene Straßenkachel oder Station unterbrochen. */
 export const CUT_MS = 20 * 60000;
 /** So lange bleibt die Spur eines Treffers sichtbar. */

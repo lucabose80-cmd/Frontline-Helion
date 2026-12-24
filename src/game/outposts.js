@@ -168,7 +168,7 @@ export function leaveOutpost(state, id, refundJob, now = state.lastTick) {
   return next;
 }
 
-/** Was ein Gebäude im Außenposten auf Stufe 1 je Stunde braucht. Die Wachen essen dort, woher sie kommen. */
+/** Was ein Gebäude der Verteidigung auf Stufe 1 je Stunde braucht. Die Wachen essen dort, woher sie kommen. */
 export function postUse(state, type) {
   const guard = guardOf(state);
   if (type === guard.from) return guard.use;
@@ -190,9 +190,9 @@ export const supplyOf = (state, outpost) => state.supply[outpost.id] ?? 100;
 /** Schussweite der Türme in Kacheln. */
 export const towerRange = (state) => gunOf(state).range;
 
-/** Wie ein Gebäude im Außenposten kämpft: { kind, range } oder null. */
+/** Wie ein Gebäude kämpft: { kind, range } oder null. */
 export function fighterOf(state, type) {
-  if (type === 'turret') return gunOf(state);
+  if (type === 'turret' || type === 'plasma') return gunOf(state);
   return type === guardOf(state).from ? guardOf(state) : null;
 }
 

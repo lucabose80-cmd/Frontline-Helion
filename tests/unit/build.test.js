@@ -39,8 +39,8 @@ const building = (state, id) => state.base.buildings.find((b) => b.id === id);
 const setTile = (state, x, y, t) => (state.base.tiles[y * state.base.w + x] = { t });
 
 describe('Platzieren', () => {
-  it('bietet zehn Gebäude an, den Kommandokern nicht', () => {
-    expect(BUILDABLE).toHaveLength(10);
+  it('bietet zwölf Gebäude an, den Kommandokern nicht', () => {
+    expect(BUILDABLE).toHaveLength(12);
     expect(BUILDABLE).not.toContain('core');
     expect(buildBlocker(flat(), 'core', 0, 0)).toBe('type');
   });

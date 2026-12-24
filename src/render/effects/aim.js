@@ -2,6 +2,7 @@ import { supplyOf } from '../../game/outposts.js';
 import { outpostsOf } from '../../game/places.js';
 import { dimOf, stageAt } from '../../game/condition.js';
 import { deltaY } from '../../game/ring.js';
+import { homePlot } from '../../game/sight.js';
 import { canAim, HEAD_SIZE, headSprite, pivotOf, socketSprite } from '../aimedArt.js';
 import { decay } from '../decay.js';
 import { buildingStage } from '../stages.js';
@@ -38,21 +39,24 @@ export function idleTurrets(scene) {
   if (camera.tile < NEAR) return [];
   const groups = battlesAt(scene);
   const busy = new Set(groups.flatMap((group) => engaged(group).map(({ gun }) => `${gun.rects[0].x}/${gun.rects[0].y}`)));
-  return outpostsOf(state).flatMap((post) =>
-    post.buildings
-      .filter((b) => b.lvl > 0 && canAim(b.type) && !busy.has(`${post.x + b.x}/${post.y + b.y}`))
+  const turrets = (place, kind, dim) =>
+    place.buildings
+      .filter((b) => b.lvl > 0 && canAim(b.type) && !busy.has(`${place.x + b.x}/${place.y + b.y}`))
       .map((b) => {
-        const [x, y] = [post.x + b.x + 0.5, post.y + b.y + 0.5];
+        const [x, y] = [place.x + b.x + 0.5, place.y + b.y + 0.5];
         const foes = groups.map((group) => raiderPoint(group)).map((p) => ({ ...p, far: Math.hypot(p.x - x, deltaY(world, y, p.y)) }));
         const foe = foes.filter((p) => p.far <= NOTICE).sort((p, q) => p.far - q.far)[0];
-        // Sonst schaut es vom Posten weg und schwenkt langsam.
-        const rest = Math.atan2(b.x + 0.5 - post.w / 2, -(b.y + 0.5 - post.h / 2)) + Math.sin(now / 4000 + b.id) * 0.7;
-        const worn = { stage: stageAt(state, `post:${b.id}`), dim: dimOf(supplyOf(state, post)), seed: b.id };
+        // Sonst schaut es nach außen und schwenkt langsam.
+        const rest = Math.atan2(b.x + 0.5 - place.w / 2, -(b.y + 0.5 - place.h / 2)) + Math.sin(now / 4000 + b.id) * 0.7;
+        const worn = { stage: stageAt(state, `${kind}:${b.id}`), dim, seed: b.id };
         return {
           x,
           y,
           paint: (ctx, at, { tile }) => paintAimed(ctx, at, tile, b, faction, foe ? angleTo(world, x, y, foe) : rest, worn),
         };
-      }),
-  );
+      });
+  return [
+    ...turrets({ ...state.base, ...homePlot(state, world) }, 'base', dimOf(state.homeSupply.energy)),
+    ...outpostsOf(state).flatMap((post) => turrets(post, 'post', dimOf(supplyOf(state, post)))),
+  ];
 }
