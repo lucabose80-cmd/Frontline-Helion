@@ -7,7 +7,8 @@ import { capacity, isBoosting, isFull, resourceFlow, stored } from '../game/econ
 import { RESOURCES } from '../game/resources.js';
 import { towerName } from '../game/towers.js';
 import { BuildingIcon } from './BuildingIcon.jsx';
-import { formatAmount, formatTravel } from './format.js';
+import { formatAmount, formatTravel, signed } from './format.js';
+import { fullText, shortageText } from './status.js';
 import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 
@@ -15,14 +16,6 @@ const LATER = {
   credits: 'Credits verdienst du später mit der Landeplattform.',
   data: 'Daten findest du später in Ruinen.',
 };
-
-/** Mit Vorzeichen und höchstens einer Nachkommastelle: +45, −7,5, 0. */
-function signed(value) {
-  const amount = Math.round(Math.abs(value) * 10) / 10;
-  if (!amount) return '0';
-  const text = amount < 1000 ? String(amount).replace('.', ',') : formatAmount(amount);
-  return `${value < 0 ? '−' : '+'}${text}`;
-}
 
 const station = (type) => Object.values(STATION_KINDS).find((k) => k.type === type);
 
@@ -66,7 +59,7 @@ function Rows({ list, state, accent }) {
 
 /** Was vom Lagerstand zu erwarten ist, wenn alles so weiterläuft. */
 function outlook(state, id, net, cap) {
-  if (isFull(state, id)) return 'Lager voll: Mehr passt gerade nicht hinein.';
+  if (isFull(state, id)) return fullText(state, id);
   if (net > 0.05) return `Lager voll in ${formatTravel(((cap - stored(state, id)) / net) * 3600)}.`;
   if (net < -0.05) return `Reicht noch ${formatTravel((stored(state, id) / -net) * 3600)}.`;
   return null;
@@ -84,6 +77,7 @@ export function ResourceSheet({ id, open, onClose, state, setState, accent }) {
   const maker = Object.keys(BUILDINGS).find((type) => BUILDINGS[type].out === id);
   const waiting = Math.floor(state.pending[id] ?? 0);
   const note = limited && outlook(state, id, net, cap);
+  const shortage = open && shortageText(state, id, look);
   return (
     <Sheet open={open} onClose={onClose} title={name}>
       {open && (
@@ -117,6 +111,7 @@ export function ResourceSheet({ id, open, onClose, state, setState, accent }) {
                 <span>Unterm Strich</span>
                 <span>{signed(net)}</span>
               </p>
+              {shortage && <p>{shortage}</p>}
               {note && <p className="muted">{note}</p>}
               {income.length === 0 && <p className="muted">Im Moment kommt nichts rein.</p>}
             </>

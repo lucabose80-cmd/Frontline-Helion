@@ -1,4 +1,9 @@
-import { BUILDINGS, roleOf } from '../game/buildings.js';
+import { BUILDINGS, buildingName, roleOf } from '../game/buildings.js';
+import { buildingStatuses, limitOf, stored } from '../game/economy.js';
+import { RESOURCES } from '../game/resources.js';
+import { formatAmount } from './format.js';
+
+const nameOf = (id) => RESOURCES.find((r) => r.id === id).name;
 
 /** Ein Satz je Gebäudestatus. */
 export function statusText(status, type) {
@@ -18,4 +23,18 @@ export function statusText(status, type) {
 export function isStalled(status, type) {
   if (status === 'full') return roleOf(type) !== 'reactor';
   return status === 'energy' || status === 'water' || status === 'food' || status === 'crystal';
+}
+
+/** Warum nichts mehr dazukommt, wenn das Lager voll oder übervoll ist, mit Zahlen. */
+export function fullText(state, id) {
+  const [have, cap] = [stored(state, id), limitOf(state, id)];
+  const over = have > cap + 1;
+  return `Lager ${over ? 'übervoll' : 'voll'}: ${formatAmount(have)} ${nameOf(id)}, Platz ist für ${formatAmount(cap)}. Die Produktion steht, bis wieder Platz ist.`;
+}
+
+/** Welche Erzeuger dieser Ressource gerade gebremst sind und was ihnen fehlt, sonst null. */
+export function shortageText(state, id, look) {
+  const statuses = buildingStatuses(state);
+  const slow = state.base.buildings.find((b) => BUILDINGS[b.type].out === id && ['energy', 'water', 'crystal'].includes(statuses.get(b.id)));
+  return slow ? `Gebremst: ${buildingName(slow.type, look)} bekommt zu wenig ${nameOf(statuses.get(slow.id))}.` : null;
 }
