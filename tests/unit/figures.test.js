@@ -15,7 +15,8 @@ import {
   STEPS_PER_TILE,
   syncCrowd,
 } from '../../src/render/figures/crowd.js';
-import { FACTIONS, figureRows, FIGURE_H, FIGURE_W, POSES } from '../../src/render/figures/sprites.js';
+import { FACTIONS } from '../../src/render/figures/sprites.js';
+import { ART, figureCells, FOOT, POSES, ROLES } from '../../src/render/figures/figureArt.js';
 import { buildGraph, findPath, nodeXY, workSpots } from '../../src/render/figures/walk.js';
 
 const NOW = 1_000_000;
@@ -216,17 +217,25 @@ describe('Figuren', () => {
 });
 
 describe('Muster', () => {
-  it('sind je Fraktion 7 × 9 und nutzen nur Farben der Palette', () => {
-    for (const [faction, { palette }] of Object.entries(FACTIONS)) {
-      for (const pose of POSES) {
-        const rows = figureRows(faction, pose);
-        expect(rows, `${faction} ${pose}`).toHaveLength(FIGURE_H);
-        for (const row of rows) {
-          expect(row, `${faction} ${pose}`).toHaveLength(FIGURE_W);
-          for (const c of row) expect(c === '.' || c in palette, `${faction} ${pose} "${c}"`).toBe(true);
+  it('jede Figur ist gezeichnet, steht auf dem Boden und stößt an keinen Rand', () => {
+    for (const faction of Object.keys(FACTIONS)) {
+      for (const role of ROLES) {
+        for (const pose of POSES) {
+          const cells = figureCells(faction, role, pose);
+          const used = cells.map((c, i) => c && [i % ART, Math.floor(i / ART)]).filter(Boolean);
+          const where = `${faction} ${role} ${pose}`;
+          expect(used.length, where).toBeGreaterThan(80);
+          expect(Math.max(...used.map(([, y]) => y)), where).toBeLessThanOrEqual(FOOT);
+          expect(Math.min(...used.map(([, y]) => y)), where).toBeGreaterThan(0);
+          expect(used.every(([x]) => x > 0 && x < ART - 1), where).toBe(true);
         }
       }
     }
+  });
+
+  it('jede Fraktion sieht anders aus, auch in Umrissen', () => {
+    const shapes = Object.keys(FACTIONS).map((f) => figureCells(f, 'resident', 'stand').map((c) => (c ? 1 : 0)).join(''));
+    expect(new Set(shapes).size).toBe(shapes.length);
   });
 });
 

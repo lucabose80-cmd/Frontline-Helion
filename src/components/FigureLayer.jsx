@@ -4,6 +4,7 @@ import { worldToBase } from '../game/ring.js';
 import { createCrowd, stepCrowd, STEPS_PER_TILE, syncCrowd } from '../render/figures/crowd.js';
 import { DEMO_STEPS } from '../render/figures/battle.js';
 import { drawFigures, LAYER_PAD } from '../render/figures/draw.js';
+import { FINE } from '../render/figures/sprites.js';
 import { wayTo } from '../render/movers.js';
 import { outsideJobs } from '../game/outposts.js';
 
@@ -61,8 +62,9 @@ export const FigureLayer = forwardRef(function FigureLayer(
     const scale = camera.tile / STEPS_PER_TILE;
     const left = centre.x - (w / 2) * camera.tile - LAYER_PAD.x * scale;
     const top = centre.y - (h / 2) * camera.tile - LAYER_PAD.top * scale;
-    const width = canvas.width * scale;
-    const height = canvas.height * scale;
+    // Die Zeichenfläche ist doppelt so fein wie die Grafik-Pixel.
+    const width = (canvas.width / FINE) * scale;
+    const height = (canvas.height / FINE) * scale;
     const seen = left < size.width && top < size.height && left + width > 0 && top + height > 0;
     const was = live.current.visible;
     live.current.visible = camera.tile >= MIN_TILE && seen;
@@ -163,8 +165,8 @@ export const FigureLayer = forwardRef(function FigureLayer(
         className="figure-layer"
         data-testid={plot.own ? 'figures' : 'figures-ai'}
         aria-hidden="true"
-        width={w * STEPS_PER_TILE + 2 * LAYER_PAD.x}
-        height={h * STEPS_PER_TILE + LAYER_PAD.top + LAYER_PAD.bottom}
+        width={(w * STEPS_PER_TILE + 2 * LAYER_PAD.x) * FINE}
+        height={(h * STEPS_PER_TILE + LAYER_PAD.top + LAYER_PAD.bottom) * FINE}
       />
       {devMode && plot.own && <output ref={msRef} className="fps fps--figures" />}
     </>

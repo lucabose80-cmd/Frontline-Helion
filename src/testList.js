@@ -21,14 +21,34 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.62',
-    title: 'Lampen auf den Mauern',
+    version: '0.6.63',
+    title: 'Neue Figuren',
     points: [
       {
-        id: 'wall-lamps',
-        text: 'Nah an die Mauerecken zoomen, alle vier Fraktionen: Sitzt das Licht sauber im Pfosten und sieht nichts mehr aufgeklebt aus? Auch bei „Stromausfall“ ansehen.',
-        warn: '„Alle Effekte ansehen“ hebt wenn nötig den Kern, baut Gebäude um und setzt die Lager.',
-        steps: [dev('Alle Effekte ansehen', { risky: true }), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('Stromausfall'), go('home', 'Zur Basis')],
+        id: 'figures-walk',
+        text: 'Nah an die Basis zoomen, alle vier Fraktionen: Gefallen die neuen Bewohner? Laufen sie flüssig und passen sie zu den Gebäuden?',
+        steps: [dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('100 Figuren'), go('home', 'Zur Basis')],
+      },
+      {
+        id: 'figures-build',
+        text: 'Ein Gebäude bauen und zusehen: Kommt der Trupp mit Helm und Werkzeug, und sieht das Arbeiten gut aus?',
+        steps: [go('home', 'Zur Basis')],
+      },
+      {
+        id: 'figures-guard',
+        text: 'Wachen ansehen, auch beim Angriff: Halten sie ihre Waffe richtig, und sind sie von den Bewohnern gut zu unterscheiden?',
+        warn: '„Türme sofort“ und „Basisangriff ansehen“ heben den Kern und stellen Gebäude in die Basis.',
+        steps: [dev('Türme sofort', { risky: true }), dev('Basisangriff ansehen', { risky: true }), go('home', 'Zur Basis')],
+      },
+      {
+        id: 'figures-monsters',
+        text: 'Figuren und Monster nebeneinander ansehen: Passen Größe und Feinheit zusammen? Sind die Monster groß genug, aber nicht im Weg?',
+        steps: [dev('Kampf vorführen'), dev('Horde zum Ansehen'), go('home', 'Zur Basis')],
+      },
+      {
+        id: 'figures-speed',
+        text: 'Mit „100 Figuren“ wischen und zoomen: Ruckelt etwas auf dem Pixel?',
+        steps: [dev('100 Figuren'), go('home', 'Zur Basis')],
       },
     ],
   },

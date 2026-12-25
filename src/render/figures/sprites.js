@@ -1,80 +1,77 @@
-// Figuren als Pixelmuster, 7 breit und 9 hoch. Jedes Zeichen ist eine Farbe der Palette,
-// '.' ist durchsichtig. Die Fraktion erkennt man an Umriss und Gang, nicht nur an der Farbe.
+import { glows } from '../fine.js';
+import { isLightOff } from '../light.js';
+import { ART, figureCells, FOOT, MID } from './figureArt.js';
 
-export const FIGURE_W = 7;
-export const FIGURE_H = 9;
+// Bilder der Figuren. Gezeichnet sind sie in figureArt.js, doppelt so fein wie die Grafik-Pixel:
+// Ein Bildpunkt hier ist so groß wie ein halber Grafik-Pixel (FINE), wie bei den veredelten Bauten.
+
+export const FINE = 2;
+/** Zeilen bis zur Kontur unter den Füßen. */
+const HEIGHT = FOOT + 1;
+/** Dämmerung auf den Figuren, passend zur Karte. Leuchtendes (Visiere, Augen, Flammen) bleibt. */
+const DUSK = [0.8, 0.8, 0.94];
 
 export const FACTIONS = {
   aurora: {
     name: 'Aurora',
     accent: '#4fe3ff',
-    // o Kontur, a Anzug, b Schatten, v Visier
     palette: { o: '#0a0e17', a: '#eef6ff', b: '#9fb4cc', v: '#4fe3ff' },
-    body: ['..ooo..', '.oaaao.', '.oavvo.', '.oaaao.', '..obo..', '.oaaao.', '.oabao.'],
-    legs: { stand: ['..a.a..', '..b.b..'], walkA: ['..a.a..', '.b...b.'], walkB: ['...aa..', '...bb..'] },
   },
   ferron: {
     name: 'Ferron',
     accent: '#ffb454',
-    // Drohne: keine Beine, schwebt, rotes Auge, Antenne
     palette: { o: '#0a0e17', a: '#b9a58a', b: '#6f604c', v: '#ff4040' },
-    body: ['...v...', '...b...', '.ooooo.', 'oaaaaao', 'oabvvbo', 'oaaaaao', '.obbbo.'],
-    legs: { stand: ['..v.v..', '.......'], walkA: ['...v...', '.......'], walkB: ['..v.v..', '.......'] },
-    hover: true,
   },
   vanta: {
     name: 'Vanta',
     accent: '#b18cff',
-    // Kapuze und Umhang, goldene Augen, violetter Saum
     palette: { o: '#0a0e17', a: '#3d3357', b: '#8d5fd6', v: '#ffd34d' },
-    body: ['...o...', '..oao..', '.oaaao.', '.ovavo.', '..aaa..', '.oaaao.', 'oaaaaao'],
-    legs: { stand: ['obbbbbo', '..o.o..'], walkA: ['.bbbbbb', '.o...o.'], walkB: ['bbbbbb.', '...o...'] },
   },
   kael: {
     name: 'Kael',
     accent: '#ff7a59',
-    // Breite Panzerung im Oliv der Gebäude, Schulterplatten aus Stahl, oranges Visier
     palette: { o: '#0a0e17', a: '#7f8d46', b: '#a3adbb', v: '#ff9a2e' },
-    body: ['..ooo..', '..aaa..', '..vvv..', 'bbaaabb', 'bbaaabb', 'o.aaa.o', '..aaa..'],
-    legs: { stand: ['.aa.aa.', '.oo.oo.'], walkA: ['.aa.aa.', 'oo...oo'], walkB: ['..aaa..', '..ooo..'] },
   },
 };
 
-export const POSES = ['stand', 'walkA', 'walkB', 'buildA', 'buildB', 'shoot'];
+/** Ältere Namen der Posen. */
+const ALIAS = { walkA: 'walk0', walkB: 'walk2', buildA: 'build0', buildB: 'build1', shoot: 'aim' };
 
-// Werkzeug und Waffe rechts am Körper: [x, y, Farbe]
-const TOOLS = {
-  buildA: [[6, 3, '#c3cfdf'], [6, 4, '#8a7a5c'], [5, 5, '#8a7a5c'], [5, 3, '#c3cfdf']],
-  buildB: [[5, 6, '#8a7a5c'], [6, 6, '#8a7a5c'], [6, 7, '#c3cfdf'], [6, 5, '#c3cfdf']],
-  shoot: [[4, 5, '#c3cfdf'], [5, 5, '#c3cfdf'], [6, 5, '#c3cfdf'], [4, 6, '#4a5266']],
+const shade = (color, dusk) => {
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  if (!dusk || glows(...rgb)) return color;
+  return `rgb(${rgb.map((v, i) => Math.round(v * DUSK[i])).join(',')})`;
 };
-
-export function figureRows(faction, pose) {
-  const { body, legs } = FACTIONS[faction];
-  return [...body, ...(legs[pose] ?? legs.stand)];
-}
-
-function paint(rows, palette, extra, mirrored) {
-  const canvas = document.createElement('canvas');
-  canvas.width = FIGURE_W;
-  canvas.height = rows.length;
-  const ctx = canvas.getContext('2d');
-  const dot = (x, y, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(mirrored ? FIGURE_W - 1 - x : x, y, 1, 1);
-  };
-  rows.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && dot(x, y, palette[c])));
-  for (const [x, y, color] of extra) dot(x, y, color);
-  return canvas;
-}
 
 const cache = new Map();
 
-/** Einmal vorgezeichnet. left = gespiegelt. */
-export function figureSprite(faction, pose, left) {
-  const key = `${faction}/${pose}/${left}`;
+/** Einmal vorgezeichnet. left = gespiegelt. role: resident, resident2, builder oder guard. */
+export function figureSprite(faction, pose, left, role = 'resident') {
+  const name = ALIAS[pose] ?? pose;
+  const dusk = !isLightOff();
+  const key = `${faction}/${role}/${name}/${left}/${dusk}`;
   if (!cache.has(key)) {
-    cache.set(key, paint(figureRows(faction, pose), FACTIONS[faction].palette, TOOLS[pose] ?? [], left));
+    const canvas = document.createElement('canvas');
+    canvas.width = ART;
+    canvas.height = HEIGHT;
+    const ctx = canvas.getContext('2d');
+    figureCells(faction, role, name).forEach((color, i) => {
+      if (!color) return;
+      const [x, y] = [i % ART, Math.floor(i / ART)];
+      ctx.fillStyle = shade(color, dusk);
+      // Die Mitte der Figur liegt auch gespiegelt in der Bildmitte.
+      ctx.fillRect(left ? 2 * MID - x : x, y, 1, 1);
+    });
+    cache.set(key, canvas);
   }
   return cache.get(key);
+}
+
+/**
+ * Zeichnet eine Figur mit den Füßen bei (x, y). unit: Größe eines Grafik-Pixels auf dem Ziel.
+ * show: nur dieser obere Anteil, für Geduckte.
+ */
+export function paintFigure(ctx, image, x, y, unit, show = 1) {
+  const [w, h] = [(image.width / FINE) * unit, (image.height / FINE) * unit];
+  ctx.drawImage(image, 0, 0, image.width, image.height * show, x - ((MID + 0.5) / FINE) * unit, y - h * show, w, h * show);
 }
