@@ -161,7 +161,7 @@ function mapExtras(state, tile, ghost) {
     merges = mergeHints({ ...state, base: moveBuilding(state, ghost.id, ghost.x, ghost.y).base });
   }
   const charge = coil ? state.charge / coilCapacity(state, coil) : 0;
-  return { queue: state.queue, charge, boost: isBoosting(state), cooled, merges };
+  return { queue: state.queue, charge, cooled, merges };
 }
 
 /** Der zweizeilige Haupt-Knopf: oben die Aktion, unten klein die Trupps. */

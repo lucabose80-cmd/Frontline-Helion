@@ -1,8 +1,19 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.49';
+export const APP_VERSION = '0.6.50';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.50',
+    date: '2026-12-25',
+    changes: [
+      'Gebäude zeigen jetzt, was sie tun: Rauch, Funken und Licht im Betrieb, Kühlung, Warteschlange und die eigene Wirkung jedes Kombi-Gebäudes',
+      'Das Zünden hat eine Animation: Blitz und Druckwelle vom Kraftwerk, dann läuft die Kraft sichtbar zu den Anlagen, je Fraktion anders',
+      'Felsen, Kristalle und Wasser neben Bauten bleiben auf ihrer Kachel, die Wasserpumpe steht auf Pfählen',
+      'Die Leute zeigen, wie oft jemand einzieht',
+      'Neu im Test-Modus: „Alle Effekte ansehen“ und „Ohne Gebäude-Effekte“',
+    ],
+  },
   {
     version: '0.6.49',
     date: '2026-12-25',

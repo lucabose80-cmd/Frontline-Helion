@@ -15,6 +15,7 @@ import { damageMovers, repairMovers } from './effects/drawRaids.js';
 import { outsideJobs } from '../game/outposts.js';
 import { lodeOf } from '../game/stations.js';
 import { drawDock, isFront } from './dockArt.js';
+import { buildingMovers, ignitionMovers } from './effects/buildingEffects.js';
 import { constructionMovers } from './scaffold.js';
 import { builtSoFar, docksOf } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
@@ -565,7 +566,7 @@ function depots({ state, world, camera }) {
     }));
 }
 
-const KINDS = [constructionMovers, depots, trucks, docks, repairMovers, idleTurrets, guards, crews, nestMovers, patrols, bossMovers, battleMovers, damageMovers, sorties, losses, probes];
+const KINDS = [buildingMovers, constructionMovers, depots, trucks, docks, repairMovers, idleTurrets, guards, crews, nestMovers, patrols, bossMovers, battleMovers, damageMovers, sorties, losses, probes, ignitionMovers];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {
@@ -581,7 +582,8 @@ export function drawMovers(ctx, scene, frame) {
   for (const kind of KINDS) {
     for (const item of kind(scene)) {
       const at = worldToScreen(camera, view, world, item.x, item.y);
-      if (at.x < -40 || at.y < -40 || at.x > view.width + 40 || at.y > view.height + 40) continue;
+      // wide: ragt weit über seine Stelle hinaus.
+      if (!item.wide && (at.x < -40 || at.y < -40 || at.x > view.width + 40 || at.y > view.height + 40)) continue;
       item.view = view;
       item.paint(ctx, at, camera, frame);
       any = true;

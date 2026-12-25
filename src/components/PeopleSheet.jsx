@@ -1,6 +1,6 @@
 import { crewSlots } from '../game/crews.js';
-import { arrivalIn, foodUse, housing, sizeFactor, teamSize, waterUse } from '../game/people.js';
-import { HUNGRY_TIME } from '../game/balance.js';
+import { arrivalIn, arrivalMinutes, foodUse, housing, sizeFactor, teamSize, waterUse } from '../game/people.js';
+import { ARRIVAL_MIN_BASE, HUNGRY_TIME } from '../game/balance.js';
 import { buildingName } from '../game/buildings.js';
 import { formatCountdown } from './format.js';
 import { useLook } from './look.js';
@@ -29,6 +29,7 @@ export function PeopleSheet({ open, onClose, state, now }) {
   const slots = crewSlots(state);
   const size = teamSize(state);
   const wait = arrivalIn(state);
+  const pace = arrivalMinutes(state);
   let next = `Alle Plätze belegt: ${buildingName('habitat', look)} bauen oder ausbauen.`;
   if (hungry) next = `${shortage(state)} fehlt: Niemand zieht zu.`;
   else if (wait !== null) next = `Der Nächste zieht in ${formatCountdown((wait - (now - state.simTime)) / 1000)} ein.`;
@@ -41,6 +42,12 @@ export function PeopleSheet({ open, onClose, state, now }) {
         </strong>
       </p>
       <p className="muted">{next}</p>
+      <p className="fact">
+        <span>Bei freiem Platz zieht jemand ein</span>{' '}
+        <span data-testid="pace">
+          alle {decimal(pace)} min{pace < ARRIVAL_MIN_BASE ? ` (sonst ${ARRIVAL_MIN_BASE})` : ''}
+        </span>
+      </p>
       <p className="fact">
         <span>Essen je Stunde</span> <span>{decimal(foodUse(state))} Nahrung</span>
       </p>

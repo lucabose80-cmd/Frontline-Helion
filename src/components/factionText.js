@@ -1,4 +1,4 @@
-import { BURST_BONUS, BURST_EVERY_MS, BURST_MS, GLOW_MS, HOUR_MS, SHIFT_TIME, STREAK_BONUS, STREAK_STEPS, SURGE, TAPPED_USE, WELCOME_SPEED } from '../game/balance.js';
+import { ARRIVAL_MIN_BASE, BURST_BONUS, BURST_EVERY_MS, BURST_MS, GLOW_MS, HOUR_MS, SHIFT_TIME, STREAK_BONUS, STREAK_STEPS, SURGE, TAPPED_USE, WELCOME_SPEED } from '../game/balance.js';
 import { PROBES, rulesOf } from '../game/factions.js';
 
 // Was Sonden und Kombi-Gebäude je Fraktion anders machen, in Worten. Die Zahlen kommen aus den Regeln.
@@ -9,7 +9,7 @@ const percent = (share) => `${Math.round(share * 100)} %`;
 const MERGES = {
   thrift: ['Dachgärten', 'Wer hier wohnt, isst ein Viertel weniger Nahrung.'],
   shifts: ['Schichtbetrieb', `Hier wird rund um die Uhr gearbeitet: Alles, was du baust, dauert ${percent(1 - SHIFT_TIME)} kürzer. Mehrere zählen nicht doppelt.`],
-  welcome: ['Unterschlupf', `Neue Leute ziehen ${WELCOME_SPEED === 2 ? 'doppelt' : `${WELCOME_SPEED}-mal`} so schnell in deine Basis.`],
+  welcome: ['Unterschlupf', `Ist ein Platz frei, zieht alle ${ARRIVAL_MIN_BASE / WELCOME_SPEED} statt ${ARRIVAL_MIN_BASE} Minuten jemand in deine Basis.`],
   militia: ['Miliz', 'Wer hier wohnt, verteidigt die Basis mit. Bei mehreren kämpft nur die größte.'],
   streak: ['Serienbetrieb', `Läuft sie ohne Pause, bringt sie jede Stunde ${percent(STREAK_BONUS)} mehr Legierung, höchstens ${percent(STREAK_BONUS * STREAK_STEPS)}. Stockt sie, fängt sie von vorn an.`],
   burst: ['Stoßbetrieb', `Auf Knopfdruck ${hours(BURST_MS)} lang ${percent(BURST_BONUS)} mehr Legierung. Das geht alle ${hours(BURST_EVERY_MS)}.`],

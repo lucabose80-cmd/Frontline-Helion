@@ -51,4 +51,34 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.50',
+    title: 'Effekte und Gelände',
+    points: [
+      {
+        id: 'effects-merged',
+        text: '„Alle Effekte ansehen“ mit allen vier Fraktionen: Sieht man bei jedem Gebäude, dass es läuft oder wirkt, und passt das zur Fraktion?',
+        warn: '„Alle Effekte ansehen“ hebt wenn nötig den Kern, baut Gebäude um und setzt die Lager.',
+        steps: [dev('Aurora'), dev('Alle Effekte ansehen', { risky: true }), dev('Ferron'), dev('Vanta'), dev('Kael'), go('home', 'Zur Basis')],
+      },
+      {
+        id: 'ignite-wave',
+        text: '„Alle Effekte ansehen“, dann unten „Spule zünden“: Sieht man Blitz und Welle vom Kraftwerk, und bleibt sichtbar, was verstärkt wird?',
+        warn: '„Alle Effekte ansehen“ hebt wenn nötig den Kern, baut Gebäude um und setzt die Lager.',
+        steps: [dev('Alle Effekte ansehen', { risky: true }), go('home', 'Zur Basis')],
+        tap: ['.main-action'],
+      },
+      {
+        id: 'arrival-pace',
+        text: 'Mit „Vanta“ die Leute öffnen (Knopf mit den Figuren): Steht dort, wie oft jemand einzieht, und wie viel schneller als sonst?',
+        warn: '„Alle Effekte ansehen“ hebt wenn nötig den Kern, baut Gebäude um und setzt die Lager.',
+        steps: [dev('Vanta'), dev('Alle Effekte ansehen', { risky: true })],
+      },
+      {
+        id: 'ground-tile',
+        text: 'Gebäude und Pumpe direkt neben Fels, Kristall und Wasser: Sieht es jetzt sauber aus, ohne abgeschnittene Steine oder Wasser auf dem Bauplatz?',
+        steps: [go('home', 'Zur Basis')],
+      },
+    ],
+  },
 ];
