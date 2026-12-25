@@ -75,6 +75,9 @@ const aurora = {
   },
 };
 
+/** Hangarzellen auf Ferrons Startdeck, Versatz zur Mitte in Pixeln (auch die Startplätze im Angriff). */
+export const DECK = [[0, -10], [-12, -5], [12, -5], [0, 0], [-12, 5], [12, 5], [0, 10]];
+
 const F = { light: '#dbe4f0', mid: '#8595ad', dark: '#55637d', deep: '#3a4152', shell: '#cdb998', tan: '#a08c70', shade: '#6f604c', red: '#ff4040', hot: '#ffd0a0', hole: '#1b1012' };
 const ferron = {
   base({ rect, oval, poly, hex, outline, mirror, wings }, n, d) {
@@ -105,32 +108,42 @@ const ferron = {
     if (n) mirror(F.red, 11, 37, 2, 4);
     if (n > 2) { rect(GOLD, 20, 33, 24, 1); mirror(GOLD, 7, 58 + d, 4, 1); }
   },
-  head({ rect, oval, poly, outline, mirror }, n) {
-    // Stachelkugel mit langer Lanze und rotem Auge
-    const count = [9, 11, 13, 15][n];
-    for (let i = 1; i < count; i++) {
-      const angle = -Math.PI / 2 + (i / count) * Math.PI * 2;
-      const [x, y] = [Math.cos(angle), Math.sin(angle)];
-      const reach = (i % 2 ? 23 : 18) + (n > 1 ? 2 : 0);
-      poly(x < 0 ? F.light : F.mid, [[32 + x * reach, 32 + y * reach], [32 - y * 3.5 + x * 10, 32 + x * 3.5 + y * 10], [32 + y * 3.5 + x * 10, 32 - x * 3.5 + y * 10]]);
-    }
-    poly(F.light, [[32, n ? 1 : 4], [37, 22], [27, 22]]);
-    oval(F.shade, 32, 32, 14, 14);
+  head({ rect, hex, poly, outline, mirror, wings }, n) {
+    // Startdeck eines Stocks: flach liegende Wabenplatte mit Hangarzellen, darin angedockte Stachler. Kein Rohr.
+    const deck = (color, cx, cy, r) => poly(color, [[cx - r, cy], [cx - r / 2, cy - r * 0.68], [cx + r / 2, cy - r * 0.68], [cx + r, cy], [cx + r / 2, cy + r * 0.68], [cx - r / 2, cy + r * 0.68]]);
+    deck(F.deep, 32, 37, 27);
+    deck(F.dark, 32, 34, 27);
+    deck(F.tan, 32, 31, 26);
+    // Antenne mit Leitfeuer
+    rect(F.mid, 31, 4, 2, 10);
+    rect(F.red, 30, 3, 4, 3);
+    if (n > 1) wings(F.mid, F.dark, [[9, 26], [2, 22], [3, 32], [8, 34]]);
     outline();
-    oval(F.tan, 32, 32, 13, 13);
-    oval(F.shell, 30, 29.5, 10, 9);
-    poly(F.mid, [[32, n ? 2 : 5], [36, 22], [32, 22]]);
-    // Panzernähte
-    for (const [x, y, w] of [[21, 37, 22], [24, 42, 16]]) rect(F.shade, x, y, w, 1);
-    mirror(F.shade, 22, 30, 1, 7);
-    mirror(F.shell, 24, 39, 2, 1);
-    oval(LINE, 32, 28, 7.5, 6);
-    oval(F.hole, 32, 28, 6.5, 5);
-    oval(F.red, 32, 28, 4.6, 3.5);
-    oval(F.hot, 31, 27, 1.8, 1.4);
-    rect(WHITE, 31, n ? 5 : 8, 1, 11);
-    if (n > 1) mirror(F.red, 25, 39, 3, 1);
-    if (n > 2) rect(GOLD, 24, 41, 16, 1);
+    deck(F.shell, 32, 30, 23.5);
+    deck(F.tan, 32, 31, 22.5);
+    const full = [3, 4, 5, 7][n];
+    DECK.forEach(([dx, dy], i) => {
+      const [x, y] = [32 + dx, 31 + dy];
+      hex(LINE, x, y, 6.8);
+      hex(F.deep, x, y, 5.8);
+      hex(F.hole, x, y + 0.6, 4.8);
+      if (i >= full) {
+        // Leere Zelle: nur die Glut am Grund
+        rect(F.red, x - 1, y + 1, 2, 1);
+        return;
+      }
+      // Drohne hockt in der Zelle, Kopf nach vorn
+      rect(F.mid, x - 5, y, 3, 2);
+      rect(F.mid, x + 2, y, 3, 2);
+      rect(F.shell, x - 2, y - 2, 4, 5);
+      rect(F.tan, x, y - 2, 2, 5);
+      rect(F.light, x - 1, y - 4, 2, 2);
+      rect(F.red, x - 2, y - 1, 4, 2);
+      rect(F.hot, x - 2, y - 1, 1, 1);
+    });
+    mirror(F.light, 10, 31, 2, 1, F.mid);
+    if (n) mirror(F.red, 8, 30, 2, 2);
+    if (n > 2) { rect(GOLD, 22, 47, 20, 1); mirror(GOLD, 6, 31, 3, 1); }
   },
 };
 

@@ -88,28 +88,23 @@ const ferron = {
       mirror(F.light, 8, 25, 1, 3, F.mid);
       if (n > 1) rect(GOLD, 9, 22, 14, 1);
     },
-    head({ rect, oval, poly, outline, mirror }, n) {
-      // Werferkorb: Stachelrohre aus einer Chromhülle
-      const tubes = [[14], [10, 18], [8, 14, 20]][n];
-      for (const x of tubes) {
-        const top = n === 2 && x === 14 ? 1 : 4;
-        rect(F.mid, x, top + 3, 4, 11);
-        poly(F.light, [[x, top + 4], [x + 2, top - 1], [x + 4, top + 4]]);
-      }
-      oval(F.tan, 16, 18, 9, 6);
+    head({ rect, hex, outline }, n) {
+      // Kleines Startdeck: Wabenzellen mit angedockten Stachlern, kein Rohr
+      hex(F.tan, 16, 17, 12);
       outline();
-      oval(F.shell, 15, 17, 7, 4.2);
-      for (const x of tubes) {
-        const top = n === 2 && x === 14 ? 1 : 4;
-        rect(F.light, x, top + 4, 1, 6);
-        rect(F.red, x + 1, top + 5, 2, 2);
-        rect(F.deep, x, top + 9, 4, 1);
-      }
-      oval(F.hole, 16, 18, 3.4, 2.4);
-      oval(F.red, 16, 18, 2.2, 1.5);
-      rect(F.hot, 15, 17, 2, 1);
-      mirror(F.shade, 9, 20, 3, 1);
-      if (n > 1) rect(GOLD, 12, 22, 8, 1);
+      hex(F.shell, 16, 16, 10.6);
+      hex(F.tan, 16, 17, 10);
+      const full = [2, 3, 5][n];
+      [[0, -5], [-5.5, 3], [5.5, 3], [-5.5, -3], [5.5, -3], [0, 5], [0, 0]].slice(0, n ? 7 : 3).forEach(([dx, dy], i) => {
+        const [x, y] = [Math.round(16 + dx), Math.round(17 + dy)];
+        hex(LINE, x, y, 3.6);
+        hex(F.hole, x, y, 2.7);
+        if (i >= full) return rect(F.red, x - 1, y, 2, 1);
+        rect(F.shell, x - 1, y - 1, 2, 3);
+        rect(F.red, x - 1, y - 1, 2, 1);
+        rect(F.light, x - 1, y - 2, 2, 1);
+      });
+      if (n > 1) rect(GOLD, 12, 26, 8, 1);
     },
   },
 };

@@ -4,7 +4,7 @@ import { dimOf, stageAt } from '../../game/condition.js';
 import { BUILDINGS } from '../../game/buildings.js';
 import { deltaY } from '../../game/ring.js';
 import { homePlot } from '../../game/sight.js';
-import { canAim, headSprite, REACH, shapeOf, socketSprite } from '../aimedArt.js';
+import { canAim, DECK_LOOK, headSprite, REACH, shapeOf, socketSprite } from '../aimedArt.js';
 import { decay } from '../decay.js';
 import { drawLevel } from '../drawBase.js';
 import { fine } from '../fine.js';
@@ -36,10 +36,11 @@ export function paintAimed(ctx, at, tile, building, look, angle, worn, kick = 0)
   const [px, py] = [left + (pivot[0] / 32) * tile, above + (pivot[1] / 32) * tile];
   const [x, y] = [px - sin * kick * u, py + cos * kick * u];
   const size = (turned / 32) * tile;
-  ctx.drawImage(fine(decay(headSprite(type, look, stage, angle), worn)), x - size / 2, y - size / 2, size, size);
+  // Ein Startdeck liegt flach und dreht sich nicht.
+  ctx.drawImage(fine(decay(headSprite(type, look, stage, look === DECK_LOOK ? 0 : angle), worn)), x - size / 2, y - size / 2, size, size);
   // Das Stufenschild zuletzt, sonst übermalt es der Turm.
   if (lvl > 0) drawLevel(ctx, building, left, top, tile);
-  const reach = tile * tiles * REACH[type];
+  const reach = look === DECK_LOOK ? 0 : tile * tiles * REACH[type];
   return { x: x + sin * reach, y: y - cos * reach };
 }
 
