@@ -18,6 +18,7 @@ import { worldToScreen } from './camera.js';
 import { decay } from './decay.js';
 import { buildingSprite } from './buildingArt.js';
 import { fine, glows, isPlainBuildings } from './fine.js';
+import { POST_LAMP, postCorners } from './foundation.js';
 import { FACTIONS } from './figures/sprites.js';
 import { thingsOn, worldType } from './ground.js';
 import { buildingStage } from './stages.js';
@@ -171,8 +172,11 @@ function placesOf(state, shown, base, look, homes) {
   return places;
 }
 
-/** Ecken der Mauer: Dort stehen die Laternen. */
-const corners = ({ w, h }) => [[-0.5, -0.5], [w + 0.5, -0.5], [-0.5, h + 0.5], [w + 0.5, h + 0.5]];
+/** Die Lichter der Eckpfosten der Mauer, in Kacheln ab der Ecke des Baufelds: Dort stehen die Laternen. */
+const lampSpots = (plot, look) => {
+  const { x, y, w, h } = POST_LAMP[look];
+  return postCorners(plot).map(([px, py]) => [(px + x + w / 2) / 16, (py + y + h / 2) / 16]);
+};
 
 let terrainCache = new WeakMap();
 /** Kristalle und Leuchtpflanzen in einem Block von 16 × 16 Kacheln, je Stand der Straßen einmal gesucht. */
@@ -263,14 +267,16 @@ export function drawNight(ctx, { state, world, camera, view, base, homes, shown,
       // Warmes Fensterlicht vor der Tür.
       light(x, origin.y + b.y + bh, bw * 0.55 + 0.3, WARM, k * 0.4, 'round');
     }
-    if (tile < NEAR || !alive) continue;
-    for (const [cx, cy] of corners(plot)) {
+    // Ohne Mauer (weit weg, "Einfache Bauten") gibt es keine Pfosten und damit keine Laternen.
+    if (tile < NEAR || !alive || isPlainBuildings()) continue;
+    for (const [cx, cy] of lampSpots(plot, faction)) {
       const [x, y] = [origin.x + cx, origin.y + cy];
       // Reicht der Strom nicht, glimmt an der eigenen Basis nur das Notlicht.
       const alarm = own && short;
       const lamp = alarm ? EMERGENCY : surge ? power : color;
       light(x, y + 0.2, alarm ? 1.4 : 2.2, lamp, (alarm ? 0.6 : 0.75) * strength, shape);
-      lamps.push({ x, y, color: lamp });
+      // Am Pfosten selbst leuchtet sein eigenes Licht, nur bei Notlicht oder Zündung in anderer Farbe.
+      lamps.push({ x, y, faction, color: alarm || surge ? lamp : POST_LAMP[faction].color });
     }
   }
 
@@ -351,24 +357,20 @@ function drawWindows(ctx, { state, world, camera, view, places }) {
   ctx.globalAlpha = 1;
 }
 
-/** Kleine Laternen auf den Mauerecken. */
+/** Die Lichter der Eckpfosten hell über die Dämmerung legen, mit einem Schein darum. Kein eigenes Bild. */
 function drawLamps(ctx, camera, view, world, lamps) {
   const { tile } = camera;
   const u = tile / 16;
-  for (const { x, y, color } of lamps) {
+  for (const { x, y, faction, color } of lamps) {
     const at = worldToScreen(camera, view, world, x, y);
     if (at.x < -tile || at.y < -tile || at.x > view.width + tile || at.y > view.height + tile) continue;
+    const { w, h } = POST_LAMP[faction];
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.35;
-    ctx.drawImage(lightSprite('round', color), at.x - 8 * u, at.y - 11 * u, 16 * u, 16 * u);
+    ctx.drawImage(lightSprite('round', color), at.x - 7 * u, at.y - 7 * u, 14 * u, 14 * u);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#04060b';
-    ctx.fillRect(at.x - 2 * u, at.y - 6 * u, 4 * u, 5 * u);
-    ctx.fillRect(at.x - u, at.y - u, 2 * u, 4 * u);
     ctx.fillStyle = `rgb(${color})`;
-    ctx.fillRect(at.x - u, at.y - 5 * u, 2 * u, 3 * u);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(at.x - u, at.y - 5 * u, u, u);
+    ctx.fillRect(at.x - (w / 2) * u, at.y - (h / 2) * u, w * u, h * u);
   }
 }

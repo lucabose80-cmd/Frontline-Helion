@@ -1,9 +1,9 @@
 // Ohne Strom: Über jedem Gebäude der eigenen Basis, dem er fehlt, blinkt ein großer durchgestrichener
-// Blitz, und das Gebäude liegt im Dunkeln. Gilt auch bei ausgeschaltetem Licht.
+// Blitz. Dunkel wird das Gebäude in seinem eigenen Bild (decay.js), nichts Eckiges wird darübergelegt.
+// Gilt auch bei ausgeschaltetem Licht.
 
 import { BUILDINGS } from '../../game/buildings.js';
 import { homePlot } from '../../game/sight.js';
-import { worldToScreen } from '../camera.js';
 import { drawBolt } from '../decay.js';
 import { powerless } from '../light.js';
 
@@ -23,9 +23,6 @@ export function noPowerMovers({ state, world, camera, replay }) {
         x: plot.x + b.x + w / 2,
         y: plot.y + b.y + h / 2,
         paint(ctx, at, { tile }, frame) {
-          const corner = worldToScreen(camera, this.view, world, plot.x + b.x, plot.y + b.y);
-          ctx.fillStyle = 'rgba(3,4,12,0.55)';
-          ctx.fillRect(corner.x, corner.y, w * tile, h * tile);
           // Blinkt, bleibt aber auch in der dunklen Hälfte sichtbar.
           ctx.globalAlpha = frame % 10 < 6 ? 1 : 0.45;
           drawBolt(ctx, at.x, at.y, 2, Math.max(1.5, tile / 13));

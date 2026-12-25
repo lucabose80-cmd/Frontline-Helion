@@ -200,6 +200,17 @@ const piece = (look, name, w, h) =>
 /** Rand der Mauer um das Baufeld im Bild, in Kacheln. */
 const PAD = 1;
 
+/** Linke obere Ecken der vier Eckpfosten, in Grafik-Pixeln ab der Ecke des Baufelds. */
+export const postCorners = ({ w, h }) => [[-9, -14], [w * PX - 1, -14], [-9, h * PX - 3], [w * PX - 1, h * PX - 3]];
+
+/** Wo im Bild des Pfostens sein Licht sitzt, je Fraktion (passend zu PIECES). */
+export const POST_LAMP = {
+  aurora: { x: 3, y: 4, w: 4, h: 4, color: [79, 227, 255] },
+  ferron: { x: 3, y: 4, w: 4, h: 1, color: [255, 64, 64] },
+  vanta: { x: 4, y: 8, w: 2, h: 2, color: [255, 211, 77] },
+  kael: { x: 3, y: 6, w: 4, h: 1, color: [255, 154, 46] },
+};
+
 /** Fertige Mauern. Mit jeder Straße entstehen neue, deshalb bleiben nur die letzten. */
 const walls = new Map();
 const WALLS = 16;
@@ -223,7 +234,7 @@ function wallImage(look, w, h, gates) {
     if (!open('right', y)) put('down', wide, 16, w * PX, y * PX);
   }
   for (let x = 0; x < w; x++) if (!open('bottom', x)) put('across', 16, high, x * PX, h * PX);
-  for (const [x, y] of [[-9, -14], [w * PX - 1, -14], [-9, h * PX - 3], [w * PX - 1, h * PX - 3]]) put('post', 10, 16, x, y);
+  for (const [x, y] of postCorners({ w, h })) put('post', 10, 16, x, y);
   walls.set(key, image);
   return image;
 }
