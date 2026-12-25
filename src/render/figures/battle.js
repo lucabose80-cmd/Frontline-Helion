@@ -1,43 +1,42 @@
 import { STEPS_PER_TILE } from './crowd.js';
 
-// Feste Kampf-Vorführung für den Test-Modus: kein Protokoll, keine Folgen.
-// Kreaturen kommen von oben, Wachen stellen sich an den Rand und schießen.
+// Feste Kampf-Vorführung für den Test-Modus: kein Protokoll, keine Folgen, keine Türme.
+// Kreaturen kommen von oben und gehen in den Nahkampf, die Wachen greifen mit dem Angriff ihrer Fraktion an.
 
-export const DEMO_STEPS = 130;
+export const DEMO_STEPS = 220;
 const COUNT = 6;
 const MARCH = 40; // Schritte bis beide Seiten stehen
+const GAP = 44; // Grafik-Pixel zwischen den Reihen, wenn geschossen wird
+const BITE = 16; // so nah kommen die Kreaturen
 
 /**
- * Was in Schritt t zu sehen ist, in Grafik-Pixeln des Baufelds (width breit).
- * guards: [{ x, y, moving }], beasts: dazu n (Nummer im Rudel), shots: [{ from, to, own }], bursts: [{ x, y, age }]
+ * Was in Schritt t zu sehen ist, in Grafik-Pixeln des Baufelds (width breit, Kampf um die Höhe middle).
+ * guards: [{ n, x, y, moving, target (Kreatur oder null) }], beasts: [{ n, x, y, moving, biting }],
+ * bursts: [{ x, y, age }]
  */
-export function demoFrame(t, width) {
-  const guards = [];
+export function demoFrame(t, width, middle = 0) {
   const beasts = [];
-  const shots = [];
   const bursts = [];
   const march = Math.min(1, t / MARCH);
-  for (let i = 0; i < COUNT; i++) {
-    const x = Math.round(((i + 0.5) * width) / COUNT);
-    const guard = { x, y: Math.round((4 - 2.6 * march) * STEPS_PER_TILE), moving: t < MARCH };
+  const line = middle + STEPS_PER_TILE;
+  for (let n = 0; n < COUNT; n++) {
+    // Reihum fällt eine Kreatur.
+    const dies = MARCH + 40 + ((n * 5) % COUNT) * 24;
+    const near = Math.min(GAP - BITE, Math.max(0, t - MARCH - 20) / 3);
     const beast = {
-      n: i,
-      x: x + (i % 2 ? 6 : -6),
-      y: Math.round((-3 + 3 * march) * STEPS_PER_TILE) - (i % 3) * 5,
-      moving: t < MARCH,
+      n,
+      x: Math.round(((n + 0.5) * width) / COUNT) + (n % 2 ? 5 : -5),
+      y: Math.round(line - GAP - (1 - march) * 3 * STEPS_PER_TILE - (n % 3) * 4 + near),
+      moving: t < MARCH || (near > 0 && near < GAP - BITE),
+      biting: near >= GAP - BITE,
     };
-    // Reihum fällt eine Kreatur, am Ende auch zwei Wachen.
-    const dies = MARCH + 14 + ((i * 5) % COUNT) * 11;
-    const guardDies = i === 1 ? 72 : i === 4 ? 96 : Infinity;
-    if (t < guardDies) guards.push(guard);
-    else if (t < guardDies + 8) bursts.push({ x: guard.x, y: guard.y - 5, age: t - guardDies });
     if (t < dies) beasts.push(beast);
-    else if (t < dies + 8) bursts.push({ x: beast.x, y: beast.y - 3, age: t - dies });
-    if (t >= MARCH && t < dies && t < guardDies) {
-      const phase = (t + i * 3) % 9;
-      if (phase < 2) shots.push({ from: { x: guard.x, y: guard.y - 6 }, to: { x: beast.x, y: beast.y - 3 }, own: true });
-      if (phase === 5) shots.push({ from: { x: beast.x, y: beast.y - 3 }, to: { x: guard.x, y: guard.y - 5 }, own: false });
-    }
+    else if (t < dies + 8) bursts.push({ x: beast.x, y: beast.y - 6, age: t - dies });
   }
-  return { guards, beasts, shots, bursts };
+  const guards = Array.from({ length: COUNT }, (_, n) => {
+    const x = Math.round(((n + 0.5) * width) / COUNT);
+    const target = t < MARCH ? null : (beasts.reduce((a, b) => (!a || Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), null) ?? null);
+    return { n, x, y: Math.round(line + (1 - march) * 2 * STEPS_PER_TILE), moving: t < MARCH, target };
+  });
+  return { guards, beasts, bursts };
 }

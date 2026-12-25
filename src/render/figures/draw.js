@@ -2,6 +2,8 @@ import { BUILDINGS } from '../../game/buildings.js';
 import { buildingStage } from '../stages.js';
 import { ART_TILE, buildingSprite } from '../buildingArt.js';
 import { demoFrame } from './battle.js';
+import { ATTACKS } from '../effects/attacks.js';
+import { WAIST } from './guard.js';
 import { figurePosition, STEPS_PER_TILE } from './crowd.js';
 import { beastKind, beastPose, beastSprite } from './beast.js';
 import { BEASTS } from './beastArt.js';
@@ -44,23 +46,28 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
     const order = crowd.figures.filter((f) => !f.hidden).sort((a, b) => figurePosition(crowd, a).y - figurePosition(crowd, b).y);
     for (const figure of order) drawFigure(ctx, crowd, figure, faction, frame);
   } else {
-    const scene = demoFrame(demo, width);
-    const step = (demo >> 1) % 2 ? 'walkA' : 'walkB';
+    const scene = demoFrame(demo, width, (crowd.graph.h * STEPS_PER_TILE) / 2);
     for (const b of scene.beasts) {
       const kind = beastKind(0, b.n);
-      const image = beastSprite(kind, beastPose(kind, b.moving ? 'walk' : 'look', demo + b.n), b.n % 2 === 1);
+      const pose = b.biting ? 'eat' : b.moving ? 'walk' : 'look';
+      const image = beastSprite(kind, beastPose(kind, pose, demo + b.n), b.n % 2 === 1);
       const size = BEASTS[kind].size;
       ctx.drawImage(image, b.x - Math.floor(size / 2), b.y - size + 1, size, size);
     }
-    for (const g of scene.guards) paintFigure(ctx, figureSprite(faction, g.moving ? step : 'shoot', false, 'guard'), g.x, g.y + 1, 1);
-    ctx.lineWidth = 1;
-    for (const shot of scene.shots) {
-      ctx.strokeStyle = shot.own ? accent : '#ff6b81';
-      ctx.beginPath();
-      ctx.moveTo(shot.from.x + 0.5, shot.from.y);
-      ctx.lineTo(shot.to.x + 0.5, shot.to.y);
-      ctx.stroke();
+    // Die Angriffe der Fraktion, dieselben wie im Spiel.
+    const attack = ATTACKS.guard[faction];
+    const shots = [];
+    for (const g of scene.guards) {
+      const beat = (demo + g.n * 5) % attack.cycle;
+      const foe = g.target && { x: g.target.x, y: g.target.y - 8 };
+      const left = foe ? foe.x < g.x : false;
+      const place = foe ? (attack.place?.(beat) ?? 'home') : 'home';
+      const pose = g.moving ? `walk${(demo >> 1) % 4}` : foe && attack.aims?.(beat) ? 'shoot' : 'stand';
+      const at = place === 'foe' ? { x: foe.x + (g.n % 2 ? 9 : -9), y: foe.y + 8 } : g;
+      if (place !== 'gone') paintFigure(ctx, figureSprite(faction, pose, place === 'foe' ? g.n % 2 === 1 : left, 'guard'), at.x, at.y + 1, 1);
+      if (foe) shots.push({ from: { x: g.x + (left ? -4 : 4), y: g.y - (WAIST - 1) }, to: foe, u: 1, beat, power: 0 });
     }
+    for (const shot of shots) attack.draw(ctx, shot);
     for (const { x, y, age } of scene.bursts) {
       const r = 1 + age;
       dots(ctx, age < 4 ? '#fff' : accent, [

@@ -21,34 +21,24 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.63',
-    title: 'Neue Figuren',
+    version: '0.6.64',
+    title: 'Kael, ruhige Wachen, Kampf vorführen',
     points: [
       {
-        id: 'figures-walk',
-        text: 'Nah an die Basis zoomen, alle vier Fraktionen: Gefallen die neuen Bewohner? Laufen sie flüssig und passen sie zu den Gebäuden?',
-        steps: [dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('100 Figuren'), go('home', 'Zur Basis')],
+        id: 'kael-shape',
+        text: 'Kael nah ansehen, dann Aurora: Sind die beiden jetzt auf einen Blick verschieden? Gefällt dir Kael?',
+        steps: [dev('Kael'), dev('100 Figuren'), go('home', 'Zur Basis'), dev('Aurora')],
       },
       {
-        id: 'figures-build',
-        text: 'Ein Gebäude bauen und zusehen: Kommt der Trupp mit Helm und Werkzeug, und sieht das Arbeiten gut aus?',
-        steps: [go('home', 'Zur Basis')],
+        id: 'guard-demo',
+        text: '„Kampf vorführen“ je Fraktion: Greift jede auf ihre eigene Art an, und halten die Wachen ihre Waffe richtig?',
+        steps: [go('home', 'Zur Basis'), dev('Aurora'), dev('Kampf vorführen'), dev('Ferron'), dev('Kampf vorführen'), dev('Vanta'), dev('Kampf vorführen'), dev('Kael'), dev('Kampf vorführen')],
       },
       {
-        id: 'figures-guard',
-        text: 'Wachen ansehen, auch beim Angriff: Halten sie ihre Waffe richtig, und sind sie von den Bewohnern gut zu unterscheiden?',
-        warn: '„Türme sofort“ und „Basisangriff ansehen“ heben den Kern und stellen Gebäude in die Basis.',
-        steps: [dev('Türme sofort', { risky: true }), dev('Basisangriff ansehen', { risky: true }), go('home', 'Zur Basis')],
-      },
-      {
-        id: 'figures-monsters',
-        text: 'Figuren und Monster nebeneinander ansehen: Passen Größe und Feinheit zusammen? Sind die Monster groß genug, aber nicht im Weg?',
-        steps: [dev('Kampf vorführen'), dev('Horde zum Ansehen'), go('home', 'Zur Basis')],
-      },
-      {
-        id: 'figures-speed',
-        text: 'Mit „100 Figuren“ wischen und zoomen: Ruckelt etwas auf dem Pixel?',
-        steps: [dev('100 Figuren'), go('home', 'Zur Basis')],
+        id: 'guard-steady',
+        text: 'Wachen bei einem Überfall beobachten: Laufen sie ohne Vor- und Zurückspringen hin, bleiben beim Kämpfen ruhig und gehen wieder heim?',
+        warn: '„Außenposten sofort“ und „Überfall zum Ansehen“ bauen draußen und heben den Kern.',
+        steps: [dev('Außenposten sofort', { risky: true }), dev('Wachen sofort'), dev('Überfall zum Ansehen', { risky: true })],
       },
     ],
   },

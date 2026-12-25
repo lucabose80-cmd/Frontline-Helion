@@ -327,27 +327,45 @@ const RUSH = 1.5; // Wegkacheln der Streuner, bis die Wachen bei ihnen sind
 const REACH = { charge: 2.4, drones: 2.2, shield: 2.6, ambush: 4 };
 const CLOSE = 1.7;
 
+/** Letzte Wegkachel, auf der dieser Verteidiger eingreift. Sie steht mit der Rechnung schon fest. */
+function lastShot({ outlook }, gun) {
+  let n = outlook.holds ? outlook.fallsAt : outlook.shooters.length - 1;
+  while (n >= 0 && !outlook.shooters[n].includes(gun)) n--;
+  return n;
+}
+
 /**
  * Wo die Wachen einer Wachstube oder Streife gerade kämpfen: { x, y, share (0 daheim, 1 am Feind), back }.
- * Sie laufen den Streunern entgegen, begleiten sie und gehen danach zurück. spot: wo die Wache sonst
- * gerade Streife liefe, sonst gilt ihre Wachstube.
+ * Sie laufen den Streunern entgegen, begleiten sie und gehen nach ihrem letzten Schlag zurück. Schießen sie
+ * dazwischen nicht, bleiben sie bei ihnen. spot: wo die Wache sonst gerade Streife liefe, sonst gilt ihre
+ * Wachstube. anchor: wo sie beim ersten Schlag stand. Im Kampf zählt nur diese Stelle, sonst zöge die
+ * weiterlaufende Streife sie vor und zurück.
  */
-export function squadAt(state, group, { gun, from, to, firing }, spot = null) {
+export function squadAt(state, group, { gun, from }, spot = null, anchor = spot) {
   const world = worldFor(state.seed);
   const first = group.points[from];
-  const home = spot ? { x: spot.x, y: first.y + deltaY(world, first.y, spot.y) } : (isHomeSquad(gun) ? gun.rects.slice(0, 1) : gun.rects)
-    .map((r) => ({ x: r.x + r.w / 2, y: first.y + deltaY(world, first.y, r.y + r.h / 2) + (r.w > 1 ? 1 : 0) }))
-    .reduce((a, b) => (Math.hypot(b.x - first.x, b.y - first.y) < Math.hypot(a.x - first.x, a.y - first.y) ? b : a));
+  const to = lastShot(group, gun);
+  let share = Math.max(0, Math.min(1, (group.walked - from) / RUSH));
+  const done = group.walked > to + 1;
+  if (done) share = Math.max(0, Math.min(share, 1 - (group.walked - to - 1) / RUSH));
+  if (group.fading !== null) share *= Math.max(0, 1 - group.fading);
+  // Sind die Streuner abgezogen, gehen die Wachen heim.
+  if (!group.outlook.holds && group.over > LEAVE_MS) share *= Math.max(0, 1 - (group.over - LEAVE_MS) / (BITE_MS - LEAVE_MS));
+  const onRow = (p) => ({ x: p.x, y: first.y + deltaY(world, first.y, p.y) });
+  let home;
+  if (spot) {
+    const [now, then] = [onRow(spot), onRow(anchor)];
+    home = { x: now.x + (then.x - now.x) * share, y: now.y + (then.y - now.y) * share };
+  } else {
+    home = (isHomeSquad(gun) ? gun.rects.slice(0, 1) : gun.rects)
+      .map((r) => ({ x: r.x + r.w / 2, y: first.y + deltaY(world, first.y, r.y + r.h / 2) + (r.w > 1 ? 1 : 0) }))
+      .reduce((a, b) => (Math.hypot(b.x - first.x, b.y - first.y) < Math.hypot(a.x - first.x, a.y - first.y) ? b : a));
+  }
   const there = raiderPoint(group);
   const gap = Math.hypot(home.x - there.x, home.y - there.y);
   const near = REACH[gun.fight] ?? CLOSE;
   const reach = gap > near ? 1 - near / gap : 0;
-  let share = Math.min(1, (group.walked - from) / RUSH);
-  if (!firing) share = Math.max(0, Math.min(share, 1 - (group.walked - to - 1) / RUSH));
-  if (group.fading !== null) share *= Math.max(0, 1 - group.fading);
-  // Sind die Streuner abgezogen, gehen die Wachen heim.
-  if (!group.outlook.holds && group.over > LEAVE_MS) share *= Math.max(0, 1 - (group.over - LEAVE_MS) / (BITE_MS - LEAVE_MS));
   // Am Ufer bleiben sie stehen und schießen von dort.
   const go = dryReach(state, world, home, there, share * reach);
-  return { x: home.x + (there.x - home.x) * go, y: home.y + (there.y - home.y) * go, share, back: !firing || group.fading !== null || group.over > LEAVE_MS };
+  return { x: home.x + (there.x - home.x) * go, y: home.y + (there.y - home.y) * go, share, back: done || group.fading !== null || group.over > LEAVE_MS };
 }
