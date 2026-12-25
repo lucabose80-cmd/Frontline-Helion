@@ -77,31 +77,6 @@ export const TEST_LIST = [
     ],
   },
   {
-    version: '0.6.38',
-    title: 'Neue Gegner',
-    points: [
-      {
-        id: 'beasts-insects',
-        text: '„Zum Insekten-Nest“: Sind die vier Insekten so schön gezeichnet wie das Nest, und erkennt man vier verschiedene Formen?',
-        warn: 'Deckt die Karte dort auf.',
-        steps: [dev('Zum Insekten-Nest')],
-      },
-      {
-        id: 'beasts-hide',
-        text: '„Zum Bestien-Nest“: Passen die vier roten Bestien zum Boss, und erkennt man vier verschiedene Formen?',
-        warn: 'Deckt die Karte dort auf.',
-        steps: [dev('Zum Bestien-Nest')],
-      },
-      {
-        id: 'beasts-horde',
-        text: '„Horde auf Basis ansehen“ und den Rückblick abspielen: Greifen verschiedene Formen an, mit einem größeren Anführer vorn? Laufen sie mit genug Abstand?',
-        warn: '„Türme sofort“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
-        steps: [dev('Türme sofort', { risky: true }), dev('Horde auf Basis ansehen')],
-        tap: REPLAY,
-      },
-    ],
-  },
-  {
     version: '0.6.39',
     title: 'Wachen',
     points: [
@@ -155,6 +130,18 @@ export const TEST_LIST = [
   },
   {
     version: '0.6.43',
+    title: 'Nester',
+    points: [
+      {
+        id: 'nests-two-kinds',
+        text: '„Zum Insekten-Nest“, dann „Zum Bestien-Nest“: Erkennst du auf einen Blick, wer dort brütet? Passen die neuen Nester zum Boden und zu den Tieren?',
+        warn: 'Deckt die Karte dort auf.',
+        steps: [dev('Zum Insekten-Nest'), dev('Zum Bestien-Nest')],
+      },
+    ],
+  },
+  {
+    version: '0.6.44',
     title: 'Kombi-Gebäude',
     points: [
       {
