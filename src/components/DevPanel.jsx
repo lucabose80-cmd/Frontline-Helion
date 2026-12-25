@@ -13,7 +13,7 @@ import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
 import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '../game/stations.js';
 import { conditionOf, roadKey } from '../game/condition.js';
-import { homeRaid } from '../game/homeguard.js';
+import { homeRaid, isAway } from '../game/homeguard.js';
 import { HOME } from '../game/places.js';
 import { broodOf, everyOf } from '../game/nests.js';
 import { bestHomeSpot, bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
@@ -127,9 +127,9 @@ function warnNow(state) {
   return { ...next, raids: Object.fromEntries(raidPlan(next).map((raid) => [raid.nest, next.simTime + 25 * 60000 - walkMs(raid)])) };
 }
 
-/** Hebt den Kern, bis die Hauptbasis angegriffen wird, und stellt etwas zum Angreifen hin. */
+/** Hebt den Kern, bis die Hauptbasis angegriffen wird, stellt etwas zum Angreifen hin und holt die Wachen vom Gegenschlag heim. */
 function homeTarget(state) {
-  let next = { ...state, raidPeace: 0 };
+  let next = { ...state, raidPeace: 0, sorties: state.sorties.filter((s) => !isAway(state, s.house)) };
   while (coreLevel(next.base) < raidCore(next)) next = raiseCore(next);
   return homeRaid(next) ? next : placeRecipe(next, 'arcology');
 }

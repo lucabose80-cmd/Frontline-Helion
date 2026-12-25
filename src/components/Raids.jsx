@@ -7,7 +7,7 @@ import { buildingName } from '../game/buildings.js';
 import { gunOf } from '../game/guns.js';
 import { sortieOf } from '../game/sortie.js';
 import { rulesOf } from '../game/factions.js';
-import { beatOf, dutyOf, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, raidTheft, replays, walkMs } from '../game/raiders.js';
+import { beatOf, dutyOf, guardsAway, nestKnown, outlookWith, raidCore, raidOutlook, raidPlan, raidsActive, raidTheft, replays, walkMs } from '../game/raiders.js';
 import { teamMs } from '../game/people.js';
 import { lacking } from '../game/resources.js';
 import { damagedPlaces, structureAt } from '../game/repairs.js';
@@ -55,6 +55,7 @@ export function RaidLine({ state, raid, now }) {
   const off = strength === 0;
   const special = nestKnown(state, raid) && !off && specialText(raid.nest, wave);
   const weak = packShare(state, raid.nest) < 1;
+  const away = guardsAway(state, raid);
   return (
     <>
       <span className="fact">
@@ -67,6 +68,7 @@ export function RaidLine({ state, raid, now }) {
       <small className="muted">
         {arrival(state, raid, now)}
         {weak && !off && ' · geschwächt'}
+        {away > 0 && !off && ` · Wachen fehlen noch ${formatCountdown((away - now) / 1000)}`}
         {stolen && ` · raubt ${costText(stolen)}`}
         {special && ` · ${special}`}
       </small>
@@ -278,7 +280,8 @@ export function replayText(state, entry, index, count, now) {
 /** Text der Warnung vor einem Überfall. */
 export function warningText(state, { raid, arrive }, now) {
   const { holds, wave } = raidOutlook(state, raid);
-  return `${WAVES[wave].name} auf dem Weg zu ${{ road: 'deiner Straße', station: 'deiner Station', outpost: 'deinem Außenposten', base: 'deiner Hauptbasis' }[raid.target.kind]}, da in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.`;
+  const away = guardsAway(state, raid);
+  return `${WAVES[wave].name} auf dem Weg zu ${{ road: 'deiner Straße', station: 'deiner Station', outpost: 'deinem Außenposten', base: 'deiner Hauptbasis' }[raid.target.kind]}, da in ${formatCountdown((arrive - now) / 1000)}. Deine Abwehr ${holds ? 'hält' : 'reicht nicht'}.${away ? ` Wachen fehlen noch ${formatCountdown((away - now) / 1000)} (Gegenschlag).` : ''}`;
 }
 
 /** Ist die Wache beim Gegenschlag, wann kommt sie zurück? Sonst, wie man sie losschickt. */
