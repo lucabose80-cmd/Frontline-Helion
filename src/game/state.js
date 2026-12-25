@@ -3,7 +3,7 @@ import { PENDING, START_RESOURCES, START_STAFF } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));

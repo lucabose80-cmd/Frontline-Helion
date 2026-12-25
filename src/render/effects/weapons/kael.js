@@ -78,21 +78,20 @@ function strike(ctx, at, age, angle, f, size, seed) {
   }
 }
 
-/** Quer zum Rohr liegende Mündungen in feinen Pixeln, je Geschütz und Ausbaustufe. */
-const BARRELS = { plasma: [[-5.5, 5.5], [-5.5, 5.5], [-5.5, 5.5]], turret: [[0], [-3.5, 3.5], [-5, 0, 5]] };
+/** Quer zum Rohr liegende Mündungen in feinen Pixeln. */
+const BARRELS = [-5.5, 5.5];
 
 /** Geschütz: Die Rohre feuern abwechselnd, Hülsen fliegen, der Dampf steht kurz vor dem Turm. */
 export const turret = {
   cycle: 24,
   impact: 4,
-  draw(ctx, { from, to, u, beat, power, type = 'plasma' }) {
+  draw(ctx, { from, to, u, beat, power }) {
     const f = u / 2;
     const angle = heading(from, to);
-    const barrels = BARRELS[type][power] ?? BARRELS[type][2];
-    const size = (type === 'turret' ? 0.75 : 1) + power * 0.1;
+    const size = 1 + power * 0.1;
     for (let shot = 0; shot < 4; shot++) {
       const age = (beat - shot * 3 + 12) % 12;
-      const barrel = barrels[shot % barrels.length];
+      const barrel = BARRELS[shot % BARRELS.length];
       const mouth = offset(from, angle, f, 0, barrel);
       const hit = offset(to, angle, f, 0, barrel * 1.8 + (noise(shot) - 0.5) * 8);
       if (age >= 1 && age < 8) {

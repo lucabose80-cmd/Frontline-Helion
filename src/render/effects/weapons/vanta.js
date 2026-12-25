@@ -131,9 +131,9 @@ function claws(ctx, { to, u, beat, power }) {
 export const turret = {
   cycle: 26,
   impact: 13,
-  draw(ctx, { from, to, u, beat, power, again, type }) {
+  draw(ctx, { from, to, u, beat, power, again }) {
     const f = u / 2;
-    const scale = (type === 'turret' ? 0.8 : 1) + power * 0.08;
+    const scale = 1 + power * 0.08;
     if (beat < 6) charge(ctx, from, beat + 1, f, 6 * scale);
     if (again) {
       const end = { x: to.x, y: to.y - 25 * f };

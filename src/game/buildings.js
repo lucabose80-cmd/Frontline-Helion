@@ -77,7 +77,7 @@ export const BUILDINGS = {
   command: { group: 'special', name: 'Leitstand', letter: 'L', w: 2, h: 2, terrain: ['ground'], unique: true, cost: 100, where: 'outpost' },
   turret: {
     what: 'Schützt den Außenposten und deckt das Land ringsum.',
-    group: 'defense', name: 'Geschützturm', letter: 'T', w: 1, h: 1, terrain: ['ground'], cost: 60, where: 'outpost',
+    group: 'defense', name: 'Geschützturm', letter: 'T', w: 2, h: 2, terrain: ['ground'], cost: 120, where: 'outpost', power: 2,
   },
   guard: {
     what: 'Wachen verteidigen den Ort, an dem sie wohnen.',

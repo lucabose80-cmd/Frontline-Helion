@@ -79,8 +79,8 @@ describe('Versorgung eines Außenpostens', () => {
     expect(info).toMatchObject({ status: 'ok', percent: 100, fullAt: null });
     expect(info.needs).toHaveLength(1);
     expect(info.needs[0].id).toBe('energy');
-    expect(info.needs[0].perHour).toBe(6);
-    expect(info.needs[0].gets).toBeCloseTo(6);
+    expect(info.needs[0].perHour).toBe(12);
+    expect(info.needs[0].gets).toBeCloseTo(12);
   });
 
   it('sagt voraus, wann er wieder voll ist', () => {
