@@ -1,6 +1,6 @@
 import { GLOW_MS, HOUR_MS, LIMITED, STREAK_STEPS, WAVE_ORDER } from '../game/balance.js';
 import { buildableIn, buildingAt, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
-import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
+import { BUILDINGS, MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { cancelClearingAt } from '../game/clearing.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
@@ -29,6 +29,7 @@ import { finishBuild, finishClearing, shiftTime, tick } from '../game/time.js';
 import { skipHours } from '../game/away.js';
 import { nextLook } from '../render/stages.js';
 import { FACTIONS } from '../render/figures/sprites.js';
+import { marchLeft } from '../render/effects/sortieFight.js';
 import { ChipSheet } from './Sheet.jsx';
 import { newColony } from './useGame.js';
 
@@ -279,6 +280,40 @@ function damageAll(state) {
 
 /** Alles heil, keine Unterbrechung mehr. */
 /** Gelände wie am Anfang. Kacheln, auf denen etwas steht, bleiben, wie sie sind. */
+/**
+ * Ein Wassergraben mit einer Lücke rund um die Gebäude, damit man sieht, dass niemand hindurchläuft. Reißt die
+ * Plasmatürme ab. „Gelände zurücksetzen“ nimmt das Wasser wieder weg.
+ */
+function moat(state) {
+  const next = homeTarget(state);
+  // Ohne Plasmatürme kommt die Horde bis in die Basis und muss sich den Weg am Wasser vorbei suchen.
+  const base = { ...next.base, buildings: next.base.buildings.filter((b) => b.type !== 'plasma') };
+  const boxes = base.buildings.map((b) => ({ ...b, right: b.x + BUILDINGS[b.type].w - 1, bottom: b.y + BUILDINGS[b.type].h - 1 }));
+  const left = Math.max(0, Math.min(...boxes.map((b) => b.x)) - 2);
+  const right = Math.min(base.w - 1, Math.max(...boxes.map((b) => b.right)) + 2);
+  const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - 2);
+  const bottom = Math.min(base.h - 1, Math.max(...boxes.map((b) => b.bottom)) + 2);
+  const tiles = base.tiles.map((tile, i) => {
+    const [x, y] = [i % base.w, Math.floor(i / base.w)];
+    const rim = x >= left && x <= right && y >= top && y <= bottom && (x === left || x === right || y === top || y === bottom);
+    const gap = x === right && Math.abs(y - (top + bottom) / 2) < 1.5;
+    if (!rim || gap || tile.work !== undefined || tile.t === 'water' || buildingAt(base, x, y)) return tile;
+    return { ...tile, t: 'water', was: tile.was ?? tile.t };
+  });
+  return { ...next, base: { ...base, tiles } };
+}
+
+/** Setzt jede Wache, die zu einem Nest unterwegs ist, gleich ans Ziel. */
+function sortieArrive(state, world, now) {
+  return {
+    ...state,
+    sorties: state.sorties.map((s) => {
+      const skip = marchLeft(state, world, s, now);
+      return skip ? { ...s, start: s.start - Math.ceil(skip) - 2000 } : s;
+    }),
+  };
+}
+
 function resetTerrain(state) {
   const cleared = [state.base, ...state.outposts].reduce((next, _, n) => cancelClearingAt(next, n ? state.outposts[n - 1].id : 0), state);
   const reset = (place) => ({
@@ -417,6 +452,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState(resetTerrain)}>
           Gelände zurücksetzen
         </button>
+        <button type="button" onClick={() => setState(moat)}>
+          Wassergraben
+        </button>
         <button type="button" onClick={() => setState((s) => skipHours(s, 1, Date.now()))}>
           1 Stunde weg
         </button>
@@ -524,6 +562,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => sortieReady(s, world))}>
           Gegenschlag bereit
+        </button>
+        <button type="button" onClick={() => setState((s) => sortieArrive(s, world, Date.now()))}>
+          Wache ist am Nest
         </button>
         <button type="button" onClick={() => setState(clearQueue)}>
           Reihe leeren

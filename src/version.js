@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.54';
+export const APP_VERSION = '0.6.55';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.55',
+    date: '2026-12-25',
+    changes: [
+      'Der Reaktor wirkt bei jeder Fraktion anders, im Betrieb, beim Laden und beim Verstärken: keine gleichen Striche in anderer Farbe mehr',
+      'Beim Gegenschlag kämpfen die Wachen wirklich: Tiere stürmen aus dem Nest, fallen getroffen um, die Wachen weichen aus und wehren Bisse ab',
+      'Test-Modus: „Wassergraben“ und „Wache ist am Nest“',
+    ],
+  },
   {
     version: '0.6.54',
     date: '2026-12-25',
