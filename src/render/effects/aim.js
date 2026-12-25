@@ -5,6 +5,7 @@ import { deltaY } from '../../game/ring.js';
 import { homePlot } from '../../game/sight.js';
 import { canAim, HEAD_SIZE, headSprite, pivotOf, socketSprite } from '../aimedArt.js';
 import { decay } from '../decay.js';
+import { fine } from '../fine.js';
 import { buildingStage } from '../stages.js';
 import { battlesAt, engaged, raiderPoint } from './raids.js';
 
@@ -24,12 +25,12 @@ export function paintAimed(ctx, at, tile, { type, lvl }, look, angle, worn, kick
   const stage = buildingStage(type, lvl);
   const u = tile / 16;
   const [left, top] = [at.x - tile / 2, at.y - tile / 2];
-  ctx.drawImage(decay(socketSprite(type, look, stage), worn), left, top, tile, tile);
+  ctx.drawImage(fine(decay(socketSprite(type, look, stage), worn)), left, top, tile, tile);
   const [px, py] = pivotOf(type, look);
   const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
   const [x, y] = [left + px * tile - sin * kick * u, top + py * tile + cos * kick * u];
   const size = HEAD_SIZE * u;
-  ctx.drawImage(decay(headSprite(type, look, stage, angle), worn), x - size / 2, y - size / 2, size, size);
+  ctx.drawImage(fine(decay(headSprite(type, look, stage, angle), worn)), x - size / 2, y - size / 2, size, size);
   return { x: x + sin * tile * 0.55, y: y - cos * tile * 0.55 };
 }
 

@@ -16,52 +16,66 @@ function glows(r, g, b) {
   return max > 215 && (max - min > 70 || min === 255);
 }
 
+let plain = false;
+/** Nur für den Vergleich im Test-Modus: Bauten ohne Veredelung, Fundament und Mauer. */
+export const setPlainBuildings = (on) => {
+  plain = on;
+};
+export const isPlainBuildings = () => plain;
+
 /** image als doppelt so großes Canvas, je Bild nur einmal gerechnet. */
 export function fine(image) {
+  if (plain) return image;
   if (!cache.has(image)) cache.set(image, refine(image));
   return cache.get(image);
 }
 
 function refine(image) {
   const { width: w, height: h } = image;
-  const { data } = image.getContext('2d').getImageData(0, 0, w, h);
-  const src = new Uint32Array(data.buffer);
-  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : src[y * w + x]);
+  // Ein Rand ringsum erspart die Abfragen am Bildrand. Farben als 0xAABBGGRR.
+  const wide = w + 2;
+  const src = new Uint32Array(wide * (h + 2));
+  const read = new Uint32Array(image.getContext('2d').getImageData(0, 0, w, h).data.buffer);
+  for (let y = 0; y < h; y++) src.set(read.subarray(y * w, (y + 1) * w), (y + 1) * wide + 1);
   // Kontur, Schatten und leer: dort fängt eine Kante an.
   const dark = Uint8Array.from(src, (v) => (v >>> 24 < 100 || (v & 255) + ((v >> 8) & 255) + ((v >> 16) & 255) < 70 ? 1 : 0));
-  const edge = (x, y) => x < 0 || y < 0 || x >= w || y >= h || dark[y * w + x] === 1;
   const out = document.createElement('canvas');
   out.width = w * 2;
   out.height = h * 2;
   const ctx = out.getContext('2d');
   const result = ctx.createImageData(w * 2, h * 2);
+  const pixels = new Uint32Array(result.data.buffer);
   for (let y = 0; y < h; y++) {
+    const fall = 1.05 - (y / h) * 0.2;
     for (let x = 0; x < w; x++) {
-      const [e, up, right, left, down] = [at(x, y), at(x, y - 1), at(x + 1, y), at(x - 1, y), at(x, y + 1)];
-      // Ecken von Schrägen werden halbiert (Scale2x).
-      const four = [
-        left === up && left !== down && up !== right ? up : e,
-        up === right && up !== left && right !== down ? right : e,
-        down === left && down !== right && left !== up ? left : e,
-        right === down && right !== up && down !== left ? down : e,
-      ];
+      const at = (y + 1) * wide + x + 1;
+      const e = src[at];
+      const [up, right, left, down] = [src[at - wide], src[at + 1], src[at - 1], src[at + wide]];
       const flat = e === up && e === right && e === left && e === down;
-      four.forEach((v, n) => {
-        const [i, j] = [x * 2 + (n & 1), y * 2 + (n >> 1)];
-        const alpha = v >>> 24;
-        if (!alpha) return;
-        let rgb = [v & 255, (v >> 8) & 255, (v >> 16) & 255];
-        if (alpha > 99 && rgb[0] + rgb[1] + rgb[2] >= 70 && !glows(...rgb)) {
-          let light = 1.05 - (j / (h * 2)) * 0.2;
-          if (n < 2 && edge(x, y - 1)) light += 0.32;
-          else if (!(n & 1) && edge(x - 1, y)) light += 0.18;
-          if (n > 1 && edge(x, y + 1)) light -= 0.24;
-          else if (n & 1 && edge(x + 1, y)) light -= 0.18;
-          if (flat) light += (grain(i >> 1, j) - 0.5) * 0.12;
-          rgb = rgb.map((c) => Math.min(255, c * light));
+      if (flat && !e) continue;
+      for (let n = 0; n < 4; n++) {
+        // Ecken von Schrägen werden halbiert (Scale2x).
+        let v = e;
+        if (!flat) {
+          if (n === 0 && left === up && left !== down && up !== right) v = up;
+          else if (n === 1 && up === right && up !== left && right !== down) v = right;
+          else if (n === 2 && down === left && down !== right && left !== up) v = left;
+          else if (n === 3 && right === down && right !== up && down !== left) v = down;
         }
-        result.data.set([...rgb, alpha], (j * w * 2 + i) * 4);
-      });
+        const [r, g, b, alpha] = [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
+        const to = (y * 2 + (n >> 1)) * w * 2 + x * 2 + (n & 1);
+        if (alpha < 100 || r + g + b < 70 || glows(r, g, b)) {
+          pixels[to] = v;
+          continue;
+        }
+        let light = fall;
+        if (n < 2 && dark[at - wide]) light += 0.32;
+        else if (!(n & 1) && dark[at - 1]) light += 0.18;
+        if (n > 1 && dark[at + wide]) light -= 0.24;
+        else if (n & 1 && dark[at + 1]) light -= 0.18;
+        if (flat) light += (grain(x, y * 2 + (n >> 1)) - 0.5) * 0.12;
+        pixels[to] = ((alpha << 24) | (Math.min(255, b * light) << 16) | (Math.min(255, g * light) << 8) | Math.min(255, r * light)) >>> 0;
+      }
     }
   }
   ctx.putImageData(result, 0, 0);

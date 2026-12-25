@@ -14,6 +14,7 @@ import { worldToScreen } from '../camera.js';
 import { broodOf, drawBeast } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
+import { fine } from '../fine.js';
 import { decay } from '../decay.js';
 import { drawGroundTile } from '../ground.js';
 import { roadPainter } from '../drawOuter.js';
@@ -294,7 +295,7 @@ function paintTarget(ctx, scene, at, key, stage) {
     paintAimed(ctx, at, tile, building, faction, 0, { stage, seed: building.id });
   } else {
     const { w, h } = BUILDINGS[building.type];
-    const image = decay(buildingSprite(building.type, FACTIONS[faction].accent, buildingStage(building.type, building.lvl)), { stage, seed: building.id });
+    const image = fine(decay(buildingSprite(building.type, FACTIONS[faction].accent, buildingStage(building.type, building.lvl)), { stage, seed: building.id }));
     ctx.drawImage(image, at.x - (w * tile) / 2, at.y - (h * tile) / 2, w * tile, h * tile);
   }
 }

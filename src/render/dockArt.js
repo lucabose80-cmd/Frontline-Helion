@@ -1,4 +1,5 @@
 import { decay } from './decay.js';
+import { fine } from './fine.js';
 import { unlit } from './roadArt.js';
 import { grid } from './siteArt.js';
 
@@ -210,5 +211,5 @@ function dockImage(look, lvl, lit, dir, roofed) {
 export function drawDock(ctx, { look, lit, lvl = 1, worn }, at, tile, dir, roofed = true) {
   const size = (SIZE / 16) * tile;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(decay(dockImage(look, lvl, lit, dir, roofed), worn), at.x - size / 2, at.y - size / 2, size, size);
+  ctx.drawImage(fine(decay(dockImage(look, lvl, lit, dir, roofed), worn)), at.x - size / 2, at.y - size / 2, size, size);
 }
