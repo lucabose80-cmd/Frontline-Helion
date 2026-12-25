@@ -1,9 +1,11 @@
 import { BUILDINGS } from './buildings.js';
 import { flood } from './paths.js';
 import { deltaY, TERRAIN_TYPES, wrapY } from './ring.js';
+import { roadTiles } from './roads.js';
 import { homePlot } from './sight.js';
 
-// Wo Streuner laufen können: um Wasser herum. Auf dem eigenen Baufeld gilt dessen Boden, sonst der der Welt.
+// Wo alle laufen können, die nicht fliegen: um Wasser herum. Auf dem eigenen Baufeld gilt dessen Boden, sonst der
+// der Welt. Wo eine eigene Straße über Wasser führt, ist es wie Land.
 
 const WATER = TERRAIN_TYPES.indexOf('water');
 const STEPS = [[0, -1], [-1, 0], [1, 0], [0, 1]];
@@ -14,7 +16,7 @@ const maps = new WeakMap();
 export function wetness(state, world) {
   const own = state?.base.tiles ?? world;
   const known = maps.get(own);
-  if (known?.world === world) return known;
+  if (known?.world === world && known.roads === state?.roads) return known;
   const wet = world.terrain.map((t) => (t === WATER ? 1 : 0));
   if (state) {
     const { w, tiles } = state.base;
@@ -22,6 +24,7 @@ export function wetness(state, world) {
     tiles.forEach(({ t }, i) => {
       wet[wrapY(world, plot.y + Math.floor(i / w)) * world.w + plot.x + (i % w)] = t === 'water' ? 1 : 0;
     });
+    for (const i of roadTiles(world, state.roads ?? {})) wet[i] = 0;
   }
   const shore = new Uint8Array(wet.length);
   wet.forEach((here, i) => {
@@ -30,7 +33,7 @@ export function wetness(state, world) {
     const y = (i - x) / world.w;
     for (const [dx, dy] of STEPS) if (x + dx >= 0 && x + dx < world.w) shore[wrapY(world, y + dy) * world.w + x + dx] = 1;
   });
-  const found = { world, wet, shore };
+  const found = { world, roads: state?.roads, wet, shore };
   maps.set(own, found);
   return found;
 }

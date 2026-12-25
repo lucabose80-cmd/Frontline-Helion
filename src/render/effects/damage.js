@@ -5,6 +5,7 @@ import { cutPoint } from '../../game/raiders.js';
 import { healedAt, repairWork, structureAt } from '../../game/repairs.js';
 import { activeCuts, isLinked, stationRect } from '../../game/roads.js';
 import { homePlot, worldFor } from '../../game/sight.js';
+import { wetness } from '../../game/dry.js';
 import { tilePath } from '../../game/paths.js';
 import { pathLength, pointAlong } from '../../game/route.js';
 
@@ -39,7 +40,7 @@ function teamWay(state, cut) {
       (p) => p.id !== cut.id && isLinked(state, p),
     );
     way = [{ home: true, rect: homePlot(state, world) }, ...places.map((p) => ({ home: false, rect: stationRect(p) }))]
-      .map(({ home, rect }) => ({ home, ...tilePath(world, rect, x, y) }))
+      .map(({ home, rect }) => ({ home, ...tilePath(world, rect, x, y, wetness(state, world)) }))
       .reduce((a, b) => (b.length < a.length ? b : a));
     if (ways.size >= 64) ways.delete(ways.keys().next().value);
     ways.set(key, way);

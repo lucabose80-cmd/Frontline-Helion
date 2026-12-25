@@ -1,3 +1,4 @@
+import { dryReach } from '../lanes.js';
 import { RAID_SECONDS_PER_TILE } from '../../game/balance.js';
 import { isHidden } from '../../game/guns.js';
 import { BEATS } from '../../game/pack.js';
@@ -346,6 +347,7 @@ export function squadAt(state, group, { gun, from, to, firing }, spot = null) {
   if (group.fading !== null) share *= Math.max(0, 1 - group.fading);
   // Sind die Streuner abgezogen, gehen die Wachen heim.
   if (!group.outlook.holds && group.over > LEAVE_MS) share *= Math.max(0, 1 - (group.over - LEAVE_MS) / (BITE_MS - LEAVE_MS));
-  const go = share * reach;
+  // Am Ufer bleiben sie stehen und schießen von dort.
+  const go = dryReach(state, world, home, there, share * reach);
   return { x: home.x + (there.x - home.x) * go, y: home.y + (there.y - home.y) * go, share, back: !firing || group.fading !== null || group.over > LEAVE_MS };
 }

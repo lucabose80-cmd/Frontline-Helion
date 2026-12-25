@@ -2,6 +2,7 @@ import { dronesAt, isAlive, stepMs, typeOf } from '../game/flight.js';
 import { probeAt, probeHits, shooterAt } from '../game/probes.js';
 import { PROBE_LOOKS } from './probeArt.js';
 import { toWater } from './lanes.js';
+import { wetness } from '../game/dry.js';
 import { bossMovers, nestMovers } from './wildlife.js';
 import { patrolSpot, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
@@ -251,7 +252,7 @@ function sortieWay(state, world, { nest, house, place, start }) {
     const post = place === HOME ? homePlot(state, world) : state.outposts.find((o) => o.id === place);
     if (!site || !post) return null;
     if (sortieWays.size >= 16) sortieWays.delete(sortieWays.keys().next().value);
-    sortieWays.set(key, (way = tilePath(world, post, site.x, site.y).points));
+    sortieWays.set(key, (way = tilePath(world, post, site.x, site.y, wetness(state, world)).points));
   }
   return way;
 }
@@ -310,7 +311,7 @@ export function wayTo(state, world, work) {
       [x, y] = [station.x + 1, station.y + 1];
     } else if (work.kind === 'found') [x, y] = [x + 4, y + 4];
     if (paths.size >= 64) paths.delete(paths.keys().next().value);
-    paths.set(id, (way = tilePath(world, homePlot(state, world), x, y).points));
+    paths.set(id, (way = tilePath(world, homePlot(state, world), x, y, wetness(state, world)).points));
   }
   return way;
 }

@@ -66,3 +66,15 @@ export function onLand(state, world, p, ground) {
   }
   return ground;
 }
+
+/** Wie weit man gerade von from nach to kommt, ohne nass zu werden: Anteil des Wegs, höchstens share. */
+export function dryReach(state, world, from, to, share) {
+  const { wet } = wetness(state, world);
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) * share * 4);
+  for (let k = 1; k <= steps; k++) {
+    const d = (share * k) / steps;
+    const [x, y] = [from.x + (to.x - from.x) * d, from.y + (to.y - from.y) * d];
+    if (wet[wrapY(world, Math.floor(y)) * world.w + Math.min(world.w - 1, Math.max(0, Math.floor(x)))]) return (share * (k - 1)) / steps;
+  }
+  return share;
+}

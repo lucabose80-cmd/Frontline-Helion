@@ -7,7 +7,9 @@ import { bigOnes, fightPack, packSpot, SPLASH } from '../../src/game/pack.js';
 import { patrolSpot, neutralSectors, patrolOf } from '../../src/game/patrols.js';
 import { bestHomeSpot, waveOf, walkMs } from '../../src/game/raiders.js';
 import { wrapY } from '../../src/game/ring.js';
-import { worldFor } from '../../src/game/sight.js';
+import { homePlot, worldFor } from '../../src/game/sight.js';
+import { tilePath } from '../../src/game/paths.js';
+import { pathLength, pointAlong } from '../../src/game/route.js';
 import { createState } from '../../src/game/state.js';
 import { beastAt, leavers } from '../../src/render/effects/drawBattle.js';
 import { livingOf, raidersAt } from '../../src/render/effects/raids.js';
@@ -142,6 +144,37 @@ describe('Tiere und Wasser', () => {
     expect(paths).toBe(0);
     expect(wetWalkers).toBe(0);
     expect(wetBites).toBe(0);
+  });
+
+  it('auch Wachen, Bautrupps und Reparaturteams gehen um Wasser herum', () => {
+    let steps = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const world = worldFor(seed);
+      const state = createState(seed, 0);
+      const plot = homePlot(state, world);
+      const water = wetness(state, world);
+      for (const site of world.sites.filter((s) => s.kind === 'nest')) {
+        const { points } = tilePath(world, plot, site.x, site.y, water);
+        const length = pathLength(points);
+        for (let d = 0; d <= length; d += 0.25) {
+          steps++;
+          expect(wetAt(state, world, pointAlong(points, d))).toBe(0);
+        }
+      }
+    }
+    expect(steps).toBeGreaterThan(500);
+  });
+
+  it('über eine eigene Straße darf man auch auf dem Wasser', () => {
+    const world = worldFor(1);
+    const state = createState(1, 0);
+    const i = wetness(null, world).wet.findIndex((w) => w);
+    const at = { x: (i % world.w) + 0.5, y: Math.floor(i / world.w) + 0.5 };
+    const height = world.h / world.segmentIds.length;
+    const segment = world.segmentIds[Math.floor(at.y / height)];
+    const built = { ...state, roads: { [segment]: [i % (world.w * height)] } };
+    expect(wetAt(built, world, at)).toBe(0);
+    expect(wetAt(state, world, at)).toBe(1);
   });
 
   it('Patrouillen laufen um Seen herum', () => {
