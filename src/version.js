@@ -1,8 +1,56 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.42';
+export const APP_VERSION = '0.6.48';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.48',
+    date: '2026-12-25',
+    changes: ['Testliste aufgeräumt: Drin sind nur noch die zehn neuen Punkte'],
+  },
+  {
+    version: '0.6.47',
+    date: '2026-12-25',
+    changes: [
+      'Auroras Wachen kämpfen jetzt bis zum Ende mit: vier Kacheln mit voller Stärke, danach mit einem Viertel weiter. Vorher gingen sie nach fünf Kacheln heim und standen herum, während die Horde weiterlief',
+      'Leitstand draußen: Auf kleinen Handys passt auch der Knopf zum Ausbauen ganz ins Fenster, wenn der Außenposten weiterleitet',
+    ],
+  },
+  {
+    version: '0.6.46',
+    date: '2026-12-25',
+    changes: [
+      'Angriffe fühlen sich nach Horde an: 6, 16 oder 30 Tiere statt 4, 8 oder 14, und sie stürmen gemeinsam los',
+      'In jeder Horde laufen vier besondere Gegner mit. Die Säure von Skorpion und Brutmutter reicht 5 statt 3 Kacheln weit, Behemoth und Hydra treffen beim Durchbruch ein Viertel härter',
+      'Beim Angriff ziehen alle Tiere mit. Danach ist das Nest leer und füllt sich in 5 Stunden wieder. So lange ist der nächste Angriff aus diesem Nest schwächer, und der Gegenschlag trifft bis zur Hälfte härter',
+      'Test-Modus: „Horde sammelt sich“ und „Nest gerade leer“',
+    ],
+  },
+  {
+    version: '0.6.45',
+    date: '2026-12-25',
+    changes: [
+      'Wo gebaut ist, stehen keine Kristalle und Felsen mehr: Bohrer, Straßen, Türme und Stationen sehen sauber aus',
+      'Sträucher und Moos sind graublau statt grün und passen zum Boden',
+    ],
+  },
+  {
+    version: '0.6.44',
+    date: '2026-12-25',
+    changes: [
+      'Jedes Kombi-Gebäude wirkt jetzt bei jeder Fraktion anders, keine Wirkung gibt es doppelt',
+      'Ferrons Arkologie: Schichtbetrieb, alles baut 10 % schneller. Sie spart keine Nahrung mehr',
+      'Vantas Großschmelze: Angezapfter Strom, sie braucht nur halb so viel Energie. Der Serienbetrieb bleibt bei Kael',
+      'Auroras Plasmakraftwerk: Überspannung, während der Zündung kämpft deine Basis um die Hälfte stärker. Die zweite Ladung bleibt bei Kael',
+    ],
+  },
+  {
+    version: '0.6.43',
+    date: '2026-12-25',
+    changes: [
+      'Jede Art hat ihr eigenes Nest: Insekten brüten in Türmen mit glühenden Waben, Bestien in einem Hügel mit Hörnern und Rippen. Nester sind größer als bisher',
+    ],
+  },
   {
     version: '0.6.42',
     date: '2026-12-25',

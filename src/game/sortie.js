@@ -1,23 +1,28 @@
 import { SORTIE_EVERY_MS, SORTIE_MS } from './balance.js';
 import { strengthShare } from './condition.js';
 import { rulesOf } from './factions.js';
-import { CHARGE, guardOf, hitOf } from './guns.js';
+import { guardOf, hitOf } from './guns.js';
 import { homeFighters, homeShare } from './homeguard.js';
+import { bareBonus, siteOf } from './nests.js';
 import { supplyOf } from './outposts.js';
 import { HOME, outpostsOf } from './places.js';
-import { nestKnown, raidPlan, raidsActive, siteOf } from './raiders.js';
+import { nestKnown, raidPlan, raidsActive } from './raiders.js';
 
 // Gegenschlag: Die Elitewache greift ein Nest an, bevor dessen Streuner aufbrechen. Der nächste Überfall
 // wird dadurch schwächer oder fällt aus. Dafür fehlt die Wache, bis sie zurück ist. Niemand fällt, es gibt
 // keine Beute, und das Ergebnis steht beim Start fest.
+// Ist das Nest nach einem Aufbruch noch leer, trifft er härter (nests.js).
 // Er hilft gegen Überfälle draußen und gegen den Angriff auf die Hauptbasis, je nachdem, was zuerst kommt.
 // state.sorties = [{ nest (Schlüssel des Überfalls, zu Hause mit 'home/' davor), house (Wachstube), place (Außenposten oder HOME), start, raid (Aufbruch des
 // Überfalls, den er schwächt), power }].
 
+/** So viele Treffer landet die Wache am Nest. */
+export const SORTIE_HITS = 5;
+
 /** Alle fertigen Wachstuben: [{ building, place, power }], die stärkste zuerst. */
 function houses(state) {
   const { kind } = guardOf(state);
-  const power = (lvl, supply) => Math.round((CHARGE * hitOf(kind, lvl) * supply) / 100);
+  const power = (lvl, supply) => Math.round((SORTIE_HITS * hitOf(kind, lvl) * supply) / 100);
   const home = homeFighters(state)
     .filter((f) => f.building.type === 'guard')
     .map((f) => ({ building: f.building, place: HOME, power: power(f.lvl, homeShare(state, f)) }));
@@ -61,7 +66,7 @@ export function sortieOffer(state, nest, now) {
   const fresh = raids.find((r) => early(r) && !against(state, r.nest));
   const raid = (free && fresh) ?? raids.find((r) => against(state, r.nest)) ?? fresh ?? raids[0];
   const running = against(state, raid.nest);
-  const offer = { raid, running, house: free ?? null, power: free?.power ?? 0, ready: Math.min(...all.map(readyAt), ...away.map(again)) };
+  const offer = { raid, running, house: free ?? null, power: Math.round((free?.power ?? 0) * bareBonus(state, nest, now)), ready: Math.min(...all.map(readyAt), ...away.map(again)) };
   let blocker = null;
   if (!nestKnown(state, raid)) blocker = 'unseen';
   else if (running) blocker = 'done';

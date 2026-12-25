@@ -9,8 +9,10 @@ const base = (lvl) => 3 + 2 * lvl;
 export const CHASE = 6;
 /** Jede wievielte Wegkachel eine Granate trifft. */
 export const SHELL_GAP = 3;
-/** So viele Wegkacheln kämpft ein Trupp, der den Angreifern entgegenrennt. */
-export const CHARGE = 5;
+/** So viele Wegkacheln kämpft ein Trupp, der den Angreifern entgegenrennt, mit voller Stärke. */
+export const CHARGE = 4;
+/** Mit diesem Anteil kämpft er danach weiter, solange sie in Reichweite sind. */
+export const CHARGE_REST = 0.25;
 /** Stärke des zweiten Schlags von hinten (backstab), auf jeder Stufe gleich. */
 export const SECOND_HIT = 8;
 
@@ -36,7 +38,8 @@ export function strengthOf(kind, lvl) {
 /**
  * Schaden je Wegkachel. near[n]: Ist Wegkachel n in Reichweite?
  * beam heizt auf, solange er am Ziel bleibt. swarm jagt nach. ambush schlägt einmal zu, in der Mitte des
- * ersten Stücks. backstab ebenso und am Ende des Stücks noch einmal schwach, wenn es lang genug ist. shell feuert sofort und dann alle drei Kacheln. charge kämpft nur eine kurze Strecke.
+ * ersten Stücks. backstab ebenso und am Ende des Stücks noch einmal schwach, wenn es lang genug ist. shell feuert sofort und dann alle drei Kacheln. charge kämpft erst mit voller Kraft,
+ * dann schwächer weiter.
  */
 export function strikes(kind, lvl, near) {
   const hit = hitOf(kind, lvl);
@@ -62,7 +65,7 @@ export function strikes(kind, lvl, near) {
     if (kind === 'beam') out[n] = here ? hit * Math.min(1.5, 0.4 + 0.1 * run) : 0;
     else if (kind === 'swarm') out[n] = here || chase-- > 0 ? hit : 0;
     else if (kind === 'shell') out[n] = here && count % SHELL_GAP === 1 ? hit : 0;
-    else if (kind === 'charge') out[n] = here && count <= CHARGE ? hit : 0;
+    else if (kind === 'charge') out[n] = here ? hit * (count <= CHARGE ? 1 : CHARGE_REST) : 0;
     else out[n] = here ? hit : 0;
   });
   return out;

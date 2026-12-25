@@ -1,4 +1,4 @@
-import { CHARGE, CHASE, gunOf, guardOf, hitOf, SECOND_HIT, SHELL_GAP } from '../game/guns.js';
+import { CHARGE, CHARGE_REST, CHASE, gunOf, guardOf, hitOf, SECOND_HIT, SHELL_GAP } from '../game/guns.js';
 
 // Wie Türme und Wachen kämpfen, in Worten. Die Zahlen kommen aus guns.js.
 
@@ -15,7 +15,7 @@ const GUNS = {
 };
 
 const GUARDS = {
-  charge: (hit) => `Die Wachen rennen Streunern entgegen und kämpfen ${CHARGE} Kacheln lang mit Stärke ${hit}.`,
+  charge: (hit) => `Die Wachen rennen Streunern entgegen und kämpfen ${CHARGE} Kacheln lang mit Stärke ${hit}, danach mit ${CHARGE_REST * 100} % davon weiter.`,
   drones: (hit) => `Drohnen fliegen immer die ganze Straße ab, Stärke ${hit} je Kachel Weg. Eine Wachstube braucht es nicht.`,
   ambush: (hit) => `Die Wachen lauern versteckt und schlagen je Überfall einmal zu, Stärke ${hit}.`,
   shield: (hit) => `Die Schildträger schießen mit Stärke ${hit} je Kachel Weg. Türme in ihrer Nähe nehmen keinen Schaden.`,

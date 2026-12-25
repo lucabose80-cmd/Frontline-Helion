@@ -44,7 +44,7 @@ function outlook(info, now) {
     case 'short':
       return `Im Lager der Basis fehlt ${missing(info).join(' und ')}. Erst wenn wieder genug da ist, wird voll versorgt.${sinks}`;
     case 'filling':
-      return `Es kommt alles an.${full}`;
+      return full.trim() || 'Es kommt alles an.';
     case 'rest':
       return 'Das Lager zu Hause ist voll, deshalb ruht sie und braucht gerade nichts.';
     default:
