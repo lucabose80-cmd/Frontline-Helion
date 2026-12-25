@@ -186,7 +186,7 @@ function gunMover(scene, group, fight, n) {
       conditionBar(ctx, at.x, at.y - tile * (big ? 1.6 : turret ? 0.5 : 1) - 8, Math.max(20, tile * (big ? 1.5 : 1)), condition);
       if (!hot) return;
       const from = muzzle ?? { x: px, y: py - tile * MUZZLE[faction] };
-      attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat, again });
+      attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat, again, type: turret?.type });
       if (!spat) return;
       // Grüner Speibatzen im Bogen, dann der Einschlag.
       const aim = { x: at.x, y: at.y - tile * 0.2 };
@@ -218,7 +218,7 @@ function overMovers(scene, group, fights) {
     const heat = heatOf(fight);
     return [{
       ...targetOf(scene, group, fight.gun),
-      paint: (ctx, to, { tile }, frame) => attack.over(ctx, { to, u: Math.max(1, tile / 16), beat: single ?? (frame + n * 7) % attack.cycle, power, heat, again }),
+      paint: (ctx, to, { tile }, frame) => attack.over(ctx, { to, type: turret?.type, u: Math.max(1, tile / 16), beat: single ?? (frame + n * 7) % attack.cycle, power, heat, again }),
     }];
   });
 }
