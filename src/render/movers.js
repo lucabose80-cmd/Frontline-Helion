@@ -24,7 +24,7 @@ import { noPowerMovers } from './effects/noPower.js';
 import { builtSoFar, docksOf } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { broodOf, drawBeast } from './figures/beast.js';
-import { figureSprite } from './figures/sprites.js';
+import { figureSprite, paintFigure } from './figures/sprites.js';
 import { paintGuard } from './figures/guard.js';
 import { drawTrain, trainLength } from './truckArt.js';
 import { drawSite } from './siteArt.js';
@@ -278,14 +278,10 @@ function crewPainter(faction, pose, count) {
     const scale = tile / 16;
     for (let n = 0; n < Math.min(count, SPOTS.length); n++) {
       const step = (frame + n) >> 1;
-      const name = pose === 'walk' ? (step % 2 ? 'walkA' : 'walkB') : (step >> 1) % 2 ? 'buildA' : 'buildB';
-      const sprite = figureSprite(faction, name, n % 2 === 0 && n > 0);
+      const name = pose === 'walk' ? `walk${step % 4}` : (step >> 1) % 2 ? 'build0' : 'build1';
+      const sprite = figureSprite(faction, name, n % 2 === 0 && n > 0, 'builder');
       const [dx, dy] = SPOTS[n].map((v) => v * scale);
-      ctx.drawImage(sprite, at.x + dx - (sprite.width * scale) / 2, at.y + dy - sprite.height * scale, sprite.width * scale, sprite.height * scale);
-      if (name === 'buildB') {
-        ctx.fillStyle = '#ffe45c';
-        ctx.fillRect(at.x + dx + 5 * scale, at.y + dy - 3 * scale - ((frame + n) % 3), 2, 2);
-      }
+      paintFigure(ctx, sprite, at.x + dx, at.y + dy + scale, scale);
     }
   };
 }
@@ -353,7 +349,7 @@ function guards(scene) {
     .flatMap((b) => homeSpots(state, world, b, now));
   return [...outside, ...home].map((at) => ({
     ...at,
-    paint: (ctx, p, { tile }, frame) => paintGuard(ctx, faction, (frame >> 1) % 2 ? 'walkA' : 'walkB', at.left, p, tile / 16, at.bare),
+    paint: (ctx, p, { tile }, frame) => paintGuard(ctx, faction, `walk${(frame >> 1) % 4}`, at.left, p, tile / 16, at.bare),
   }));
 }
 

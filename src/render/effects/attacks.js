@@ -106,13 +106,10 @@ const GUARD = {
   // Lichtgewehr im Anschlag: Es lädt kurz auf, dann fliegt ein einzelner heller Bolzen gerade ins Ziel.
   aurora: {
     cycle: 12,
-    bare: true,
     aims: (beat) => beat < 9,
     draw(ctx, { from, to, u, beat }) {
-      const mouth = toward(from, to, 5 * u);
-      ray(ctx, LINE, toward(from, to, -3 * u), mouth, 3 * u);
-      ray(ctx, '#9fb4cc', toward(from, to, -2 * u), mouth, u);
-      box(ctx, '#dbe4f0', from.x, from.y, 2 * u);
+      // Das Gewehr hält die Figur selbst, hier nur, was aus der Mündung kommt.
+      const mouth = toward(from, to, 2 * u);
       if (beat < 4) box(ctx, beat % 2 ? '#ffffff' : '#4fe3ff', mouth.x, mouth.y, (1 + beat) * u);
       if (beat === 4) star(ctx, mouth, 6 * u, u, ['#4fe3ff', '#ffffff']);
       bolt(ctx, mouth, to, (beat - 4) / 3, 8 * u, 3 * u, ['#4fe3ff', '#ffffff']);

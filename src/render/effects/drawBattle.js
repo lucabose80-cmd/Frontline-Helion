@@ -270,9 +270,9 @@ function squadMovers(scene, group, fight) {
         const place = shoots ? (attack.place?.(beat) ?? 'home') : 'home';
         const aims = shoots && attack.aims?.(beat);
         if (place !== 'gone') {
-          const pose = aims ? 'shoot' : walks ? ((frame >> 1) % 2 ? 'walkA' : 'walkB') : 'stand';
+          const pose = aims ? 'shoot' : walks ? `walk${(frame >> 1) % 4}` : 'stand';
           const body = place === 'foe' ? { x: target.x + side * 9 * u, y: target.y + WAIST * u } : p;
-          paintGuard(ctx, faction, pose, place === 'foe' ? side > 0 : left, body, u, shoots && attack.bare);
+          paintGuard(ctx, faction, pose, place === 'foe' ? side > 0 : left, body, u);
         }
         if (!shoots) return;
         attack.draw(ctx, { from: { x: p.x + (left ? -4 : 4) * u, y: p.y - (WAIST - 1) * u }, to: target, u, beat, power: 0 });

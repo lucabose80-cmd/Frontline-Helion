@@ -6,7 +6,7 @@ import { supplyOf } from '../../game/outposts.js';
 import { towerArt } from '../towerArt.js';
 import { towerSpot, towerSupply } from '../../game/towers.js';
 import { worldToScreen } from '../camera.js';
-import { figureSprite } from '../figures/sprites.js';
+import { figureSprite, paintFigure } from '../figures/sprites.js';
 import { badge } from '../badge.js';
 import { drawSite } from '../siteArt.js';
 import { drawBolt } from '../decay.js';
@@ -221,14 +221,12 @@ export function repairMovers({ state, camera, now, faction }) {
             const step = (frame + (side > 0 ? 1 : 0)) >> 1;
             const pose = danger
               ? 'stand'
-              : { walk: step % 2 ? 'walkA' : 'walkB', build: (step >> 1) % 2 ? 'buildA' : 'buildB', cheer: 'stand' }[team.pose];
-            const sprite = figureSprite(faction, pose, side > 0);
-            const [w, h] = [sprite.width * scale, sprite.height * scale];
+              : { walk: `walk${step % 4}`, build: (step >> 1) % 2 ? 'build0' : 'build1', cheer: 'stand' }[team.pose];
+            const sprite = figureSprite(faction, pose, side > 0, 'builder');
             const hop = team.pose === 'cheer' && !danger ? Math.abs((frame % 6) - 3) * scale : 0;
             // Geduckt: nur die obere Hälfte schaut heraus.
             const show = danger ? 0.6 : 1;
-            const [x, y] = [at.x + side * (team.pose === 'walk' ? 6 : 13) * scale - w / 2, at.y + 5 * scale - h * show - hop];
-            ctx.drawImage(sprite, 0, 0, sprite.width, sprite.height * show, x, y, w, h * show);
+            paintFigure(ctx, sprite, at.x + side * (team.pose === 'walk' ? 6 : 13) * scale, at.y + 5 * scale - hop, scale, show);
           }
         },
       },
