@@ -18,7 +18,8 @@ export function wetness(state, world) {
   const known = maps.get(own);
   // Außenposten haben eigenen Boden: Dort kann Wasser zugeschüttet sein.
   const posts = state?.outposts ?? [];
-  if (known?.world === world && known.roads === state?.roads && known.posts.length === posts.length && posts.every((o, n) => known.posts[n] === o.tiles)) {
+  // Nach dem Gelände, nicht nach dem Objekt: Die Oberfläche reicht Kopien der Welt herum, und jedes Neurechnen kostet.
+  if (known?.terrain === world.terrain && known.roads === state?.roads && known.posts.length === posts.length && posts.every((o, n) => known.posts[n] === o.tiles)) {
     return known;
   }
   const wet = world.terrain.map((t) => (t === WATER ? 1 : 0));
@@ -42,7 +43,7 @@ export function wetness(state, world) {
     const y = (i - x) / world.w;
     for (const [dx, dy] of STEPS) if (x + dx >= 0 && x + dx < world.w) shore[wrapY(world, y + dy) * world.w + x + dx] = 1;
   });
-  const found = { world, roads: state?.roads, posts: posts.map((o) => o.tiles), wet, shore };
+  const found = { terrain: world.terrain, roads: state?.roads, posts: posts.map((o) => o.tiles), wet, shore };
   maps.set(own, found);
   return found;
 }
@@ -66,9 +67,11 @@ export function dryWays(world, starts, { wet, shore }, blocked = () => false) {
   };
 }
 
+const AROUND = 4; // so weit ums Baufeld herum darf der Weg hinein ausholen
+
 /**
- * Kürzester Weg auf dem Baufeld von der Weltkachel from (am Rand) bis neben das Gebäude: Weltkacheln ohne from,
- * um Wasser und andere Gebäude herum. null, wenn es keinen gibt.
+ * Kürzester Weg von der Weltkachel from (am Rand) bis neben das Gebäude: Weltkacheln ohne from, um Wasser und
+ * andere Gebäude herum. Liegt Wasser quer, führt er auch ein Stück außen um das Baufeld. null, wenn es keinen gibt.
  */
 export function wayInside(state, world, from, building) {
   const { base } = state;
@@ -76,13 +79,14 @@ export function wayInside(state, world, from, building) {
   const { w, h } = base;
   const [fx, fy] = [(from % world.w) - plot.x, deltaY(world, plot.y, Math.floor(from / world.w))];
   if (fx < 0 || fx >= w || fy < 0 || fy >= h) return null;
-  const closed = new Uint8Array(w * h);
-  base.tiles.forEach(({ t }, i) => {
-    if (t === 'water') closed[i] = 1;
-  });
+  const { wet } = wetness(state, world);
+  const tile = (x, y) => wrapY(world, plot.y + y) * world.w + plot.x + x;
+  const wide = w + 2 * AROUND;
+  const key = (x, y) => (y + AROUND) * wide + x + AROUND;
+  const taken = new Set();
   for (const b of base.buildings) {
     const size = BUILDINGS[b.type];
-    for (let y = b.y; y < b.y + size.h; y++) for (let x = b.x; x < b.x + size.w; x++) closed[y * w + x] = 1;
+    for (let y = b.y; y < b.y + size.h; y++) for (let x = b.x; x < b.x + size.w; x++) taken.add(key(x, y));
   }
   const size = BUILDINGS[building.type];
   const beside = (x, y) => {
@@ -90,21 +94,57 @@ export function wayInside(state, world, from, building) {
     const dy = Math.max(building.y - y, y - building.y - size.h + 1, 0);
     return dx + dy <= 1;
   };
-  const before = new Map([[fy * w + fx, -1]]);
-  const queue = [fy * w + fx];
-  for (const i of queue) {
-    const [x, y] = [i % w, Math.floor(i / w)];
+  const before = new Map([[key(fx, fy), null]]);
+  const queue = [[fx, fy]];
+  for (const [x, y] of queue) {
     if (beside(x, y)) {
       const out = [];
-      for (let j = i; before.get(j) >= 0; j = before.get(j)) out.unshift(wrapY(world, plot.y + Math.floor(j / w)) * world.w + plot.x + (j % w));
+      for (let at = [x, y]; before.get(key(...at)); at = before.get(key(...at))) out.unshift(tile(...at));
       return out;
     }
     for (const [dx, dy] of STEPS) {
       const [nx, ny] = [x + dx, y + dy];
-      const j = ny * w + nx;
-      if (nx < 0 || nx >= w || ny < 0 || ny >= h || closed[j] || before.has(j)) continue;
-      before.set(j, i);
-      queue.push(j);
+      if (nx < -AROUND || nx >= w + AROUND || ny < -AROUND || ny >= h + AROUND) continue;
+      if (plot.x + nx < 0 || plot.x + nx >= world.w) continue;
+      const next = key(nx, ny);
+      if (wet[tile(nx, ny)] || taken.has(next) || before.has(next)) continue;
+      before.set(next, [x, y]);
+      queue.push([nx, ny]);
+    }
+  }
+  return null;
+}
+
+const NEAR = 12; // Kacheln rund um Start und Ziel, in denen nearWay sucht
+
+/**
+ * Weg auf kurze Strecke, um Wasser herum: Weltkacheln von from bis to. Sucht nur in der Nähe und ist damit
+ * billig genug fürs Zeichnen. null, wenn es dort keinen trockenen gibt.
+ */
+export function nearWay(world, from, to, { wet }) {
+  const { w } = world;
+  const [fx, fy] = [from % w, Math.floor(from / w)];
+  const [tx, ty] = [(to % w) - fx, deltaY(world, fy, Math.floor(to / w))];
+  const [left, right] = [Math.max(-fx, Math.min(0, tx) - NEAR), Math.min(w - 1 - fx, Math.max(0, tx) + NEAR)];
+  const [top, bottom] = [Math.min(0, ty) - NEAR, Math.max(0, ty) + NEAR];
+  const at = (dx, dy) => wrapY(world, fy + dy) * w + fx + dx;
+  // Vom Ziel aus suchen, dann steht der Weg in Laufrichtung da.
+  const before = new Map([[to, -1]]);
+  const queue = [[tx, ty]];
+  for (const [x, y] of queue) {
+    const tile = at(x, y);
+    if (tile === from) {
+      const tiles = [from];
+      while (before.get(tiles.at(-1)) >= 0) tiles.push(before.get(tiles.at(-1)));
+      return tiles;
+    }
+    for (const [sx, sy] of STEPS) {
+      const [nx, ny] = [x + sx, y + sy];
+      if (nx < left || nx > right || ny < top || ny > bottom) continue;
+      const next = at(nx, ny);
+      if (before.has(next) || (wet[next] && next !== from)) continue;
+      before.set(next, tile);
+      queue.push([nx, ny]);
     }
   }
   return null;

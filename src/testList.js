@@ -21,21 +21,27 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.56',
-    title: 'Ladeanzeige und Angriff am Wassergraben',
+    version: '0.6.57',
+    title: 'Graben, Ruckeln und Boden unter Gebäuden',
     points: [
       {
-        id: 'charge-slot',
-        text: 'Mit „Ferron“ und „Aurora“ je „Alle Effekte ansehen“: Sitzt die Ladeanzeige jetzt im Gebäude und sieht sie nicht mehr nach einem Strich aus?',
-        warn: '„Alle Effekte ansehen“ hebt wenn nötig den Kern, baut Gebäude um und setzt die Lager.',
-        steps: [dev('Ferron'), dev('Alle Effekte ansehen', { risky: true }), dev('Aurora'), go('home', 'Zur Basis')],
-      },
-      {
-        id: 'moat-bite',
-        text: '„Wassergraben“, „Horde auf Basis ansehen“, abspielen: Laufen die Tiere auch beim Angreifen durch die Lücke, ohne zu springen? Flieger dürfen über Wasser.',
-        warn: '„Wassergraben“ legt Wasser um deine Gebäude und reißt die Plasmatürme ab. „Gelände zurücksetzen“ nimmt das Wasser wieder weg.',
+        id: 'moat-gap',
+        text: '„Wassergraben“, „Horde auf Basis ansehen“, abspielen: Gehen die Tiere ohne Flügel bis zum Schluss durch die Lücke, nie durchs Wasser?',
+        warn: '„Wassergraben“ setzt das Gelände zurück, legt Wasser um deine Gebäude und reißt die Plasmatürme ab. „Gelände zurücksetzen“ nimmt das Wasser wieder weg.',
         steps: [dev('Wassergraben', { risky: true }), dev('Horde auf Basis ansehen'), go('home', 'Zur Basis')],
         tap: REPLAY,
+      },
+      {
+        id: 'horde-smooth',
+        text: 'Beim Abspielen der Horde: Läuft es auf deinem Handy jetzt flüssig, auch wenn sie in der Basis angreift?',
+        steps: [dev('Horde auf Basis ansehen'), go('home', 'Zur Basis')],
+        tap: REPLAY,
+      },
+      {
+        id: 'no-plate',
+        text: 'Mit „Vanta“ und „Aurora“ je „Alle Effekte ansehen“: Stehen die Gebäude jetzt auf dem Boden, ohne aufgesetzt zu wirken?',
+        warn: '„Alle Effekte ansehen“ hebt wenn nötig den Kern, baut Gebäude um und setzt die Lager.',
+        steps: [dev('Vanta'), dev('Alle Effekte ansehen', { risky: true }), dev('Aurora'), go('home', 'Zur Basis')],
       },
     ],
   },
