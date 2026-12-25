@@ -13,10 +13,11 @@ import { drawGates, drawHints, drawRoads, drawSites } from './drawOuter.js';
 import { drawEmblem } from './emblem.js';
 import { FACTIONS } from './figures/sprites.js';
 import { drawFloor, drawFoundings } from './drawOutposts.js';
-import { FAR_PIXELS, groundChunk, hasChunk, GROUND_PIXELS, isPlainGround, placeFloor, RIM, segmentImage } from './ground.js';
+import { FAR_PIXELS, groundChunk, hasChunk, GROUND_PIXELS, isPlainGround, placeFloor, RIM, segmentImage, setBuilt } from './ground.js';
 import { dimOf, stageAt } from '../game/condition.js';
 import { supplyOf } from '../game/outposts.js';
-import { isConnected, isLinked } from '../game/roads.js';
+import { isConnected, isLinked, rectTiles, roadTiles, stationRect } from '../game/roads.js';
+import { towerSpot } from '../game/towers.js';
 import { targetName } from '../game/stations.js';
 import { drawBolt } from './decay.js';
 import { drawHits, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
@@ -42,6 +43,20 @@ function newCanvas(width, height) {
 
 /** So lange (ms) darf ein Bild neue Blöcke malen. Der Rest kommt in den nächsten Bildern, solange steht dort das grobe Bild. */
 const PAINT_MS = 10;
+
+let lastBuilt = [];
+
+/** Meldet dem Boden, wo draußen gebaut ist, sobald sich daran etwas ändert. */
+function clearBuilt(state, world) {
+  const parts = [world, state.roads, state.stations, state.roadTowers];
+  if (parts.every((part, i) => part === lastBuilt[i])) return;
+  lastBuilt = parts;
+  setBuilt(world, [
+    ...roadTiles(world, state.roads),
+    ...state.stations.flatMap((s) => rectTiles(world, stationRect(s))),
+    ...state.roadTowers.flatMap((t) => rectTiles(world, { ...towerSpot(state, t), w: 1, h: 1 })),
+  ]);
+}
 
 /** Gelände als Blöcke oder Segmentbilder, in y endlos wiederholt. Gibt zurück, ob noch Blöcke fehlen. */
 function drawGround(ctx, world, camera, view, snap) {
@@ -345,6 +360,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   drawStars(ctx, view);
+  clearBuilt(state, world);
   const missing = drawGround(ctx, world, camera, view, snap);
   const outer = { state, world, camera, view, now, time, look };
   const shown = homes.flatMap((home) => {

@@ -47,32 +47,6 @@ export const TEST_LIST = [
     ],
   },
   {
-    version: '0.6.41',
-    title: 'Neuer Boden',
-    points: [
-      {
-        id: 'ground-look',
-        text: 'Über die Karte wischen: Gefallen dir Erde, Seen, Felsen und Kristalle? Mit „Alter Boden“ kannst du vergleichen, nochmal drücken schaltet zurück.',
-        steps: [dev('Alles aufdecken'), dev('Alter Boden'), dev('Alter Boden', { off: true, label: 'Neuer Boden' })],
-      },
-      {
-        id: 'ground-plates',
-        text: 'Bodenplatten: Erkennt man bei jeder Fraktion, wo man bauen kann, und heben sich Gebäude und Figuren gut ab?',
-        steps: ['Aurora', 'Ferron', 'Vanta', 'Kael'].map((name) => dev(name)),
-      },
-      {
-        id: 'ground-border',
-        text: 'Am Rand der Basis entlangwischen: Wird dort noch etwas abgeschnitten? Erkennst du die Ruinen (Mauerreste) und die grünen Sträucher?',
-        steps: [go('home', 'Zur Basis')],
-      },
-      {
-        id: 'ground-far',
-        text: 'Weit herauszoomen und wieder hinein, dann schnell wischen: Läuft es auf deinem Handy flüssig? Kurz darf der Boden grob sein, dann wird er fein. Passt er auch im Ring-Tab?',
-        steps: [dev('Alles aufdecken')],
-      },
-    ],
-  },
-  {
     version: '0.6.43',
     title: 'Nester',
     points: [
@@ -114,6 +88,22 @@ export const TEST_LIST = [
   },
   {
     version: '0.6.45',
+    title: 'Boden, Feinschliff',
+    points: [
+      {
+        id: 'ground-under',
+        text: 'Einen Kristallbohrer auf Kristall oder Fels bauen: Sieht er jetzt sauber aus, ohne dass etwas unter ihm hervorragt? Auch Straßen über Felsen ansehen.',
+        steps: [go('home', 'Zur Basis'), dev('Bau sofort fertig')],
+      },
+      {
+        id: 'ground-green',
+        text: 'Über die Karte wischen: Passen die Sträucher jetzt farblich zum Boden?',
+        steps: [dev('Alles aufdecken')],
+      },
+    ],
+  },
+  {
+    version: '0.6.46',
     title: 'Horden',
     points: [
       {

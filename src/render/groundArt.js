@@ -30,8 +30,8 @@ function fels({ oval, poly, rect, outline }, n) {
   rect('#2a3044', 9, 14 + (n % 3), 1, 4);
   rect('#1f2536', 12, 16 - (n % 2), 3, 1);
   if (n % 2) {
-    rect('#3f6b55', 5, 18, 4, 1);
-    rect('#5f9471', 6, 17, 2, 1);
+    rect('#3b5a5e', 5, 18, 4, 1);
+    rect('#56777a', 6, 17, 2, 1);
   }
 }
 
@@ -55,9 +55,9 @@ function berg({ oval, poly, rect, outline }, n) {
   rect('#c3cbdc', peak[0] - 1, peak[1] + 1, 3, 1);
   rect('#a3adc2', peak[0] - 3, peak[1] + 3, 4, 1);
   for (const [x, y, w, h] of [[11, 20, 1, 6], [14, 26, 5, 1], [22, 24, 1, 5], [26, 28, 4, 1], [8, 29, 3, 1]]) rect('#1f2536', x, y, w, h);
-  rect('#3f6b55', 5, 32, 6, 1);
-  rect('#5f9471', 6, 31, 3, 1);
-  rect('#3f6b55', 25, 33, 4, 1);
+  rect('#3b5a5e', 5, 32, 6, 1);
+  rect('#56777a', 6, 31, 3, 1);
+  rect('#3b5a5e', 25, 33, 4, 1);
 }
 
 /** Säulen: x am Boden, Höhe der Spitze, Breite, Neigung. */
@@ -140,11 +140,11 @@ const STRAUCH = [
 
 function strauch({ oval, rect, outline }, n) {
   for (const [x, y, r] of STRAUCH[n]) {
-    oval('#24584a', x, y, r, r);
-    oval('#39806a', x - 0.5, y - 0.7, r - 0.9, r - 0.9);
+    oval('#26404a', x, y, r, r);
+    oval('#3a5b62', x - 0.5, y - 0.7, r - 0.9, r - 0.9);
   }
   outline();
-  for (const [x, y] of STRAUCH[n]) rect('#63b08c', Math.floor(x) - 1, Math.floor(y) - 2, 2, 1);
+  for (const [x, y] of STRAUCH[n]) rect('#688a8c', Math.floor(x) - 1, Math.floor(y) - 2, 2, 1);
   rect('#ffb35c', 7, 7, 1, 1);
 }
 
