@@ -6,6 +6,7 @@ import { raidPlan, raidsActive, raidStrength, waveOf } from '../game/raiders.js'
 import { deltaY, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { inSight, isKnown } from '../game/sight.js';
 import { worldToScreen } from './camera.js';
+import { isFightingAt } from './effects/sortieFight.js';
 import { broodOf, drawBeast } from './figures/beast.js';
 import { drawSite } from './siteArt.js';
 
@@ -170,7 +171,9 @@ export function nestMovers({ state, world, camera, view, now, allSight, replay }
       const gathered = gathering(state, site, now);
       // Wer mitzieht, wird mit dem Rudel gezeichnet.
       const joined = Math.max(0, ...gathered.map((pack) => pack.herd));
-      const herd = Array.from({ length: HERD }, (_, n) => ({ n, shift: n, beast: n < joined ? null : resident(state, world, site, n, now) }));
+      // Während eines Gegenschlags stecken die Bewohner im Kampf (effects/sortieFight.js).
+      const busy = isFightingAt(state, world, site.key, now);
+      const herd = Array.from({ length: HERD }, (_, n) => ({ n, shift: n, beast: busy || n < joined ? null : resident(state, world, site, n, now) }));
       const packs = gathered.flatMap((pack) =>
         Array.from({ length: pack.size }, (_, k) => ({ n: k, shift: firstOf(pack.nest) + k, beast: packBeast(world, site, pack, k, now), wave: pack.wave })),
       );

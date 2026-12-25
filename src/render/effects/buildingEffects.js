@@ -6,7 +6,7 @@ import { arrivalIn } from '../../game/people.js';
 import { homePlot } from '../../game/sight.js';
 import { paintGuard } from '../figures/guard.js';
 import { figureSprite } from '../figures/sprites.js';
-import { box, drone, LINE, mix, pool, ray, ring, star } from './strokes.js';
+import { box, drone, LINE, lob, mix, pool, ray, ring, star } from './strokes.js';
 
 // Was man einem Gebäude der eigenen Basis ansieht: dass es läuft, dass seine Wirkung gerade greift und
 // dass etwas ausgelöst wurde. Reine Anzeige. Neue Wirkungen bekommen hier immer auch ein Bild.
@@ -75,49 +75,143 @@ const RUN = {
     else if (age < 11) ring(ctx, '#8fd0ff', { x: left + w * 0.5, y: top + h * 0.88 }, (age - 6) * u, u, 6);
   },
   hydro: (ctx, area, u, frame) => rise(ctx, ['#7ddc6f', '#c4f5a0'], area, u, frame * 0.6, 2),
-  // Ein Lichtpuls läuft vom Reaktor nach außen.
-  reactor(ctx, { left, top, w, h }, u, frame) {
-    const age = frame % 20;
-    if (age < 8) {
-      ctx.globalAlpha = 1 - age / 8;
-      ring(ctx, '#ffe45c', { x: left + w / 2, y: top + h / 2 }, (2 + age * 0.9) * u, 1.5 * u, 12);
-      ctx.globalAlpha = 1;
-    }
+  reactor(ctx, area, u, frame, faction, big) {
+    CORE[faction](ctx, coreOf(area, big), u, frame, area);
   },
 };
 
-/** Wie die Kraft vom Kraftwerk zu einem Gebäude läuft, je Fraktion anders. */
-const LINK = {
-  // Gerade Lichtbahn, auf der Lichtpakete laufen
-  aurora(ctx, from, to, u, frame) {
-    ctx.globalAlpha = 0.35;
-    ray(ctx, '#4fe3ff', from, to, u);
+/** Wo im Bild der Kern sitzt: Im breiten Kraftwerk links, sonst in der Mitte. */
+const coreOf = ({ left, top, w, h }, big) => ({ x: left + w * (big ? 0.33 : 0.5), y: top + h * 0.53 });
+
+/** Weicher Schein um eine Stelle, share 0 bis 1 durchsichtig. */
+function halo(ctx, color, at, r, u, share) {
+  ctx.globalAlpha = share;
+  pool(ctx, color, at, r, r * 0.8, u);
+  ctx.globalAlpha = 1;
+}
+
+/** Der laufende Reaktor, je Fraktion eine eigene Art. at: Mitte des Kerns. */
+const CORE = {
+  // Lichtkäfig: Zwei schräge Bahnen, auf denen helle Teilchen mit Schweif kreisen, der Kern atmet.
+  aurora(ctx, at, u, frame) {
+    halo(ctx, '#4fe3ff', at, (6 + Math.sin(frame * 0.2) * 1.5) * u, u, 0.35);
+    for (const [n, tilt] of [0.6, -0.6].entries()) {
+      for (let i = 0; i < 2; i++) {
+        for (let tail = 3; tail >= 0; tail--) {
+          const turn = frame * (n ? -0.16 : 0.16) + i * Math.PI - (n ? -tail : tail) * 0.22;
+          const [ox, oy] = [Math.cos(turn) * 11 * u, Math.sin(turn) * 4 * u];
+          ctx.globalAlpha = 1 - tail * 0.25;
+          box(ctx, tail ? '#4fe3ff' : '#ffffff', at.x + ox * Math.cos(tilt) - oy * Math.sin(tilt), at.y + ox * Math.sin(tilt) + oy * Math.cos(tilt), (tail ? 1.5 : 2.5) * u);
+        }
+      }
+    }
     ctx.globalAlpha = 1;
-    for (let i = 0; i < 3; i++) {
-      const at = mix(from, to, (frame * 0.05 + i / 3) % 1);
-      box(ctx, i ? '#4fe3ff' : '#ffffff', at.x, at.y, 3 * u);
+  },
+  // Lebende Wabe: Der Kern schlägt wie ein Herz, die Zellen ringsum leuchten reihum auf, Glut steigt auf.
+  ferron(ctx, at, u, frame, area) {
+    const beat = frame % 16;
+    const thump = beat < 3 || (beat >= 5 && beat < 8);
+    halo(ctx, '#ff5a3c', at, (thump ? 8 : 5) * u, u, thump ? 0.55 : 0.25);
+    for (let i = 0; i < 6; i++) {
+      const turn = (i / 6) * Math.PI * 2;
+      const lit = (Math.floor(frame / 2) + 6 - i) % 6;
+      const cell = { x: at.x + Math.cos(turn) * 9 * u, y: at.y + Math.sin(turn) * 8 * u };
+      box(ctx, LINE, cell.x, cell.y, 4 * u, 4 * u);
+      box(ctx, ['#ffe9a0', '#ff8a3c', '#8e2433'][Math.min(2, lit)], cell.x, cell.y, 2.5 * u, 2.5 * u);
+    }
+    rise(ctx, ['#ff5a3c', '#ffe9a0'], area, u, frame, 3, 1.2);
+  },
+  // Dunkelmeiler: Schatten strudelt von außen in den Kern, der gelbe Riss flackert.
+  vanta(ctx, at, u, frame) {
+    for (let i = 0; i < 9; i++) {
+      const age = ((frame + i * 3.4) % 30) / 30;
+      const far = (1 - age) * 14 * u;
+      const turn = i * 2.4 + age * 4;
+      ctx.globalAlpha = Math.min(1, age * 2.5);
+      box(ctx, ['#2d1f52', '#8a4fd0', '#b18cff'][i % 3], at.x + Math.cos(turn) * far, at.y + Math.sin(turn) * far * 0.7, (3.5 - age * 2) * u);
+    }
+    ctx.globalAlpha = 1;
+    if (frame % 11 < 2 || frame % 17 === 5) {
+      box(ctx, '#ffe45c', at.x, at.y - u, u, 9 * u);
+      star(ctx, { x: at.x, y: at.y - 6 * u }, 3 * u, u, ['#c98a12', '#ffe45c']);
     }
   },
-  // Zuckende rote Blitze
-  ferron(ctx, from, to, u, frame) {
-    if (frame % 5 > 2) return;
-    const jag = (t) => ((((Math.floor(t * 9) * 37 + frame * 13) % 11) - 5) * u) * Math.min(1, 6 * t * (1 - t));
-    ray(ctx, '#ff5a3c', from, to, 1.5 * u, 0, 1, jag);
-    ray(ctx, '#ffe9a0', from, to, Math.max(1, u / 2), 0, 1, jag);
-  },
-  // Dunkle Ranke, die am Boden entlangkriecht
-  vanta(ctx, from, to, u, frame) {
-    const wave = (t) => Math.sin(t * 14 - frame * 0.25) * 2.5 * u;
-    ctx.globalAlpha = 0.75;
-    ray(ctx, '#2d1f52', from, to, 2 * u, 0, 1, wave);
+  // Feldreaktor: Ventile blasen abwechselnd Dampf zur Seite, obenauf kreist ein Warnlicht.
+  kael(ctx, at, u, frame, area) {
+    for (const side of [-1, 1]) {
+      const age = (frame + (side > 0 ? 12 : 0)) % 24;
+      if (age > 9) continue;
+      for (let i = 0; i < 4; i++) {
+        const far = (age + i * 1.6) * u;
+        ctx.globalAlpha = Math.max(0, 0.9 - (age + i * 2) / 16);
+        box(ctx, i % 2 ? '#dfe3da' : '#a3a79c', at.x + side * (8 * u + far), at.y + 3 * u - (i % 2) * 1.5 * u - age * 0.4 * u, (2 + age * 0.35) * u);
+      }
+    }
     ctx.globalAlpha = 1;
-    const at = (frame * 0.04) % 1;
-    ray(ctx, '#b18cff', from, to, 1.5 * u, Math.max(0, at - 0.18), at, wave);
+    const lamp = { x: at.x, y: area.top + 3 * u };
+    box(ctx, LINE, lamp.x, lamp.y, 6 * u, 5 * u);
+    box(ctx, '#ff9a2e', lamp.x, lamp.y, 4 * u, 3 * u);
+    const sweep = Math.sin(frame * 0.3);
+    halo(ctx, '#ffb454', { x: lamp.x + sweep * 7 * u, y: lamp.y }, (2 + Math.abs(sweep) * 3) * u, u, 0.6);
+    box(ctx, '#fff6b0', lamp.x + sweep * 1.5 * u, lamp.y, 1.5 * u);
   },
-  // Dickes Kabel mit wandernden orangefarbenen Strichen
+};
+
+/** Wie die Kraft vom Kraftwerk zu einem Gebäude kommt: nie als Strich, sondern als etwas, das unterwegs ist. */
+const LINK = {
+  // Lichtwürfel springen in flachen Bögen hinüber und ziehen ein Nachbild.
+  aurora(ctx, from, to, u, frame) {
+    for (let i = 0; i < 3; i++) {
+      for (let tail = 2; tail >= 0; tail--) {
+        const t = (frame * 0.045 + i / 3 - tail * 0.035 + 1) % 1;
+        const at = mix(from, to, t);
+        const y = at.y - lob(from, to, t) * 0.6;
+        ctx.globalAlpha = 1 - tail * 0.35;
+        box(ctx, '#4fe3ff', at.x, y, (4 - tail) * u);
+        if (!tail) box(ctx, '#ffffff', at.x, y, 2 * u);
+      }
+    }
+    ctx.globalAlpha = 1;
+  },
+  // Drohnen tragen glühende Zellen hinüber.
+  ferron(ctx, from, to, u, frame) {
+    for (let i = 0; i < 3; i++) {
+      const t = (frame * 0.035 + i / 3) % 1;
+      const at = mix(from, to, t);
+      const y = at.y - lob(from, to, t) * 0.4 - 4 * u + Math.sin(frame * 0.6 + i * 2) * u;
+      drone(ctx, at.x, y, u, frame + i);
+      box(ctx, LINE, at.x, y + 4 * u, 4 * u);
+      box(ctx, (frame + i) % 4 < 2 ? '#ffe9a0' : '#ff5a3c', at.x, y + 4 * u, 2.5 * u);
+    }
+  },
+  // Schatten mit violetten Augen huschen am Boden entlang.
+  vanta(ctx, from, to, u, frame) {
+    const long = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+    const [nx, ny] = [-(to.y - from.y) / long, (to.x - from.x) / long];
+    for (let i = 0; i < 4; i++) {
+      const t = (frame * 0.03 + i / 4) % 1;
+      const at = mix(from, to, t);
+      const swerve = Math.sin(t * 11 + i * 2) * 4 * u;
+      const here = { x: at.x + nx * swerve, y: at.y + ny * swerve };
+      halo(ctx, '#2d1f52', here, 4.5 * u, u, 0.85 * Math.min(1, 6 * t * (1 - t) + 0.2));
+      for (const eye of [-1, 1]) box(ctx, '#d9c2ff', here.x + eye * 1.2 * u, here.y - u, u);
+    }
+  },
+  // Akkufässer rollen auf einer Spur aus Bodenplatten.
   kael(ctx, from, to, u, frame) {
-    ray(ctx, '#1c2019', from, to, 2 * u);
-    for (let t = (frame % 8) / 40; t < 1; t += 0.2) ray(ctx, '#ffb454', from, to, 1.5 * u, t, Math.min(1, t + 0.09));
+    const long = Math.hypot(to.x - from.x, to.y - from.y);
+    for (let far = 0; far < long; far += 7 * u) {
+      const at = mix(from, to, far / long);
+      box(ctx, '#3c403b', at.x, at.y + 2 * u, 3 * u, 1.5 * u);
+    }
+    for (let i = 0; i < 3; i++) {
+      const at = mix(from, to, (frame * 0.035 + i / 3) % 1);
+      const bump = (frame + i) % 4 < 2 ? u : 0;
+      box(ctx, LINE, at.x, at.y - bump, 6 * u, 7 * u);
+      box(ctx, '#a3adbb', at.x, at.y - bump, 4 * u, 5 * u);
+      box(ctx, '#ffb454', at.x, at.y - bump, 4 * u, 2 * u);
+      box(ctx, '#fff6b0', at.x - u, at.y - bump - 1.5 * u, u);
+    }
   },
 };
 
@@ -268,17 +362,51 @@ const EFFECTS = {
   },
 };
 
-/** Ladung: ab und zu ein Funke, je voller desto öfter. Voll knistert die Spule ständig. */
-function charging(ctx, area, u, frame, colors, share) {
-  if (share <= 0.02) return;
-  const pause = Math.max(4, Math.round(30 * (1 - share)));
-  if (frame % pause > 2) return;
-  const n = Math.floor(frame / pause);
-  const from = { x: area.left + area.w * ((n * 0.37) % 1), y: area.top };
-  const to = { x: area.left + area.w * ((n * 0.61 + 0.3) % 1), y: area.top + area.h * 0.5 };
-  ray(ctx, colors[1], from, to, u, 0, 1, (t) => (((Math.floor(t * 6) * 5 + frame) % 5) - 2) * u);
-  box(ctx, colors[2], to.x, to.y, 2 * u);
-}
+/** Die Ladung der Spule, je Fraktion eine eigene Anzeige. share: 0 bis 1. */
+const CHARGE = {
+  // Ein Kranz aus Lichtpunkten schließt sich, voll steigen Funken auf.
+  aurora(ctx, area, u, frame, share) {
+    const middle = { x: area.left + area.w / 2, y: area.top + area.h / 2 };
+    const lit = Math.ceil(share * 14);
+    for (let i = 0; i < 14; i++) {
+      const turn = (i / 14) * Math.PI * 2 - Math.PI / 2;
+      const on = i < lit;
+      const flash = on && Math.floor(frame / 2) % 14 === i;
+      box(ctx, flash ? '#ffffff' : on ? '#4fe3ff' : '#2b4a63', middle.x + Math.cos(turn) * (area.w / 2 + 2 * u), middle.y + Math.sin(turn) * (area.h / 2 + 2 * u), (on ? 2.5 : 1.5) * u);
+    }
+    if (share >= 1) rise(ctx, ['#4fe3ff', '#ffffff'], area, u, frame * 1.5, 4);
+  },
+  // Waben am Sockel füllen sich eine nach der anderen.
+  ferron(ctx, area, u, frame, share) {
+    const lit = Math.ceil(share * 6);
+    for (let i = 0; i < 6; i++) {
+      const at = { x: area.left + area.w / 2 + (i - 2.5) * 5 * u, y: area.top + area.h + (i % 2) * 2.5 * u - u };
+      box(ctx, LINE, at.x, at.y, 5.5 * u, 4.5 * u);
+      box(ctx, i < lit ? (share >= 1 && (frame + i) % 6 < 2 ? '#ffe9a0' : '#ff7a3c') : '#4a2a2a', at.x, at.y, 3.5 * u, 2.5 * u);
+    }
+  },
+  // Dunkle Kristalle wachsen aus dem Boden, je voller desto höher.
+  vanta(ctx, area, u, frame, share) {
+    for (let i = 0; i < 5; i++) {
+      const high = Math.max(0, Math.min(1, share * 5 - i)) * (6 + (i % 2) * 4) * u;
+      if (!high) continue;
+      const at = { x: area.left + area.w * (0.1 + i * 0.2), y: area.top + area.h + (i % 2) * u };
+      box(ctx, LINE, at.x, at.y - high / 2, 5 * u, high + 2 * u);
+      box(ctx, '#8a4fd0', at.x, at.y - high / 2, 3 * u, high);
+      box(ctx, '#d9c2ff', at.x - u, at.y - high / 2, u, high * 0.8);
+      if (share >= 1 && (frame + i * 7) % 20 < 3) star(ctx, { x: at.x, y: at.y - high }, 3 * u, u, ['#b18cff', '#ffffff']);
+    }
+  },
+  // Säule aus Lampen am Rand, oben rot, voll blinkt sie.
+  kael(ctx, area, u, frame, share) {
+    const lit = share >= 1 && frame % 8 < 3 ? 0 : Math.ceil(share * 6);
+    for (let i = 0; i < 6; i++) {
+      const at = { x: area.left + area.w + 2 * u, y: area.top + area.h - (i + 0.5) * 4 * u };
+      box(ctx, LINE, at.x, at.y, 6 * u, 4 * u);
+      box(ctx, i < lit ? (i > 4 ? '#ff5a3c' : '#ffb454') : '#4a4f45', at.x, at.y, 4 * u, 2.5 * u);
+    }
+  },
+};
 
 /** Kalter Dunst zieht von der Pumpe zur Schmelze. */
 function cool(ctx, from, to, u, frame) {
@@ -401,7 +529,7 @@ export function buildingMovers({ state, world, camera, now, faction, replay }) {
           if (info.boosting) {
             corners(ctx, colors[1], area, u, frame);
             sparkle(ctx, area, u, frame, colors, 4);
-          } else charging(ctx, area, u, frame, colors, charge);
+          } else if (charge > 0.02) CHARGE[faction](ctx, area, u, frame, charge);
         }
         if (effect) EFFECTS[effect]?.(ctx, area, u, frame, own);
       },
