@@ -179,8 +179,8 @@ const ART = {
     p('#a8f1ff', 8, top + size - 2, 1, 1);
   },
 
-  // Wachstube: flache Kaserne mit Satteldach, Tür und Fahne.
-  guard({ p, box }, accent, stage) {
+  // Wachstube: gepanzerte Kaserne mit Kuppel, Sichtschlitz, Schleusentür und Standarte.
+  guard({ p, box, disc }, accent, stage) {
     const flag = (x, y) => {
       p(LINE, x, y, 3, 12);
       p(LIGHT, x + 1, y + 1, 1, 10);
@@ -188,8 +188,17 @@ const ART = {
       p(WHITE, x + 3, y + 1, stage > 1 ? 6 : 10, 1);
     };
     const top = stage ? 9 : 15;
-    box(stage ? 2 : 4, top, stage ? 28 : 24, 31 - top, stage ? 10 : 8, '#8a5a3c', stage > 1 ? GOLD : '#d39a6a', '#54382a');
-    for (let y = top + 3; y < 20; y += 3) p('#6e4630', stage ? 3 : 5, y, stage ? 26 : 22, 1);
+    const [left, wide] = stage ? [2, 28] : [4, 24];
+    // Die Kuppel sitzt hinter dem Dach, nur ihre obere Hälfte schaut heraus.
+    disc(LINE, 17, top + 1, stage ? 8 : 7);
+    disc(LIGHT, 17, top + 1, stage ? 7 : 6);
+    disc(WHITE, 15, top - 2, 2);
+    box(left, top, wide, 31 - top, stage ? 10 : 8, STEEL, stage > 1 ? GOLD : LIGHT, DARK);
+    // Leuchtender Sichtschlitz und Fugen der Panzerplatten
+    p(LINE, left + 2, top + 2, wide - 4, 4);
+    p(accent, left + 3, top + 3, wide - 6, 2);
+    p(WHITE, left + 3, top + 3, stage ? 8 : 6, 1);
+    for (let x = left + 7; x < left + wide - 2; x += 7) p(DARK, x, top + 7, 1, 31 - top - (stage ? 17 : 15));
     p(LINE, 13, stage ? 22 : 24, 7, stage ? 9 : 7);
     p(DEEP, 14, stage ? 23 : 25, 5, stage ? 8 : 6);
     p(WINDOW, 17, 26, 1, 2);
@@ -352,12 +361,13 @@ const ART = {
   // Hütte mit zwei Schloten und glühendem Ofenmaul.
   smelter({ p, box }, accent, stage) {
     const hall = stage ? 8 : 14;
-    box(2, hall, 28, 31 - hall, stage ? 12 : 10, '#6e5a58', stage === 3 ? GOLD : '#a58d86', '#453a42');
+    box(2, hall, 28, 31 - hall, stage ? 12 : 10, STEEL, stage === 3 ? GOLD : LIGHT, DARK);
+    p(accent, 3, hall + 3, 26, 1);
     for (const x of [[7], [5, 13], [3, 10, 17], [2, 9, 17, 24]][stage]) {
       const y = stage ? 1 : 6;
       p(LINE, x, y, 6, 13);
-      p('#8d7a78', x + 1, y + 1, 4, 11);
-      p('#c2aaa2', x + 1, y + 1, 1, 11);
+      p(STEEL, x + 1, y + 1, 4, 11);
+      p(WHITE, x + 1, y + 1, 1, 11);
       p('#ff9a2e', x + 1, y + 1, 4, stage > 1 ? 3 : 2);
       p('#ffe45c', x + 2, y + 1, 2, stage > 1 ? 2 : 1);
     }
@@ -469,12 +479,13 @@ const ART = {
   // Zwei Öfen mit gemeinsamer Halle.
   megasmelter({ p, box }, accent, stage) {
     const hot = stage === 3;
-    box(2, stage ? 9 : 13, 60, stage ? 22 : 18, 11, '#6e5a58', hot ? GOLD : '#a58d86', '#453a42');
+    box(2, stage ? 9 : 13, 60, stage ? 22 : 18, 11, STEEL, hot ? GOLD : LIGHT, DARK);
+    p(accent, 3, stage ? 13 : 16, 58, 1);
     for (const x of [[9, 49], [5, 13, 45, 53], [2, 8, 13, 45, 50, 56], [2, 8, 13, 45, 50, 56]][stage]) {
       const y = stage ? 1 : 5;
       p(LINE, x, y, 6, 14);
-      p('#8d7a78', x + 1, y + 1, 4, 12);
-      p('#c2aaa2', x + 1, y + 1, 1, 12);
+      p(STEEL, x + 1, y + 1, 4, 12);
+      p(WHITE, x + 1, y + 1, 1, 12);
       p('#ff9a2e', x + 1, y + 1, 4, stage > 1 ? 3 : 2);
       p('#ffe45c', x + 2, y + 1, 2, stage > 1 ? 2 : 1);
     }
@@ -639,26 +650,26 @@ const ART = {
     const last = stage === 3;
     const crate = (x, y, w = 6) => {
       p(LINE, x - 1, y - 1, w + 2, 8);
-      p('#d9953f', x, y, w, 6);
-      p('#ffd08a', x, y, w, 1);
-      p('#8a5a20', x, y + 3, w, 1);
+      p(LIGHT, x, y, w, 6);
+      p(WHITE, x, y, w, 1);
+      p(accent, x, y + 3, w, 1);
     };
     if (stage === 0) {
       // Kleiner Schuppen, davor ein offener Hof mit Kisten
       p(LINE, 2, 24, 28, 23);
-      p('#3b372e', 3, 25, 26, 21);
-      box(2, 6, 28, 20, 9, '#7a6a4c', '#c9b27e', '#4d4433');
-      for (let y = 10; y < 16; y += 3) p('#5b4f39', 3, y, 26, 1);
+      p(DEEP, 3, 25, 26, 21);
+      box(2, 6, 28, 20, 9, STEEL, LIGHT, DARK);
+      for (let y = 10; y < 16; y += 3) p(DARK, 3, y, 26, 1);
       p(LINE, 10, 17, 12, 9);
       for (let y = 18; y < 26; y += 2) p(STEEL, 11, y, 10, 1);
       crate(5, 30);
       crate(14, 36);
       return;
     }
-    box(2, 2, 28, 45, 14, '#7a6a4c', last ? GOLD : '#c9b27e', '#4d4433');
+    box(2, 2, 28, 45, 14, STEEL, last ? GOLD : LIGHT, DARK);
     for (let y = 7; y < 30; y += 5) {
-      p('#5b4f39', 3, y, 26, 1);
-      p('#a08c62', 3, y + 1, 26, 1);
+      p(DARK, 3, y, 26, 1);
+      p(LIGHT, 3, y + 1, 26, 1);
     }
     p(LINE, 14, 3, 4, 28);
     p(accent, 15, 4, 2, 26);

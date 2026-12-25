@@ -23,7 +23,7 @@ import { decay } from '../decay.js';
 import { drawGroundTile } from '../ground.js';
 import { roadPainter } from '../drawOuter.js';
 import { roadFumes } from '../roadBreak.js';
-import { drySide, onLand } from '../lanes.js';
+import { dryReach, drySide, onLand } from '../lanes.js';
 import { drawSite } from '../siteArt.js';
 import { buildingStage, outsideStage } from '../stages.js';
 import { FACTIONS } from '../figures/sprites.js';
@@ -600,12 +600,36 @@ function biteRoute(world, ground, from, to) {
   const key = `${tile(from)}>${tile(to)}`;
   let tiles = known.get(key);
   if (!tiles) known.set(key, (tiles = nearWay(world, tile(from), tile(to), ground) ?? []));
-  // Die Kacheln dazwischen, erste und letzte sind die genauen Stellen.
-  const between = tiles.slice(1, -1).map((i) => {
+  // Von Kachelmitte zu Kachelmitte, auch in die letzte: Schräg zum Ziel schnitte der Weg eine nasse Ecke.
+  const between = tiles.slice(1).map((i) => {
     const x = (i % world.w) + 0.5;
     return { x, y: from.y + deltaY(world, from.y, Math.floor(i / world.w) + 0.5) };
   });
   return [from, ...between, to];
+}
+
+const REACH_STEPS = 12;
+
+/** Kacheln, die von p aus in wenigen Schritten trocken zu erreichen sind. */
+function dryAround(world, wet, p) {
+  const start = wrapY(world, Math.floor(p.y)) * world.w + Math.floor(p.x);
+  const found = new Set([start]);
+  let edge = [start];
+  for (let step = 0; step < REACH_STEPS; step++) {
+    const next = [];
+    for (const i of edge) {
+      const x = i % world.w;
+      const y = (i - x) / world.w;
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        const to = wrapY(world, ny) * world.w + nx;
+        if (nx < 0 || nx >= world.w || wet[to] || found.has(to)) continue;
+        found.add(to);
+        next.push(to);
+      }
+    }
+    edge = next;
+  }
+  return found;
 }
 
 export function leavers(scene, group) {
@@ -617,14 +641,17 @@ export function leavers(scene, group) {
   const spots = group.outlook.hits.map(({ key }) => structureAt(state, key)).filter(Boolean);
   const gone = Math.max(0, group.over - LEAVE_MS);
   const [brood, wave] = [broodOf(nestOf(group)), group.outlook.wave];
+  const reach = dryAround(world, wet, end);
+  const tileAt = (x, y) => wrapY(world, Math.floor(y)) * world.w + Math.min(world.w - 1, Math.max(0, Math.floor(x)));
   return livingOf(group).map((n, k) => {
     const behind = packSpot(n, group.outlook.size, wave)[0];
     const spot = spots[k % spots.length] ?? end;
     // Am Wasser drängen sie sich auf der trockenen Seite.
     const flies = canFly(brood, n, wave);
-    const places = BITES.filter(([x, y]) => flies || !wet[wrapY(world, Math.floor(spot.y + y)) * world.w + Math.min(world.w - 1, Math.max(0, Math.floor(spot.x + x)))]);
+    const places = BITES.filter(([x, y]) => flies || reach.has(tileAt(spot.x + x, spot.y + y)));
     const [dx, dy] = places[Math.floor(k / Math.max(1, spots.length)) % places.length] ?? [0, 0];
-    const bite = { x: spot.x + dx, y: end.y + deltaY(world, end.y, spot.y) + dy };
+    // Kommt keiner zu Fuß an das Ziel heran, bleiben sie am Ende ihres Wegs.
+    const bite = flies || places.length ? { x: spot.x + dx, y: end.y + deltaY(world, end.y, spot.y) + dy } : end;
     // Zu Fuß geht es um das Wasser herum, Flieger nehmen die gerade Linie.
     const route = flies ? [end, bite] : biteRoute(world, ground, end, bite);
     const length = pathLength(route);
@@ -634,16 +661,30 @@ export function leavers(scene, group) {
     const biting = group.over >= run && !gone;
     // Zurück geht es denselben Weg.
     const share = Math.min(1, group.over / run);
-    const walked = gone ? Math.max(0, total - (gone / 1000) * FLEE * 2) : share * total;
+    // Wer beim Abzug noch unterwegs war, kehrt dort um, wo er ist.
+    const walked = gone ? Math.max(0, total * Math.min(1, LEAVE_MS / run) - (gone / 1000) * FLEE * 2) : share * total;
     // Die eigene Bahn neben dem Weg läuft auf den ersten Kacheln aus.
     const start = placeInLine(scene, group, n, behind);
     const from = raiderPoint(group, behind);
     const [ox, oy] = [start.x - from.x, deltaY(world, from.y, start.y)];
+    const way = (d) => (d < behind ? raiderPoint(group, behind - d) : pointAlong(route, d - behind));
+    // Wie viel der Bahn neben dem Weg an jeder Stelle trocken ist. Engstellen wirken schon davor, damit niemand springt.
+    const funnel = Math.max(0.25, Math.min(FUNNEL, total)); // am Bissen ist niemand mehr neben dem Weg
+    const narrow = flies ? [] : Array.from({ length: Math.ceil(funnel * 10) }, (_, i) => {
+      const [at, on] = [i / 10, way(i / 10)];
+      const lane = 1 - at / funnel;
+      return [at, dryReach(state, world, on, { x: on.x + ox * lane, y: on.y + oy * lane }, 1) * lane];
+    });
+    const room = (d) => Math.max(0, narrow.reduce((least, [at, wide]) => Math.min(least, wide + Math.abs(d - at) / funnel), 1));
     const along = (d) => {
-      const on = d < behind ? raiderPoint(group, behind - d) : pointAlong(route, d - behind);
-      const lane = Math.max(0, 1 - d / FUNNEL);
+      const on = way(d);
+      const lane = Math.max(0, 1 - d / funnel);
       const mixed = { x: on.x + ox * lane, y: on.y + oy * lane };
-      return flies ? mixed : onLand(state, world, mixed, on);
+      if (flies) return mixed;
+      // Neben dem Weg nur so weit, wie es trocken ist: Auch eine trockene Stelle jenseits des Wassers zählt nicht.
+      const wide = Math.min(lane, room(d));
+      const spot = { x: on.x + ox * wide, y: on.y + oy * wide };
+      return wet[tileAt(spot.x, spot.y)] ? on : spot;
     };
     const here = along(walked);
     // Beim Nagen schauen sie auf das Ziel, sonst in Laufrichtung.
@@ -651,8 +692,7 @@ export function leavers(scene, group) {
     const left = biting ? dx > 0 : next.x < here.x;
     return {
       n,
-      // Falls eine Ecke doch ins Wasser ragt, rücken sie zum Bissen hin ans Ufer.
-      ...(flies ? here : onLand(state, world, here, bite)),
+      ...here,
       paint(ctx, p, { tile }, frame) {
         ctx.globalAlpha = Math.min(1, (BITE_MS - group.over) / 1200);
         drawBeast(ctx, p, tile, frame, { brood, n, wave, left, pose: biting ? 'eat' : 'walk' });

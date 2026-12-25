@@ -1,8 +1,19 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.57';
+export const APP_VERSION = '0.6.58';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.58',
+    date: '2026-12-25',
+    changes: [
+      'Die Horde geht nirgends mehr durchs Wasser: Kommt sie von einer Seite nicht trocken an ein Gebäude, greift sie das nächste erreichbare an oder kommt von einer anderen Seite',
+      'Beim Nagen und Abziehen springt kein Tier mehr über Wasser',
+      'Test-Modus: Der Wassergraben hat immer eine offene Lücke',
+      'Aurora: Wachstube, Lager und Schmelze aus hellem Stahl statt Holz und Ziegel',
+      'Die allgemeine Notiz der Testliste beginnt mit jeder Version leer',
+    ],
+  },
   {
     version: '0.6.57',
     date: '2026-12-25',

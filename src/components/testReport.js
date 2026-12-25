@@ -3,6 +3,11 @@ export function numbered(list) {
   return list.flatMap(({ version, title, points }) => points.map((p) => ({ ...p, version, group: title }))).map((p, i) => ({ ...p, nr: i + 1 }));
 }
 
+/** Die allgemeine Notiz gehört zu einer Version. Eine ältere stünde sonst in jedem neuen Ergebnis wieder. */
+export function freshNote(data, version) {
+  return data.generalFor === version ? data : { ...data, general: '', generalFor: version };
+}
+
 /** 1, 2, 3, 7 wird zu "1–3, 7". */
 function ranges(numbers) {
   const runs = [];

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TEST_LIST } from '../testList.js';
-import { numbered } from './testReport.js';
+import { freshNote, numbered } from './testReport.js';
 
 /** Eigener Schlüssel: Haken und Notizen überstehen neue Versionen und eine neue Kolonie. */
 const KEY = 'frontline-helion-testliste';
@@ -9,12 +9,13 @@ const EMPTY = { marks: {}, general: '', at: null, pinned: false };
 /** Der Rauchtest setzt eine eigene Liste ein, damit er nicht an den aktuellen Punkten hängt. */
 export const LIST = window.__testliste ?? TEST_LIST;
 export const POINTS = numbered(LIST);
+const NEWEST = LIST.at(-1)?.version;
 
 function load() {
   try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY)) };
+    return freshNote({ ...EMPTY, ...JSON.parse(localStorage.getItem(KEY)) }, NEWEST);
   } catch {
-    return EMPTY;
+    return freshNote(EMPTY, NEWEST);
   }
 }
 
@@ -55,7 +56,7 @@ export function useTestList() {
       return { ...d, marks, at: nextOpen(marks, id) };
     }),
     step: (by) => setData((d) => ({ ...d, at: POINTS[(current.nr - 1 + by + POINTS.length) % POINTS.length].id })),
-    setGeneral: (general) => setData((d) => ({ ...d, general })),
+    setGeneral: (general) => setData((d) => ({ ...d, general, generalFor: NEWEST })),
     pin: (pinned, at = current.id) => setData((d) => ({ ...d, pinned, at })),
   };
 }

@@ -21,27 +21,21 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.57',
-    title: 'Graben, Ruckeln und Boden unter Gebäuden',
+    version: '0.6.58',
+    title: 'Wasser und Aurora-Gebäude',
     points: [
       {
-        id: 'moat-gap',
-        text: '„Wassergraben“, „Horde auf Basis ansehen“, abspielen: Gehen die Tiere ohne Flügel bis zum Schluss durch die Lücke, nie durchs Wasser?',
+        id: 'moat-dry',
+        text: '„Wassergraben“, „Horde auf Basis ansehen“, abspielen: Bleiben die Tiere ohne Flügel im Anmarsch, beim Nagen und beim Abziehen aus dem Wasser?',
         warn: '„Wassergraben“ setzt das Gelände zurück, legt Wasser um deine Gebäude und reißt die Plasmatürme ab. „Gelände zurücksetzen“ nimmt das Wasser wieder weg.',
         steps: [dev('Wassergraben', { risky: true }), dev('Horde auf Basis ansehen'), go('home', 'Zur Basis')],
         tap: REPLAY,
       },
       {
-        id: 'horde-smooth',
-        text: 'Beim Abspielen der Horde: Läuft es auf deinem Handy jetzt flüssig, auch wenn sie in der Basis angreift?',
-        steps: [dev('Horde auf Basis ansehen'), go('home', 'Zur Basis')],
-        tap: REPLAY,
-      },
-      {
-        id: 'no-plate',
-        text: 'Mit „Vanta“ und „Aurora“ je „Alle Effekte ansehen“: Stehen die Gebäude jetzt auf dem Boden, ohne aufgesetzt zu wirken?',
+        id: 'aurora-steel',
+        text: 'Mit „Aurora“, „Alle Effekte ansehen“: Passen Wachstube, Lager und Schmelze jetzt zum Rest, oder sticht noch ein Gebäude heraus?',
         warn: '„Alle Effekte ansehen“ hebt wenn nötig den Kern, baut Gebäude um und setzt die Lager.',
-        steps: [dev('Vanta'), dev('Alle Effekte ansehen', { risky: true }), dev('Aurora'), go('home', 'Zur Basis')],
+        steps: [dev('Aurora'), dev('Alle Effekte ansehen', { risky: true }), go('home', 'Zur Basis')],
       },
     ],
   },

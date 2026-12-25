@@ -1,6 +1,7 @@
 import { GLOW_MS, HOUR_MS, LIMITED, STREAK_STEPS, WAVE_ORDER } from '../game/balance.js';
+import { moatTiles } from './moat.js';
 import { buildableIn, buildingAt, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
-import { BUILDINGS, MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
+import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { cancelClearingAt } from '../game/clearing.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
@@ -287,23 +288,7 @@ function moat(state) {
   const next = homeTarget(resetTerrain(state));
   // Ohne Plasmatürme kommt die Horde bis in die Basis und muss sich den Weg am Wasser vorbei suchen.
   const base = { ...next.base, buildings: next.base.buildings.filter((b) => b.type !== 'plasma') };
-  const boxes = base.buildings.map((b) => ({ ...b, right: b.x + BUILDINGS[b.type].w - 1, bottom: b.y + BUILDINGS[b.type].h - 1 }));
-  const inner = Math.max(...boxes.map((b) => b.right));
-  // Eine Kachel Land bleibt zum Rand des Baufelds, damit man außen herum zur Lücke kommt.
-  const left = Math.max(1, Math.min(...boxes.map((b) => b.x)) - 3);
-  const right = Math.min(base.w - 2, inner + 3);
-  const top = Math.max(1, Math.min(...boxes.map((b) => b.y)) - 3);
-  const bottom = Math.min(base.h - 2, Math.max(...boxes.map((b) => b.bottom)) + 3);
-  const tiles = base.tiles.map((tile, i) => {
-    const [x, y] = [i % base.w, Math.floor(i / base.w)];
-    if (tile.work !== undefined) return tile;
-    // Die Lücke ist ein Gang vom Gebäude bis zum Rand, frei auch von altem Wasser, sonst wäre alles eingeschlossen.
-    if (x > inner && Math.abs(y - (top + bottom) / 2) < 1.5) return tile.t === 'water' ? { ...tile, t: 'ground', was: tile.was ?? 'water' } : tile;
-    const rim = x >= left && x <= right && y >= top && y <= bottom && (x === left || x === right || y === top || y === bottom);
-    if (!rim || tile.t === 'water' || buildingAt(base, x, y)) return tile;
-    return { ...tile, t: 'water', was: tile.was ?? tile.t };
-  });
-  return { ...next, base: { ...base, tiles } };
+  return { ...next, base: { ...base, tiles: moatTiles(base) } };
 }
 
 /** Setzt jede Wache, die zu einem Nest unterwegs ist, gleich ans Ziel. */

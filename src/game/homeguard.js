@@ -1,7 +1,7 @@
 import { CORE_GUARD_LESS, LOW, MIN_CORE, SORTIE_MS, SUPPLY_MIN, SURGE } from './balance.js';
 import { BUILDINGS } from './buildings.js';
 import { strengthShare } from './condition.js';
-import { dryWays, wayInside, wetness } from './dry.js';
+import { dryWays, openGround, wayInside, wetness } from './dry.js';
 import { rulesOf } from './factions.js';
 import { guardOf, gunOf } from './guns.js';
 import { postUse } from './outposts.js';
@@ -66,11 +66,17 @@ export function homeShare(state, { building, use }) {
 
 const ways = new WeakMap();
 
-/** Vom nächsten Nest bis an den Rand des Baufelds, um fremde Basen und Wasser herum: { nest, tiles }. */
-function wayHome(state) {
+/**
+ * Vom nächsten Nest bis an den Rand des Baufelds, um fremde Basen und Wasser herum: { nest, tiles }.
+ * goals: nur an diesen Kacheln des Baufelds ankommen.
+ */
+function wayHome(state, goals) {
   const { seed } = state;
   // Der Boden der Basis entscheidet mit, wo sie an Land kommen.
-  let way = ways.get(state.base.tiles);
+  let known = ways.get(state.base.tiles);
+  if (!known) ways.set(state.base.tiles, (known = new Map()));
+  const key = goals?.join() ?? '';
+  let way = known.get(key);
   if (!way) {
     const world = worldFor(seed);
     const others = new Set(aiHomes(seed).flatMap((i) => rectTiles(world, plotRect(world, i))));
@@ -79,8 +85,8 @@ function wayHome(state) {
     const { cost } = flood(world, own, null, { blocked });
     const at = ({ x, y }) => y * world.w + x;
     const nest = world.sites.filter((s) => s.kind === 'nest').reduce((a, b) => (cost[at(b)] < cost[at(a)] ? b : a));
-    const tiles = dryWays(world, own, wetness(state, world), blocked)(at(nest));
-    ways.set(state.base.tiles, (way = { nest: nest.key, tiles }));
+    const tiles = dryWays(world, goals ?? own, wetness(state, world), blocked)(at(nest));
+    known.set(key, (way = { nest: nest.key, tiles }));
   }
   return way;
 }
@@ -114,12 +120,30 @@ export function nearestAtHome(state, i) {
  * null, solange nur der Kern steht.
  */
 export function homeRaid(state) {
-  const { nest, tiles } = wayHome(state);
-  const [first] = nearestAtHome(state, tiles.at(-1));
-  if (!first) return null;
+  if (!targets(state).length) return null;
   const world = worldFor(state.seed);
   const plot = homePlot(state, world);
-  const around = wayInside(state, world, tiles.at(-1), first.building);
+  let { nest, tiles } = wayHome(state);
+  // Das nächste Gebäude, zu dem man von dort ohne Wasser kommt.
+  const inside = () => {
+    for (const one of nearestAtHome(state, tiles.at(-1))) {
+      const around = wayInside(state, world, tiles.at(-1), one.building);
+      if (around) return { first: one, around };
+    }
+    return null;
+  };
+  let found = inside();
+  if (!found) {
+    // Von dieser Seite ist alles abgeschnitten: an einer Stelle ankommen, von der es trocken weitergeht.
+    const open = openGround(state, world, targets(state));
+    const goals = rectTiles(world, plotRect(world, ownHomeIndex(state.seed))).filter((i) => open.has(i));
+    if (goals.length) {
+      ({ nest, tiles } = wayHome(state, goals));
+      found = inside();
+    }
+  }
+  const first = found?.first ?? nearestAtHome(state, tiles.at(-1))[0];
+  const around = found?.around;
   const way = around ? [...tiles, ...around] : [...tiles];
   // Führt nur Wasser hin, geht es geradeaus.
   while (!around) {

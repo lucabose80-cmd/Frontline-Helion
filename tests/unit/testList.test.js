@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numbered, testReport } from '../../src/components/testReport.js';
+import { freshNote, numbered, testReport } from '../../src/components/testReport.js';
 import { TEST_LIST } from '../../src/testList.js';
 import { CHANGELOG } from '../../src/version.js';
 
@@ -41,5 +41,15 @@ describe('Ergebnis zum Kopieren', () => {
     expect(testReport(points, { marks: {}, general: '' }, '1.1')).toBe(
       'Testergebnis Frontline Helion 1.1: 0 passen, 0 passen nicht, 6 offen (von 6)\n\nNoch offen: 1–6',
     );
+  });
+});
+
+describe('Allgemeine Notiz', () => {
+  it('bleibt in derselben Version und verschwindet mit der nächsten', () => {
+    const data = { general: 'alt', generalFor: '1.1', marks: {} };
+    expect(freshNote(data, '1.1').general).toBe('alt');
+    expect(freshNote(data, '1.2').general).toBe('');
+    // Stände von vorher kennen keine Version.
+    expect(freshNote({ general: 'alt' }, '1.2').general).toBe('');
   });
 });
