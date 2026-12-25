@@ -1,7 +1,7 @@
 import { SORTIE_EVERY_MS, SORTIE_MS } from './balance.js';
 import { strengthShare } from './condition.js';
 import { rulesOf } from './factions.js';
-import { CHARGE, guardOf, hitOf } from './guns.js';
+import { guardOf, hitOf } from './guns.js';
 import { homeFighters, homeShare } from './homeguard.js';
 import { bareBonus, siteOf } from './nests.js';
 import { supplyOf } from './outposts.js';
@@ -16,10 +16,13 @@ import { nestKnown, raidPlan, raidsActive } from './raiders.js';
 // state.sorties = [{ nest (Schlüssel des Überfalls, zu Hause mit 'home/' davor), house (Wachstube), place (Außenposten oder HOME), start, raid (Aufbruch des
 // Überfalls, den er schwächt), power }].
 
+/** So viele Treffer landet die Wache am Nest. */
+export const SORTIE_HITS = 5;
+
 /** Alle fertigen Wachstuben: [{ building, place, power }], die stärkste zuerst. */
 function houses(state) {
   const { kind } = guardOf(state);
-  const power = (lvl, supply) => Math.round((CHARGE * hitOf(kind, lvl) * supply) / 100);
+  const power = (lvl, supply) => Math.round((SORTIE_HITS * hitOf(kind, lvl) * supply) / 100);
   const home = homeFighters(state)
     .filter((f) => f.building.type === 'guard')
     .map((f) => ({ building: f.building, place: HOME, power: power(f.lvl, homeShare(state, f)) }));

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SORTIE_EVERY_MS, SORTIE_MS } from '../../src/game/balance.js';
 import { FACTION_IDS } from '../../src/game/factions.js';
-import { CHARGE, hitOf } from '../../src/game/guns.js';
+import { hitOf } from '../../src/game/guns.js';
 import { homeFighters } from '../../src/game/homeguard.js';
 import { lodesOf } from '../../src/game/lodes.js';
 import { raidOutlook, raidPlan, raidStrength, walkMs } from '../../src/game/raiders.js';
 import { siteOf } from '../../src/game/nests.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { distance, homePlot, revealRect, worldFor } from '../../src/game/sight.js';
-import { sortieOffer, startSortie } from '../../src/game/sortie.js';
+import { SORTIE_HITS, sortieOffer, startSortie } from '../../src/game/sortie.js';
 import { createState } from '../../src/game/state.js';
 import { startRoad, startStation } from '../../src/game/stations.js';
 import { finishBuild, shiftTime, tick } from '../../src/game/time.js';
@@ -40,7 +40,7 @@ describe('Gegenschlag', () => {
     const { state, raid } = colony();
     const before = raidStrength(state, raid);
     const sent = startSortie(state, raid.nest, 0);
-    const power = CHARGE * hitOf('charge', 1);
+    const power = SORTIE_HITS * hitOf('charge', 1);
     expect(sent.sorties).toEqual([{ nest: raid.nest, house: 90, place: 0, start: 0, raid: 2 * HOUR, power }].map((s) => ({ ...s, place: sent.sorties[0].place })));
     expect(raidStrength(sent, raid)).toBe(Math.max(0, before - power));
     // Einer je Überfall, und die Wache ruht.

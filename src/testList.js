@@ -133,4 +133,17 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.47',
+    title: 'Wachen der Hauptbasis',
+    points: [
+      {
+        id: 'home-guards-stay',
+        text: '„Horde auf Basis ansehen“ mit „Aurora“ und den Rückblick abspielen: Laufen die Wachen der Horde entgegen und schießen, bis der Angriff vorbei ist?',
+        warn: '„Türme sofort“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
+        steps: [dev('Aurora'), dev('Türme sofort', { risky: true }), dev('Horde auf Basis ansehen')],
+        tap: REPLAY,
+      },
+    ],
+  },
 ];

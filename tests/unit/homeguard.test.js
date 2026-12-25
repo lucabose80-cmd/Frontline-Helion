@@ -249,3 +249,17 @@ describe('Zustand bleibt beim Umbauen', () => {
     expect(loaded.notice).toMatchObject({ home: true });
   });
 });
+
+describe('Wachen zu Hause im Kampf', () => {
+  it('Aurora, Ferron und Kael kämpfen vom ersten Treffer bis zum Ende, Vantas Wachen schlagen einmal zu', () => {
+    for (const faction of FACTION_IDS) {
+      const state = colony(6, [['guard', 3], ['smelter', 3]], faction);
+      const raid = raidPlan(state).find((r) => r.target.kind === 'base');
+      const { shooters } = raidOutlook(state, raid);
+      const fights = shooters.map((here) => here.some(({ kind }) => kind === 'guard'));
+      expect(fights.filter(Boolean).length, faction).toBeGreaterThan(0);
+      if (faction === 'vanta') expect(fights.filter(Boolean)).toHaveLength(1);
+      else expect(fights.slice(fights.indexOf(true)), faction).not.toContain(false);
+    }
+  });
+});

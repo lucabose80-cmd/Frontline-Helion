@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.46';
+export const APP_VERSION = '0.6.47';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.47',
+    date: '2026-12-25',
+    changes: [
+      'Auroras Wachen kämpfen jetzt bis zum Ende mit: vier Kacheln mit voller Stärke, danach mit einem Viertel weiter. Vorher gingen sie nach fünf Kacheln heim und standen herum, während die Horde weiterlief',
+      'Leitstand draußen: Auf kleinen Handys passt auch der Knopf zum Ausbauen ganz ins Fenster, wenn der Außenposten weiterleitet',
+    ],
+  },
   {
     version: '0.6.46',
     date: '2026-12-25',
