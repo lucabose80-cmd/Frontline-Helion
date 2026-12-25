@@ -1,10 +1,10 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.48';
+export const APP_VERSION = '0.6.49';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
   {
-    version: '0.6.48',
+    version: '0.6.49',
     date: '2026-12-25',
     changes: [
       'Neue Straßentürme für Aurora, Ferron und Kael: Im Kampf öffnen sie sich, jede Ausbaustufe sieht anders aus',
@@ -14,6 +14,11 @@ export const CHANGELOG = [
       'Baustellen je Fraktion: Lichtprojektoren, Schweißdrohnen, dunkler Nebel oder ein Kran',
       'Auroras Straßen sind dunkler, mit Laternen am Rand',
     ],
+  },
+  {
+    version: '0.6.48',
+    date: '2026-12-25',
+    changes: ['Testliste aufgeräumt: Drin sind nur noch die zehn neuen Punkte'],
   },
   {
     version: '0.6.47',
