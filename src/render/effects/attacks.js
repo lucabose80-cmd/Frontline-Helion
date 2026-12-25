@@ -1,4 +1,4 @@
-import { bolt, boom, box, drone, LINE, lob, mix, ray, ring, star, toward } from './strokes.js';
+import { bolt, box, drone, LINE, mix, ray, ring, star, toward } from './strokes.js';
 import { claws, TOWER } from './towerAttacks.js';
 
 // Wie jede Fraktion angreift: Straßenturm, Geschütz im Außenposten und Wachen, je mit eigenem Bild.
@@ -76,27 +76,50 @@ const TURRET = {
       }
     },
   },
-  // Zwei Rohre feuern kurz nacheinander Granaten, Hülsen fliegen heraus.
+  // Das Doppelrohr feuert abwechselnd flache Leuchtspuren. Sie kommen aus den Mündungen, Hülsen fliegen nach hinten.
   kael: {
-    cycle: 24, impact: 9,
+    cycle: 24, impact: 4,
     draw(ctx, { from, to, u, beat, power }) {
-      for (const [i, side] of [-1, 1].entries()) {
-        const age = beat - i * 4;
-        const mouth = { x: from.x + side * 3 * u, y: from.y };
-        const hit = { x: to.x + side * 5 * u, y: to.y + side * 2 * u };
-        if (age < 0) continue;
+      const far = Math.max(1, Math.hypot(to.x - from.x, to.y - from.y));
+      const dir = { x: (to.x - from.x) / far, y: (to.y - from.y) / far };
+      // ahead: Pixel in Schussrichtung, aside: quer dazu.
+      const at = (p, ahead, aside = 0) => ({ x: p.x + (dir.x * ahead - dir.y * aside) * u, y: p.y + (dir.y * ahead + dir.x * aside) * u });
+      for (let shot = 0; shot < 4; shot++) {
+        const side = shot % 2 ? 1 : -1;
+        const age = (beat - shot * 3 + 12) % 12;
+        const mouth = at(from, 0, side * 2.8);
+        const hit = at(to, 0, side * 4);
         if (age < 3) {
-          star(ctx, mouth, (7 - age * 2) * u, u, ['#ff7a1a', '#ffe45c', '#ffffff']);
-          ring(ctx, '#7b8499', { x: mouth.x, y: mouth.y - age * 2 * u }, (2 + age) * u, 3 * u, 4, age);
+          const long = [11, 8, 4][age];
+          ray(ctx, '#ff7a1a', mouth, at(mouth, long), [5, 4, 2][age] * u);
+          ray(ctx, '#ffe45c', mouth, at(mouth, long * 0.7), [3, 2, 1][age] * u);
+          for (const w of [-1, 1]) ray(ctx, '#ff9a2e', at(mouth, 1), at(mouth, 3, w * (6 - age * 1.5)), 1.5 * u);
+          const core = at(mouth, 2);
+          box(ctx, '#ffffff', core.x, core.y, (4 - age) * u);
         }
-        if (age < 6) box(ctx, '#ffd34d', mouth.x + side * (4 + age * 2) * u, mouth.y + (age * age - 5) * u * 0.7, 3 * u, 2 * u);
-        if (age < 9) {
-          for (let k = 2; k >= 0; k--) {
-            const share = Math.max(0, (age - k * 0.7) / 9);
-            const p = mix(mouth, hit, share);
-            box(ctx, k ? '#8a93a3' : '#ff9a2e', p.x, p.y - lob(mouth, hit, share) * 0.6, (k ? 3 - k : 4) * u);
+        if (age >= 2 && age < 7) {
+          const smoke = at(mouth, 2 + age, side * (age - 2));
+          box(ctx, '#8f97a8', smoke.x, smoke.y - (age - 2) * u, (6 - age * 0.6) * u);
+        }
+        if (age >= 1 && age < 5) {
+          const shell = at(mouth, -6 - age, side * (3 + age * 2));
+          box(ctx, '#ffd34d', shell.x, shell.y, 2 * u);
+        }
+        if (age < 4) {
+          const tail = mix(mouth, hit, Math.max(0, age / 4 - 0.05));
+          const head = mix(mouth, hit, Math.min(1, (age + 1.2) / 4));
+          ray(ctx, LINE, tail, head, 4 * u);
+          ray(ctx, '#ff9a2e', tail, head, 2.5 * u);
+          ray(ctx, '#ffffff', mix(tail, head, 0.6), head, 2 * u);
+        } else if (age < 8) {
+          const k = age - 4;
+          if (k < 2) star(ctx, hit, (10 - k * 3 + power) * u, u, ['#ff7a1a', '#ffe45c', '#ffffff']);
+          for (let i = 0; i < 7; i++) {
+            const angle = i * 0.9 + shot;
+            const out = (4 + k * 4 + (i % 3) * 2) * u;
+            box(ctx, k < 2 ? '#ffe45c' : '#ff7a1a', hit.x + Math.cos(angle) * out, hit.y + Math.sin(angle) * out * 0.7 + k * k * u * 0.5, (k < 2 ? 2 : 1.5) * u);
           }
-        } else if (age < 15) boom(ctx, hit, age - 9, u, 6 + power * 2);
+        }
       }
     },
   },
@@ -177,5 +200,5 @@ export const ATTACKS = { tower: TOWER, turret: TURRET, guard: GUARD };
 export const recoil = (look, kind, beat) => {
   if (look !== 'kael') return 0;
   if (kind === 'tower') return [3, 3, 2, 1][beat] ?? 0;
-  return [2, 1, 0, 0, 2, 1][beat] ?? 0;
+  return [2, 1, 0][beat % 3];
 };
