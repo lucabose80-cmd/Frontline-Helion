@@ -69,6 +69,36 @@ export function dryWays(world, starts, { wet, shore }, blocked = () => false) {
 
 const AROUND = 4; // so weit ums Baufeld herum darf der Weg hinein ausholen
 
+/** Weltkacheln am und ums Baufeld, von denen aus man trockenen Fußes zu einem der Gebäude kommt. */
+export function openGround(state, world, buildings) {
+  const { base } = state;
+  const plot = homePlot(state, world);
+  const { wet } = wetness(state, world);
+  const tile = (x, y) => wrapY(world, plot.y + y) * world.w + plot.x + x;
+  const inside = (x, y) => x >= -AROUND && x < base.w + AROUND && y >= -AROUND && y < base.h + AROUND && plot.x + x >= 0 && plot.x + x < world.w;
+  const taken = new Set();
+  for (const b of base.buildings) {
+    const size = BUILDINGS[b.type];
+    for (let y = b.y; y < b.y + size.h; y++) for (let x = b.x; x < b.x + size.w; x++) taken.add(tile(x, y));
+  }
+  const open = new Set();
+  const queue = [];
+  const add = (x, y) => {
+    if (!inside(x, y)) return;
+    const i = tile(x, y);
+    if (wet[i] || taken.has(i) || open.has(i)) return;
+    open.add(i);
+    queue.push([x, y]);
+  };
+  for (const b of buildings) {
+    const size = BUILDINGS[b.type];
+    for (let x = b.x; x < b.x + size.w; x++) [b.y - 1, b.y + size.h].forEach((y) => add(x, y));
+    for (let y = b.y; y < b.y + size.h; y++) [b.x - 1, b.x + size.w].forEach((x) => add(x, y));
+  }
+  for (const [x, y] of queue) for (const [dx, dy] of STEPS) add(x + dx, y + dy);
+  return open;
+}
+
 /**
  * Kürzester Weg von der Weltkachel from (am Rand) bis neben das Gebäude: Weltkacheln ohne from, um Wasser und
  * andere Gebäude herum. Liegt Wasser quer, führt er auch ein Stück außen um das Baufeld. null, wenn es keinen gibt.
