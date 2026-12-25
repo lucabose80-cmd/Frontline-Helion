@@ -351,7 +351,7 @@ Der Kartenplan (geht bei Widerspruch vor dem Projektplan) liegt in den Projektda
 
 ## Änderungsverlauf
 
-- 0.6.49 (2026-12-25): Aufwertung Schritt 2 (D2): neue Straßentürme und Angriffe für Aurora, Ferron und Kael, alle Bauten veredelt (`fine.js`), Fundamente, Schatten, Mauern und Tore, Baustellen je Fraktion, Aurora-Straßen dunkler mit Laternen. Nur Anzeige, Spielstand unverändert.
+- 0.6.49 (2026-12-25): Aufwertung Schritt 2 (D2): neue Straßentürme und Angriffe für Aurora, Ferron und Kael, alle Bauten veredelt (`fine.js`), Fundamente, Schatten, Mauern und Tore, Baustellen je Fraktion, Aurora-Straßen dunkler mit Laternen. Nur Anzeige, Spielstand unverändert. Testliste: Punkte bis 0.6.47 sind gemeldet und gelöscht, die sieben beanstandeten kommen mit den Korrekturen neu.
 - 0.6.48 (2026-12-25): Gemeinsame Prüfung von 0.6.43 bis 0.6.47, Testliste aufgeräumt. Bots (14 Tage, 2 Welten, Aurora, sorgfältig) gegen 0.6.42: Hauptbasis 34 abgewehrt und 2 durch wie vorher, draußen 142/80 statt 123/99, Fortschritt gleich. Spielstand bleibt 17.
 - 0.6.47 (2026-12-25): Auroras Wachen kämpfen nach vier vollen Kacheln mit einem Viertel weiter statt heimzugehen (`CHARGE_REST`). Bots (14 Tage, 2 Welten): gleiche Abwehr, gleicher Fortschritt. Spielstand bleibt 17.
 - 0.6.46 (2026-12-25): Wellen mit 6, 16 und 30 Tieren, besondere Gegner mit eigener Regel je Art, alle Tiere ziehen mit und das Nest ist danach geschwächt. Bots (7 Tage, 2 Welten): Abwehrquote und Fortschritt gleich. Spielstand bleibt 17.
