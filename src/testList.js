@@ -146,4 +146,35 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.48',
+    title: 'Neue Türme und Bauten',
+    points: [
+      {
+        id: 'towers-new',
+        text: 'Den Rückblick mit „Aurora“, „Ferron“ und „Kael“ ansehen: Gefallen dir die neuen Türme und ihre Angriffe, und sind sie so aufwendig wie der von Vanta?',
+        steps: [dev('Aurora'), dev('Ferron'), dev('Kael'), dev('Überfall zum Ansehen')],
+        tap: REPLAY,
+      },
+      {
+        id: 'buildings-fine',
+        text: 'Deine Basis ansehen und „Einfache Bauten“ an- und ausschalten: Sind die Gebäude mit Fundament und Schatten schöner, und passen sie zum Boden?',
+        steps: [dev('Einfache Bauten'), go('home', 'Zur Basis')],
+      },
+      {
+        id: 'base-wall',
+        text: 'Mauer und Tore um Basis und Außenposten bei allen vier Fraktionen: Passt sie zur Fraktion, und wird nirgends etwas komisch abgeschnitten?',
+        steps: [dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), go('home', 'Zur Basis')],
+      },
+      {
+        id: 'build-sites',
+        text: 'Etwas bauen oder ausbauen und hinsehen: Baut jede Fraktion sichtbar anders (Lichtstrahlen, Drohnen, Nebel, Kran)?',
+        steps: [go('home', 'Zur Basis')],
+      },
+      {
+        id: 'damage-fine',
+        text: 'Beschädigte Gebäude, Türme und Straßen ansehen: Erkennt man die Schadensstufen auf den neuen Bildern noch gut?',
+      },
+    ],
+  },
 ];
