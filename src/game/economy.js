@@ -196,6 +196,8 @@ export function produce(draft, report, ledger) {
   const boost = draft.simTime <= draft.boostUntil ? BOOST_FACTOR : 1;
   /** Kern und Reaktoren: Energie, die nicht mehr ins Lager passt, lädt die Spule. */
   const supply = (id, type, amount, building) => {
+    // Stromausfall aus dem Test-Modus: Niemand liefert Energie.
+    if (id === 'energy' && draft.blackout) return;
     const added = put(draft, id, amount, cap);
     book(id, type, added, building);
     if (id !== 'energy' || !coil) return;

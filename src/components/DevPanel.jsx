@@ -537,8 +537,8 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" onClick={() => setState((s) => ({ ...s, res: { ...s.res, food: 0 } }))}>
           Nahrung leer
         </button>
-        <button type="button" onClick={() => setState((s) => ({ ...s, res: { ...s.res, energy: 0 } }))}>
-          Energie leer
+        <button type="button" aria-pressed={Boolean(state.blackout)} onClick={() => setState((s) => ({ ...s, blackout: !s.blackout, res: s.blackout ? s.res : { ...s.res, energy: 0 } }))}>
+          Stromausfall
         </button>
         <button type="button" onClick={() => setState(fillCoil)}>
           Spule voll laden
