@@ -16,7 +16,7 @@ const WATER = TERRAIN_TYPES.indexOf('water');
 const HERD = 4; // so viele wohnen am vollen Nest
 const GATHER_MS = 2 * 60000; // so lange vor dem Aufbruch sammelt sich ein Rudel
 const WALK_MS = 2600;
-export const BOSS_WIDTH = 3.4; // Kacheln
+export const BOSS_WIDTH = 3.5; // Kacheln, 32 Bildpunkte je Kachel
 
 /** Feste Zufallszahl von 0 bis unter n. */
 const pick = (a, b, n) => Math.floor((((Math.imul(a + 1, 73856093) ^ Math.imul(b + 7, 19349663)) >>> 0) % 9973) / 9973 * n);
