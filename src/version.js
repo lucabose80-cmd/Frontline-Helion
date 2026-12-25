@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.61';
+export const APP_VERSION = '0.6.62';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.62',
+    date: '2026-12-25',
+    changes: [
+      'Die Laternen auf den Mauerecken sind keine eigenen Aufsätze mehr: Es leuchtet das Licht im Pfosten selbst, bei allen vier Fraktionen',
+      'Gebäude ohne Strom ohne eckigen Schleier, sie werden in ihrem eigenen Bild dunkel',
+    ],
+  },
   {
     version: '0.6.61',
     date: '2026-12-25',

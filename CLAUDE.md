@@ -43,6 +43,7 @@ Online-Idle-Spiel fürs Handy im Hochformat. React + Vite, reines CSS, später F
 - Pixel-Symbole (`PixelIcon`) statt Emojis.
 - Jede neue Funktion bekommt einen Schalter im Test-Modus (`DevPanel`).
 - Alles Neue oder Geänderte (Gebäude, Türme, Einheiten, Wachfiguren) passt zum Stil seiner Fraktion, auch Figuren, Rauch, Effekte, Schadensstufen (1 bis 3) und Versorgungsmangel (knapp, kaum noch). Vor der Freigabe alle diese Zustände ansehen.
+- Nichts darf wie aufgeklebt aussehen: Neues wird im Bild selbst gezeichnet (Licht sitzt genau auf der Lampe, die im Sprite steckt, Dunkel entsteht im Sprite). Passt es nicht sauber auf das Vorhandene, das ganze Stück neu zeichnen. Vor der Freigabe nah herangezoomt ansehen.
 
 ## Grenzen
 
