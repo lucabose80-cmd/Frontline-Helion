@@ -1,7 +1,8 @@
 import { decay } from './decay.js';
 import { fine } from './fine.js';
 import { FACTION_SITES } from './factions/sites.js';
-import { NEST_ART } from './nestArt.js';
+import { BOSS_ART, BOSS_SIZE, LAIR_SIZE } from './bossArt.js';
+import { NEST_ART, NEST_SIZE } from './nestArt.js';
 import { PROBE_ART } from './probeArt.js';
 
 // Ziele auf der Karte als im Code gezeichnete Pixelbilder, im Stil der Gebäude: Licht von oben
@@ -11,7 +12,7 @@ import { PROBE_ART } from './probeArt.js';
 export const SITE_ART_SIZE = 32;
 export const SITE_ICON_SIZE = 16;
 /** Fundstellen, Stationen und Nester sind 3 × 3 Kacheln groß. */
-const LARGE = { nest: 48, titan: 48, helium: 48, titanmine: 48, collector: 48 };
+const LARGE = { nest: NEST_SIZE, boss: BOSS_SIZE, lair: LAIR_SIZE, titan: 48, helium: 48, titanmine: 48, collector: 48 };
 /** Ohne Fraktion und Stufe: titanmine-kael@1 ist eine titanmine. */
 const baseKind = (kind) => kind.replace(/(-\w+)?(@\d)?$/, '');
 export const artSize = (kind) => LARGE[baseKind(kind)] ?? SITE_ART_SIZE;
@@ -358,68 +359,7 @@ const ART = {
     set('#d6ffd0', 22, 4);
     set('#d6ffd0', 23, 5);
   },
-
-  boss: (g) => bossPose(g),
-  'boss-walkA': (g) => bossPose(g, { left: -3, right: 1 }),
-  'boss-walkB': (g) => bossPose(g, { left: 1, right: -3 }),
-  'boss-sleep': (g) => bossPose(g, { sleep: true }),
-
-  // Bau des Bosses: Mulde zwischen Felsen, davor abgenagte Knochen.
-  lair({ set, rect, oval, poly, outline }) {
-    oval(SHADOW, 16, 25, 15, 6);
-    poly('#4a4553', [[1, 25], [4, 10], [10, 5], [13, 12], [12, 25]]);
-    poly('#5d5768', [[4, 14], [8, 6], [11, 9], [8, 20]]);
-    poly('#4a4553', [[31, 25], [29, 9], [22, 4], [19, 12], [20, 25]]);
-    poly('#5d5768', [[21, 8], [25, 6], [27, 13], [23, 18]]);
-    poly('#3a3644', [[8, 12], [16, 6], [25, 12], [25, 24], [7, 24]]);
-    outline();
-    oval(LINE, 16, 19, 8, 7);
-    oval('#2a0f18', 16, 20, 6, 5);
-    // Kratzspuren
-    for (const x of [4, 6, 27]) rect('#2c2935', x, 15, 1, 5);
-    // Knochen
-    for (const [x, y] of [[4, 27], [21, 28]]) {
-      rect('#f4e3d0', x, y, 6, 1);
-      for (const dx of [0, 5]) rect('#f4e3d0', x + dx, y - 1, 1, 3);
-    }
-    oval('#e8ddc8', 14, 28, 2.5, 2);
-    set(LINE, 13, 27);
-    set(LINE, 15, 27);
-  },
 };
-
-/** Der Boss: gepanzertes Wesen mit Hörnern, Augen und Klauen. left, right: so weit ist die Pranke gehoben. */
-function bossPose({ set, rect, oval, poly, outline }, { left = 0, right = 0, sleep = false } = {}) {
-  const low = sleep ? 3 : 0;
-  oval(SHADOW, 16, 27, 15, 5);
-  // Hörner
-  poly('#e8ddc8', [[8, 11 + low], [2, 1 + low], [5, 1 + low], [13, 8 + low]]);
-  poly('#e8ddc8', [[24, 11 + low], [30, 1 + low], [27, 1 + low], [19, 8 + low]]);
-  // Klauenarme
-  poly('#6d1f2c', [[8, 14], [1, 19 + left], [2, 28 + left], [7, 25 + left], [7, 21 + left], [11, 19]]);
-  poly('#6d1f2c', [[24, 14], [31, 19 + right], [30, 28 + right], [25, 25 + right], [25, 21 + right], [21, 19]]);
-  oval('#8e2433', 16, 19 + low / 3, 11, 10 - low / 3);
-  oval('#c22f3f', 15, 15 + low, 9, 7);
-  oval('#ff5a5a', 12, 11 + low, 4, 2.5);
-  outline();
-  // Panzerplatten
-  for (const y of [23, 26]) rect('#4d101c', 10, y, 12, 1);
-  // Augen und Maul
-  for (const x of [10, 18]) {
-    if (sleep) {
-      rect(LINE, x - 1, 18, 6, 1);
-      continue;
-    }
-    poly(LINE, [[x - 1, 13], [x + 5, 13], [x + 4, 18], [x, 18]]);
-    rect('#ffe45c', x, 14, 4, 2);
-    rect('#ff7a1a', x + 1, 16, 2, 1);
-  }
-  rect(LINE, 11, 20 + low, 10, sleep ? 2 : 4);
-  for (const x of [12, 15, 18]) rect('#f4e3d0', x, 20 + low, 2, sleep ? 1 : 2);
-  // Klauenspitzen
-  for (const x of [1, 4]) rect('#f4e3d0', x, 27 + left, 2, 3);
-  for (const x of [26, 29]) rect('#f4e3d0', x, 27 + right, 2, 3);
-}
 
 // Kleine Fassung, Zeichen für Zeichen. "." ist frei, "k" die Kontur.
 const ICONS = {
@@ -744,7 +684,10 @@ ICONS['collector@1'] = grown('collector', {}, TANKS);
 ICONS['collector@2'] = grown('collector', { g: '#ffd34d', p: '#ffb3ec' }, TANKS);
 for (const pose of ['walkA', 'walkB', 'sleep']) ICONS[`boss-${pose}`] = ICONS.boss;
 
-Object.assign(ART, FACTION_SITES, NEST_ART);
+Object.assign(ART, FACTION_SITES, NEST_ART, BOSS_ART);
+
+/** Schon fein gezeichnet (32 Pixel je Kachel), ohne Veredelung. */
+const isNative = (kind) => kind in NEST_ART || kind in BOSS_ART;
 
 /** Name des Bildes für eine Ausbaustufe (stage ab 0). Ohne eigenes Bild bleibt es beim ersten. */
 export const stagedKind = (kind, stage) => (stage && ART[`${kind}@${stage}`] ? `${kind}@${stage}` : kind);
@@ -808,9 +751,11 @@ const ICON_MIN = 24;
  */
 export function drawSite(ctx, kind, x, y, width, min = ICON_MIN, look = undefined) {
   const ratio = ctx.getTransform().a || 1;
-  const big = width >= BIG_FROM;
+  // Fein Gezeichnetes erst, wenn es nicht viel größer als gewünscht käme (der Boss hat 112 Pixel).
+  const big = width >= BIG_FROM && (!isNative(kind) || width * ratio >= artSize(kind) * 0.75);
   const small = big ? artSize(kind) : SITE_ICON_SIZE;
   const damaged = decay(sprite(`${kind}/${small}`, small, () => (big ? sitePixels(kind) : siteIconPixels(kind))), look);
+  if (big && isNative(kind)) damaged.fineArt = true;
   const image = big ? fine(damaged) : damaged;
   const size = image.width;
   const step = Math.max(1, Math.round((Math.max(width, min) * ratio) / size)) / ratio;
