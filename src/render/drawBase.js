@@ -3,7 +3,7 @@ import { buildingAt } from '../game/build.js';
 import { buildingStage } from './stages.js';
 import { decay } from './decay.js';
 import { fine, isPlainBuildings } from './fine.js';
-import { drawShadow, pierImage, slabImage } from './foundation.js';
+import { drawShadow, pierImage } from './foundation.js';
 import { buildShare, drawScaffold } from './scaffold.js';
 import { canAim, socketSprite } from './aimedArt.js';
 import { ART_TILE, buildingSprite, chargeCore, lookOf } from './buildingArt.js';
@@ -162,7 +162,7 @@ export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
   ctx.setLineDash([]);
 }
 
-/** Fundamente und Schatten aller Gebäude eines Orts, vor den Gebäuden selbst. */
+/** Schatten und Stege aller Gebäude eines Orts, vor den Gebäuden selbst. */
 export function drawFoundations(ctx, buildings, s, look) {
   if (isPlainBuildings()) return;
   const spots = buildings.map((b) => ({ x: b.x, y: b.y, ...BUILDINGS[b.type] }));
@@ -170,9 +170,9 @@ export function drawFoundations(ctx, buildings, s, look) {
   const wet = ({ terrain }) => terrain?.every((type) => type === 'water');
   for (const spot of spots) {
     const { x, y, w, h } = spot;
-    ctx.drawImage(wet(spot) ? pierImage(look) : slabImage(look, w, h), x * s, y * s, w * s, h * s);
+    if (wet(spot)) ctx.drawImage(pierImage(look), x * s, y * s, w * s, h * s);
+    else drawShadow(ctx, spot, s);
   }
-  for (const spot of spots) if (!wet(spot)) drawShadow(ctx, spot, s);
 }
 
 /** Von unten her den schon fertigen Teil eines Bildes. */

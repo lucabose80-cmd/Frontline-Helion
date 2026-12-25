@@ -279,25 +279,28 @@ function damageAll(state) {
 }
 
 /** Alles heil, keine Unterbrechung mehr. */
-/** Gelände wie am Anfang. Kacheln, auf denen etwas steht, bleiben, wie sie sind. */
 /**
  * Ein Wassergraben mit einer Lücke rund um die Gebäude, damit man sieht, dass niemand hindurchläuft. Reißt die
  * Plasmatürme ab. „Gelände zurücksetzen“ nimmt das Wasser wieder weg.
  */
 function moat(state) {
-  const next = homeTarget(state);
+  const next = homeTarget(resetTerrain(state));
   // Ohne Plasmatürme kommt die Horde bis in die Basis und muss sich den Weg am Wasser vorbei suchen.
   const base = { ...next.base, buildings: next.base.buildings.filter((b) => b.type !== 'plasma') };
   const boxes = base.buildings.map((b) => ({ ...b, right: b.x + BUILDINGS[b.type].w - 1, bottom: b.y + BUILDINGS[b.type].h - 1 }));
-  const left = Math.max(0, Math.min(...boxes.map((b) => b.x)) - 3);
-  const right = Math.min(base.w - 1, Math.max(...boxes.map((b) => b.right)) + 3);
-  const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - 3);
-  const bottom = Math.min(base.h - 1, Math.max(...boxes.map((b) => b.bottom)) + 3);
+  const inner = Math.max(...boxes.map((b) => b.right));
+  // Eine Kachel Land bleibt zum Rand des Baufelds, damit man außen herum zur Lücke kommt.
+  const left = Math.max(1, Math.min(...boxes.map((b) => b.x)) - 3);
+  const right = Math.min(base.w - 2, inner + 3);
+  const top = Math.max(1, Math.min(...boxes.map((b) => b.y)) - 3);
+  const bottom = Math.min(base.h - 2, Math.max(...boxes.map((b) => b.bottom)) + 3);
   const tiles = base.tiles.map((tile, i) => {
     const [x, y] = [i % base.w, Math.floor(i / base.w)];
+    if (tile.work !== undefined) return tile;
+    // Die Lücke ist ein Gang vom Gebäude bis zum Rand, frei auch von altem Wasser, sonst wäre alles eingeschlossen.
+    if (x > inner && Math.abs(y - (top + bottom) / 2) < 1.5) return tile.t === 'water' ? { ...tile, t: 'ground', was: tile.was ?? 'water' } : tile;
     const rim = x >= left && x <= right && y >= top && y <= bottom && (x === left || x === right || y === top || y === bottom);
-    const gap = x === right && Math.abs(y - (top + bottom) / 2) < 1.5;
-    if (!rim || gap || tile.work !== undefined || tile.t === 'water' || buildingAt(base, x, y)) return tile;
+    if (!rim || tile.t === 'water' || buildingAt(base, x, y)) return tile;
     return { ...tile, t: 'water', was: tile.was ?? tile.t };
   });
   return { ...next, base: { ...base, tiles } };
@@ -314,6 +317,7 @@ function sortieArrive(state, world, now) {
   };
 }
 
+/** Gelände wie am Anfang. Kacheln, auf denen etwas steht, bleiben, wie sie sind. */
 function resetTerrain(state) {
   const cleared = [state.base, ...state.outposts].reduce((next, _, n) => cancelClearingAt(next, n ? state.outposts[n - 1].id : 0), state);
   const reset = (place) => ({
