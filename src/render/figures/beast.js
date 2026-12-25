@@ -1,5 +1,5 @@
-import { WAVES } from '../../game/balance.js';
 import { BROODS as RULES, broodOf } from '../../game/nests.js';
+import { bigOnes } from '../../game/pack.js';
 import { BEASTS, beastPixels, DEATH } from './beastArt.js';
 
 // Jede Kreatur auf der Karte läuft über diese eine Stelle: am Nest, auf Patrouille und im Kampf.
@@ -14,19 +14,19 @@ const LINEUP = [0, 1, 2, 3, 0, 1, 0, 2, 0, 3, 1, 0, 0, 2];
 
 export { broodOf };
 
-/** Nummer des ersten gewöhnlichen Tiers dieser Welle: Vor ihnen laufen in einer Horde Anführer und besondere Gegner. */
-export const firstPlain = (wave) => (WAVES[wave]?.elite ? 1 + WAVES[wave].elite : 0);
-
 /** Form von Tier n eines Rudels. Eine Horde führt der Anführer an (n = 0), dahinter kommen die besonderen Gegner. */
 export function beastKind(brood, n, wave) {
   const { kinds, leader } = BROODS[brood];
-  const plain = n - firstPlain(wave);
+  const plain = n - bigOnes(wave);
   if (plain >= 0) return kinds[LINEUP[plain % LINEUP.length]];
   const { elite } = RULES[brood];
   const special = elite[(n - 1) % elite.length];
   // Ohne eigenes Bild sehen sie aus wie der Anführer.
   return n && BEASTS[special] ? special : leader;
 }
+
+/** Nur Flieger kommen über Wasser. */
+export const canFly = (brood, n, wave) => Boolean(BEASTS[beastKind(brood, n, wave)].flies);
 
 const cache = new Map();
 

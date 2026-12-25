@@ -40,6 +40,9 @@ const SEAM_X = [3, 31, 60];
 const BOUNDARY = 2;
 const SITE_GAP = 8;
 
+/** Um ein Nest ist es so viele Kacheln weit trocken: Dort sammelt sich das Rudel. */
+const NEST_DRY = 5;
+
 const HOME_SITES = ['ruins', 'nest', 'wreck'];
 const NEUTRAL_SITES = ['position', 'position', 'spot', 'spot', 'spot', 'spot', 'nest', 'wreck'];
 
@@ -233,6 +236,17 @@ export function createWorld(seed, segmentIds) {
       sites.push({ key: `${id}:s${n}`, kind: site.kind, x: site.x, y: site.y + top });
     });
   });
+  // Erst hier und nicht im Segment, sonst lägen die Fundstellen anderswo als bisher.
+  const water = TERRAIN_TYPES.indexOf('water');
+  for (const { kind, x, y } of sites) {
+    if (kind !== 'nest') continue;
+    for (let dy = -NEST_DRY; dy < 2 + NEST_DRY; dy++) {
+      for (let dx = Math.max(-NEST_DRY, -x); dx < Math.min(2 + NEST_DRY, SEGMENT.w - x); dx++) {
+        const i = ((y + dy + h) % h) * SEGMENT.w + x + dx;
+        if (terrain[i] === water) terrain[i] = GROUND;
+      }
+    }
+  }
   return { w: SEGMENT.w, h, segmentIds: [...segmentIds], terrain, sites, homes };
 }
 

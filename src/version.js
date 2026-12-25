@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.51';
+export const APP_VERSION = '0.6.52';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.52',
+    date: '2026-12-25',
+    changes: [
+      'Wer nicht fliegt, geht um Wasser herum: Gegner, Wachen, Bautrupps und Reparaturteams. Über eine eigene Straße darf man auch auf dem Wasser. Um die Nester ist es trocken',
+      'Horden laufen breit verteilt statt auf einer Spur',
+      'Jedes Tier hat eigene Lebenspunkte und fällt einzeln. Türme und Wachen zielen auf bestimmte Tiere, je Fraktion anders, große Tiere haben einen eigenen Lebensbalken',
+    ],
+  },
   {
     version: '0.6.51',
     date: '2026-12-25',

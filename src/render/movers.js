@@ -1,6 +1,8 @@
 import { dronesAt, isAlive, stepMs, typeOf } from '../game/flight.js';
 import { probeAt, probeHits, shooterAt } from '../game/probes.js';
 import { PROBE_LOOKS } from './probeArt.js';
+import { toWater } from './lanes.js';
+import { wetness } from '../game/dry.js';
 import { bossMovers, nestMovers } from './wildlife.js';
 import { patrolSpot, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
@@ -46,10 +48,12 @@ function patrols({ state, world, camera, view, now, allSight, replay }) {
   return patrolsNear(world, camera.x, camera.y, margin).flatMap((patrol) => {
     const nest = world.sites.find((s) => s.kind === 'nest' && sectorOf(world, s.x, s.y) === patrol.sector);
     const brood = nest ? broodOf(nest.key) : 0;
+    const middle = patrolSpot(state, world, patrol, now);
+    // Am Ufer bleiben sie dichter beisammen.
+    const wide = toWater(state, world, middle.x, middle.y, ROAM) / ROAM;
     return [0, 1, 2].flatMap((n) => {
-      const middle = patrolSpot(state, world, patrol, now);
       const { dx, dy, moving, left } = roam(n, now);
-      const p = { x: middle.x + dx, y: middle.y + dy };
+      const p = { x: middle.x + dx * wide, y: middle.y + dy * wide };
       if (!allSight && !inSight(state, world, p.x, p.y, now)) return [];
       const paint = (ctx, at, { tile }, frame) => {
         const sniff = !moving && (frame + n * 7) % 20 < 6 ? ((frame >> 1) % 2) * Math.max(1, tile / 16) : 0;
@@ -59,6 +63,8 @@ function patrols({ state, world, camera, view, now, allSight, replay }) {
     });
   });
 }
+
+const ROAM = 1.8; // so weit streunen sie höchstens, in Kacheln
 
 /** Wohin die n-te Kreatur vom Mittelpunkt ihrer Patrouille gerade läuft, in Kacheln. */
 export function roam(n, now) {
@@ -247,7 +253,7 @@ function sortieWay(state, world, { nest, house, place, start }) {
     const post = place === HOME ? homePlot(state, world) : state.outposts.find((o) => o.id === place);
     if (!site || !post) return null;
     if (sortieWays.size >= 16) sortieWays.delete(sortieWays.keys().next().value);
-    sortieWays.set(key, (way = tilePath(world, post, site.x, site.y).points));
+    sortieWays.set(key, (way = tilePath(world, post, site.x, site.y, wetness(state, world)).points));
   }
   return way;
 }
@@ -306,7 +312,7 @@ export function wayTo(state, world, work) {
       [x, y] = [station.x + 1, station.y + 1];
     } else if (work.kind === 'found') [x, y] = [x + 4, y + 4];
     if (paths.size >= 64) paths.delete(paths.keys().next().value);
-    paths.set(id, (way = tilePath(world, homePlot(state, world), x, y).points));
+    paths.set(id, (way = tilePath(world, homePlot(state, world), x, y, wetness(state, world)).points));
   }
   return way;
 }
