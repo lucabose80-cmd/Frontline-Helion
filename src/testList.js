@@ -21,6 +21,18 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
+    version: '0.6.50',
+    title: 'Anführer erkennbar',
+    points: [
+      {
+        id: 'leader-look',
+        text: 'Eine Horde ansehen: Erkennst du den Anführer sofort, auch herausgezoomt, und verwechselst ihn nicht mehr mit den besonderen Gegnern?',
+        steps: [dev('Horde zum Ansehen'), dev('Horde auf Basis ansehen')],
+        tap: REPLAY,
+      },
+    ],
+  },
+  {
     version: '0.6.49',
     title: 'Neue Türme und Bauten',
     points: [
