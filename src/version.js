@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.49';
+export const APP_VERSION = '0.6.50';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.50',
+    date: '2026-12-25',
+    changes: [
+      'Felsen räumen und Wasser zuschütten, in der Basis und in Außenposten. Für Bohrer und Pumpen bleibt immer genug, und alles lässt sich zurückverwandeln',
+      'Jede Fraktion macht es anders: Auroras Lichtschnitt (2 × 2), Ferrons Drohnen mit Ertrag, Vantas Versteck auf geräumtem Grund, Kaels Türme auf Fels mit mehr Reichweite',
+      'Test-Modus: „Räumen sofort fertig“ und „Gelände zurücksetzen“',
+    ],
+  },
   {
     version: '0.6.49',
     date: '2026-12-25',

@@ -29,13 +29,15 @@ import {
   SUPPLY_MIN,
   WAVE_ORDER,
   WAVES,
+  PERCH_RANGE,
 } from './balance.js';
+import { hiddenIds } from './clearing.js';
 import { conditionOf, roadKey, stageAt, strengthShare, wearDown } from './condition.js';
 import { BUILDINGS } from './buildings.js';
 import { rulesOf } from './factions.js';
 import { guardOf, gunOf, isHidden, strikes } from './guns.js';
 import { homeFighters, homeRaid, homeShare, isAway, nearestAtHome } from './homeguard.js';
-import { fits } from './build.js';
+import { fits, perches } from './build.js';
 import { everyOf, forceOf, packShare, packSize, spitOf } from './nests.js';
 import { supplyOf } from './outposts.js';
 import { flood } from './paths.js';
@@ -205,7 +207,7 @@ export function defenders(state) {
       const { w, h } = BUILDINGS[b.type];
       const here = { x: outpost.x + b.x, y: outpost.y + b.y, w, h };
       if (b !== house) {
-        out.push({ ...common, kind: 'turret', fight, range, rects: [here] });
+        out.push({ ...common, kind: 'turret', fight, range: range + perchBonus(state, outpost, b), rects: [here] });
         continue;
       }
       const always = guard.from === 'command';
@@ -221,10 +223,13 @@ export function defenders(state) {
     const { building: b, kind, fight: style, range: far, lvl } = fighter;
     const here = { x: plot.x + b.x, y: plot.y + b.y, w: BUILDINGS[b.type].w, h: BUILDINGS[b.type].h };
     // Wachen laufen zur angegriffenen Seite: Sie decken das ganze Baufeld.
-    out.push({ key: `base:${b.id}`, kind, fight: style, range: far, lvl, supply: homeShare(state, fighter), rects: kind === 'plasma' ? [here] : [here, plot] });
+    out.push({ key: `base:${b.id}`, kind, fight: style, range: far + (kind === 'plasma' ? perchBonus(state, state.base, b) : 0), lvl, supply: homeShare(state, fighter), rects: kind === 'plasma' ? [here] : [here, plot] });
   }
   return out;
 }
+
+/** So viel weiter schießt ein Turm, weil er auf Fels steht. */
+export const perchBonus = (state, place, b) => (perches(state) && place.tiles[b.y * place.w + b.x].t === 'rock' ? PERCH_RANGE : 0);
 
 /** Liegt die Weltkachel i im quadratischen Schussfeld? */
 export function covers(world, defender, i) {
@@ -298,7 +303,10 @@ function hitKeys(state, raid, count) {
   const world = worldFor(state.seed);
   const last = raid.tiles.at(-1);
   if (isHome(raid)) {
+    const hidden = hiddenIds(state);
     const near = nearestAtHome(state, last).filter(({ steps }, n) => !n || steps <= HOME_REACH);
+    // Versteckte kommen erst dran, wenn sonst nichts in Reichweite steht.
+    near.sort((a, b) => hidden.has(a.building.id) - hidden.has(b.building.id));
     return near.slice(0, count).map(({ building }) => `base:${building.id}`);
   }
   const [x, y] = [(last % world.w) + 0.5, Math.floor(last / world.w) + 0.5];
@@ -311,8 +319,9 @@ function hitKeys(state, raid, count) {
   };
   for (const t of state.roadTowers) add(`tower:${t.id}`, { ...towerSpot(state, t), w: 1, h: 1 });
   for (const s of state.stations) if (s.lvl > 0) add(`station:${s.id}`, stationRect(s));
+  const hidden = hiddenIds(state);
   for (const o of outpostsOf(state)) {
-    for (const b of o.buildings) if (b.lvl > 0) add(`post:${b.id}`, { x: o.x + b.x, y: o.y + b.y, w: BUILDINGS[b.type].w, h: BUILDINGS[b.type].h });
+    for (const b of o.buildings) if (b.lvl > 0 && !hidden.has(b.id)) add(`post:${b.id}`, { x: o.x + b.x, y: o.y + b.y, w: BUILDINGS[b.type].w, h: BUILDINGS[b.type].h });
   }
   for (const i of roadTiles(world, state.roads)) add(roadKey(segmentTile(world, i)), { x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 }, HIT_REACH);
   const main = wearKey(state, raid.target, last);
@@ -398,8 +407,8 @@ export function bestHomeSpot(state) {
   const spots = [];
   for (let y = 0; y < state.base.h; y++) {
     for (let x = 0; x < state.base.w; x++) {
-      if (!fits(state.base, 'plasma', x, y)) continue;
-      const defender = { range, rects: [{ x: plot.x + x, y: plot.y + y, w: 1, h: 1 }] };
+      if (!fits(state.base, 'plasma', x, y, undefined, perches(state))) continue;
+      const defender = { range: range + perchBonus(state, state.base, { type: 'plasma', x, y }), rects: [{ x: plot.x + x, y: plot.y + y, w: 1, h: 1 }] };
       const gain = strikes(kind, 1, raid.tiles.map((i) => covers(world, defender, i))).reduce((a, b) => a + b, 0);
       spots.push({ x, y, gain });
     }
@@ -464,7 +473,11 @@ const targetKey = (target) => (target.kind === 'road' ? roadKey(target) : `${tar
 
 /** Was an einem Ziel Schaden nimmt: beim Außenposten das Gebäude, das der Kachel from am nächsten steht. */
 export function wearKey(state, target, from) {
-  if (target.kind === 'base') return `base:${nearestAtHome(state, from)[0].building.id}`;
+  const hidden = hiddenIds(state);
+  if (target.kind === 'base') {
+    const near = nearestAtHome(state, from);
+    return `base:${(near.find(({ building, steps }) => !hidden.has(building.id) && steps <= HOME_REACH) ?? near[0]).building.id}`;
+  }
   if (target.kind !== 'outpost') return targetKey(target);
   const world = worldFor(state.seed);
   const outpost = outpostsOf(state).find((o) => o.id === target.id);
@@ -473,7 +486,7 @@ export function wearKey(state, target, from) {
     const { w, h } = BUILDINGS[b.type];
     return Math.hypot(outpost.x + b.x + w / 2 - (from % world.w) - 0.5, deltaY(world, Math.floor(from / world.w) + 0.5, outpost.y + b.y + h / 2));
   };
-  return `post:${outpost.buildings.filter((b) => b.lvl > 0).reduce((x, y) => (far(y) < far(x) ? y : x)).id}`;
+  return `post:${outpost.buildings.filter((b) => b.lvl > 0 && !hidden.has(b.id)).reduce((x, y) => (far(y) < far(x) ? y : x)).id}`;
 }
 
 /** Ziel zu einem Schlüssel von Straße oder Station, sonst null. */

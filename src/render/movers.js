@@ -369,7 +369,7 @@ function crews({ state, world, now, faction }) {
       const tile = work.tiles[Math.min(work.tiles.length - 1, builtSoFar(work, now).length)];
       at = { x: (tile % world.w) + 0.5, y: Math.floor(tile / world.w) + 0.5 };
     }
-    const below = { road: 0.3, pave: 0.3, post: 1.2, found: 1, station: 2.3, tower: 1, repair: 0.4 }[work.kind];
+    const below = { road: 0.3, pave: 0.3, post: 1.2, clear: 0.5, found: 1, station: 2.3, tower: 1, repair: 0.4 }[work.kind];
     out.push({ x: at.x, y: at.y + below, paint: crewPainter(faction, 'build', count) });
   }
   for (const [key, gone] of away) {

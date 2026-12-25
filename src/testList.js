@@ -51,4 +51,25 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.50',
+    title: 'Felsen räumen und Wasser zuschütten',
+    points: [
+      {
+        id: 'clear-rock',
+        text: 'In der Basis einen Felsen und eine Wasserkachel antippen und räumen: Ist der Knopf klar, und sieht man die Arbeit? Danach „Räumen sofort fertig“.',
+        steps: [dev('Lager füllen'), go('rock', 'Zum Felsen'), go('water', 'Zum Wasser'), dev('Räumen sofort fertig')],
+      },
+      {
+        id: 'clear-factions',
+        text: 'Mit allen vier Fraktionen räumen: Fühlt es sich verschieden an (Aurora 2 × 2, Ferron Drohnen mit Ertrag, Vanta Versteck, Kael Türme auf Fels)?',
+        steps: [dev('Lager füllen'), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), go('rock', 'Zum Felsen'), dev('Räumen sofort fertig'), dev('Gelände zurücksetzen')],
+      },
+      {
+        id: 'clear-outpost',
+        text: 'Im Außenposten einen Felsen räumen: Gehen Leute hin, und passt der Preis? Und eine geräumte Kachel antippen: Lässt sie sich zurückholen?',
+        steps: [dev('Außenposten sofort'), dev('Lager füllen'), dev('Räumen sofort fertig')],
+      },
+    ],
+  },
 ];

@@ -302,6 +302,14 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
   /** Zu einem Auftrag springen: ins Gebäude. */
   function jumpTo(job) {
     setPanel(null);
+    if (job.kind === 'clearing') {
+      const { place: at, tiles } = state.clearing.find((c) => c.id === job.id);
+      const place = placeById(state, at);
+      const spot = { x: tiles[0].i % place.w, y: Math.floor(tiles[0].i / place.w) };
+      const offset = at === HOME ? { x: 0, y: 0 } : { x: place.x - home.origin.x, y: deltaY(world, home.origin.y, place.y) };
+      setFocus({ x: offset.x + spot.x + 0.5, y: offset.y + spot.y + 0.5 });
+      return setTimeout(() => selectTile({ ...spot, place: at }));
+    }
     if (job.kind === 'work') {
       const work = state.works.find((w) => w.id === job.id);
       if (work.kind === 'pave') return onView({ x: (work.tiles[0] % world.w) + 0.5, y: Math.floor(work.tiles[0] / world.w) + 0.5, tile: 24 });

@@ -6,6 +6,7 @@ import { lodeKnown } from './stations.js';
 import { crewJobs, startQueued } from './crews.js';
 import { coilOf, produce, skipBursts } from './economy.js';
 import { jobSeconds } from './buildings.js';
+import { finishClear } from './clearing.js';
 import { outpostRect, raiseOutpost } from './outposts.js';
 import { mapBuildings, outpostsOf } from './places.js';
 import { pave } from './paving.js';
@@ -63,6 +64,7 @@ function finishJobs(draft, time) {
   for (let job = crewJobs(draft)[0]; job && job.end <= time; job = crewJobs(draft)[0]) {
     const { kind, id, end } = job;
     if (kind === 'work') finishWork(draft, id);
+    else if (kind === 'clearing') finishClear(draft, id);
     else Object.assign(draft, mapBuildings(draft, (b) => (b.id === id ? finished(b) : b)));
     startQueued(draft, end);
   }
@@ -105,6 +107,7 @@ export function tick(state, now) {
       const length = w.buildEnd - w.start;
       return w.buildEnd <= now + length ? w : { ...w, start: now, buildEnd: now + length };
     });
+    draft.clearing = draft.clearing.map((c) => (c.buildEnd <= now + c.buildMs ? c : { ...c, start: now, buildEnd: now + c.buildMs }));
     const latest = (b) => Math.min(b.buildEnd, now + jobSeconds(b) * 1000);
     Object.assign(
       draft,
@@ -139,8 +142,18 @@ export function finishBuild(state, now) {
   const draft = {
     ...mapBuildings(state, (b) => (b.buildEnd === null ? b : { ...b, buildEnd: now })),
     works: state.works.map((w) => ({ ...w, buildEnd: now })),
+    // Auch eine Kolonne ist gleich ganz fertig.
+    clearing: state.clearing.map((c) => ({ ...c, buildEnd: now, tiles: c.tiles.map((p) => ({ ...p, ms: 0 })) })),
   };
   finishJobs(draft, now);
+  return draft;
+}
+
+/** Test-Modus: nur das Räumen sofort fertig. */
+export function finishClearing(state, now) {
+  const draft = { ...state, res: { ...state.res }, clearing: state.clearing.map((c) => ({ ...c, buildEnd: now, tiles: c.tiles.map((p) => ({ ...p, ms: 0 })) })) };
+  while (draft.clearing.length) finishClear(draft, draft.clearing[0].id);
+  startQueued(draft, now);
   return draft;
 }
 
@@ -154,6 +167,7 @@ export function shiftTime(state, ms, now) {
       lastTick: state.lastTick - ms,
       boostUntil: state.boostUntil && state.boostUntil - ms,
       works: shiftWorks(state.works, -ms),
+      clearing: shiftWorks(state.clearing, -ms),
       ...shiftProbes(state, -ms),
     },
     now,
