@@ -4,6 +4,8 @@ import { SEGMENT, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
 import { FOG_PIXELS, driftImage, fogImage } from './fog.js';
 import { drawDim } from './dim.js';
+import { broodOf } from './figures/beast.js';
+import { nestKind } from './nestArt.js';
 import { drawSite } from './siteArt.js';
 import { BOSS_WIDTH, bossGhosts, drawTrails } from './wildlife.js';
 import { drawGates, drawHints, drawRoads, drawSites } from './drawOuter.js';
@@ -378,8 +380,10 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     // Baupunkte aus 0.6.0 werden nicht mehr gezeigt.
     if (!SITE_KINDS.includes(site.kind) || !isKnown(state, world, site.x + 1, site.y + 1)) continue;
     const at = visible(site.x + 1, site.y + 1);
-    // Zwei Kacheln breit wie das Ziel selbst, weit weg ein Mindestmaß.
-    if (at) drawSite(ctx, site.kind === 'boss' ? 'lair' : site.kind, at.x, at.y, camera.tile * 2);
+    if (!at) continue;
+    // Nester ragen eine halbe Kachel über ihren Platz, alles andere ist zwei Kacheln breit. Weit weg ein Mindestmaß.
+    if (site.kind === 'nest') drawSite(ctx, nestKind(broodOf(site.key)), at.x, at.y, camera.tile * 3);
+    else drawSite(ctx, site.kind === 'boss' ? 'lair' : site.kind, at.x, at.y, camera.tile * 2);
   }
   if (!allSight) drawDim(ctx, { state, world, camera, view, now });
   drawFog(ctx, world, camera, view, state.known, time);

@@ -1,5 +1,6 @@
 import { decay } from './decay.js';
 import { FACTION_SITES } from './factions/sites.js';
+import { NEST_ART } from './nestArt.js';
 import { PROBE_ART } from './probeArt.js';
 
 // Ziele auf der Karte als im Code gezeichnete Pixelbilder, im Stil der Gebäude: Licht von oben
@@ -8,8 +9,8 @@ import { PROBE_ART } from './probeArt.js';
 
 export const SITE_ART_SIZE = 32;
 export const SITE_ICON_SIZE = 16;
-/** Fundstellen und Stationen sind 3 × 3 Kacheln groß. */
-const LARGE = { titan: 48, helium: 48, titanmine: 48, collector: 48 };
+/** Fundstellen, Stationen und Nester sind 3 × 3 Kacheln groß. */
+const LARGE = { nest: 48, titan: 48, helium: 48, titanmine: 48, collector: 48 };
 /** Ohne Fraktion und Stufe: titanmine-kael@1 ist eine titanmine. */
 const baseKind = (kind) => kind.replace(/(-\w+)?(@\d)?$/, '');
 export const artSize = (kind) => LARGE[baseKind(kind)] ?? SITE_ART_SIZE;
@@ -343,39 +344,6 @@ const ART = {
     rect('#ffe45c', 15, 20, 2, 3);
     for (const [x, y, r] of [[17, 12, 2], [19, 8, 2.5], [22, 4, 2]]) oval('#7b8499', x, y, r, r);
     set('#4fe3ff', 7, 23);
-  },
-
-  // Schwarmnest: Chitinhügel mit glühendem Schlund, Stacheln und Eiern.
-  nest({ set, rect, oval, poly, outline }) {
-    oval(SHADOW, 17, 25, 14, 6);
-    // Stacheln hinter dem Hügel
-    for (const [a, b, c] of [
-      [[5, 18], [2, 6], [10, 14]],
-      [[11, 12], [13, 1], [17, 11]],
-      [[20, 11], [27, 3], [25, 15]],
-      [[25, 18], [31, 12], [27, 23]],
-    ]) {
-      poly('#7a2f55', [a, b, c]);
-      set('#ffc2d0', b[0], b[1]);
-    }
-    oval('#6d2449', 16, 19, 13, 10);
-    oval('#a53a63', 15, 17, 11, 8);
-    oval('#d35a7c', 12, 14, 6, 4);
-    // Rippen
-    for (const [x, y] of [[6, 20], [7, 23], [24, 20], [23, 23], [21, 14], [9, 17]]) rect('#4a1736', x, y, 3, 1);
-    outline();
-    // Schlund
-    oval(LINE, 16, 19, 6, 5);
-    oval('#ff4d6d', 16, 20, 4, 3);
-    oval('#ffd27a', 16, 21, 2, 1.5);
-    for (const x of [12, 15, 18]) rect('#f4e3d0', x, 15, 1, 3);
-    for (const x of [13, 17]) rect('#f4e3d0', x, 22, 1, 2);
-    // Eier
-    for (const [x, y, r] of [[5, 26, 3], [10, 28, 2.5], [26, 26, 3]]) {
-      oval(LINE, x, y, r + 1, r + 1.5);
-      oval('#c9e86a', x, y, r, r + 0.5);
-      set('#f6ffd0', Math.floor(x) - 1, Math.floor(y) - 1);
-    }
   },
 
   // Abgestürzter Frachter: schräger, zerbrochener Rumpf im Krater, Feuer und Kisten.
@@ -826,27 +794,6 @@ const ICONS = {
       '................',
     ],
   },
-  nest: {
-    colors: { s: '#a53a63', h: '#e0668a', d: '#6d2449', g: '#ffd27a', r: '#ff4d6d', e: '#c9e86a', w: '#ffc2d0' },
-    rows: [
-      '................',
-      '.......kk.......',
-      '..kk...kwk...kk.',
-      '..kwk.kssk..kwk.',
-      '...kskksskkksk..',
-      '...khhsssssssk..',
-      '..khhsskkkksssk.',
-      '.khhsskrrrrkssk.',
-      '.khsskrrggrrksdk',
-      'kssskrggggggrsdk',
-      'ksssskrrggrrkddk',
-      '.kkksskkkkkkddk.',
-      'keeekdddddddkeek',
-      'keeekkkkkkkkkeek',
-      '.kkk.........kk.',
-      '................',
-    ],
-  },
   wreck: {
     colors: { w: '#dbe4f0', m: '#8595ad', d: '#55637d', o: '#ff7a1a', y: '#ffe45c', b: '#55a8ff', s: '#7b8499', r: '#ff7a59' },
     rows: [
@@ -980,7 +927,7 @@ ICONS['tower-aurora@2'] = grown('tower-aurora', { g: '#ffd34d' }, {
 
 for (const pose of ['walkA', 'walkB', 'sleep']) ICONS[`boss-${pose}`] = ICONS.boss;
 
-Object.assign(ART, FACTION_SITES);
+Object.assign(ART, FACTION_SITES, NEST_ART);
 
 /** Name des Bildes für eine Ausbaustufe (stage ab 0). Ohne eigenes Bild bleibt es beim ersten. */
 export const stagedKind = (kind, stage) => (stage && ART[`${kind}@${stage}`] ? `${kind}@${stage}` : kind);
