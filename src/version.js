@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.60';
+export const APP_VERSION = '0.6.61';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.61',
+    date: '2026-12-25',
+    changes: [
+      'Gebäude ohne Strom liegen im Dunkeln und tragen einen großen blinkenden Blitz, die Laternen der Basis glimmen dann rot',
+      'Test-Modus: „Stromausfall“ statt „Energie leer“, hält an, bis man ihn wieder ausschaltet',
+    ],
+  },
   {
     version: '0.6.60',
     date: '2026-12-25',

@@ -140,6 +140,11 @@ export function unpowered(state) {
   return out;
 }
 
+/** Gebäude der eigenen Basis, denen gerade Strom fehlt. */
+export const powerless = (state) => new Set([...buildingStatuses(state)].filter(([, status]) => status === 'energy').map(([id]) => id));
+/** Notlicht der Laternen, solange der Strom nicht reicht. */
+const EMERGENCY = [255, 60, 50];
+
 /** Wie stark ein Bau leuchtet, 0 bis 1: unfertig und unversorgt gar nicht, beschädigt schwächer. */
 export function powerOf(state, building, kind, dim) {
   if (building.lvl < 1 || building.merging) return 0;
@@ -227,6 +232,7 @@ export function drawNight(ctx, { state, world, camera, view, base, homes, shown,
   const boosting = isBoosting(state) && Boolean(activeCoil(state.base));
   const places = placesOf(state, shown, base, look, homes);
   const lamps = [];
+  const short = powerless(state).size > 0;
   for (const { plot, origin, look: faction, level, own, alive = true } of places) {
     const { color, power, shape, strength } = LIGHTS[faction];
     const surge = own && boosting;
@@ -243,8 +249,11 @@ export function drawNight(ctx, { state, world, camera, view, base, homes, shown,
     if (tile < NEAR || !alive) continue;
     for (const [cx, cy] of corners(plot)) {
       const [x, y] = [origin.x + cx, origin.y + cy];
-      light(x, y + 0.2, 2.2, surge ? power : color, 0.75 * strength, shape);
-      lamps.push({ x, y, color: surge ? power : color });
+      // Reicht der Strom nicht, glimmt an der eigenen Basis nur das Notlicht.
+      const alarm = own && short;
+      const lamp = alarm ? EMERGENCY : surge ? power : color;
+      light(x, y + 0.2, alarm ? 1.4 : 2.2, lamp, (alarm ? 0.6 : 0.75) * strength, shape);
+      lamps.push({ x, y, color: lamp });
     }
   }
 
