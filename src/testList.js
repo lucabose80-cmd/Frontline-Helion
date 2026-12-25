@@ -31,4 +31,20 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.68',
+    title: 'Neuer Boss und neue Nester',
+    points: [
+      {
+        id: 'boss-art',
+        text: 'Boss: Passt er zu Figuren und Türmen? Sieh ihn schlafend und laufend an, nah und weit herausgezoomt.',
+        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken')],
+      },
+      {
+        id: 'nest-art',
+        text: 'Nester: Wirken Insekten- und Bestiennest aus dem Boden gewachsen und nicht aufgeklebt? Sind sie auch weit herausgezoomt erkennbar?',
+        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Nest')],
+      },
+    ],
+  },
 ];
