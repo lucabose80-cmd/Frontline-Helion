@@ -17,105 +17,17 @@ export const go = (target, label) => ({ go: target, label });
 export const parts = (name, type) => dev(name, { unless: type, label: `${name}: Teile hinstellen`, risky: true });
 export const REPLAY = ['.map__notice', 'Rückblick abspielen'];
 export const PROBE = ['Sonde', 'Losfliegen', 'Abwerfen'];
-const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und kann einzelne Gebäude ersetzen.';
+export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und kann einzelne Gebäude ersetzen.';
 
 export const TEST_LIST = [
   {
-    version: '0.6.43',
-    title: 'Nester',
+    version: '0.6.50',
+    title: 'Anführer erkennbar',
     points: [
       {
-        id: 'nests-two-kinds',
-        text: '„Zum Insekten-Nest“, dann „Zum Bestien-Nest“: Erkennst du auf einen Blick, wer dort brütet? Passen die neuen Nester zum Boden und zu den Tieren?',
-        warn: 'Deckt die Karte dort auf.',
-        steps: [dev('Zum Insekten-Nest'), dev('Zum Bestien-Nest')],
-      },
-    ],
-  },
-  {
-    version: '0.6.44',
-    title: 'Kombi-Gebäude',
-    points: [
-      {
-        id: 'merge-unique',
-        text: 'Arkologie, Großschmelze und Plasmakraftwerk bei jeder Fraktion antippen: Hat jetzt jede ihre eigene Wirkung, keine doppelt, und passt sie zu ihr?',
-        warn: PARTS_WARN,
-        steps: [
-          parts('Arkologie', 'arcology'), go('arcology', 'Zur Arkologie'), dev('Bau sofort fertig', { unless: 'arcology' }),
-          parts('Großschmelze', 'megasmelter'), go('megasmelter', 'Zur Großschmelze'), dev('Bau sofort fertig', { unless: 'megasmelter' }),
-          parts('Plasmakraftwerk', 'plasmaplant'), go('plasmaplant', 'Zum Plasmakraftwerk'), dev('Bau sofort fertig', { unless: 'plasmaplant' }),
-          dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'),
-        ],
-        tap: ['.merge__go'],
-      },
-      {
-        id: 'merge-surge',
-        text: 'Mit „Aurora“ das Plasmakraftwerk antippen und zünden: Versteht man, dass deine Basis dann stärker kämpft? Würdest du die Zündung für einen Angriff aufheben?',
-        warn: PARTS_WARN,
-        steps: [
-          dev('Aurora'), parts('Plasmakraftwerk', 'plasmaplant'), go('plasmaplant', 'Zum Plasmakraftwerk'), dev('Bau sofort fertig', { unless: 'plasmaplant' }),
-          dev('Zündung beenden'), dev('Spule voll laden'),
-        ],
-        tap: ['.merge__go', 'Zünden'],
-      },
-    ],
-  },
-  {
-    version: '0.6.45',
-    title: 'Boden, Feinschliff',
-    points: [
-      {
-        id: 'ground-under',
-        text: 'Einen Kristallbohrer auf Kristall oder Fels bauen: Sieht er jetzt sauber aus, ohne dass etwas unter ihm hervorragt? Auch Straßen über Felsen ansehen.',
-        steps: [go('home', 'Zur Basis'), dev('Bau sofort fertig')],
-      },
-      {
-        id: 'ground-green',
-        text: 'Über die Karte wischen: Passen die Sträucher jetzt farblich zum Boden?',
-        steps: [dev('Alles aufdecken')],
-      },
-    ],
-  },
-  {
-    version: '0.6.46',
-    title: 'Horden',
-    points: [
-      {
-        id: 'horde-many',
-        text: '„Horde auf Basis ansehen“ und den Rückblick abspielen: Fühlt es sich mit 30 Tieren nach einer Horde an? Läuft es auf deinem Handy flüssig?',
-        warn: '„Türme sofort“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
-        steps: [dev('Türme sofort', { risky: true }), dev('Horde auf Basis ansehen')],
-        tap: REPLAY,
-      },
-      {
-        id: 'horde-special',
-        text: 'Im selben Rückblick: Erkennst du hinter dem Anführer die vier großen besonderen Gegner, und wirken sie gefährlicher als die übrigen?',
-        steps: [dev('Horde auf Basis ansehen')],
-        tap: REPLAY,
-      },
-      {
-        id: 'nest-all-leave',
-        text: '„Horde sammelt sich“ und gut zwei Minuten am Nest bleiben: Ziehen alle Tiere los, auch die Bewohner, und ist das Nest danach leer?',
-        warn: 'Hebt deinen Kern auf mindestens Stufe 5 und löst einen echten Angriff auf deine Basis aus.',
-        steps: [dev('Horde sammelt sich', { risky: true })],
-      },
-      {
-        id: 'nest-weak',
-        text: '„Nest gerade leer“ und das Nest antippen: Steht da, dass es leer ist und wann es wieder voll ist? Mit „Aurora“ trifft der Gegenschlag so lange härter.',
-        warn: 'Hebt deinen Kern auf mindestens Stufe 5.',
-        steps: [dev('Aurora'), dev('Nest gerade leer', { risky: true })],
-      },
-    ],
-  },
-  {
-    version: '0.6.47',
-    title: 'Wachen der Hauptbasis',
-    points: [
-      {
-        id: 'home-guards-stay',
-        text: '„Horde auf Basis ansehen“ mit „Aurora“ und den Rückblick abspielen: Laufen die Wachen der Horde entgegen und schießen, bis der Angriff vorbei ist?',
-        warn: '„Türme sofort“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
-        steps: [dev('Aurora'), dev('Türme sofort', { risky: true }), dev('Horde auf Basis ansehen')],
+        id: 'leader-look',
+        text: 'Eine Horde ansehen: Erkennst du den Anführer sofort, auch herausgezoomt, und verwechselst ihn nicht mehr mit den besonderen Gegnern?',
+        steps: [dev('Horde zum Ansehen'), dev('Horde auf Basis ansehen')],
         tap: REPLAY,
       },
     ],
