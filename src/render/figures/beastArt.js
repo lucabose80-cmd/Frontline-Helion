@@ -10,6 +10,9 @@ const ACID = ['#7f9e2f', '#c9e86a', '#f6ffd0'];
 /** Farben: d dunkel, m mittel, l hell, h Glanz, f hintere Beine, e Auge. */
 const CHITIN = { d: '#6d2449', m: '#a53a63', l: '#d35a7c', h: '#ffc2d0', f: '#4a1736', e: '#ffd27a' };
 const HIDE = { d: '#6d1f2c', m: '#8e2433', l: '#c22f3f', h: '#ff5a5a', f: '#4d101c', e: '#ffe45c' };
+/** Die Anführer tragen als Einzige Gold und Knochenweiß, damit man sie sofort findet. */
+const GOLD = { d: '#8a5214', m: '#d1902a', l: '#ffd34d', h: '#fff6c2', f: '#55300f', e: '#ff4d6d' };
+const PALE = { d: '#74625f', m: '#b3a196', l: '#e9ddcf', h: '#ffffff', f: '#4a3d40', e: '#ff4040' };
 
 function pen(size) {
   const g = grid(size);
@@ -143,36 +146,45 @@ export const BEASTS = {
       p.line(BONE, [[21, 14 + b], [22, 15 + b]]);
     },
   },
+  // Die goldene Königin: Fächerkrone, Flügel und zwei erhobene Sicheln.
   sichel: {
-    size: 32, c: CHITIN,
+    size: 48, c: GOLD,
     draw(p, c, { s, sleep, bite }) {
-      const z = sleep ? 5 : 0;
-      p.oval(SHADOW, 15, 29, 14, 2.5);
-      if (!sleep) insectLegs(p, c.f, [[10, 20, -4, -4, -6], [15, 20, 2, -3, 4], [18, 20, 4, -3, 7]], 27, -s, 2);
-      // hintere Sichel
-      p.poly('#c9b39d', sleep ? [[20, 20], [27, 22], [29, 27], [22, 24]] : [[21, 15], [26, 5], [31, 12], [31, 19], [27, 11], [23, 18]]);
-      p.poly(c.d, [[14, 16 + z], [6, 11 + z], [0, 13 + z], [2, 20 + z], [9, 24 + z], [16, 23 + z]]);
-      p.poly(c.m, [[13, 17 + z], [6, 12 + z], [2, 14 + z], [5, 19 + z], [13, 21 + z]]);
-      p.poly(c.l, [[11, 16 + z], [6, 13 + z], [3, 14.5 + z], [7, 17 + z]]);
-      // aufrechter Oberkörper
-      p.poly(c.m, [[12, 22 + z], [13, 14 + z], [17, 8 + z], [22, 9 + z], [21, 17 + z], [17, 23 + z]]);
-      p.poly(c.l, [[14, 16 + z], [17, 9 + z], [20, 10 + z], [17, 17 + z]]);
-      const b = z + (bite ? 3 : 0);
-      // Kopf mit Krone
-      for (const [x, y] of [[13, 1], [17, 0], [21, 1]]) p.poly(c.h, [[17, 7 + b], [x, y + b], [21, 7 + b]]);
-      p.poly(c.m, [[15, 6 + b], [22, 4 + b], [28, 9 + b], [25, 12 + b], [17, 11 + b]]);
-      p.poly(c.l, [[17, 6 + b], [22, 5 + b], [25, 8 + b], [18, 8 + b]]);
-      if (!sleep) insectLegs(p, c.d, [[9, 22, -3, -2, -4], [13, 22, -1, 0, -1], [17, 22, 3, -2, 4]], 28, s, 2);
-      p.poly(BONE, sleep ? [[17, 23], [25, 25], [27, 29], [19, 27]] : [[17, 16], [22, 11 - s], [28, 15 - s], [29, 25 - s], [25, 17 - s], [21, 17], [18, 19]]);
+      const z = sleep ? 7 : 0;
+      p.oval(SHADOW, 23, 44, 21, 3.4);
+      if (!sleep) insectLegs(p, c.f, [[14, 31, -6, -6, -9], [21, 31, 2, -7, 3], [26, 30, 7, -7, 12]], 42, -s, 2);
+      // Flügel, angelegt
+      const flap = sleep ? 5 : s;
+      p.poly('#a53a63', [[25, 19 + z], [14, 8 + flap + z], [3, 6 + flap + z], [6, 13 + z], [20, 24 + z]]);
+      p.poly('#ff8fb0', [[25, 20 + z], [13, 11 + flap + z], [1, 12 + flap + z], [5, 18 + z], [19, 26 + z]]);
+      // Hinterleib in Ringen
+      p.poly(c.d, [[22, 23 + z], [13, 18 + z], [4, 19 + z], [0, 26 + z], [4, 33 + z], [14, 36 + z], [25, 34 + z]]);
+      p.poly(c.m, [[21, 24 + z], [13, 19 + z], [5, 20 + z], [2, 26 + z], [7, 31 + z], [20, 32 + z]]);
+      p.poly(c.l, [[19, 24 + z], [13, 20 + z], [6, 21.5 + z], [4, 25 + z], [12, 26 + z]]);
+      // Hintere Sichel
+      if (!sleep) p.poly('#c9b39d', [[31, 23], [37, 8], [44, 14], [46, 25], [40, 17], [35, 26]]);
+      // Oberkörper
+      p.poly(c.m, [[19, 34 + z], [20, 23 + z], [25, 15 + z], [32, 16 + z], [31, 26 + z], [26, 35 + z]]);
+      p.poly(c.l, [[22, 25 + z], [26, 16 + z], [30, 17 + z], [26, 26 + z]]);
+      const b = z + (bite ? 4 : 0);
+      // Fächerkrone
+      for (const [x, y] of [[17, 7], [20, 2], [26, 0], [32, 1], [36, 4]]) {
+        p.poly(c.l, [[24, 12 + b], [x - 0.6, y + b], [x + 1.4, y + b], [31, 12 + b]]);
+      }
+      p.poly(c.m, [[23, 11 + b], [31, 8 + b], [39, 13 + b], [36, 18 + b], [25, 17 + b]]);
+      p.poly(c.l, [[25, 11 + b], [31, 9 + b], [36, 12.5 + b], [27, 13 + b]]);
+      if (!sleep) insectLegs(p, c.d, [[12, 33, -5, -4, -7], [19, 34, -2, -2, -2], [25, 33, 4, -4, 6]], 43, s, 2);
+      p.poly(BONE, sleep ? [[24, 37], [36, 38], [42, 44], [29, 42]] : [[24, 24], [32, 15 - s], [41, 20 - s], [44, 36 - s], [37, 25 - s], [31, 25], [26, 28]]);
       p.outline();
-      for (const x of [5, 9]) p.line(c.f, [[x, 13 + z], [x - 1, 20 + z]]);
-      p.rect(c.h, 5, 14 + z, 2, 1); p.set(c.h, 16, 11 + z);
-      for (const y of [13, 16, 19]) p.rect(ACID[1], 18 - Math.floor((y - 13) / 3), y + z, 2, 1);
-      eye(p, c, 22, 7 + b, sleep); if (!sleep) p.set(c.e, 20, 7 + b);
-      p.line(BONE, [[25, 12 + b], [26, 14 + b]]);
+      for (const x of [8, 13, 18]) { p.line(c.f, [[x, 19 + z], [x - 1, 26 + z], [x, 34 + z]]); p.rect(c.h, x + 1, 21 + z, 2, 1); }
+      p.line('#ffd6e2', [[5, 13 + flap + z], [18, 21 + z]]); p.line('#ffd6e2', [[5, 16 + z], [17, 24 + z]]);
+      for (const [x, y] of [[17, 7], [20, 2], [26, 0], [32, 1], [36, 4]]) p.rect('#ff4d6d', x, y + b + 1, 1, 2);
+      for (const y of [20, 24, 28]) { p.rect('#ff4d6d', 26 - Math.floor((y - 20) / 4), y + z, 3, 2); p.set('#ffd6e2', 26 - Math.floor((y - 20) / 4), y + z); }
+      if (!sleep) p.line('#ffffff', [[33, 17 - s], [40, 21 - s], [42, 30 - s]]);
+      eye(p, { ...c, e: '#ff4d6d' }, 31, 12 + b, sleep); if (!sleep) p.rect('#ff4d6d', 28, 12 + b, 2, 1);
+      p.line(BONE, [[36, 17 + b], [38, 20 + b]], 1); p.line(BONE, [[32, 18 + b], [33, 21 + b]]);
     },
   },
-
   // Skorpion: gepanzert, Scheren vorn, der Giftstachel ragt über den Kopf.
   skorpion: {
     size: 40, c: CHITIN,
@@ -232,7 +244,8 @@ export const BEASTS = {
       p.poly(c.m, [[20, 27 + z], [21, 18 + z], [26, 13 + z], [31, 15 + z], [29, 23 + z], [24, 29 + z]]);
       p.poly(c.l, [[22, 20 + z], [26, 14 + z], [29, 15.5 + z], [26, 21 + z]]);
       const b = z + (bite ? 4 : 0);
-      for (const [x, y] of [[22, 1], [26, 0], [31, 1]]) p.poly(c.h, [[26, 9 + b], [x, y + b], [31, 9 + b]]);
+      // Zwei Fühler. Eine Krone trägt nur die Anführerin.
+      p.line(c.d, [[28, 8 + b], [24, 4 + b], [19, 5 + b]]); p.line(c.d, [[31, 7 + b], [32, 2 + b], [36, 1 + b]]);
       p.poly(c.m, [[24, 8 + b], [31, 6 + b], [37, 11 + b], [34, 15 + b], [26, 14 + b]]);
       p.poly(c.l, [[26, 8 + b], [31, 7 + b], [34, 10 + b], [27, 10.5 + b]]);
       if (!sleep) {
@@ -347,32 +360,46 @@ export const BEASTS = {
       p.line(BONE, [[20, 13 + b], [20, 14 + b]]); p.set(BONE, 22, 13 + b);
     },
   },
+  // Der weiße Alpha: bleiches Fell, rote Glut in den Rissen, Hörner wie Säbel.
   alpha: {
-    size: 32, c: HIDE,
+    size: 48, c: PALE,
     draw(p, c, { s, sleep, bite }) {
-      const z = sleep ? 5 : 0;
-      p.oval(SHADOW, 15, 29, 14, 2.5);
-      if (!sleep) { p.rect(c.f, 8 + s, 21, 4, 7); p.poly(c.f, [[19, 14], [26, 17], [27 - s, 28], [22 - s, 28], [22, 20], [18, 18]]); }
-      p.poly(c.d, [[2, 18 + z], [6, 10 + z], [14, 5 + z], [21, 7 + z], [23, 15 + z], [17, 22 + z], [6, 24 + z]]);
-      p.poly(c.m, [[3, 17 + z], [7, 11 + z], [14, 6 + z], [20, 8 + z], [20, 14 + z], [8, 19 + z]]);
-      p.poly(c.l, [[6, 14 + z], [9, 10 + z], [14, 7 + z], [18, 8 + z], [15, 11 + z], [9, 14 + z]]);
-      const b = z + (bite ? 3 : 0);
-      p.poly('#e8ddc8', [[21, 8 + b], [17, 2 + b], [20, 0 + b], [22, 5 + b], [25, 7 + b]]);
-      p.poly('#e8ddc8', [[25, 8 + b], [27, 1 + b], [30, 0 + b], [28, 8 + b]]);
-      p.poly(c.m, [[19, 7 + b], [26, 6 + b], [31, 11 + b], [30, 17 + b], [22, 17 + b], [18, 13 + b]]);
-      p.poly(c.l, [[20, 8 + b], [26, 7 + b], [29, 10 + b], [22, 11 + b]]);
+      const z = sleep ? 7 : 0;
+      p.oval(SHADOW, 23, 44, 21, 3.4);
+      if (!sleep) { p.rect(c.f, 12 + s, 32, 6, 10); p.poly(c.f, [[29, 21], [39, 25], [41 - s, 42], [33 - s, 42], [33, 30], [27, 27]]); }
+      // Buckel
+      p.poly(c.d, [[2, 29 + z], [5, 17 + z], [13, 9 + z], [23, 7 + z], [31, 11 + z], [34, 23 + z], [26, 33 + z], [9, 37 + z]]);
+      p.poly(c.m, [[4, 27 + z], [7, 17 + z], [14, 10 + z], [23, 8 + z], [30, 12 + z], [30, 21 + z], [12, 29 + z]]);
+      p.poly(c.l, [[8, 21 + z], [12, 14 + z], [20, 9.5 + z], [28, 12 + z], [22, 17 + z], [13, 22 + z]]);
+      const b = z + (bite ? 4 : 0);
+      // Säbelhörner, das hintere dunkler
+      p.poly('#a8957f', [[36, 11 + b], [38, 2 + b], [45, 0 + b], [42, 5 + b], [41, 12 + b]]);
+      p.poly('#fff6e4', [[31, 13 + b], [24, 8 + b], [22, 0 + b], [27, 4 + b], [31, 7 + b], [37, 10 + b]]);
+      p.poly(c.m, [[28, 13 + b], [38, 10 + b], [46, 17 + b], [45, 26 + b], [34, 27 + b], [27, 21 + b]]);
+      p.poly(c.l, [[30, 13 + b], [38, 11 + b], [44, 16 + b], [33, 18 + b]]);
       if (!sleep) {
-        p.rect(c.d, 4 - s, 21, 5, 7);
-        p.poly(c.m, [[13, 12], [19, 14], [21 + s, 21], [21 + s, 28], [14 + s, 28], [15, 21], [12, 17]]);
-        p.poly(c.l, [[14, 13], [18, 15], [19 + s, 20], [17 + s, 20]]);
-      } else p.poly(c.m, [[14, 23], [25, 24], [27, 29], [14, 29]]);
+        p.rect(c.d, 6 - s, 33, 8, 10);
+        p.poly(c.m, [[18, 18], [28, 21], [32 + s, 32], [32 + s, 43], [21 + s, 43], [22, 32], [17, 26]]);
+        p.poly(c.l, [[20, 19], [27, 22], [29 + s, 31], [26 + s, 32]]);
+      } else p.poly(c.m, [[20, 34], [37, 36], [41, 44], [20, 44]]);
       p.outline();
-      for (const [x, y] of [[3, 14], [6, 9], [11, 6]]) { p.poly(LINE, [[x - 2, y + 2 + z], [x - 1, y - 5 + z], [x + 4, y + 2 + z]]); p.poly('#e8ddc8', [[x - 0.5, y + 1 + z], [x - 0.5, y - 3 + z], [x + 2.5, y + 1 + z]]); }
-      for (const x of [7, 11]) p.line(c.f, [[x, 14 + z], [x + 1, 18 + z]]);
-      p.rect(c.h, 13, 8 + z, 2, 1); p.rect(c.h, 23, 8 + b, 2, 1);
-      eye(p, c, 25, 10 + b, sleep); if (!sleep) p.rect(c.e, 27, 10 + b, 1, 2);
-      p.rect(LINE, 24, 14 + b, 7, sleep ? 1 : 2); for (const x of [25, 27, 29]) p.set(BONE, x, 14 + b);
-      if (!sleep) for (const x of [15, 17, 19]) p.rect(BONE, x + s, 27, 1, 2);
+      // Stacheln auf dem Buckel, die Spitzen glühen
+      for (const [x, y] of [[4, 20], [8, 13], [14, 9], [21, 7]]) {
+        p.poly(LINE, [[x - 3, y + 3 + z], [x - 2, y - 8 + z], [x + 5, y + 3 + z]]);
+        p.poly('#8e2433', [[x - 1.5, y + 2 + z], [x - 1, y - 6 + z], [x + 3.5, y + 2 + z]]);
+        p.line('#ff5a5a', [[x - 1, y - 5 + z], [x, y - 1 + z]]);
+      }
+      // Glühende Risse
+      for (const path of [[[8, 25], [11, 22], [13, 26], [17, 24]], [[15, 17], [18, 14], [21, 17], [25, 14]], [[10, 31], [15, 30], [17, 32]]]) {
+        p.line('#c22f3f', path.map(([x, y]) => [x, y + 1 + z]));
+        p.line('#ffa24d', path.map(([x, y]) => [x, y + z]));
+      }
+      if (!sleep) { p.line('#ffa24d', [[22 + s, 25], [25 + s, 29], [24 + s, 34]]); for (const x of [22, 25, 28, 31]) p.rect('#4a3d40', x + s, 41, 1, 3); }
+      p.rect(c.h, 18, 10 + z, 3, 1); p.rect(c.h, 35, 12 + b, 3, 1);
+      eye(p, c, 38, 16 + b, sleep); if (!sleep) { p.rect(c.e, 40, 16 + b, 2, 2); p.set('#ffe45c', 40, 16 + b); }
+      p.rect(LINE, 34, 22 + b, 12, sleep ? 1 : 3);
+      if (!sleep) p.rect('#c22f3f', 36, 23 + b, 8, 1);
+      for (const x of [35, 38, 41, 44]) p.poly('#fff6e4', [[x, 22 + b], [x + 2, 22 + b], [x + 1, 25 + b]]);
     },
   },
   // Behemoth: Berg aus Muskeln und Knochen, Stoßzähne bis zum Boden.
@@ -449,10 +476,46 @@ export const BEASTS = {
 
 const POSE = { walkA: { s: 1 }, walkB: { s: -1 }, look: { s: 0 }, eat: { s: 0, bite: true }, sleep: { s: 0, sleep: true } };
 
-/** Zellen einer Kreatur (Farbe oder null). */
+/** Spritzer je Art: Säure bei den Insekten, Blut bei den Bestien. */
+const SPLASH = { insect: ACID, hide: ['#6d1f2c', '#c22f3f', '#ff5a5a'] };
+const splashOf = (c) => SPLASH[c === CHITIN || c === GOLD ? 'insect' : 'hide'];
+/** Sterben in Bildern: umfallen, zerplatzen, zerfallen. */
+export const DEATH = ['dieA', 'dieB', 'dieC'];
+
+/** Weiß aufgeblitzt: Die Kontur bleibt, damit man die Form noch sieht. */
+const flash = (cells) => cells.map((color) => (!color || color === LINE || color === SHADOW ? color : '#ffffff'));
+
+/** Das liegende Tier zerfällt, share von 0 bis 1, und verspritzt seinen Saft. */
+function fallApart(kind, share) {
+  const { size, c, draw } = BEASTS[kind];
+  const body = pen(size);
+  draw(body, c, POSE.sleep);
+  const p = pen(size);
+  const [dark, mid, light] = splashOf(c);
+  const floor = size * 0.9;
+  p.oval(dark, size / 2, floor, size * (0.3 + 0.16 * share), size * 0.07);
+  p.oval(mid, size / 2, floor - 0.5, size * (0.2 + 0.14 * share), size * 0.045);
+  // Immer dieselben Punkte fehlen zuerst, in Klecksen von 2 × 2.
+  const gone = (x, y) => ((Math.imul((x >> 1) + 3, 7919) ^ Math.imul((y >> 1) + 5, 104729)) >>> 3) % 100 < share * 100;
+  body.cells.forEach((color, i) => {
+    const [x, y] = [i % size, Math.floor(i / size)];
+    if (color && color !== SHADOW && !gone(x, y)) p.set(color, x, Math.min(size - 1, y + Math.round(share * 3)));
+  });
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const far = size * (0.2 + 0.24 * share + (i % 3) * 0.04);
+    const [x, y] = [Math.round(size / 2 + Math.cos(angle) * far), Math.round(size * 0.68 + Math.sin(angle) * far * 0.6)];
+    p.rect(i % 3 ? mid : light, x, y, i % 2 ? 1 : 2, i % 2 ? 1 : 2);
+  }
+  return p.cells;
+}
+
+/** Zellen einer Kreatur (Farbe oder null). pose: siehe POSE, dazu 'hit' (Treffer) und die Bilder aus DEATH. */
 export function beastPixels(kind, pose = 'look') {
   const { size, c, draw } = BEASTS[kind];
+  const step = DEATH.indexOf(pose);
+  if (step >= 0) return fallApart(kind, [0.12, 0.45, 0.8][step]);
   const p = pen(size);
-  draw(p, c, POSE[pose]);
-  return p.cells;
+  draw(p, c, pose === 'hit' ? POSE.look : POSE[pose]);
+  return pose === 'hit' ? flash(p.cells) : p.cells;
 }
