@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MAX_FIGURES } from '../render/figures/crowd.js';
 import { isPlainGround, setPlainGround } from '../render/ground.js';
+import { isStillBuildings, setStillBuildings } from '../render/effects/buildingEffects.js';
 import { isPlainBuildings, setPlainBuildings } from '../render/fine.js';
 
 /** Eigener Schlüssel, die Anzeige gehört nicht in den Spielstand. */
@@ -22,6 +23,7 @@ export function useFigureSettings(faction) {
   const [demo, setDemo] = useState(0);
   const [plainGround, setPlain] = useState(isPlainGround);
   const [plainBuildings, setPlainWorks] = useState(isPlainBuildings);
+  const [stillBuildings, setStill] = useState(isStillBuildings);
 
   function toggle() {
     setShown(!shown);
@@ -33,13 +35,17 @@ export function useFigureSettings(faction) {
   }
 
   return {
-    figures: { shown, faction, frozen, limit, demo, plainGround, plainBuildings },
+    figures: { shown, faction, frozen, limit, demo, plainGround, plainBuildings, stillBuildings },
     toggle,
     toggleFrozen: () => setFrozen((v) => !v),
     toggleMany: () => setLimit((v) => (v === MAX_FIGURES ? 100 : MAX_FIGURES)),
     togglePlainBuildings: () => {
       setPlainBuildings(!plainBuildings);
       setPlainWorks(!plainBuildings);
+    },
+    toggleStillBuildings: () => {
+      setStillBuildings(!stillBuildings);
+      setStill(!stillBuildings);
     },
     togglePlainGround: () => {
       setPlainGround(!plainGround);

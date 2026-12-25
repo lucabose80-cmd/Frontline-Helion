@@ -69,6 +69,27 @@ describe('Boden', () => {
     expect(seen()).toEqual(['rock', 'crystal', 'water']);
   });
 
+  it('hält Felsen neben Bauten auf ihrer eigenen Kachel', () => {
+    const i = world.terrain.indexOf(TERRAIN_TYPES.indexOf('rock'), world.w * 3 + 3);
+    const [x, y] = [i % world.w, Math.floor(i / world.w)];
+    setBuilt(world, [i - 1]);
+    const [thing] = thingsOn(worldType(world), x, y);
+    expect(thing).toMatchObject({ x, y });
+    expect(thingPixels(thing.art).size).toBe(px);
+    setBuilt(world, []);
+    expect(thingsOn(worldType(world), x, y)[0]?.art).not.toBe(thing.art);
+  });
+
+  it('lässt neben Bodenplatten kein Wasser auf den Bauplatz laufen', () => {
+    // Bläulich und hell ist nur Wasser oder Schaum, keine Platte.
+    const blue = (v) => ((v >>> 16) & 255) > 100;
+    const area = { typeAt: (x, y) => (x === 10 && y === 10 ? 'water' : 'ground'), left: 9, top: 9, w: 3, h: 3, plate: PLATES.kael };
+    const image = groundPixels(area);
+    const wet = (x, y) => tileOf(image, 3, x, y).flat().filter(blue).length;
+    expect(wet(1, 1)).toBeGreaterThan(80);
+    for (const [x, y] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]]) expect(wet(x, y), `${x},${y}`).toBe(0);
+  });
+
   it('kennt zu jeder Form ein Bild', () => {
     for (const [name, count] of Object.entries(ROCKS)) for (let n = 0; n < count; n++) expect(thingPixels(name + n).cells.some(Boolean)).toBe(true);
     expect(thingPixels('leucht').cells.some(Boolean)).toBe(true);
