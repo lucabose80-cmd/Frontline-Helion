@@ -235,12 +235,20 @@ function houseOf({ state, world }, gun) {
 }
 
 /** Wo die Wachen dieses Trupps ohne den Kampf gerade gingen, je Wache eine Stelle oder null. */
-function squadSpots(scene, gun) {
-  const { state, world, now } = scene;
+function squadSpots(scene, gun, now = scene.now) {
+  const { state, world } = scene;
   const post = postOf(scene, gun);
   if (post) return guardSpots(state, world, post, now);
   const house = houseOf(scene, gun);
   return house ? homeSpots(state, world, house, now) : [null, null];
+}
+
+/** Wo die Wachen gerade kämpfen, je Wache { spot (Streife jetzt), at (wie squadAt) }. */
+function squadPlaces(scene, group, fight) {
+  // Wo sie beim ersten Schlag standen, folgt aus der Zeit seither.
+  const since = Math.max(0, (group.walked - fight.from) * group.tile + Math.max(0, group.over));
+  const then = squadSpots(scene, fight.gun, scene.now - since);
+  return squadSpots(scene, fight.gun).map((spot, n) => ({ spot, at: squadAt(scene.state, group, fight, spot, then[n]) }));
 }
 
 /** Die beiden Wachen, die sonst Streife gehen, laufen den Streunern entgegen und greifen selbst an. */
@@ -249,9 +257,8 @@ function squadMovers(scene, group, fight) {
   const foe = targetOf(scene, group, fight.gun);
   const attack = ATTACKS.guard[style(scene)];
   const single = shotBeat(group, fight.gun, attack);
-  return squadSpots(scene, fight.gun).map((spot, n) => {
+  return squadPlaces(scene, group, fight).map(({ spot, at }, n) => {
     const side = n ? 1 : -1;
-    const at = squadAt(state, group, fight, spot);
     // Nebeneinander, quer zur Richtung des Feinds.
     const gap = Math.max(0.1, Math.hypot(foe.x - at.x, foe.y - at.y));
     const [sx, sy] = [(-(foe.y - at.y) / gap) * 0.45 * at.share, ((foe.x - at.x) / gap) * 0.45 * at.share];
@@ -429,7 +436,7 @@ function defenderMarks(scene, group, fights) {
   for (const fight of fights.filter(({ firing }) => firing)) {
     const [rect] = fight.gun.rects;
     const squad = isSquad(fight.gun);
-    const at = squad ? squadAt(state, group, fight, squadSpots(scene, fight.gun)[0]) : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+    const at = squad ? squadPlaces(scene, group, fight)[0].at : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
     const text = squad ? 'Wachen' : fight.gun.kind !== 'tower' ? buildingName(fight.gun.kind, faction) : towerName(state);
     const near = marks.find((m) => m.text === text && Math.abs(m.x - at.x) <= TOGETHER && Math.abs(m.y - at.y) <= TOGETHER);
     if (!near) marks.push({ ...at, text, count: 1 });

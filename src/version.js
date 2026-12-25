@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.63';
+export const APP_VERSION = '0.6.64';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.64',
+    date: '2026-12-25',
+    changes: [
+      'Kael hat eine eigene Form: gedrungen wie ein Zwerg, mit rundem Helm, breiten Schultern und großen Fäusten',
+      'Wachen rutschen im Kampf nicht mehr vor und zurück',
+      '„Kampf vorführen“ zeigt die echten Angriffe jeder Fraktion, ohne Türme, die Kreaturen kämpfen aus der Nähe',
+    ],
+  },
   {
     version: '0.6.63',
     date: '2026-12-25',
