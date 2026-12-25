@@ -28,7 +28,8 @@ import { sectorOf } from '../game/explore.js';
 import { deltaY } from '../game/ring.js';
 import { exitDelay, figureShares, GUARDS } from './figures/crowd.js';
 import { HOME, outpostsOf } from '../game/places.js';
-import { guardHouse, siteOf } from '../game/raiders.js';
+import { siteOf } from '../game/nests.js';
+import { guardHouse } from '../game/raiders.js';
 import { SORTIE_MS } from '../game/balance.js';
 
 // Alles Bewegliche draußen, auf einer eigenen Ebene über der Karte. Jede Art liefert

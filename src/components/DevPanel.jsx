@@ -13,7 +13,7 @@ import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '..
 import { conditionOf, roadKey } from '../game/condition.js';
 import { homeRaid } from '../game/homeguard.js';
 import { HOME } from '../game/places.js';
-import { broodOf } from '../render/figures/beast.js';
+import { broodOf, everyOf } from '../game/nests.js';
 import { bestHomeSpot, bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
 import { startTower } from '../game/towers.js';
 import { activeCuts, isLinked, roadTiles, roadWay, segmentTile } from '../game/roads.js';
@@ -140,10 +140,25 @@ function homeAttack(state, lead) {
 }
 
 /** Das Nest, das die Hauptbasis angreift, bricht in gut 2 min auf: Bis dahin sammelt sich das Rudel. */
-function packGathers(state) {
+function packGathers(state, horde = false) {
   const next = homeTarget(state);
   const raid = homeRaid(next);
-  return raid ? { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 125000 }, raidWarned: {} } : next;
+  if (!raid) return next;
+  const wave = waveAt(next, raid.nest, horde ? HORDE : PACK);
+  return { ...next, raids: { ...next.raids, [raid.nest]: next.simTime + 125000 }, raidWaves: { ...next.raidWaves, [raid.nest]: wave }, raidWarned: {} };
+}
+
+/** Aus dem Nest, das die Hauptbasis angreift, ist vor einer Minute alles aufgebrochen: Es ist leer. */
+function nestEmpty(state) {
+  const next = homeTarget(state);
+  const raid = homeRaid(next);
+  if (!raid) return next;
+  return {
+    ...next,
+    raids: { ...next.raids, [raid.nest]: next.simTime - 60000 + everyOf(next, raid.nest) },
+    raidWaves: { ...next.raidWaves, [raid.nest]: Math.max(1, next.raidWaves[raid.nest] ?? 0) },
+    raidWarned: {},
+  };
 }
 
 /** Türme an den besten Stellen bis zur Höchstzahl und eine Wachstube, alles eine Stufe unter dem Kern. */
@@ -520,16 +535,18 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
             {name}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => {
-            setState(packGathers);
-            const raid = homeRaid(homeTarget(state));
-            onSpot('nest', raid?.nest.replace('home/', ''));
-          }}
-        >
-          Rudel sammelt sich
-        </button>
+        {[['Rudel sammelt sich', packGathers], ['Horde sammelt sich', (s) => packGathers(s, true)], ['Nest gerade leer', nestEmpty]].map(([name, change]) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => {
+              setState((s) => change(s));
+              onSpot('nest', homeRaid(homeTarget(state))?.nest.replace('home/', ''));
+            }}
+          >
+            {name}
+          </button>
+        ))}
         <button type="button" onClick={onRandomSpot}>
           Zu zufälliger Stelle
         </button>

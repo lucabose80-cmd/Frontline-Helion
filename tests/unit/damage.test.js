@@ -184,7 +184,7 @@ describe('Kampf', () => {
     const horde = [0, 1, 2, 3].map((n) => ({ ...state, raidWaves: { [raid.nest]: n } })).find((s) => waveOf(s, raid.nest) === 2);
     const after = tick({ ...horde, raids: Object.fromEntries(raidPlan(horde).map((r) => [r.nest, r === raid || r.nest === raid.nest ? 0 : 1e12])) }, 3600000);
     const [entry] = after.raidLog;
-    expect(entry).toMatchObject({ wave: 2, size: 14, holds: false });
+    expect(entry).toMatchObject({ wave: 2, size: 30, holds: false });
     expect(entry.wear.hits.length).toBeGreaterThan(1);
     for (const { key, hit } of entry.wear.hits) {
       expect(conditionOf(after, key)).toBeLessThan(100);
@@ -192,7 +192,7 @@ describe('Kampf', () => {
     }
     const total = replayMs(after, entry);
     const said = Array.from({ length: 101 }, (_, n) => replayPhase(after, 'aurora', entry, (total * n) / 100));
-    expect(said[0]).toBe('Horde rückt an, 14 Streuner.');
+    expect(said[0]).toBe('Horde rückt an, 30 Streuner.');
     expect(said.some((text) => text.startsWith('Horde ist durch und greift an: '))).toBe(true);
     expect(said.at(-1)).toMatch(/^Getroffen: (.+, .+|\d × .+)\.$/);
   });

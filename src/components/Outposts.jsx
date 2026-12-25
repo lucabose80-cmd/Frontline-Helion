@@ -146,7 +146,7 @@ export function OutpostInfo({ state, now, outpost, onRoad, onLeave, onWay }) {
       <SupplyWay state={state} target={outpost} onShow={onWay} />
       {after.length > 0 && (
         <p className="fact">
-          <span>Leitet weiter an</span> <span>{after.join(', ')}</span>
+          <span>Leitet an</span> <span>{after.join(', ')}</span>
         </p>
       )}
       {linked && !targets.length && <p className="muted">Von hier geht die Versorgung weiter, sobald du eine Station oder einen weiteren Außenposten baust.</p>}

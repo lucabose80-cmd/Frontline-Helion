@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BUILDINGS } from '../game/buildings.js';
 import { mergeHints } from '../game/merge.js';
-import { raidPlan, siteOf } from '../game/raiders.js';
+import { siteOf } from '../game/nests.js';
+import { raidPlan } from '../game/raiders.js';
 import { roadsFrom } from '../game/roads.js';
 import { sortieOffer } from '../game/sortie.js';
 

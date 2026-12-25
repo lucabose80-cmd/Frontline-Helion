@@ -1,8 +1,26 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.45';
+export const APP_VERSION = '0.6.47';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.47',
+    date: '2026-12-25',
+    changes: [
+      'Auroras Wachen kämpfen jetzt bis zum Ende mit: vier Kacheln mit voller Stärke, danach mit einem Viertel weiter. Vorher gingen sie nach fünf Kacheln heim und standen herum, während die Horde weiterlief',
+      'Leitstand draußen: Auf kleinen Handys passt auch der Knopf zum Ausbauen ganz ins Fenster, wenn der Außenposten weiterleitet',
+    ],
+  },
+  {
+    version: '0.6.46',
+    date: '2026-12-25',
+    changes: [
+      'Angriffe fühlen sich nach Horde an: 6, 16 oder 30 Tiere statt 4, 8 oder 14, und sie stürmen gemeinsam los',
+      'In jeder Horde laufen vier besondere Gegner mit. Die Säure von Skorpion und Brutmutter reicht 5 statt 3 Kacheln weit, Behemoth und Hydra treffen beim Durchbruch ein Viertel härter',
+      'Beim Angriff ziehen alle Tiere mit. Danach ist das Nest leer und füllt sich in 5 Stunden wieder. So lange ist der nächste Angriff aus diesem Nest schwächer, und der Gegenschlag trifft bis zur Hälfte härter',
+      'Test-Modus: „Horde sammelt sich“ und „Nest gerade leer“',
+    ],
+  },
   {
     version: '0.6.45',
     date: '2026-12-25',

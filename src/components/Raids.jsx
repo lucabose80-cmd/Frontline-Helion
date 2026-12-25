@@ -22,6 +22,7 @@ import { costText, formatCountdown, formatDuration } from './format.js';
 import { guardText, gunText, hitText } from './fightText.js';
 import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
+import { BROODS, broodOf, packShare } from '../game/nests.js';
 import { SupplyBox } from './Supply.jsx';
 
 /** Was ein Überfall trifft. */
@@ -38,6 +39,13 @@ function arrival(state, raid, now) {
   return `unterwegs, da in ${formatCountdown(left / 1000)}`;
 }
 
+/** Was die besonderen Gegner einer Horde können, sonst null. */
+function specialText(nest, wave) {
+  if (!WAVES[wave].elite) return null;
+  const { spit, force } = BROODS[broodOf(nest)];
+  return force > 1 ? `Kolosse treffen ${Math.round((force - 1) * 100)} % härter` : `Säure reicht ${spit} Kacheln`;
+}
+
 /** Stärke gegen Abwehr eines Überfalls. */
 export function RaidLine({ state, raid, now }) {
   const look = useLook();
@@ -45,6 +53,8 @@ export function RaidLine({ state, raid, now }) {
   const { strength, power, holds, wave } = outlook;
   const stolen = raidTheft(state, raid, outlook);
   const off = strength === 0;
+  const special = nestKnown(state, raid) && !off && specialText(raid.nest, wave);
+  const weak = packShare(state, raid.nest) < 1;
   return (
     <>
       <span className="fact">
@@ -56,7 +66,9 @@ export function RaidLine({ state, raid, now }) {
       </span>
       <small className="muted">
         {arrival(state, raid, now)}
+        {weak && !off && ' · geschwächt'}
         {stolen && ` · raubt ${costText(stolen)}`}
+        {special && ` · ${special}`}
       </small>
     </>
   );
