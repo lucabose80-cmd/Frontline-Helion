@@ -56,8 +56,12 @@ const NEST = [[140, 210, 60], [230, 80, 80]];
 
 /** Ab dieser Kachelgröße ist die Dämmerung voll, darunter milder, damit man weit weg noch alles liest. */
 const NEAR = 12;
-const DUSK = 'rgb(160,168,206)';
+const DUSK = 'rgb(108,114,162)';
 const DUSK_FAR = 'rgb(198,203,228)';
+
+/** Stärke „Abend“: Lichtkreise kräftiger, dazu strahlt ihre Farbe zu diesem Anteil über die Karte. */
+const GAIN = 1.4;
+const BLOOM = 0.2;
 
 const newCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
@@ -140,6 +144,11 @@ export function unpowered(state) {
   return out;
 }
 
+/** Gebäude der eigenen Basis, denen gerade Strom fehlt. */
+export const powerless = (state) => new Set([...buildingStatuses(state)].filter(([, status]) => status === 'energy').map(([id]) => id));
+/** Notlicht der Laternen, solange der Strom nicht reicht. */
+const EMERGENCY = [255, 60, 50];
+
 /** Wie stark ein Bau leuchtet, 0 bis 1: unfertig und unversorgt gar nicht, beschädigt schwächer. */
 export function powerOf(state, building, kind, dim) {
   if (building.lvl < 1 || building.merging) return 0;
@@ -188,6 +197,7 @@ function glowers(state, world, cx, cy) {
 }
 
 let layer = null;
+let bloom = null;
 
 /**
  * Legt die Dämmerung mit allen Lichtern über die fertige Karte. shown: Basen, die zu sehen sind, homes: alle.
@@ -210,6 +220,14 @@ export function drawNight(ctx, { state, world, camera, view, base, homes, shown,
   g.fillRect(0, 0, w, h);
   g.globalCompositeOperation = 'lighter';
   g.imageSmoothingEnabled = false;
+  // Dieselben Lichter noch einmal ohne Dämmerung: ihr Schein. Weit weg bleibt es beim milden Licht.
+  const near = tile >= NEAR;
+  bloom ??= newCanvas(1, 1);
+  if (bloom.width !== w || bloom.height !== h) Object.assign(bloom, { width: w, height: h });
+  const glow = bloom.getContext('2d');
+  glow.clearRect(0, 0, w, h);
+  glow.globalCompositeOperation = 'lighter';
+  glow.imageSmoothingEnabled = false;
 
   const onScreen = (x, y, r) => {
     const at = worldToScreen(camera, view, world, x, y);
@@ -220,13 +238,18 @@ export function drawNight(ctx, { state, world, camera, view, base, homes, shown,
     const at = onScreen(x, y, r);
     if (!at || k <= 0) return;
     const size = (2 * r * tile) / px;
-    g.globalAlpha = Math.min(1, k);
-    g.drawImage(lightSprite(shape, color), (at.x - ox) / px - size / 2, (at.y - oy) / px - size / 2, size, size);
+    const place = [lightSprite(shape, color), (at.x - ox) / px - size / 2, (at.y - oy) / px - size / 2, size, size];
+    g.globalAlpha = Math.min(1, near ? k * GAIN : k);
+    g.drawImage(...place);
+    if (!near) return;
+    glow.globalAlpha = g.globalAlpha;
+    glow.drawImage(...place);
   };
 
   const boosting = isBoosting(state) && Boolean(activeCoil(state.base));
   const places = placesOf(state, shown, base, look, homes);
   const lamps = [];
+  const short = powerless(state).size > 0;
   for (const { plot, origin, look: faction, level, own, alive = true } of places) {
     const { color, power, shape, strength } = LIGHTS[faction];
     const surge = own && boosting;
@@ -243,8 +266,11 @@ export function drawNight(ctx, { state, world, camera, view, base, homes, shown,
     if (tile < NEAR || !alive) continue;
     for (const [cx, cy] of corners(plot)) {
       const [x, y] = [origin.x + cx, origin.y + cy];
-      light(x, y + 0.2, 2.2, surge ? power : color, 0.75 * strength, shape);
-      lamps.push({ x, y, color: surge ? power : color });
+      // Reicht der Strom nicht, glimmt an der eigenen Basis nur das Notlicht.
+      const alarm = own && short;
+      const lamp = alarm ? EMERGENCY : surge ? power : color;
+      light(x, y + 0.2, alarm ? 1.4 : 2.2, lamp, (alarm ? 0.6 : 0.75) * strength, shape);
+      lamps.push({ x, y, color: lamp });
     }
   }
 
@@ -288,6 +314,12 @@ export function drawNight(ctx, { state, world, camera, view, base, homes, shown,
   ctx.imageSmoothingEnabled = false;
   ctx.globalCompositeOperation = 'multiply';
   ctx.drawImage(layer, ox, oy, w * px, h * px);
+  if (near) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = BLOOM;
+    ctx.drawImage(bloom, ox, oy, w * px, h * px);
+    ctx.globalAlpha = 1;
+  }
   ctx.globalCompositeOperation = 'source-over';
   drawWindows(ctx, { state, world, camera, view, places });
   drawLamps(ctx, camera, view, world, lamps);
