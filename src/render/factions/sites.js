@@ -1,4 +1,6 @@
-// Stationen (48 × 48) und höhere Stufen der Straßentürme (32 × 32) für Ferron, Vanta und Kael.
+import { TOWER_ART } from './towers.js';
+
+// Stationen (48 × 48) für Ferron, Vanta und Kael und Vantas Straßenturm (32 × 32), die anderen Türme: towers.js.
 // Jede Funktion bekommt das Raster aus siteArt.js und die Nummer des Bildes n ab 0.
 
 const LINE = '#0a0e17';
@@ -217,63 +219,15 @@ function lurker({ rect, oval, poly, outline }, n, open) {
   if (n === 2) for (const x of [4, 26]) rect(GOLD, x, 13, 2, 3);
 }
 
-const TOWERS = {
-  // Mehr Körbe und Drohnen.
-  'tower-ferron'(g, n) {
-    const { rect, oval, outline } = g;
-    oval(SHADOW, 16, 28, 13, 3);
-    for (const x of [7, 14, 22]) rect('#55637d', x, 23, 3, 7);
-    oval('#6f604c', 16, 18, 12, 9);
-    oval('#b9a58a', 14.5, 16, 9, 6.5);
-    oval('#6f604c', 16, 8, 7, 5);
-    oval('#b9a58a', 15, 7, 5, 3.5);
-    rect('#8595ad', 15, 0, 1, 4);
-    const drones = [[1, 2], [25, 1], [26, 10], [0, 11], [1, 23], [26, 22]].slice(0, n + 3);
-    outline();
-    for (const [x, y] of [[8, 13], [14, 12], [20, 13], [8, 18], [14, 18], [20, 18], [12, 23], [18, 23], [13, 6], [18, 6]]) {
-      rect('#1b1012', x, y, 4, 3);
-      rect(n === 2 ? '#ffd0a0' : '#ff4040', x + 1, y + 1, 2, 1);
-    }
-    for (const [x, y] of drones) drone(g, x, y);
-    if (n === 2) rect(GOLD, 15, 0, 1, 2);
-  },
-  'tower-vanta': (g, n) => lurker(g, n, false),
-  'tower-vanta-open': (g, n) => lurker(g, n, true),
-  // Zwei Rohre, mehr Panzerung, am Ende ein Radar.
-  'tower-kael'(g, n) {
-    const { rect, oval, poly, outline } = g;
-    oval(SHADOW, 16, 28, 16, 3);
-    poly('#4b5629', [[1, 28], [4, 12], [28, 12], [31, 28], [29, 31], [3, 31]]);
-    poly('#7a8947', [[3, 25], [6, 12], [26, 12], [29, 25]]);
-    rect('#a3b262', 6, 12, 20, 1);
-    rect('#4b5629', 6, 6, 20, 8);
-    rect('#7a8947', 6, 6, 20, 5);
-    for (const x of [8, 19]) {
-      rect('#55606e', x, 0, 5, 10);
-      rect('#a3adbb', x, 0, 2, 10);
-      rect('#ff9a2e', x, 0, 5, n === 2 ? 3 : 2);
-    }
-    if (n === 2) for (const x of [1, 27]) rect('#77808f', x, 13, 4, 13);
-    for (const x of [2, 8, 14, 20, 26]) oval('#b39a63', x + 2, 28, 3.4, 2.2);
-    outline();
-    rect(LINE, 7, 17, 18, 3);
-    for (const x of [9, 15, 21]) rect(n === 2 ? '#ffe9a0' : '#ff9a2e', x, 18, 3, 1);
-    hazard(g, 6, 22, 20);
-    if (n === 2) {
-      rect(LINE, 14, 1, 4, 6);
-      rect('#a3adbb', 15, 2, 2, 5);
-      rect(GOLD, 15, 1, 2, 2);
-    }
-  },
-};
+const staged = (arts) =>
+  Object.entries(arts).flatMap(([kind, draw]) => [0, 1, 2].map((n) => [n ? `${kind}@${n}` : kind, (g) => draw(g, n)]));
 
-const staged = (arts, from) =>
-  Object.entries(arts).flatMap(([kind, draw]) => [0, 1, 2].slice(from).map((n) => [n ? `${kind}@${n}` : kind, (g) => draw(g, n)]));
+const DRAW = { ...TOWER_ART, vanta: lurker };
+const LOOKS = Object.keys(DRAW);
 
-/** Bilder nach Namen wie in siteArt.js. Die erste Stufe der Türme steht dort, außer bei Vanta. */
+/** Bilder nach Namen wie in siteArt.js. Jeder Turm hat ein zweites Bild für den Kampf (-open). */
 export const FACTION_SITES = Object.fromEntries([
-  ...staged(STATIONS, 0),
-  ...staged(TOWERS, 1),
-  ['tower-vanta', (g) => lurker(g, 0, false)],
-  ['tower-vanta-open', (g) => lurker(g, 0, true)],
+  ...staged(STATIONS),
+  ...staged(Object.fromEntries(LOOKS.map((look) => [`tower-${look}`, (g, n) => DRAW[look](g, n, false)]))),
+  ...staged(Object.fromEntries(LOOKS.map((look) => [`tower-${look}-open`, (g, n) => DRAW[look](g, n, true)]))),
 ]);

@@ -9,7 +9,9 @@ import { broodOf } from './figures/beast.js';
 import { nestKind } from './nestArt.js';
 import { drawSite } from './siteArt.js';
 import { BOSS_WIDTH, bossGhosts, drawTrails } from './wildlife.js';
-import { drawGates, drawHints, drawRoads, drawSites } from './drawOuter.js';
+import { drawGates, drawHints, drawRoads, drawSites, wallGaps } from './drawOuter.js';
+import { isPlainBuildings } from './fine.js';
+import { drawWall, WALL } from './foundation.js';
 import { drawEmblem } from './emblem.js';
 import { FACTIONS } from './figures/sprites.js';
 import { drawFloor, drawFoundings } from './drawOutposts.js';
@@ -21,7 +23,7 @@ import { towerSpot } from '../game/towers.js';
 import { targetName } from '../game/stations.js';
 import { drawBolt } from './decay.js';
 import { drawHits, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
-import { drawBuilding, drawFarBuilding, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
+import { drawBuilding, drawFarBuilding, drawFoundations, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
 /** Unter dieser Kachelgröße reichen die Segmentbilder. */
@@ -144,7 +146,7 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, selected = null, stalled, ghost, now, extras, floor = false, emblem }) {
+function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, selected = null, stalled, ghost, now, extras, floor = false, emblem, gaps }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
   const { tile } = camera;
@@ -165,9 +167,12 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
     ctx.drawImage(image, ...inner, 0, 0, rect.width, rect.height);
     if (tile >= FAR_TILE) {
       // Die Grenze liegt auf dem Boden: Kristalle und Felsen stehen davor, Gebäude auch.
-      frame(ctx, { ...rect, x: 0, y: 0 }, color);
+      const walled = tile >= 12 && !isPlainBuildings();
+      if (walled) drawWall(ctx, look, base, tile, gaps);
+      else frame(ctx, { ...rect, x: 0, y: 0 }, color);
+      const reach = walled ? (WALL.high / GROUND_PIXELS) * tile : 1;
       ctx.beginPath();
-      ctx.rect(-1, -1, rect.width + 2, rect.height + 2);
+      ctx.rect(-reach, -reach, rect.width + 2 * reach, rect.height + 2 * reach);
       ctx.save();
       ctx.clip();
       ctx.drawImage(over, -RIM * tile, -RIM * tile, rect.width + 2 * RIM * tile, rect.height + 2 * RIM * tile);
@@ -175,6 +180,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
     }
     ctx.imageSmoothingEnabled = false;
   }
+  if (tile >= 12) drawFoundations(ctx, base.buildings, tile, look);
   for (const building of base.buildings) {
     if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id), extras);
     else drawFarBuilding(ctx, building, tile, color, extras?.worn);
@@ -197,7 +203,8 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
   }
   if (tile < FAR_TILE || isPlainGround()) frame(ctx, rect, color);
   // Weit weg sagt das Wappen, wem die Basis gehört.
-  drawName(ctx, name, rect, color, tile < 12 && emblem);
+  // Über der Mauer, damit er lesbar bleibt.
+  drawName(ctx, name, tile < 12 ? rect : { ...rect, y: rect.y - (WALL.high / GROUND_PIXELS) * tile }, color, tile < 12 && emblem);
 }
 
 /** Die Erde rings um ein Baufeld, mit allem, was über seine Grenze ragt. */
@@ -422,6 +429,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     emblem: { look, own: true },
     selected: selected && !selected.place ? selected : null,
     stalled,
+    gaps: wallGaps(outer, { ...own.origin, w: base.w, h: base.h }),
     ghost: ghost && !ghost.place ? ghost : null,
     now,
     extras: { ...extras, aimed: true, worn: wornLook(state, 'base', (b) => (extras?.starved?.has(b.id) ? 2 : 0)) },
@@ -439,6 +447,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
       now,
       extras: { aimed: true, worn: wornLook(state, 'post', () => dimOf(supplyOf(state, outpost))) },
       floor: true,
+      gaps: wallGaps(outer, outpost),
     });
     drawGates(ctx, outer, outpost, outpost);
   }

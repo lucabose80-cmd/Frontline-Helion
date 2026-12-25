@@ -8,7 +8,8 @@ import { lodeOf, STATION_KINDS, workFor } from '../game/stations.js';
 import { badge } from './badge.js';
 import { worldToScreen } from './camera.js';
 import { drawDock, isFront } from './dockArt.js';
-import { drawGate, drawRoadTile, drawYard } from './roadArt.js';
+import { drawRoadTile, drawYard } from './roadArt.js';
+import { drawGatePosts } from './foundation.js';
 import { drawSite } from './siteArt.js';
 import { stationArt } from './towerArt.js';
 
@@ -150,6 +151,16 @@ function drawDocks(ctx, scene, docks, front) {
   }
 }
 
+/** Wo Straßen in ein Baufeld münden, als Lücken in seiner Mauer: [{ side, at (Kachel) }]. */
+export function wallGaps({ state, world }, rect) {
+  const road = new Set(roadTiles(world, state.roads));
+  if (!road.size) return [];
+  return roadGates(world, rect, (i) => road.has(i)).map(({ inside, dir: [dx, dy] }) => ({
+    side: dx ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'top' : 'bottom',
+    at: dx ? wrapY(world, Math.floor(inside / world.w) - rect.y) : (inside % world.w) - rect.x,
+  }));
+}
+
 /** Tore in ein Baufeld (Basis oder Außenposten), nach dem Baufeld gezeichnet. */
 export function drawGates(ctx, scene, place, rect) {
   const { state, world, camera, view, look } = scene;
@@ -172,7 +183,7 @@ export function drawGates(ctx, scene, place, rect) {
     ctx.restore();
     // Das letzte Stück liegt schon drinnen, außer dort steht etwas.
     if (!buildingAt(place, x, y)) drawRoadTile(ctx, style, at, camera.tile, [[-dir[0], -dir[1]]], false, 1);
-    if (camera.tile >= 10) drawGate(ctx, look, { x: ex, y: ey }, camera.tile, dir);
+    if (camera.tile >= 10) drawGatePosts(ctx, look, { x: ex, y: ey }, camera.tile, dir[0]);
   }
 }
 

@@ -12,10 +12,12 @@ import { ATTACKS } from '../../src/render/effects/attacks.js';
 import { guardSpots } from '../../src/render/effects/patrol.js';
 
 /** Zeichnet einen ganzen Angriff und gibt alle Klötzchen als Text zurück. */
-function paint({ cycle, draw }, { power = 0, heat = 0 } = {}) {
+function paint({ cycle, draw, over }, { power = 0, heat = 0 } = {}) {
   const out = [];
   const ctx = { fillRect: (...rect) => out.push([ctx.fillStyle, ...rect].join()) };
   for (let beat = 0; beat < cycle; beat++) draw(ctx, { from: { x: 0, y: 0 }, to: { x: 80, y: 40 }, u: 1, beat, power, heat });
+  // over kennt den Schützen nicht.
+  for (let beat = 0; over && beat < cycle; beat++) over(ctx, { to: { x: 80, y: 40 }, u: 1, beat, power, heat });
   return out;
 }
 
