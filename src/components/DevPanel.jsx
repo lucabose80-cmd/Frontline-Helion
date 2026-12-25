@@ -416,7 +416,7 @@ function showEffects(state, now) {
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
 export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo, hint }) {
-  const { figures, toggleFrozen, toggleMany, togglePlainBuildings, togglePlainGround, toggleStillBuildings } = figureSettings;
+  const { figures, toggleFrozen, toggleMany, togglePlainBuildings, togglePlainGround, toggleStillBuildings, toggleLight } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
     e.target.closest('dialog').close();
@@ -625,6 +625,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" aria-pressed={figures.stillBuildings} onClick={toggleStillBuildings}>
           Ohne Gebäude-Effekte
+        </button>
+        <button type="button" aria-pressed={figures.lightOff} onClick={toggleLight}>
+          Ohne Licht
         </button>
         <button type="button" aria-pressed={figures.plainBuildings} onClick={togglePlainBuildings}>
           Einfache Bauten

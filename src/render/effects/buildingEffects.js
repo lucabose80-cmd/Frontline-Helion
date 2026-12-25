@@ -422,7 +422,7 @@ function cool(ctx, from, to, u, frame) {
 
 /** So lange (ms) dauert das Hochfahren nach dem Zünden. */
 export const IGNITE_MS = 2600;
-const WAVE = 11; // Kacheln je Sekunde, so schnell läuft die Druckwelle
+export const WAVE = 11; // Kacheln je Sekunde, so schnell läuft die Druckwelle
 
 /** Letzte gesehene Zündung, damit man auch eine von selbst ausgelöste sieht. Nur Anzeige. */
 let seen = null;
