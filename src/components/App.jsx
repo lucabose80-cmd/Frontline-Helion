@@ -141,6 +141,8 @@ export function App() {
               tab={TABS.find(({ id }) => id === activeTab)}
               figures={figures.shown}
               onFigures={figureSettings.toggle}
+              light={!figures.lightOff}
+              onLight={figureSettings.toggleLight}
               alarm={alarm}
             />
           )}

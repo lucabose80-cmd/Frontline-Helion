@@ -11,7 +11,7 @@ const grain = (x, y) => {
 };
 
 /** Kräftige helle Farben und reines Weiß leuchten. */
-function glows(r, g, b) {
+export function glows(r, g, b) {
   const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
   return max > 215 && (max - min > 70 || min === 255);
 }

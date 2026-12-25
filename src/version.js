@@ -1,8 +1,23 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.58';
+export const APP_VERSION = '0.6.60';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.60',
+    date: '2026-12-25',
+    changes: [
+      'Dämmerung auf der Karte: Fenster, Laternen auf den Mauerecken, Straßen, Kristalle, Leuchtpflanzen und Nester leuchten, jede Fraktion in eigener Farbe und Form',
+      'Gebäude ohne Energie oder Versorgung bleiben dunkel, beschädigte leuchten schwächer',
+      'Beim Zünden fährt die ganze Basis sichtbar hoch und pulsiert, solange die Zündung läuft, je Fraktion anders',
+      'Schalter „Licht“ im Tab Mehr und „Ohne Licht“ im Test-Modus',
+    ],
+  },
+  {
+    version: '0.6.59',
+    date: '2026-12-25',
+    changes: ['Nur Dokumentation: Regel für stimmige Grafik bei allem Neuen (im Spiel ändert sich nichts)'],
+  },
   {
     version: '0.6.58',
     date: '2026-12-25',
