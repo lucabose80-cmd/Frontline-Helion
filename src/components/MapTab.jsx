@@ -862,6 +862,10 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
             `Neu: Aus je drei Plasmatürmen ist ein großer geworden (2 × 2), mit dreifacher Kraft. Versetzen kostet nichts, stell sie an den Weg der Streuner. ${
               state.notice.towers.refund > 0 ? `${formatAmount(state.notice.towers.refund)} Legierung erstattet. ` : ''
             }`}
+          {state.notice.guns &&
+            `Neu: Auch in den Außenposten stehen jetzt große Türme (2 × 2). Aus je zwei Geschütztürmen ist einer geworden, mit doppelter Kraft. ${
+              state.notice.guns.refund > 0 ? `${formatAmount(state.notice.guns.refund)} Legierung erstattet. ` : ''
+            }`}
           {state.notice.refund !== undefined &&
             'Neu: Sonden fliegen den Weg, den du antippst. Außer Sicht bleibt alles auf dem letzten Stand.'}
           {state.notice.energy > 0 && ` Deine Sektorsonde ist zurück, ${formatAmount(state.notice.energy)} Energie erstattet.`}

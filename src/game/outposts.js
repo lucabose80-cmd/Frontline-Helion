@@ -204,7 +204,7 @@ export function defense(state, outpost) {
   const supply = supplyOf(state, outpost);
   const strength = outpost.buildings
     .filter((b) => fighterOf(state, b.type) && b.lvl > 0)
-    .reduce((sum, b) => sum + strengthOf(fighterOf(state, b.type).kind, b.lvl) * strengthShare(state, `post:${b.id}`, supply), 0);
+    .reduce((sum, b) => sum + strengthOf(fighterOf(state, b.type).kind, b.lvl) * (BUILDINGS[b.type].power ?? 1) * strengthShare(state, `post:${b.id}`, supply), 0);
   return Math.round(strength / 100);
 }
 

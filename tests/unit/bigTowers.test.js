@@ -47,7 +47,7 @@ describe('Übernahme der kleinen Türme (Spielstand 18 auf 19)', () => {
 
   it('ohne Türme ändert sich nichts und es gibt keinen Hinweis', () => {
     const state = load(old(6, []));
-    expect(state.v).toBe(19);
+    expect(state.v).toBe(20);
     expect(state.notice).toBeNull();
   });
 
@@ -99,5 +99,40 @@ describe('Kraft und Grenzen der großen Türme', () => {
     const building = towers(state)[0];
     expect(perchBonus(state, rock([0]), building)).toBe(0);
     expect(perchBonus(state, rock([0, 13]), building)).toBe(1);
+  });
+});
+
+describe('Übernahme der Geschütztürme im Außenposten (Spielstand 19 auf 20)', () => {
+  const gun = (id, x, y, lvl, more) => ({ id, type: 'turret', x, y, lvl, buildEnd: null, crew: null, ...more });
+  const command = { id: 900, type: 'command', x: 3, y: 3, lvl: 5, buildEnd: null, crew: null };
+  const post = (towers, patch = {}) => {
+    const state = createState(7, 0);
+    const tiles = Array.from({ length: 64 }, () => ({ t: 'ground' }));
+    return { ...state, v: 19, outposts: [{ id: 800, x: 40, y: 40, w: 8, h: 8, tiles, buildings: [command, ...towers], paid: {} }], ...patch };
+  };
+  const guns = (state) => state.outposts[0].buildings.filter((b) => b.type === 'turret');
+
+  it('macht aus je zwei einen großen mit höchster Stufe und bestem Zustand, auch aus einem übrigen', () => {
+    const state = parseSave(serialize(post([gun(901, 0, 0, 2), gun(902, 7, 0, 5), gun(903, 0, 7, 3)], { wear: { 'post:901': 70, 'post:902': 40, 'post:903': 80 } })));
+    expect(guns(state).map((b) => [b.id, b.lvl])).toEqual([[902, 5], [901, 2]]);
+    expect(state.wear).toEqual({ 'post:902': 80, 'post:901': 70 });
+    expect(state.notice.guns).toEqual({ refund: 0 });
+  });
+
+  it('erstattet laufende und eingereihte Aufträge', () => {
+    const before = post([gun(901, 0, 0, 0, { buildEnd: 60000, crew: 0 }), gun(902, 7, 0, 2)], { queue: [902] });
+    const state = parseSave(serialize(before));
+    expect(state.notice.guns.refund).toBe(60 * (COST[0] + COST[2]));
+    expect(state.res.alloy).toBe(before.res.alloy + state.notice.guns.refund);
+    expect(guns(state).map((b) => b.id)).toEqual([902]);
+    expect(state.queue).toEqual([]);
+  });
+
+  it('erstattet, was keinen Platz findet', () => {
+    const before = post([gun(901, 0, 0, 1), gun(902, 1, 0, 1)]);
+    before.outposts[0].tiles = before.outposts[0].tiles.map(() => ({ t: 'water' }));
+    const state = parseSave(serialize(before));
+    expect(guns(state)).toEqual([]);
+    expect(state.notice.guns.refund).toBe(120 * COST[0]);
   });
 });

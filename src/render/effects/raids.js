@@ -292,7 +292,7 @@ export function gunCondition(group, { gun, from, to }) {
 /** Geschütz- oder Plasmaturm auf dieser Kachel, sonst null. */
 export function turretOn(state, world, { x, y, w = 1 }) {
   for (const post of outpostsOf(state)) {
-    const found = post.buildings.find((b) => b.type === 'turret' && post.x + b.x === x && deltaY(world, post.y + b.y, y) === 0);
+    const found = post.buildings.find((b) => b.type === 'turret' && BUILDINGS[b.type].w === w && post.x + b.x === x && deltaY(world, post.y + b.y, y) === 0);
     if (found) return found;
   }
   const plot = homePlot(state, world);

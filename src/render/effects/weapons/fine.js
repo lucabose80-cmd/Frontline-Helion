@@ -1,4 +1,4 @@
-import { shade } from '../../baseTowers.js';
+import { shade } from '../../shade.js';
 import { LINE, sheet } from '../../factions/sheet.js';
 
 // Werkzeug für Waffenbilder in der Feinheit der Türme und Figuren: ein feiner Pixel ist f = u / 2

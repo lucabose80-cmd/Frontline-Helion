@@ -166,6 +166,61 @@ function greatTowers(save) {
   return next;
 }
 
+// Große Geschütztürme (2 × 2) in den Außenposten, Version 0.6.70. Bis Stand 19 kostete einer 60 Legierung.
+const SMALL_GUN_COST = 60;
+const SMALL_GUNS_PER_BIG = 2;
+
+/**
+ * Aus je zwei Geschütztürmen eines Außenpostens wird ein großer (auch aus einem übrigen): höchste Stufe und
+ * bester Zustand der beiden. Laufende und eingereihte Ausbauten werden voll erstattet. Findet einer keinen
+ * Platz, kommt zurück, was in seine Gruppe geflossen ist.
+ */
+function greatGuns(save) {
+  const step = (lvl) => SMALL_GUN_COST * COST[lvl];
+  let refund = 0;
+  const wear = { ...save.wear };
+  const gone = new Set();
+  const outposts = save.outposts.map((outpost) => {
+    const old = outpost.buildings.filter((b) => b.type === 'turret');
+    const finished = [];
+    for (const b of old) {
+      gone.add(b.id);
+      delete wear[`post:${b.id}`];
+      if (b.buildEnd !== null) refund += step(b.lvl);
+      if (save.queue.includes(b.id)) refund += step(b.lvl);
+      if (b.lvl > 0) finished.push({ ...b, buildEnd: null, crew: null });
+    }
+    finished.sort((a, b) => b.lvl - a.lvl || a.id - b.id);
+    let post = { ...outpost, buildings: outpost.buildings.filter((b) => b.type !== 'turret') };
+    for (let n = 0; n < finished.length; n += SMALL_GUNS_PER_BIG) {
+      const group = finished.slice(n, n + SMALL_GUNS_PER_BIG);
+      const [{ buildMs, march, ...first }] = group;
+      const spot = nearestAnchor(post, 'turret', first.x, first.y, undefined, perches(save));
+      if (!spot) {
+        for (const { lvl } of group) for (let l = 0; l < lvl; l++) refund += step(l);
+        continue;
+      }
+      post = { ...post, buildings: [...post.buildings, { ...first, ...spot }] };
+      const best = Math.max(...group.map((b) => save.wear[`post:${b.id}`] ?? 100));
+      if (best < 100) wear[`post:${first.id}`] = best;
+    }
+    return post;
+  });
+  if (!gone.size) return { ...save, v: 20 };
+  const next = {
+    ...save,
+    v: 20,
+    res: { ...save.res, alloy: save.res.alloy + refund },
+    outposts,
+    wear,
+    queue: save.queue.filter((id) => !gone.has(id)),
+    notice: { ...save.notice, guns: { refund } },
+  };
+  // Trupps, die an Türmen gebaut haben, sind frei.
+  startQueued(next, next.lastTick);
+  return next;
+}
+
 // Schritte von einer Spielstand-Version zur nächsten.
 const MIGRATIONS = {
   // Wirtschaft: Startvorräte auffüllen, Ausgang und Rechenzeit anlegen, Trupp-Nummern vergeben.
@@ -241,6 +296,7 @@ const MIGRATIONS = {
   // Felsen räumen und Wasser zuschütten.
   17: (save) => ({ ...save, v: 18, clearing: [] }),
   18: greatTowers,
+  19: greatGuns,
 };
 
 export function serialize(state) {

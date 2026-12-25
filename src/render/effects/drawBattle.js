@@ -181,9 +181,9 @@ function gunMover(scene, group, fight, n) {
       }
       const unit = Math.max(1, Math.round(tile / 14));
       // Rauch und Balken sitzen am Kopf, beim großen Turm also höher und breiter.
-      const big = turret?.type === 'plasma';
+      const big = Boolean(turret);
       if (stage > 1) smoke(ctx, at.x, at.y - tile * (big ? 0.9 : 0.3), unit, frame, stage === 3);
-      conditionBar(ctx, at.x, at.y - tile * (big ? 1.6 : turret ? 0.5 : 1) - 8, Math.max(20, tile * (big ? 1.5 : 1)), condition);
+      conditionBar(ctx, at.x, at.y - tile * (big ? 1.6 : 1) - 8, Math.max(20, tile * (big ? 1.5 : 1)), condition);
       if (!hot) return;
       const from = muzzle ?? { x: px, y: py - tile * MUZZLE[faction] };
       attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat, again, type: turret?.type });
@@ -373,7 +373,7 @@ function breakMovers(scene, group) {
     if (!spot || scene.camera.tile < 9) continue;
     const condition = hit[0] + (hit[1] - hit[0]) * Math.min(1, over / BREAK_MS);
     const stage = stageOf(condition);
-    const high = { station: 1.7, road: 0.5 }[spot.kind] ?? (spot.building?.type === 'plasma' ? 1.7 : 1.1);
+    const high = { station: 1.7, road: 0.5 }[spot.kind] ?? (spot.building?.type === 'plasma' || spot.building?.type === 'turret' ? 1.7 : 1.1);
     out.push({
       x: spot.x,
       y: spot.y,
@@ -445,7 +445,7 @@ function defenderMarks(scene, group, fights) {
     const at = squad ? squadPlaces(scene, group, fight)[0].at : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
     const text = squad ? 'Wachen' : fight.gun.kind !== 'tower' ? buildingName(fight.gun.kind, faction) : towerName(state);
     const near = marks.find((m) => m.text === text && Math.abs(m.x - at.x) <= TOGETHER && Math.abs(m.y - at.y) <= TOGETHER);
-    if (!near) marks.push({ ...at, text, count: 1, below: !squad && fight.gun.kind === 'plasma' ? 1 : 0.5 });
+    if (!near) marks.push({ ...at, text, count: 1, below: !squad && (fight.gun.kind === 'plasma' || fight.gun.kind === 'turret') ? 1 : 0.5 });
     else {
       near.count++;
       // Das Schild steht unter dem untersten.
