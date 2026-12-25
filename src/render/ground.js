@@ -1,3 +1,4 @@
+import { BUILDINGS } from '../game/buildings.js';
 import { SEGMENT, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { drawTerrain } from './drawBase.js';
 import { ROCKS, spriteOf } from './groundArt.js';
@@ -289,14 +290,42 @@ function paintPlain(typeAt, left, top, w, h, px) {
   return canvas;
 }
 
-/** Gelände der Welt, in y endlos. Neben dem Ring ist nichts. */
-const worldType = (world) => (x, y) => (x < 0 || x >= world.w ? 'ground' : TERRAIN_TYPES[world.terrain[wrapY(world, y) * world.w + x]]);
+/** Ist hier gebaut, sind Fels, Kristall und Ruine weggeräumt. Wasser bleibt, dort stehen Brücken und Pumpen. */
+const cleared = (type) => (type === 'water' ? type : 'ground');
+
+/** Gelände der Welt, in y endlos. Neben dem Ring ist nichts, wo gebaut ist, steht nichts mehr herum. */
+export const worldType = (world) => {
+  const { built } = cacheOf(world);
+  return (x, y) => {
+    if (x < 0 || x >= world.w) return 'ground';
+    const i = wrapY(world, y) * world.w + x;
+    const type = TERRAIN_TYPES[world.terrain[i]];
+    return built.has(i) ? cleared(type) : type;
+  };
+};
 
 const caches = new WeakMap();
 const cacheOf = (world) => {
-  if (!caches.has(world)) caches.set(world, { chunks: new Map(), segments: new Map() });
+  if (!caches.has(world)) caches.set(world, { chunks: new Map(), segments: new Map(), built: new Set(), version: 0 });
   return caches.get(world);
 };
+
+/** Weltkacheln, auf denen draußen gebaut ist. Betroffene Blöcke werden neu gemalt. */
+export function setBuilt(world, tiles) {
+  const cache = cacheOf(world);
+  const next = new Set(tiles.filter((i) => !['ground', 'water'].includes(TERRAIN_TYPES[world.terrain[i]])));
+  const changed = [...next].filter((i) => !cache.built.has(i)).concat([...cache.built].filter((i) => !next.has(i)));
+  if (!changed.length) return;
+  cache.built = next;
+  cache.version++;
+  for (const i of changed) {
+    const [x, y] = [i % world.w, Math.floor(i / world.w)];
+    // Felsen ragen in den Nachbarblock, und aus einem Berg werden wieder einzelne.
+    for (const dy of [-OVERHANG, 0, OVERHANG]) {
+      for (const dx of [-OVERHANG, 0, OVERHANG]) cache.chunks.delete(`${Math.floor((x + dx) / CHUNK)},${Math.floor(wrapY(world, y + dy) / CHUNK)}`);
+    }
+  }
+}
 
 /** Segment i als Bild mit 4 px je Kachel. Karte (weit) und Ring-Tab teilen sich diese. */
 export function segmentImage(world, i) {
@@ -347,23 +376,34 @@ export const RIM = 2;
 /**
  * Boden eines Baufelds samt RIM Kacheln Erde ringsum: { image, over }. image trägt innen die Platten der
  * Fraktion, over nur, was über die Grenze ragt. Innen gilt das Gelände des Orts, außen das der Welt, so werden
- * Felsen, Kristalle und Seen an der Grenze nicht abgeschnitten. origin: Ecke in der Welt, post: Außenposten.
+ * Felsen, Kristalle und Seen an der Grenze nicht abgeschnitten. Unter Gebäuden steht nichts. origin: Ecke in der Welt, post: Außenposten.
  */
 export function placeFloor(world, place, origin, look, post) {
   if (!floors.has(place.tiles)) floors.set(place.tiles, new Map());
   const images = floors.get(place.tiles);
-  const key = `${look}/${post}/${origin.x},${origin.y}`;
-  if (!images.has(key)) {
+  const built = new Set();
+  for (const b of place.buildings) {
+    const { w, h } = BUILDINGS[b.type];
+    for (let y = b.y; y < b.y + h; y++) for (let x = b.x; x < b.x + w; x++) if (place.tiles[y * place.w + x].t !== cleared(place.tiles[y * place.w + x].t)) built.add(y * place.w + x);
+  }
+  // Je Aussehen nur das neueste Bild: Es ändert sich, wenn auf Fels oder Kristall gebaut wird oder davor eine Straße.
+  const key = `${look}/${post}`;
+  const stamp = `${origin.x},${origin.y}/${cacheOf(world).version}/${[...built].sort((a, b) => a - b)}`;
+  if (images.get(key)?.stamp !== stamp) {
     const outside = worldType(world);
     const inside = (x, y) => x >= origin.x && x < origin.x + place.w && wrapY(world, y - origin.y) < place.h;
-    const typeAt = (x, y) => (inside(x, y) ? place.tiles[wrapY(world, y - origin.y) * place.w + x - origin.x].t : outside(x, y));
+    const typeAt = (x, y) => {
+      if (!inside(x, y)) return outside(x, y);
+      const i = wrapY(world, y - origin.y) * place.w + x - origin.x;
+      return built.has(i) ? cleared(place.tiles[i].t) : place.tiles[i].t;
+    };
     const [w, h] = [place.w + 2 * RIM, place.h + 2 * RIM];
     // Eine Runde weiter, damit oben am Ring nichts negativ wird.
     const area = { typeAt, left: origin.x - RIM, top: origin.y - RIM + world.h, w, h, rim: RIM, turn: (y) => wrapY(world, y) };
     const over = Object.assign(document.createElement('canvas'), { width: w * GROUND_PIXELS, height: h * GROUND_PIXELS });
     const near = (x, y) => [-2, -1, 0, 1, 2].some((dy) => [-2, -1, 0, 1, 2].some((dx) => inside(x + dx, y + dy) !== inside(x, y)));
     drawThings(over.getContext('2d'), area, (x, y) => near(x, y) && (typeAt(x, y) !== 'ground' || !inside(x, y)));
-    images.set(key, { image: paint({ ...area, plate: (post ? POST_PLATES : PLATES)[look] }), over });
+    images.set(key, { stamp, image: paint({ ...area, plate: (post ? POST_PLATES : PLATES)[look] }), over });
   }
   return images.get(key);
 }

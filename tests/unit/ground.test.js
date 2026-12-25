@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld, SOLO_SEGMENTS, TERRAIN_TYPES, wrapY } from '../../src/game/ring.js';
-import { GROUND_PIXELS, groundPixels, PLATES, thingsOn } from '../../src/render/ground.js';
+import { GROUND_PIXELS, groundPixels, PLATES, setBuilt, thingsOn, worldType } from '../../src/render/ground.js';
 import { ROCKS, thingPixels } from '../../src/render/groundArt.js';
 
 const world = createWorld(3, SOLO_SEGMENTS);
@@ -58,6 +58,15 @@ describe('Boden', () => {
       }
     }
     for (let y = 1; y < 58; y++) for (let x = 1; x < world.w - 1; x++) if (typeAt(x, y) === 'rock') expect(covered.has(`${x},${y}`), `${x},${y}`).toBe(true);
+  });
+
+  it('räumt Fels und Kristall weg, wo draußen gebaut ist, Wasser bleibt', () => {
+    const tiles = ['rock', 'crystal', 'water'].map((type) => world.terrain.indexOf(TERRAIN_TYPES.indexOf(type)));
+    const seen = () => tiles.map((i) => worldType(world)(i % world.w, Math.floor(i / world.w)));
+    setBuilt(world, tiles);
+    expect(seen()).toEqual(['ground', 'ground', 'water']);
+    setBuilt(world, []);
+    expect(seen()).toEqual(['rock', 'crystal', 'water']);
   });
 
   it('kennt zu jeder Form ein Bild', () => {
