@@ -42,6 +42,7 @@ Online-Idle-Spiel fürs Handy im Hochformat. React + Vite, reines CSS, später F
 - Tippflächen mindestens 40 px hoch, Abstand mindestens 8 px.
 - Pixel-Symbole (`PixelIcon`) statt Emojis.
 - Jede neue Funktion bekommt einen Schalter im Test-Modus (`DevPanel`).
+- Alles Neue oder Geänderte (Gebäude, Türme, Einheiten, Wachfiguren) passt zum Stil seiner Fraktion, auch Figuren, Rauch, Effekte, Schadensstufen (1 bis 3) und Versorgungsmangel (knapp, kaum noch). Vor der Freigabe alle diese Zustände ansehen.
 
 ## Grenzen
 
