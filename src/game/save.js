@@ -185,6 +185,8 @@ const MIGRATIONS = {
     sorties: [],
     notice: { ...save.notice, probes: true },
   }),
+  // Felsen räumen und Wasser zuschütten.
+  17: (save) => ({ ...save, v: 18, clearing: [] }),
 };
 
 export function serialize(state) {
@@ -213,6 +215,8 @@ function isValid(save) {
     Array.isArray(save.stations) &&
     Array.isArray(save.works) &&
     save.works.every((w) => Number.isFinite(w.buildEnd) && Number.isFinite(w.start)) &&
+    Array.isArray(save.clearing) &&
+    save.clearing.every((c) => Number.isFinite(c.buildEnd) && Array.isArray(c.tiles) && c.tiles.length > 0) &&
     Array.isArray(save.roadTowers) &&
     save.roadTowers.every((t) => Number.isInteger(t.seg) && Number.isInteger(t.tile) && Number.isInteger(t.lvl)) &&
     Array.isArray(save.raidLog) &&

@@ -22,6 +22,7 @@ import { isNeutralSector, MAX_PLOT, ownHomeIndex, SECTOR, SEGMENT, TERRAIN_TYPES
 import { rectTiles, roadTiles, stationRect, worldTile } from './roads.js';
 import { isKnown, worldFor } from './sight.js';
 import { marchSeconds } from './stations.js';
+import { cancelClearingAt } from './clearing.js';
 
 // Außenposten: state.outposts = [{ id, x, y, w, h, tiles, buildings, paid }], x/y in Weltkacheln.
 // Gegründet wird über einen Auftrag draußen (kind 'found'). Versorgung: state.supply[id], 25 bis 100.
@@ -146,9 +147,11 @@ export function leaveOutpostRefund(state, outpost) {
 }
 
 /** Aufgeben: halbe Gründungskosten zurück, laufende Ausbauten dort kommen voll zurück. */
-export function leaveOutpost(state, id, refundJob, now = state.lastTick) {
+export function leaveOutpost(before, id, refundJob, now = before.lastTick) {
+  // Was dort gerade geräumt wird, kommt zurück.
+  const state = cancelClearingAt(before, id);
   const outpost = outpostsOf(state).find((o) => o.id === id);
-  if (!outpost) return state;
+  if (!outpost) return before;
   let res = charge(state.res, leaveOutpostRefund(state, outpost), -1);
   for (const building of outpost.buildings) {
     if (building.buildEnd !== null) res = charge(res, refundJob(state, building), -1);
@@ -225,7 +228,14 @@ export function outsideJobs(state) {
         y: outpost.y + b.y + BUILDINGS[b.type].h / 2,
       })),
   );
-  return [...(state.works ?? []).map((w) => ({ ...w, key: w.id })), ...posts];
+  const cleared = (state.clearing ?? [])
+    .filter((c) => c.place !== 0)
+    .flatMap((c) => {
+      const outpost = outpostsOf(state).find((o) => o.id === c.place);
+      const at = c.tiles[0].i;
+      return [{ key: `clear-${c.id}`, id: c.id, kind: 'clear', crew: c.crew, march: c.march, start: c.start, buildEnd: c.buildEnd, x: outpost.x + (at % outpost.w) + 0.5, y: outpost.y + Math.floor(at / outpost.w) + 0.5 }];
+    });
+  return [...(state.works ?? []).map((w) => ({ ...w, key: w.id })), ...posts, ...cleared];
 }
 
 /** Was im Umkreis eines Turms (6 Kacheln) um die Fläche liegt: { stations, road }. */

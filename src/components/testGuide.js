@@ -24,6 +24,10 @@ const middle = (at, { x, y, type }) => ({ x: at.x + x + BUILDINGS[type].w / 2, y
 /** Wohin ein Schritt springt: { x, y } in Weltkacheln, { nest } oder null, wenn es das nicht gibt. */
 export function atTarget(state, world, home, target, now) {
   const { origin } = home;
+  if (target === 'rock' || target === 'water') {
+    const i = state.base.tiles.findIndex((t) => t.t === target && t.work === undefined);
+    return i < 0 ? null : { x: origin.x + (i % state.base.w) + 0.5, y: origin.y + Math.floor(i / state.base.w) + 0.5 };
+  }
   if (target === 'home') return { x: origin.x + state.base.w / 2, y: origin.y + state.base.h / 2 };
   if (target === 'raider') {
     // Zuerst das Nest, das die Hauptbasis angreift. Ein unentdecktes Nest deckt der Sprung auf. Geht keins, zeigt das Nest wenigstens den Grund.

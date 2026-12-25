@@ -1,6 +1,7 @@
 import { GLOW_MS, HOUR_MS, LIMITED, STREAK_STEPS, WAVE_ORDER } from '../game/balance.js';
-import { buildableIn, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
+import { buildableIn, buildingAt, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
+import { cancelClearingAt } from '../game/clearing.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
 import { mergeBuildings, mergeOptions } from '../game/merge.js';
@@ -24,7 +25,7 @@ import { foundBlocker, outpostCore, outpostCost, outpostLimit, startFounding } f
 import { distance, homePlot, worldFor } from '../game/sight.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending, startKnown } from '../game/state.js';
-import { finishBuild, shiftTime, tick } from '../game/time.js';
+import { finishBuild, finishClearing, shiftTime, tick } from '../game/time.js';
 import { skipHours } from '../game/away.js';
 import { nextLook } from '../render/stages.js';
 import { FACTIONS } from '../render/figures/sprites.js';
@@ -277,6 +278,18 @@ function damageAll(state) {
 }
 
 /** Alles heil, keine Unterbrechung mehr. */
+/** Gelände wie am Anfang. Kacheln, auf denen etwas steht, bleiben, wie sie sind. */
+function resetTerrain(state) {
+  const cleared = [state.base, ...state.outposts].reduce((next, _, n) => cancelClearingAt(next, n ? state.outposts[n - 1].id : 0), state);
+  const reset = (place) => ({
+    ...place,
+    tiles: place.tiles.map(({ was, dug, ...tile }, i) =>
+      was === undefined || buildingAt(place, i % place.w, Math.floor(i / place.w)) ? place.tiles[i] : { ...tile, t: was },
+    ),
+  });
+  return { ...cleared, base: reset(cleared.base), outposts: cleared.outposts.map(reset) };
+}
+
 const repairAll = (state) => ({ ...state, wear: {}, cuts: [], works: state.works.filter((w) => w.kind !== 'repair') });
 
 const supplyAt = (percent) => (state) => ({ ...state, supply: Object.fromEntries(state.outposts.map((o) => [o.id, percent])) });
@@ -397,6 +410,12 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => finishBuild(s, Date.now()))}>
           Bau sofort fertig
+        </button>
+        <button type="button" onClick={() => setState((s) => finishClearing(s, Date.now()))}>
+          Räumen sofort fertig
+        </button>
+        <button type="button" onClick={() => setState(resetTerrain)}>
+          Gelände zurücksetzen
         </button>
         <button type="button" onClick={() => setState((s) => skipHours(s, 1, Date.now()))}>
           1 Stunde weg

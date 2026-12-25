@@ -161,5 +161,16 @@ export function constructionMovers(scene) {
       return workMover(faction, { x: place.x + b.x + w / 2, y: place.y + b.y + h / 2, w, h, share: buildShare(b, now), seed: b.id });
     }),
   );
-  return [...inside, ...outsideWorks(scene)];
+  // Wo geräumt wird, arbeitet jede Fraktion wie auf ihren Baustellen: Lichtstrahlen, Drohnen, Nebel, Kran.
+  const places = new Map([[0, { ...state.base, ...homePlot(state, world) }], ...outpostsOf(state).map((o) => [o.id, o])]);
+  const cleared = (state.clearing ?? []).flatMap((job) => {
+    const place = places.get(job.place);
+    const begin = job.start + job.march * 1000;
+    if (now < begin) return [];
+    const share = Math.min(1, (now - begin) / Math.max(1, job.buildEnd - begin));
+    return job.tiles.slice(0, job.together ? undefined : 1).map(({ i }) =>
+      workMover(faction, { x: place.x + (i % place.w) + 0.5, y: place.y + Math.floor(i / place.w) + 0.5, w: 1, h: 1, share, seed: i }),
+    );
+  });
+  return [...inside, ...cleared, ...outsideWorks(scene)];
 }

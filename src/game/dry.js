@@ -16,7 +16,11 @@ const maps = new WeakMap();
 export function wetness(state, world) {
   const own = state?.base.tiles ?? world;
   const known = maps.get(own);
-  if (known?.world === world && known.roads === state?.roads) return known;
+  // Außenposten haben eigenen Boden: Dort kann Wasser zugeschüttet sein.
+  const posts = state?.outposts ?? [];
+  if (known?.world === world && known.roads === state?.roads && known.posts.length === posts.length && posts.every((o, n) => known.posts[n] === o.tiles)) {
+    return known;
+  }
   const wet = world.terrain.map((t) => (t === WATER ? 1 : 0));
   if (state) {
     const { w, tiles } = state.base;
@@ -24,6 +28,11 @@ export function wetness(state, world) {
     tiles.forEach(({ t }, i) => {
       wet[wrapY(world, plot.y + Math.floor(i / w)) * world.w + plot.x + (i % w)] = t === 'water' ? 1 : 0;
     });
+    for (const o of posts) {
+      o.tiles?.forEach(({ t }, i) => {
+        wet[wrapY(world, o.y + Math.floor(i / o.w)) * world.w + o.x + (i % o.w)] = t === 'water' ? 1 : 0;
+      });
+    }
     for (const i of roadTiles(world, state.roads ?? {})) wet[i] = 0;
   }
   const shore = new Uint8Array(wet.length);
@@ -33,7 +42,7 @@ export function wetness(state, world) {
     const y = (i - x) / world.w;
     for (const [dx, dy] of STEPS) if (x + dx >= 0 && x + dx < world.w) shore[wrapY(world, y + dy) * world.w + x + dx] = 1;
   });
-  const found = { world, roads: state?.roads, wet, shore };
+  const found = { world, roads: state?.roads, posts: posts.map((o) => o.tiles), wet, shore };
   maps.set(own, found);
   return found;
 }

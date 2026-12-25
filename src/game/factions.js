@@ -35,6 +35,8 @@ export const PROBES = {
  * merge: Eigene Wirkung der Kombi-Gebäude, jede gibt es nur bei einer Fraktion (MERGES in balance.js, economy.js, people.js, homeguard.js).
  * sortie: Kann die Wache ein Nest angreifen, bevor es losschlägt (sortie.js)?
  * lure: So große Rudel lockt die Hauptbasis an, passend zur Kraft der Türme zu Hause.
+ * terrain: Wie Fels und Wasser in Basis und Außenposten verschwinden (clearing.js): 'slice' Feld von 2 × 2,
+ *   'harvest' Drohnen ohne Trupp bringen Ertrag, 'hide' Versteck auf geräumtem Grund, 'perch' Türme auf Fels.
  * stations: Stationen mehr, outpostCost: Gründungskosten als Vielfaches.
  */
 const RULES = {
@@ -54,6 +56,7 @@ const RULES = {
     lure: 1.5,
     stations: 0,
     outpostCost: 1,
+    terrain: { kind: 'slice', price: 1, energy: 40 },
   },
   // Rohstoffe und Ausbreitung: billig und schnell überall hin, dafür verwundbar.
   ferron: {
@@ -71,6 +74,7 @@ const RULES = {
     lure: 1,
     stations: 1,
     outpostCost: 0.75,
+    terrain: { kind: 'harvest', price: 0.5, column: 4, yield: { rock: ['crystal', 15], water: ['water', 30] } },
   },
   // Verstecken: Nester finden die Straßen schlechter, Türme schlagen aus dem Hinterhalt zu und noch einmal schwach von hinten.
   vanta: {
@@ -88,6 +92,7 @@ const RULES = {
     lure: 0.6,
     stations: 0,
     outpostCost: 1,
+    terrain: { kind: 'hide', price: 1 },
   },
   // Einbunkern: viele schwere Bunker, Schildträger schützen sie, die Straße ist teuer und am sichersten.
   kael: {
@@ -105,6 +110,7 @@ const RULES = {
     lure: 1.8,
     stations: 0,
     outpostCost: 1,
+    terrain: { kind: 'perch', price: 1 },
   },
 };
 

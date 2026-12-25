@@ -36,13 +36,21 @@ export function figuresPerSite(size) {
 export function buildSites(state, now = state.lastTick) {
   // Baustellen draußen auf der Karte haben keine Figuren in der Basis.
   const own = new Map(state.base.buildings.map((b) => [b.id, b]));
-  return crewJobs(state).filter((job) => job.kind === 'building' && own.has(job.id)).map((job) => {
+  // Räumen in der Basis: eine Baustelle von einer Kachel. Negative Nummern, damit sie keinem Gebäude gleichen.
+  const cleared = (state.clearing ?? [])
+    .filter((c) => c.place === 0 && c.crew !== null)
+    .map((c) => {
+      const at = c.tiles[0].i;
+      const building = { id: -c.id, type: 'habitat', x: at % state.base.w, y: Math.floor(at / state.base.w), lvl: 0, buildEnd: c.buildEnd, buildMs: c.buildMs };
+      return { building, crew: c.crew, progress: Math.min(1, Math.max(0, 1 - (c.buildEnd - now) / c.buildMs)) };
+    });
+  return cleared.concat(crewJobs(state).filter((job) => job.kind === 'building' && own.has(job.id)).map((job) => {
     const building = own.get(job.id);
     // KI-Basen bringen ihre eigene Auftragsdauer mit.
     const total = building.buildMs ?? jobSeconds(building) * 1000;
     const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
     return { building, crew: job.crew, progress };
-  });
+  }));
 }
 
 /** Aufträge draußen, für die ein Trupp unterwegs ist. */
@@ -87,7 +95,7 @@ function exitNode(crowd, point) {
 export function sceneKey(state) {
   const own = state.base.buildings.map((b) => `${b.id}:${b.x},${b.y},${b.lvl},${b.buildEnd !== null ? 1 : 0}`).join(';');
   const away = awayJobs(state).map((w) => `${w.crew}:${w.key}`);
-  return `${own}/${away.join()}/${residents(state)}/${outpostsOf(state).length}`;
+  return `${own}/${state.clearing?.map((c) => `${c.id}:${c.tiles[0].i}`).join()}/${away.join()}/${residents(state)}/${outpostsOf(state).length}`;
 }
 
 const pick = (crowd, list) => list[crowd.rng.int(list.length)];

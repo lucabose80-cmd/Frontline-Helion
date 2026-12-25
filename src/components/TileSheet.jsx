@@ -72,6 +72,7 @@ import { fighterOf, leaveOutpost, postUse } from '../game/outposts.js';
 import { hitText, guardText, gunText, HOME_GUARDS } from './fightText.js';
 import { homeFighters } from '../game/homeguard.js';
 import { hitOf } from '../game/guns.js';
+import { Clearing, Hideout, Perch } from './Clearing.jsx';
 
 const TERRAIN = { ground: 'Boden', rock: 'Fels', crystal: 'Kristallader', water: 'Wasser', ruin: 'Ruine' };
 
@@ -338,6 +339,8 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
       {home && building.type === 'guard' && working && <SortieNote state={state} building={building} now={now} />}
       {working && roomsOf(building) > 0 && <p className="muted">{roomEffect(state, building)}</p>}
       <Special state={state} building={building} now={now} onIgnite={onIgnite} onBurst={onBurst} />
+      <Perch state={state} place={base} building={building} />
+      {working && !BUILDINGS[building.type].unique && <Hideout state={state} setState={setState} building={building} />}
     </>
   );
   if (building.buildEnd !== null) {
@@ -450,7 +453,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
   return (
     <Sheet open={tile !== null} onClose={onClose} title={title}>
       {tile && !building && terrain === 'ruin' && <p className="muted">Das Räumen kommt in einer späteren Version.</p>}
-      {tile && !building && terrain !== 'ruin' && (
+      {tile && !building && terrain !== 'ruin' && base.tiles[tile.y * base.w + tile.x].work === undefined && (
         <BuildMenu
           key={`${place}:${tile.x},${tile.y}`}
           state={state}
@@ -467,6 +470,7 @@ export function TileSheet({ state, setState, now, tile, onClose, onPlace, onMove
           }}
         />
       )}
+      {tile && !building && terrain !== 'ruin' && <Clearing state={state} setState={setState} tile={tile} now={now} onDone={onClose} />}
       {building && (
         <BuildingDetails
           state={state}
