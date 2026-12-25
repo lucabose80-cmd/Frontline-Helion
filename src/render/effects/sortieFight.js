@@ -119,7 +119,7 @@ export function sortieMovers({ state, world, camera, view, now, faction, replay 
           const u = Math.max(1, tile / 16);
           if (tile < 8) return dot(ctx, p);
           if (n === 1) label(ctx, p, tile, u);
-          paintGuard(ctx, faction, (frame >> 1) % 2 ? 'walkA' : 'walkB', ahead.x < at.x, p, u);
+          paintGuard(ctx, faction, `walk${(frame >> 1) % 4}`, ahead.x < at.x, p, u);
         },
       }));
     }
@@ -161,8 +161,8 @@ export function sortieMovers({ state, world, camera, view, now, faction, replay 
           const foe = worldToScreen(camera, view, world, beast ? beast.at.x : nest.x, beast ? beast.at.y : nest.y);
           const flip = foe.x < p.x;
           const aims = beat !== null && (attack.aims?.(beat) ?? true);
-          const pose = aims ? 'shoot' : walking ? ((frame >> 1) % 2 ? 'walkA' : 'walkB') : 'stand';
-          paintGuard(ctx, faction, pose, flip, p, u, beat !== null && attack.bare);
+          const pose = aims ? 'shoot' : walking ? `walk${(frame >> 1) % 4}` : 'stand';
+          paintGuard(ctx, faction, pose, flip, p, u);
           if (beat !== null) attack.draw(ctx, { from: { x: p.x + (flip ? -4 : 4) * u, y: p.y - (WAIST - 1) * u }, to: foe, u, beat, power: 0 });
           if (beast?.bites && beast.u > 0.64 && beast.u < 0.74) parry(ctx, p, foe, u);
         },

@@ -4,14 +4,11 @@ import { ART_TILE, buildingSprite } from '../buildingArt.js';
 import { demoFrame } from './battle.js';
 import { figurePosition, STEPS_PER_TILE } from './crowd.js';
 import { beastKind, beastPose, beastSprite } from './beast.js';
-import { FACTIONS, figureSprite, FIGURE_H, FIGURE_W } from './sprites.js';
+import { BEASTS } from './beastArt.js';
+import { FACTIONS, figureSprite, FINE, paintFigure } from './sprites.js';
 
 /** Rand der Figuren-Ebene um das Baufeld, in Grafik-Pixeln. Oben Platz für die Angreifer. */
 export const LAYER_PAD = { x: 8, top: 3 * STEPS_PER_TILE, bottom: 8 };
-
-function sprite(ctx, image, x, y) {
-  ctx.drawImage(image, x - Math.floor(image.width / 2), y - image.height + 1);
-}
 
 function dots(ctx, color, list) {
   ctx.fillStyle = color;
@@ -22,21 +19,12 @@ function drawFigure(ctx, crowd, figure, faction, frame) {
   const { x, y } = figurePosition(crowd, figure);
   const walking = figure.path.length > 0 && figure.cheer === 0;
   const beat = (frame + figure.id * 3) >> 1;
-  let pose = 'stand';
-  if (walking) pose = beat % 2 ? 'walkA' : 'walkB';
-  else if (figure.working) pose = (beat >> 1) % 2 ? 'buildA' : 'buildB';
-  let lift = figure.cheer > 0 ? figure.cheer % 2 : 0;
-  if (FACTIONS[faction].hover) lift += 1 + ((frame + figure.id * 5) % 8 < 4 ? 1 : 0);
-  sprite(ctx, figureSprite(faction, pose, figure.left), x, y - lift);
-  // Funken, wenn das Werkzeug unten ist.
-  if (pose === 'buildB') {
-    const side = figure.left ? -1 : 1;
-    const spread = (frame + figure.id) % 3;
-    dots(ctx, spread ? '#ffe45c' : '#fff', [
-      [x + side * (4 + spread), y - 3 - lift],
-      [x + side * 4, y - 5 - spread - lift],
-    ]);
-  }
+  let pose = beat % 9 === 0 ? 'idle' : 'stand';
+  if (walking) pose = `walk${beat % 4}`;
+  else if (figure.working) pose = (beat >> 1) % 2 ? 'build0' : 'build1';
+  const role = figure.role === 'crew' ? 'builder' : figure.id % 3 === 0 ? 'resident2' : 'resident';
+  const lift = figure.cheer > 0 ? figure.cheer % 2 : 0;
+  paintFigure(ctx, figureSprite(faction, pose, figure.left, role), x, y + 1 - lift, 1);
 }
 
 /**
@@ -47,6 +35,8 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
   const width = crowd.graph.w * STEPS_PER_TILE;
   const { accent } = FACTIONS[faction];
   ctx.save();
+  ctx.scale(FINE, FINE);
+  ctx.imageSmoothingEnabled = false;
   ctx.translate(LAYER_PAD.x, LAYER_PAD.top);
 
   if (demo === null) {
@@ -58,9 +48,11 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
     const step = (demo >> 1) % 2 ? 'walkA' : 'walkB';
     for (const b of scene.beasts) {
       const kind = beastKind(0, b.n);
-      sprite(ctx, beastSprite(kind, beastPose(kind, b.moving ? 'walk' : 'look', demo + b.n), b.n % 2 === 1), b.x, b.y);
+      const image = beastSprite(kind, beastPose(kind, b.moving ? 'walk' : 'look', demo + b.n), b.n % 2 === 1);
+      const size = BEASTS[kind].size;
+      ctx.drawImage(image, b.x - Math.floor(size / 2), b.y - size + 1, size, size);
     }
-    for (const g of scene.guards) sprite(ctx, figureSprite(faction, g.moving ? step : 'shoot', false), g.x, g.y);
+    for (const g of scene.guards) paintFigure(ctx, figureSprite(faction, g.moving ? step : 'shoot', false, 'guard'), g.x, g.y + 1, 1);
     ctx.lineWidth = 1;
     for (const shot of scene.shots) {
       ctx.strokeStyle = shot.own ? accent : '#ff6b81';

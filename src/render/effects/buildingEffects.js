@@ -5,7 +5,7 @@ import { homeFighters, isSurging } from '../../game/homeguard.js';
 import { arrivalIn } from '../../game/people.js';
 import { homePlot } from '../../game/sight.js';
 import { paintGuard } from '../figures/guard.js';
-import { figureSprite } from '../figures/sprites.js';
+import { figureSprite, paintFigure } from '../figures/sprites.js';
 import { box, drone, LINE, lob, mix, pool, ray, ring, star } from './strokes.js';
 
 // Was man einem Gebäude der eigenen Basis ansieht: dass es läuft, dass seine Wirkung gerade greift und
@@ -262,10 +262,10 @@ const EFFECTS = {
     if (!arriving) return;
     for (const [i, side] of [-1, 1].entries()) {
       const t = ((frame + i * 25) % 50) / 50;
-      const image = figureSprite(faction, frame % 4 < 2 ? 'walkA' : 'walkB', side > 0);
+      const image = figureSprite(faction, `walk${frame % 4}`, side > 0, i ? 'resident2' : 'resident');
       ctx.globalAlpha = Math.min(1, t * 3, (1 - t) * 5);
       const x = left + w / 2 + side * (1 - t) * (w / 2 + 14 * u);
-      ctx.drawImage(image, x - (image.width * u) / 2, top + h + 4 * u - image.height * u, image.width * u, image.height * u);
+      paintFigure(ctx, image, x, top + h + 4 * u, u);
     }
     ctx.globalAlpha = 1;
   },
@@ -275,7 +275,7 @@ const EFFECTS = {
     for (let i = 0; i < 4; i++) box(ctx, i % 2 ? '#ff9a2e' : '#ffc46a', left + w / 2 + (2 + i * 2) * u, top - 7 * u + Math.sin(frame * 0.4 - i) * u, 2 * u, 5 * u);
     for (const n of [0, 1]) {
       const t = ((frame * 0.6 + n * 40) % 80) / 40;
-      paintGuard(ctx, faction, frame % 4 < 2 ? 'walkA' : 'walkB', t > 1, { x: left + w * (t < 1 ? t : 2 - t), y: top + h + 4 * u }, u);
+      paintGuard(ctx, faction, `walk${(frame + n) % 4}`, t > 1, { x: left + w * (t < 1 ? t : 2 - t), y: top + h + 4 * u }, u);
     }
   },
   // Kael, Serienbetrieb: je Stufe eine Flamme mehr auf dem Dach.

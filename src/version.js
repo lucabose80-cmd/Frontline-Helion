@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.62';
+export const APP_VERSION = '0.6.63';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.63',
+    date: '2026-12-25',
+    changes: [
+      'Alle Figuren neu gezeichnet, feiner und je Fraktion eigen: Bewohner, Bauleute mit eigenem Werkzeug und Wachen mit eigener Waffe',
+      'Die Figuren dämmern mit der Basis, Visiere und Augen leuchten weiter',
+      'Die Monster haben jetzt dieselbe Feinheit wie die Figuren und sind etwas größer, etwa doppelt so groß wie eine Figur',
+    ],
+  },
   {
     version: '0.6.62',
     date: '2026-12-25',
