@@ -153,7 +153,8 @@ export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
   }
   const def = BUILDINGS[type];
   ctx.globalAlpha = 0.6;
-  ctx.drawImage(fine(buildingSprite(type, accent)), x * s, y * s, def.w * s, def.h * s);
+  const ghost = fine(buildingSprite(type, accent));
+  ctx.drawImage(ghost, ...spotOf(ghost, def, s, x * s, y * s));
   ctx.globalAlpha = 1;
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
@@ -175,17 +176,44 @@ export function drawFoundations(ctx, buildings, s, look) {
   }
 }
 
+/**
+ * [x, y, Breite, Höhe] eines Gebäudebilds auf der Karte. Hohe Türme ragen um image.up (32 je Kachel) oben
+ * über ihre Kacheln hinaus.
+ */
+function spotOf(image, def, s, left, top) {
+  const over = ((image.up ?? 0) / 32) * s;
+  return [left, top - over, def.w * s, def.h * s + over];
+}
+
 /** Von unten her den schon fertigen Teil eines Bildes. */
 function drawRising(ctx, image, left, top, def, s, progress) {
   const rows = Math.round(image.height * progress);
   if (!rows) return;
   const from = image.height - rows;
-  const scale = (def.h * s) / image.height;
-  ctx.drawImage(image, 0, from, image.width, rows, left, top + from * scale, def.w * s, rows * scale);
+  const [x, y, width, height] = spotOf(image, def, s, left, top);
+  const scale = height / image.height;
+  ctx.drawImage(image, 0, from, image.width, rows, x, y + from * scale, width, rows * scale);
 }
 
 /** Farben der Ladung im Gebäudebild je Fraktion: [Zelle, Glanz]. */
 const CHARGE_COLORS = { aurora: ['#4fe3ff', '#e8fbff'], ferron: ['#ff7a3c', '#ffe9a0'], vanta: ['#9a5fe0', '#e3ceff'], kael: ['#ffb454', '#fff6b0'] };
+
+/** Stufe auf dunklem Schild unten rechts, auch über dem Gerüst lesbar. */
+export function drawLevel(ctx, building, left, top, s) {
+  const def = BUILDINGS[building.type];
+  const right = left + def.w * s - s / 8;
+  const bottom = top + def.h * s - 1;
+  const size = Math.max(8, Math.round(s * 0.3));
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  const text = String(building.lvl);
+  const width = Math.ceil(ctx.measureText(text).width) + 3;
+  ctx.fillStyle = '#0a0e17d9';
+  ctx.fillRect(right - width, bottom - size - 1, width, size + 1);
+  ctx.fillStyle = LIGHT;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(text, right - 2, bottom + 1);
+}
 
 /**
  * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), cooled (ids zum Hervorheben),
@@ -210,7 +238,7 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     // Ein Neubau wächst von unten nach oben, beim Ausbau bleibt das Gebäude stehen.
     // Was noch fehlt, schimmert als Umriss durch.
     ctx.globalAlpha = 0.25;
-    ctx.drawImage(image, left, top, def.w * s, def.h * s);
+    ctx.drawImage(image, ...spotOf(image, def, s, left, top));
     ctx.globalAlpha = 1;
     drawRising(ctx, image, left, top, def, s, progress);
     scaffold();
@@ -229,20 +257,10 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     } else if (extras.aimed && canAim(building.type)) {
       // Der Kopf dreht sich und liegt deshalb bei allem, was sich bewegt (effects/aim.js).
       const socket = socketSprite(building.type, lookOf(accent), buildingStage(building.type, building.lvl));
-      ctx.drawImage(fine(decay(socket, extras.worn?.(building))), left, top, s, s);
-    } else ctx.drawImage(image, left, top, def.w * s, def.h * s);
+      ctx.drawImage(fine(decay(socket, extras.worn?.(building))), ...spotOf(socket, def, s, left, top));
+    } else ctx.drawImage(image, ...spotOf(image, def, s, left, top));
     scaffold();
-    // Stufe auf dunklem Schild unten rechts, auch über dem Gerüst lesbar.
-    const size = Math.max(8, Math.round(s * 0.3));
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-    const text = String(building.lvl);
-    const width = Math.ceil(ctx.measureText(text).width) + 3;
-    ctx.fillStyle = '#0a0e17d9';
-    ctx.fillRect(x + w - width, y + h - size - 1, width, size + 1);
-    ctx.fillStyle = LIGHT;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(text, x + w - 2, y + h + 1);
+    drawLevel(ctx, building, left, top, s);
   }
 
   // Ist die Spule schwer beschädigt, bleibt ihre Anzeige dunkel.
@@ -283,9 +301,10 @@ export function drawFarBuilding(ctx, building, tile, accent, worn) {
   const { w, h } = BUILDINGS[building.type];
   const rect = [building.x * tile, building.y * tile, w * tile, h * tile];
   const image = decay(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), worn?.(building));
+  const spot = spotOf(image, BUILDINGS[building.type], tile, rect[0], rect[1]);
   ctx.imageSmoothingEnabled = tile * (ctx.getTransform().a || 1) < image.width / w;
   if (building.lvl === 0) ctx.globalAlpha = 0.5;
-  ctx.drawImage(image, ...rect);
+  ctx.drawImage(image, ...spot);
   ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = false;
   if (building.buildEnd === null) return;

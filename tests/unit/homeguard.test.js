@@ -28,8 +28,9 @@ describe('Bauen zu Hause', () => {
     expect(buildBlocker(colony(4), 'plasma', 0, 0)).toBe(null);
     expect(buildBlocker(colony(4), 'guard', 0, 0)).toBe(null);
     const limits = (lvl) => FACTION_IDS.map((id) => countLimit('plasma', colony(lvl).base, colony(lvl, [], id)));
-    expect(limits(4)).toEqual([2, 6, 4, 6]);
-    expect(limits(9)).toEqual([4, 12, 8, 12]);
+    // Große Türme: ein Drittel der früheren Zahl, aufgerundet.
+    expect(limits(4)).toEqual([1, 2, 2, 2]);
+    expect(limits(9)).toEqual([2, 4, 3, 4]);
     expect(FACTION_IDS.filter((id) => buildableIn(0, colony(4, [], id)).includes('guard'))).toEqual(['aurora', 'vanta', 'kael']);
   });
 
@@ -54,14 +55,14 @@ describe('Verteidiger', () => {
   it('verbrauchen Energie und Nahrung und stehen in der Übersicht', () => {
     const state = colony(6, [['plasma', 1], ['guard', 1]]);
     const spent = (id, type) => resourceFlow(state, id).spending.find((e) => e.type === type)?.perHour;
-    expect(spent('energy', 'plasma')).toBeCloseTo(-6, 5);
+    expect(spent('energy', 'plasma')).toBeCloseTo(-18, 5);
     expect(spent('food', 'guard')).toBeCloseTo(-10, 5);
   });
 
   it('ohne Energie sinkt ihre Kraft anteilig, nie unter 25 %, und steigt danach wieder', () => {
-    const start = colony(6, Array.from({ length: 6 }, () => ['plasma', 6]));
+    const start = colony(6, Array.from({ length: 2 }, () => ['plasma', 6]));
     const empty = tick({ ...start, res: { ...start.res, energy: 0 } }, 10000);
-    // Der Kern liefert 20 je Stunde, sechs Türme brauchen 72.
+    // Der Kern liefert 20 je Stunde, zwei große Türme brauchen 72.
     expect(homeShare(empty, homeFighters(empty)[0])).toBeCloseTo((20 / 72) * 100, 3);
     expect(buildingStatuses(empty).get(2)).toBe('energy');
     const twelve = { ...empty, homeSupply: { energy: 2, food: 100 } };

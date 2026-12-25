@@ -84,7 +84,11 @@ export function drawBelow(ctx, place, s, { jobs, perch, now }) {
   }
   if (!perch) return;
   for (const b of place.buildings) {
-    if ((b.type === 'plasma' || b.type === 'turret') && place.tiles[b.y * place.w + b.x].t === 'rock') drawSocket(ctx, s, b);
+    if (b.type !== 'plasma' && b.type !== 'turret') continue;
+    const { w, h } = BUILDINGS[b.type];
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) if (place.tiles[(b.y + dy) * place.w + b.x + dx].t === 'rock') drawSocket(ctx, s, { x: b.x + dx, y: b.y + dy });
+    }
   }
 }
 

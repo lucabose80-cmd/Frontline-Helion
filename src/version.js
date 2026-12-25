@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.65';
+export const APP_VERSION = '0.6.66';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.66',
+    date: '2026-12-25',
+    changes: [
+      'Der Plasmaturm der Hauptbasis ist jetzt 2 × 2 Kacheln groß und ragt nach oben, neu gezeichnet für alle vier Fraktionen',
+      'Ein großer Turm schießt dreimal so stark, kostet dreimal so viel und braucht dreimal so viel Energie, dafür gibt es ein Drittel so viele',
+      'Alte Spielstände: Aus je drei Türmen wird ein großer, laufende Aufträge werden erstattet',
+      'Test-Modus: „Alte Türme laden“ zeigt die Übernahme',
+    ],
+  },
   {
     version: '0.6.65',
     date: '2026-12-25',

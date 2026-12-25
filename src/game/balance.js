@@ -161,7 +161,7 @@ export const OUTPOST_MIN_GROUND = 40;
 export const OUTPOST_GAP = 2;
 export const OUTPOST_SIGHT = 8;
 /** Verbrauch je Stunde auf Stufe 1, aus dem Hauptlager. Den der Wachen nennt factions.js. */
-export const OUTPOST_USE = { turret: { energy: 6 }, plasma: { energy: 6 } };
+export const OUTPOST_USE = { turret: { energy: 6 }, plasma: { energy: 18 } };
 /** Ohne Wachstube starten die Wachen zu Hause vom Kern, so viele Stufen unter ihm. */
 export const CORE_GUARD_LESS = 2;
 /** Versorgung in Prozent: so weit sinkt sie, so schnell steigt und fällt sie je Stunde. */
