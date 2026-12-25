@@ -19,6 +19,7 @@ import {
   STEP_MS,
   STREAK_BONUS,
   STREAK_STEPS,
+  TAPPED_USE,
 } from './balance.js';
 import { BUILDINGS, roleOf } from './buildings.js';
 import { outerCap } from './stations.js';
@@ -114,6 +115,9 @@ export function cooling(base, building) {
 
 /** Eigene Wirkung eines fertigen Kombi-Gebäudes bei dieser Fraktion, sonst null. */
 export const effectOf = (state, building) => (building.parts && !building.merging && building.lvl > 0 ? (rulesOf(state).merge[building.type] ?? null) : null);
+
+/** Energie je Stunde bei Faktor 1. Eine angezapfte Leitung nimmt der Großschmelze einen Teil ab. */
+const energyUse = (state, building) => (BUILDINGS[building.type].use.energy ?? 0) * (effectOf(state, building) === 'tapped' ? TAPPED_USE : 1);
 
 /** Läuft der Stoßbetrieb? burstMs zählt vom Tipp an bis zum nächsten möglichen Tipp herunter. */
 export const isBursting = (building) => (building.burstMs ?? 0) > BURST_EVERY_MS - BURST_MS;
@@ -215,8 +219,9 @@ export function produce(draft, report, ledger) {
     if (roleOf(building.type) === 'reactor') supply('energy', building.type, def.rate * share, building.id);
     else if (full) book(def.out, building.type, 0, building.id);
     else {
-      working.push({ building, def, share });
-      demand += (def.use.energy ?? 0) * share;
+      const energy = energyUse(draft, building) * share;
+      working.push({ building, def, share, energy });
+      demand += energy;
     }
   }
 
@@ -228,8 +233,8 @@ export function produce(draft, report, ledger) {
   // Reicht die Energie nicht, laufen alle mit demselben Anteil.
   const power = demand > draft.res.energy ? draft.res.energy / demand : 1;
   take(draft, 'energy', demand * power);
-  for (const { building, def, share } of ledger ? working : []) {
-    if (def.use.energy) book('energy', building.type, -def.use.energy * share * power);
+  for (const { building, energy } of ledger ? working : []) {
+    if (energy) book('energy', building.type, -energy * power);
   }
   for (const { type, id, perHour } of ledger ? guards : []) if (id === 'energy') book(id, type, -perHour * HOURS * power);
   if (power < 1 - EPSILON) for (const { building } of [...working, ...guards.filter(({ id }) => id === 'energy')]) report?.set(building.id, 'energy');
@@ -339,9 +344,9 @@ export function nominalOutput(building, base) {
 }
 
 /** Verbrauch je Stunde, z. B. [{ id: 'energy', perHour: 8 }]. */
-export function nominalUse(building) {
+export function nominalUse(state, building) {
   const def = BUILDINGS[building.type];
-  return Object.entries(def.use ?? {}).map(([id, perHour]) => ({ id, perHour: perHour * def.factor[building.lvl] }));
+  return Object.entries(def.use ?? {}).map(([id, perHour]) => ({ id, perHour: (id === 'energy' ? energyUse(state, building) : perHour) * def.factor[building.lvl] }));
 }
 
 /**

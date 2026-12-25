@@ -119,6 +119,12 @@ export const GLOW_GAIN = 0.15;
 export const SIPHON = 0.25;
 /** Unterschlupf: So viel schneller ziehen Leute zu. */
 export const WELCOME_SPEED = 2;
+/** Schichtbetrieb: Faktor auf jede Bauzeit. */
+export const SHIFT_TIME = 0.9;
+/** Angezapfter Strom: So viel ihrer Energie braucht die Großschmelze noch. */
+export const TAPPED_USE = 0.5;
+/** Überspannung: So viel stärker kämpft die Hauptbasis während einer Zündung. */
+export const SURGE = 1.5;
 
 // Sonden fliegen selbst gesteckte Wege und decken auf, was sie dabei sehen. Werte je Art: PROBES in factions.js.
 export const PROBE_CORE = [1, 4, 7]; // Kernstufe, ab der es 1, 2, 3 Sonden gibt

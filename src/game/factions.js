@@ -32,7 +32,7 @@ export const PROBES = {
  *   energy je Stunde und Kachel, crew: braucht sie einen Bautrupp?
  * repair: crew = Reparatur belegt einen Trupp, heal = Tempo, mit dem Schäden von selbst heilen.
  * probe: Art der Sonden (PROBES).
- * merge: Eigene Wirkung der Kombi-Gebäude (MERGES in balance.js, economy.js, people.js, homeguard.js).
+ * merge: Eigene Wirkung der Kombi-Gebäude, jede gibt es nur bei einer Fraktion (MERGES in balance.js, economy.js, people.js, homeguard.js).
  * sortie: Kann die Wache ein Nest angreifen, bevor es losschlägt (sortie.js)?
  * lure: So große Rudel lockt die Hauptbasis an, passend zur Kraft der Türme zu Hause.
  * stations: Stationen mehr, outpostCost: Gründungskosten als Vielfaches.
@@ -49,7 +49,7 @@ const RULES = {
     road: { cost: { ground: 5, ruin: 5, rock: 10, crystal: 10, water: 20 }, seconds: 1, guard: 5, reach: 20, pause: 1, cut: 1, haul: 1, speed: 2, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
     probe: 'light',
-    merge: { arcology: 'thrift', megasmelter: 'burst', plasmaplant: 'double' },
+    merge: { arcology: 'thrift', megasmelter: 'burst', plasmaplant: 'surge' },
     sortie: true,
     lure: 1.5,
     stations: 0,
@@ -66,7 +66,7 @@ const RULES = {
     road: { cost: { ground: 3, ruin: 3, rock: 3, crystal: 3, water: 3 }, seconds: 0.5, guard: 0, reach: 20, pause: 1, cut: 0.5, haul: 1, speed: 1, energy: 0.1, crew: false },
     repair: { crew: false, heal: 2 },
     probe: 'pair',
-    merge: { arcology: 'thrift', megasmelter: 'afterglow', plasmaplant: 'auto' },
+    merge: { arcology: 'shifts', megasmelter: 'afterglow', plasmaplant: 'auto' },
     sortie: false,
     lure: 1,
     stations: 1,
@@ -83,7 +83,7 @@ const RULES = {
     road: { cost: { ground: 4, ruin: 4, rock: 6, crystal: 6, water: 16 }, seconds: 1, guard: 0, reach: 14, pause: 4 / 3, cut: 1.5, haul: 0.9, speed: 1, energy: 0, crew: true },
     repair: { crew: true, heal: 1 },
     probe: 'shadow',
-    merge: { arcology: 'welcome', megasmelter: 'streak', plasmaplant: 'siphon' },
+    merge: { arcology: 'welcome', megasmelter: 'tapped', plasmaplant: 'siphon' },
     sortie: false,
     lure: 0.6,
     stations: 0,

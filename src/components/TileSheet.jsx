@@ -102,8 +102,8 @@ function figuresOf(state, base, building) {
   }
   const fighter = fighterOf(state, building.type);
   if (fighter) lines.push(line('Stärke', hitOf(fighter.kind, building.lvl), next && hitOf(fighter.kind, next.lvl), ''));
-  nominalUse(building).forEach(({ id, perHour }, i) => {
-    lines.push(line(`Braucht ${NAMES[id]}`, perHour, next && nominalUse(next)[i].perHour, ' je Stunde'));
+  nominalUse(state, building).forEach(({ id, perHour }, i) => {
+    lines.push(line(`Braucht ${NAMES[id]}`, perHour, next && nominalUse(state, next)[i].perHour, ' je Stunde'));
   });
   if (roomsOf(building) > 0) lines.push(line('Wohnplätze', roomsOf(building), next && roomsOf(next), ''));
   const table = {
