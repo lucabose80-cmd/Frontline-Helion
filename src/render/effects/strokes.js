@@ -56,40 +56,6 @@ export function pool(ctx, color, at, rx, ry, u) {
   for (let y = -ry; y <= ry; y += u) box(ctx, color, at.x, at.y + y, 2 * rx * Math.sqrt(1 - (y / ry) ** 2), u + 1);
 }
 
-/** Explosion am Boden, age ab 0, zehn Bilder lang: Blitz, Feuerball, Druckwelle, Erdbrocken, dann steigt Rauch auf. */
-export function boom(ctx, at, age, u, size) {
-  if (age < 0 || age > 9) return;
-  const foot = { x: at.x, y: at.y + 3 * u };
-  if (age < 6) {
-    // Druckwelle flach über dem Boden
-    for (let i = 0; i < 16; i++) {
-      const angle = (i / 16) * Math.PI * 2;
-      const far = (size * 0.8 + age * size * 0.35) * u;
-      box(ctx, age < 2 ? '#ffe45c' : '#8a7a5c', foot.x + Math.cos(angle) * far, foot.y + Math.sin(angle) * far * 0.42, (age < 3 ? 2 : 1) * u + 1);
-    }
-  }
-  if (age > 2) {
-    for (const [x, y, r] of [[0, 0, 1], [-0.55, 0.35, 0.7], [0.55, 0.3, 0.75], [0.1, -0.55, 0.7]]) {
-      const puff = size * r * (0.75 - Math.max(0, age - 6) * 0.14) * u;
-      const p = { x: at.x + x * size * u, y: at.y + (y * size - (age - 2) * 1.6) * u };
-      pool(ctx, '#2b2831', p, puff + u, puff * 0.85 + u, u);
-      pool(ctx, '#5a5260', { x: p.x - u, y: p.y - u }, puff * 0.75, puff * 0.6, u);
-    }
-  }
-  const heat = [1.15, 1.25, 1.1, 0.8, 0.5][age];
-  if (heat) {
-    pool(ctx, '#ff7a1a', at, size * heat * u, size * heat * 0.8 * u, u);
-    pool(ctx, '#ffe45c', at, size * heat * 0.68 * u, size * heat * 0.55 * u, u);
-    if (age < 3) pool(ctx, '#ffffff', at, size * heat * 0.4 * u, size * heat * 0.32 * u, u);
-  }
-  // Erdbrocken fliegen im Bogen heraus
-  for (let i = 0; i < 9 && age < 8; i++) {
-    const side = (i - 4) * 0.42;
-    const high = age * (2.6 + ((i * 5) % 4) * 0.5) - age * age * 0.36;
-    box(ctx, i % 3 ? '#8a7a5c' : '#ff9a2e', at.x + side * (size * 0.35 + age * 1.3) * u, at.y - high * u, 2 * u);
-  }
-}
-
 /** Kleine Kampfdrohne von Ferron. */
 export function drone(ctx, x, y, u, beat) {
   box(ctx, LINE, x, y, 7 * u, 5 * u);

@@ -21,17 +21,6 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.67',
-    title: 'Kael: Kanonenfeuer',
-    points: [
-      {
-        id: 'kael-cannon',
-        text: 'Kael im Basisangriff: Passen die Leuchtspuren jetzt zum Doppelrohr, kommen sie aus den Mündungen, und wirkt der Turm schwer genug?',
-        steps: [dev('Türme sofort'), go('plasma', 'Zum Plasmaturm'), dev('Kael'), dev('Basisangriff ansehen'), dev('Horde auf Basis ansehen')],
-      },
-    ],
-  },
-  {
     version: '0.6.68',
     title: 'Neuer Boss und neue Nester',
     points: [
@@ -44,6 +33,27 @@ export const TEST_LIST = [
         id: 'nest-art',
         text: 'Nester: Wirken Insekten- und Bestiennest aus dem Boden gewachsen und nicht aufgeklebt? Sind sie auch weit herausgezoomt erkennbar?',
         steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Nest')],
+      },
+    ],
+  },
+  {
+    version: '0.6.69',
+    title: 'Neue Turmangriffe',
+    points: [
+      {
+        id: 'shots-base',
+        text: 'Hauptbasis: Ferron, Vanta und Kael nacheinander ansehen. Passt jeder Angriff zum Geschütz und ist er so gut wie Auroras Strahl?',
+        steps: [dev('Türme sofort'), go('plasma', 'Zum Plasmaturm'), dev('Ferron'), dev('Basisangriff ansehen'), dev('Vanta'), dev('Basisangriff ansehen'), dev('Kael'), dev('Horde auf Basis ansehen')],
+      },
+      {
+        id: 'shots-road',
+        text: 'Außenposten und Straßenturm: dasselbe für alle drei. Bei Ferron, Vanta und Kael passend zu Drohnennest, Lauerposten und Wachbunker?',
+        steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), dev('Ferron'), dev('Vanta'), dev('Kael')],
+      },
+      {
+        id: 'shots-smooth',
+        text: 'Läuft es bei einer Horde auf die Basis ohne Ruckeln? Am meisten ist bei Vanta und Ferron los.',
+        steps: [dev('Vanta'), dev('Horde auf Basis ansehen'), dev('Ferron'), dev('Horde auf Basis ansehen')],
       },
     ],
   },

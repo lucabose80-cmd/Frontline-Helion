@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.68';
+export const APP_VERSION = '0.6.69';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.69',
+    date: '2026-12-25',
+    changes: [
+      'Die Turmangriffe von Ferron, Vanta und Kael sind neu gezeichnet, so fein wie die Türme selbst',
+      'Ferron schickt Stachler mit Flügeln und Düse, Treffer schlagen Waben',
+      'Vantas Geschütz wirft Schattensicheln aus der Linse, der Lauerposten schlägt mit Dornenranken aus seinen Krallen',
+      'Kaels Rohre haben Mündungsfeuer, Hülsen und Pulverdampf, seine Granaten sieht man fliegen und einschlagen',
+    ],
+  },
   {
     version: '0.6.68',
     date: '2026-12-25',
