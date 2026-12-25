@@ -1,9 +1,9 @@
 import { PATROL_SECONDS_PER_TILE } from './balance.js';
 import { sectorOf, sectorRect } from './explore.js';
-import { tilePath } from './paths.js';
-import { deltaY, isNeutralSector } from './ring.js';
+import { dryWays, wetness } from './dry.js';
+import { deltaY, isNeutralSector, wrapY } from './ring.js';
 import { pathLength, pointAlong } from './route.js';
-import { stationRect } from './roads.js';
+import { stationRect, tilePoints } from './roads.js';
 import { distance } from './sight.js';
 
 // Patrouillen der Kreaturen: je neutralem Sektor eine feste Runde zwischen Nest und Stellungen.
@@ -17,6 +17,12 @@ export function neutralSectors(world) {
 
 const cache = new WeakMap();
 
+/** Von einem Ziel zum nächsten um Wasser herum, als Punkte. */
+function dryPoints(world, to, from) {
+  const at = ({ x, y }) => y * world.w + x;
+  return tilePoints(world, dryWays(world, [at(to)], wetness(null, world))(at(from)));
+}
+
 /** Die Runde eines neutralen Sektors: { sector, points, length }. Erst bei Bedarf gerechnet. */
 export function patrolOf(world, sector) {
   let patrols = cache.get(world);
@@ -28,7 +34,7 @@ export function patrolOf(world, sector) {
     const points = [];
     stops.forEach((from, i) => {
       const to = stops[(i + 1) % stops.length];
-      for (const p of tilePath(world, { x: from.x, y: from.y, w: 1, h: 1 }, to.x, to.y).points) {
+      for (const p of dryPoints(world, to, from)) {
         const last = points[points.length - 1];
         points.push({ x: p.x, y: last ? last.y + deltaY(world, last.y, p.y) : p.y });
       }
@@ -74,6 +80,7 @@ function detoursOf(state, world, patrol) {
   const clear = patrol.clear ?? CLEAR;
   const known = detours.get(patrol);
   if (known?.outposts === state.outposts && known.stations === state.stations) return known.list;
+  const { wet } = wetness(state, world);
   const list = [];
   const count = Math.floor(patrol.length / STEP);
   for (const place of [...state.outposts, ...state.stations]) {
@@ -93,7 +100,17 @@ function detoursOf(state, world, patrol) {
       const start = edgeOf(rect, a);
       const round = 2 * (rect.w + rect.h);
       const turn = (((edgeOf(rect, { x: b.x, y: a.y + deltaY(world, a.y, b.y) }) - start) % round) + round) % round;
-      list.push({ from: n * STEP, to: end * STEP, rect, start, turn: turn > round / 2 ? turn - round : turn });
+      // Auf der trockeneren Seite herum, sonst auf der kürzeren.
+      const ways = [turn, turn - round].sort((s, t) => Math.abs(s) - Math.abs(t));
+      const soaked = ways.map((way) => {
+        let count = 0;
+        for (let d = 0; d <= Math.abs(way); d += STEP) {
+          const p = onEdge(rect, start + Math.sign(way) * d);
+          count += wet[wrapY(world, Math.floor(p.y)) * world.w + Math.min(world.w - 1, Math.max(0, Math.floor(p.x)))];
+        }
+        return count;
+      });
+      list.push({ from: n * STEP, to: end * STEP, rect, start, turn: soaked[1] < soaked[0] ? ways[1] : ways[0] });
     }
   }
   detours.set(patrol, { outposts: state.outposts, stations: state.stations, list });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { buildingAt, cellFits, fits, moveBuilding, nearestAnchor, startBuildAt } from '../game/build.js';
+import { buildingAt, cellFits, fits, moveBuilding, nearestAnchor, perches, startBuildAt } from '../game/build.js';
 import { BUILDINGS } from '../game/buildings.js';
 import { HOME, placeById } from '../game/places.js';
 
@@ -28,12 +28,12 @@ export function useLayoutMode(state, setState) {
         cells: Array.from({ length: BUILDINGS[type].w * BUILDINGS[type].h }, (_, i) => {
           const x = mode.x + (i % BUILDINGS[type].w);
           const y = mode.y + Math.floor(i / BUILDINGS[type].w);
-          return { x, y, ok: cellFits(base, type, x, y, ignoreId) };
+          return { x, y, ok: cellFits(base, type, x, y, ignoreId, perches(state)) };
         }),
       }
     : null;
   const moved = target && (target.x !== mode.x || target.y !== mode.y);
-  const valid = Boolean(ghost) && fits(base, type, mode.x, mode.y, ignoreId) && (mode.kind === 'place' || moved);
+  const valid = Boolean(ghost) && fits(base, type, mode.x, mode.y, ignoreId, perches(state)) && (mode.kind === 'place' || moved);
 
   /** Legt den Umriss mit seiner Mitte auf die Kachel, ganz im Baufeld. */
   function aim(tile) {
@@ -58,7 +58,7 @@ export function useLayoutMode(state, setState) {
     aim,
     place(buildType, tile) {
       const at = tile.place ?? HOME;
-      const anchor = nearestAnchor(placeById(state, at), buildType, tile.x, tile.y);
+      const anchor = nearestAnchor(placeById(state, at), buildType, tile.x, tile.y, undefined, perches(state));
       if (anchor) setMode({ kind: 'place', type: buildType, place: at, ...anchor });
     },
     rearrange(building, at = HOME) {

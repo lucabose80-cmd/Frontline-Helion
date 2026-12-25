@@ -165,6 +165,11 @@ export function groundPixels({ typeAt, left, top, w, h, px = GROUND_PIXELS, plat
             const bend = (soil[((gy + 97) % 240) * 240 + ((gx + 53) % 240)] - 0.5) * 0.5;
             if (wet) water = blend(a === 1, b === 1, c === 1, d === 1) + bend;
             nature = blend(a, b, c, d) + bend;
+            if (plated) {
+              // Neben Bodenplatten bleiben Ufer und Erde auf ihrer eigenen Kachel, sonst sieht ein Bauplatz nass aus.
+              water -= 0.28 + bend / 2;
+              nature -= 0.12 + bend / 2;
+            }
           }
           let color;
           if (water > 0.4) {
@@ -196,16 +201,19 @@ export function groundPixels({ typeAt, left, top, w, h, px = GROUND_PIXELS, plat
   return out;
 }
 
-/** Was auf einer Kachel steht: [{ art, x, y (Weltkacheln, linke obere Ecke des Bilds) }]. */
+/** Was auf einer Kachel steht. typeAt.tight(x, y), wenn es das gibt: Steht direkt daneben ein Bauwerk? Ergebnis: [{ art, x, y (Weltkacheln, linke obere Ecke des Bilds) }]. */
 export function thingsOn(typeAt, x, y) {
   const type = typeAt(x, y);
   const pick = (n, salt) => Math.floor(hash(x, y, salt) * n);
   // Ein paar Pixel neben der Mitte, sonst stehen sie in Reih und Glied.
   const near = (dx, dy) => ({ x: x + dx + (pick(7, 12) - 3) / 16, y: y + dy + (pick(5, 13) - 2) / 16 });
+  // Direkt neben einem Bauwerk nur die kleine Fassung, die nicht darunter ragt.
+  const small = { rock: 'stein', crystal: 'splitter', ruin: 'truemmer' }[type];
+  if (small && typeAt.tight?.(x, y)) return [{ art: `${small}${pick(ROCKS[small], 5)}`, x, y }];
   if (type === 'rock') {
     // Vier Felsen im Quadrat werden ein Berg. Nur an geraden Stellen, damit jeder Block dasselbe zeichnet.
     const [ax, ay] = [x - (x & 1), y - (y & 1)];
-    if ([0, 1].every((dy) => [0, 1].every((dx) => typeAt(ax + dx, ay + dy) === 'rock'))) {
+    if ([0, 1].every((dy) => [0, 1].every((dx) => typeAt(ax + dx, ay + dy) === 'rock' && !typeAt.tight?.(ax + dx, ay + dy)))) {
       return x === ax + 1 && y === ay + 1 ? [{ art: `berg${Math.floor(hash(ax, ay, 5) * ROCKS.berg)}`, x: ax - 0.125, y: ay - 0.375 }] : [];
     }
     return [{ art: `fels${pick(ROCKS.fels, 5)}`, ...near(-0.25, -0.375) }];
@@ -294,15 +302,19 @@ function paintPlain(typeAt, left, top, w, h, px) {
 /** Ist hier gebaut, sind Fels, Kristall und Ruine weggeräumt. Wasser bleibt, dort stehen Brücken und Pumpen. */
 const cleared = (type) => (type === 'water' ? type : 'ground');
 
+const AROUND = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy])).filter(([dx, dy]) => dx || dy);
+
 /** Gelände der Welt, in y endlos. Neben dem Ring ist nichts, wo gebaut ist, steht nichts mehr herum. */
 export const worldType = (world) => {
   const { built } = cacheOf(world);
-  return (x, y) => {
+  const has = (x, y) => x >= 0 && x < world.w && built.has(wrapY(world, y) * world.w + x);
+  const typeAt = (x, y) => {
     if (x < 0 || x >= world.w) return 'ground';
-    const i = wrapY(world, y) * world.w + x;
-    const type = TERRAIN_TYPES[world.terrain[i]];
-    return built.has(i) ? cleared(type) : type;
+    const type = TERRAIN_TYPES[world.terrain[wrapY(world, y) * world.w + x]];
+    return has(x, y) ? cleared(type) : type;
   };
+  typeAt.tight = (x, y) => AROUND.some(([dx, dy]) => has(x + dx, y + dy));
+  return typeAt;
 };
 
 const caches = new WeakMap();
@@ -314,7 +326,9 @@ const cacheOf = (world) => {
 /** Weltkacheln, auf denen draußen gebaut ist. Betroffene Blöcke werden neu gemalt. */
 export function setBuilt(world, tiles) {
   const cache = cacheOf(world);
-  const next = new Set(tiles.filter((i) => !['ground', 'water'].includes(TERRAIN_TYPES[world.terrain[i]])));
+  // Auch Bauten neben Fels und Kristall zählen: Dort wird der Nachbar kleiner.
+  const wild = (x, y) => x >= 0 && x < world.w && !['ground', 'water'].includes(TERRAIN_TYPES[world.terrain[wrapY(world, y) * world.w + x]]);
+  const next = new Set(tiles.filter((i) => [[0, 0], ...AROUND].some(([dx, dy]) => wild((i % world.w) + dx, Math.floor(i / world.w) + dy))));
   const changed = [...next].filter((i) => !cache.built.has(i)).concat([...cache.built].filter((i) => !next.has(i)));
   if (!changed.length) return;
   cache.built = next;
@@ -382,14 +396,19 @@ export const RIM = 2;
 export function placeFloor(world, place, origin, look, post) {
   if (!floors.has(place.tiles)) floors.set(place.tiles, new Map());
   const images = floors.get(place.tiles);
-  const built = new Set();
+  const taken = new Set();
   for (const b of place.buildings) {
     const { w, h } = BUILDINGS[b.type];
-    for (let y = b.y; y < b.y + h; y++) for (let x = b.x; x < b.x + w; x++) if (place.tiles[y * place.w + x].t !== cleared(place.tiles[y * place.w + x].t)) built.add(y * place.w + x);
+    for (let y = b.y; y < b.y + h; y++) for (let x = b.x; x < b.x + w; x++) taken.add(y * place.w + x);
   }
+  const wild = (i) => place.tiles[i].t !== cleared(place.tiles[i].t);
+  const built = new Set([...taken].filter(wild));
+  // Felsen und Kristalle direkt neben einem Gebäude.
+  const beside = (x, y) => AROUND.some(([dx, dy]) => x + dx >= 0 && x + dx < place.w && taken.has((y + dy) * place.w + x + dx));
+  const tight = new Set(place.tiles.flatMap((_, i) => (!taken.has(i) && wild(i) && beside(i % place.w, Math.floor(i / place.w)) ? [i] : [])));
   // Je Aussehen nur das neueste Bild: Es ändert sich, wenn auf Fels oder Kristall gebaut wird oder davor eine Straße.
   const key = `${look}/${post}`;
-  const stamp = `${origin.x},${origin.y}/${cacheOf(world).version}/${[...built].sort((a, b) => a - b)}`;
+  const stamp = `${origin.x},${origin.y}/${cacheOf(world).version}/${[...built].sort((a, b) => a - b)}/${[...tight]}`;
   if (images.get(key)?.stamp !== stamp) {
     const outside = worldType(world);
     const inside = (x, y) => x >= origin.x && x < origin.x + place.w && wrapY(world, y - origin.y) < place.h;
@@ -398,6 +417,7 @@ export function placeFloor(world, place, origin, look, post) {
       const i = wrapY(world, y - origin.y) * place.w + x - origin.x;
       return built.has(i) ? cleared(place.tiles[i].t) : place.tiles[i].t;
     };
+    typeAt.tight = (x, y) => (inside(x, y) ? tight.has(wrapY(world, y - origin.y) * place.w + x - origin.x) : outside.tight(x, y));
     const [w, h] = [place.w + 2 * RIM, place.h + 2 * RIM];
     // Eine Runde weiter, damit oben am Ring nichts negativ wird.
     const area = { typeAt, left: origin.x - RIM, top: origin.y - RIM + world.h, w, h, rim: RIM, turn: (y) => wrapY(world, y) };

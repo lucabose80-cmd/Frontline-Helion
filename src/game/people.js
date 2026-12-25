@@ -88,6 +88,9 @@ export const eat = (draft, ledger) => consume(draft, 'food', foodUse(draft), led
 /** So viel schneller als üblich ziehen Leute zu. */
 const arrivalSpeed = (state) => (arcologies(state, 'welcome').length ? WELCOME_SPEED : 1);
 
+/** Minuten von einem Zuzug bis zum nächsten, mit allem, was ihn beschleunigt. */
+export const arrivalMinutes = (state) => ARRIVAL_MIN_BASE / arrivalSpeed(state);
+
 /** Zuzug: Solange ein Platz frei ist und niemand hungert, kommt nach und nach jemand. */
 export function arrive(draft, fed) {
   const people = { ...draft.people, hungry: !fed };

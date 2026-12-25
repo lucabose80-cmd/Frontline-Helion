@@ -15,6 +15,7 @@ export function crewJobs(state) {
     .filter((b) => b.buildEnd !== null)
     .map((b) => ({ kind: 'building', id: b.id, crew: b.crew ?? 0, end: b.buildEnd }))
     .concat((state.works ?? []).map((w) => ({ kind: 'work', id: w.id, crew: w.crew, end: w.buildEnd })))
+    .concat((state.clearing ?? []).map((c) => ({ kind: 'clearing', id: c.id, crew: c.crew, end: c.buildEnd })))
     .sort((a, b) => a.end - b.end || a.id - b.id);
 }
 
@@ -26,6 +27,7 @@ export function crewBusy(state) {
 /** Kleinste freie Trupp-Nummer, sonst null. */
 export function freeCrew(state) {
   const used = new Set(crewJobs(state).map((job) => job.crew));
+  used.delete(null);
   for (let crew = 0; crew < crewSlots(state); crew++) if (!used.has(crew)) return crew;
   return null;
 }

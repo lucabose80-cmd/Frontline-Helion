@@ -6,7 +6,7 @@ import { grid } from './siteArt.js';
 const SHADOW = '#05070d';
 
 /** Wie viele Formen es je Art gibt. */
-export const ROCKS = { fels: 4, berg: 3, kristall: 3, ruine: 3, kiesel: 3, strauch: 2 };
+export const ROCKS = { fels: 4, berg: 3, kristall: 3, ruine: 3, kiesel: 3, strauch: 2, stein: 2, splitter: 2, truemmer: 2 };
 
 /** Einzelner Felsen auf einer Kachel. */
 const FELS = [
@@ -158,7 +158,47 @@ function kiesel({ rect }, n) {
   }
 }
 
-const DRAW = { fels: [24, fels], berg: [37, berg], kristall: [24, kristall], ruine: [24, ruine], kiesel: [9, kiesel], strauch: [12, strauch] };
+/** Kleine Fassungen für Kacheln neben Bauten: Sie bleiben ganz auf ihrer Kachel und werden nirgends abgeschnitten. */
+const STEIN = [
+  [[2, 13], [3, 6], [7, 3], [11, 4], [13, 8], [13, 13], [8, 14]],
+  [[2, 13], [4, 7], [6, 4], [10, 3], [13, 7], [13, 13], [7, 14]],
+];
+
+function stein({ oval, poly, rect, outline }, n) {
+  const [low, side, top, right, down, foot, front] = STEIN[n];
+  oval(SHADOW, 8, 13, 6, 2);
+  poly('#3b4358', [low, side, top, right, down, foot, front]);
+  poly('#59627a', [low, side, top, right, [right[0] - 2, right[1] + 5], [low[0] + 3, low[1] - 2]]);
+  poly('#7d879f', [side, top, right, [right[0] - 3, right[1] + 3], [side[0] + 2, side[1] + 1]]);
+  outline();
+  rect('#a3adc2', top[0], top[1] + 1, 2, 1);
+  rect('#1f2536', 6, 9 + n, 1, 2);
+}
+
+const SPLITTER = [
+  [[4, 7, 3, -1], [9, 3, 4, 0], [12, 8, 2, 1]],
+  [[5, 3, 4, 0], [10, 6, 3, 1], [3, 9, 2, -1]],
+];
+
+function splitter({ oval, poly, rect, outline }, n) {
+  oval(SHADOW, 8, 13, 6, 2);
+  for (const [x, top, w, lean] of SPLITTER[n]) {
+    poly('#8a4fd0', [[x - w / 2, 13], [x - w / 2 + lean, top + 3], [x + lean, top], [x + w / 2 + lean, top + 3], [x + w / 2, 13]]);
+    poly('#d9a8ff', [[x - w / 2, 13], [x - w / 2 + lean, top + 3], [x + lean, top], [x + lean * 0.5, 13]]);
+  }
+  outline();
+}
+
+function truemmer(g, n) {
+  masonry(g, 2, n ? [8, 5, 4, 6, 9] : [4, 5, 7, 6, 10], 13);
+  rubble(g, [[9, 11, 4]]);
+  g.outline();
+}
+
+const DRAW = {
+  stein: [16, stein], splitter: [16, splitter], truemmer: [16, truemmer],
+  fels: [24, fels], berg: [37, berg], kristall: [24, kristall], ruine: [24, ruine], kiesel: [9, kiesel], strauch: [12, strauch],
+};
 const PLANTS = {
   leucht: [[1, 2, 4, '#1f5a63'], [5, 4, 2, '#1f5a63']],
 };

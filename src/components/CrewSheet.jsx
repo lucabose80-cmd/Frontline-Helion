@@ -12,6 +12,10 @@ import { Sheet } from './Sheet.jsx';
 
 /** Name und Restzeit eines laufenden Auftrags. */
 export function jobTarget(state, job, now, look) {
+  if (job.kind === 'clearing') {
+    const clearing = state.clearing.find((c) => c.id === job.id);
+    return { name: clearing.restore ? 'Zurückverwandeln' : 'Räumen', seconds: Math.max(0, clearing.buildEnd - now) / 1000 };
+  }
   if (job.kind === 'work') {
     const work = state.works.find((w) => w.id === job.id);
     const station = state.stations.find((s) => s.id === work.station);

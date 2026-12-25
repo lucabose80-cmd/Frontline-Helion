@@ -1,8 +1,10 @@
 import { GLOW_MS, HOUR_MS, LIMITED, STREAK_STEPS, WAVE_ORDER } from '../game/balance.js';
-import { buildableIn, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
+import { buildableIn, buildingAt, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
+import { cancelClearingAt } from '../game/clearing.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
+import { mergeBuildings, mergeOptions } from '../game/merge.js';
 import { activeCoil, capacity, coilCapacity, limitOf } from '../game/economy.js';
 import { stepMs } from '../game/flight.js';
 import { probeAtBoss, wakeBoss } from './devBoss.js';
@@ -11,7 +13,7 @@ import { aiHomes, revealRect } from '../game/sight.js';
 import { lodesOf } from '../game/lodes.js';
 import { outerCap, startRoad, startStation, stationAt, stationBlocker } from '../game/stations.js';
 import { conditionOf, roadKey } from '../game/condition.js';
-import { homeRaid } from '../game/homeguard.js';
+import { homeRaid, isAway } from '../game/homeguard.js';
 import { HOME } from '../game/places.js';
 import { broodOf, everyOf } from '../game/nests.js';
 import { bestHomeSpot, bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
@@ -23,7 +25,7 @@ import { foundBlocker, outpostCore, outpostCost, outpostLimit, startFounding } f
 import { distance, homePlot, worldFor } from '../game/sight.js';
 import { addResources, createResources, RESOURCES } from '../game/resources.js';
 import { createPending, startKnown } from '../game/state.js';
-import { finishBuild, shiftTime, tick } from '../game/time.js';
+import { finishBuild, finishClearing, shiftTime, tick } from '../game/time.js';
 import { skipHours } from '../game/away.js';
 import { nextLook } from '../render/stages.js';
 import { FACTIONS } from '../render/figures/sprites.js';
@@ -125,9 +127,9 @@ function warnNow(state) {
   return { ...next, raids: Object.fromEntries(raidPlan(next).map((raid) => [raid.nest, next.simTime + 25 * 60000 - walkMs(raid)])) };
 }
 
-/** Hebt den Kern, bis die Hauptbasis angegriffen wird, und stellt etwas zum Angreifen hin. */
+/** Hebt den Kern, bis die Hauptbasis angegriffen wird, stellt etwas zum Angreifen hin und holt die Wachen vom Gegenschlag heim. */
 function homeTarget(state) {
-  let next = { ...state, raidPeace: 0 };
+  let next = { ...state, raidPeace: 0, sorties: state.sorties.filter((s) => !isAway(state, s.house)) };
   while (coreLevel(next.base) < raidCore(next)) next = raiseCore(next);
   return homeRaid(next) ? next : placeRecipe(next, 'arcology');
 }
@@ -276,6 +278,18 @@ function damageAll(state) {
 }
 
 /** Alles heil, keine Unterbrechung mehr. */
+/** Gelände wie am Anfang. Kacheln, auf denen etwas steht, bleiben, wie sie sind. */
+function resetTerrain(state) {
+  const cleared = [state.base, ...state.outposts].reduce((next, _, n) => cancelClearingAt(next, n ? state.outposts[n - 1].id : 0), state);
+  const reset = (place) => ({
+    ...place,
+    tiles: place.tiles.map(({ was, dug, ...tile }, i) =>
+      was === undefined || buildingAt(place, i % place.w, Math.floor(i / place.w)) ? place.tiles[i] : { ...tile, t: was },
+    ),
+  });
+  return { ...cleared, base: reset(cleared.base), outposts: cleared.outposts.map(reset) };
+}
+
 const repairAll = (state) => ({ ...state, wear: {}, cuts: [], works: state.works.filter((w) => w.kind !== 'repair') });
 
 const supplyAt = (percent) => (state) => ({ ...state, supply: Object.fromEntries(state.outposts.map((o) => [o.id, percent])) });
@@ -362,9 +376,23 @@ function prepare(state, type) {
   return placeRecipe(next, type);
 }
 
+/** Alle drei Kombi-Gebäude fertig verschmolzen, mit voller Spule: So sieht man ihre Effekte sofort. */
+function showEffects(state, now) {
+  let next = state;
+  for (const type of RECIPES) {
+    if (next.base.buildings.some((b) => b.type === type)) continue;
+    next = prepare(next, type);
+    const option = mergeOptions(next).find((o) => o.type === type && o.ready);
+    if (option) next = finishBuild(mergeBuildings(next, type, option.ids, now), now);
+  }
+  // Halb volle Lager, damit die Anlagen laufen.
+  const half = Object.fromEntries(Object.keys(createResources()).map((id) => [id, LIMITED.includes(id) ? capacity(next.base) / 2 : next.res[id]]));
+  return fillCoil({ ...next, res: half, pending: createPending(), boostUntil: 0 });
+}
+
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
 export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo, hint }) {
-  const { figures, toggleFrozen, toggleMany, togglePlainBuildings, togglePlainGround } = figureSettings;
+  const { figures, toggleFrozen, toggleMany, togglePlainBuildings, togglePlainGround, toggleStillBuildings } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
     e.target.closest('dialog').close();
@@ -382,6 +410,12 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => finishBuild(s, Date.now()))}>
           Bau sofort fertig
+        </button>
+        <button type="button" onClick={() => setState((s) => finishClearing(s, Date.now()))}>
+          Räumen sofort fertig
+        </button>
+        <button type="button" onClick={() => setState(resetTerrain)}>
+          Gelände zurücksetzen
         </button>
         <button type="button" onClick={() => setState((s) => skipHours(s, 1, Date.now()))}>
           1 Stunde weg
@@ -559,6 +593,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" aria-pressed={figures.plainGround} onClick={togglePlainGround}>
           Alter Boden
         </button>
+        <button type="button" aria-pressed={figures.stillBuildings} onClick={toggleStillBuildings}>
+          Ohne Gebäude-Effekte
+        </button>
         <button type="button" aria-pressed={figures.plainBuildings} onClick={togglePlainBuildings}>
           Einfache Bauten
         </button>
@@ -570,6 +607,11 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
       </div>
       <h2 className="dev-head">Rezept hinstellen</h2>
+      <div className="button-grid">
+        <button type="button" onClick={() => setState((s) => showEffects(s, Date.now()))}>
+          Alle Effekte ansehen
+        </button>
+      </div>
       <div className="button-grid">
         {RECIPES.map((type) => (
           <button type="button" key={type} onClick={() => setState((s) => prepare(s, type))}>

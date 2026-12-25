@@ -1,8 +1,53 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.49';
+export const APP_VERSION = '0.6.54';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.54',
+    date: '2026-12-25',
+    changes: [
+      'Felsen räumen und Wasser zuschütten, in der Basis und in Außenposten. Für Bohrer und Pumpen bleibt immer genug, und alles lässt sich zurückverwandeln',
+      'Jede Fraktion macht es anders: Auroras Lichtschnitt (2 × 2), Ferrons Drohnen mit Ertrag, Vantas Versteck auf geräumtem Grund, Kaels Türme auf Fels mit mehr Reichweite',
+      'Test-Modus: „Räumen sofort fertig“ und „Gelände zurücksetzen“',
+    ],
+  },
+  {
+    version: '0.6.53',
+    date: '2026-12-25',
+    changes: [
+      'Wachen beim Gegenschlag laufen sichtbar zum Nest und tragen ein Schild, wann sie zurück sind, statt auf der Stelle zu treten',
+      'Fehlen Wachen deshalb bei der Abwehr, sagen es jetzt die Warnung, die Übersicht „Überfälle und Abwehr“ und der Rückblick',
+      'Die Test-Knöpfe für Angriffe auf die Hauptbasis holen die Wachen vorher heim',
+    ],
+  },
+  {
+    version: '0.6.52',
+    date: '2026-12-25',
+    changes: [
+      'Wer nicht fliegt, geht um Wasser herum: Gegner, Wachen, Bautrupps und Reparaturteams. Über eine eigene Straße darf man auch auf dem Wasser. Um die Nester ist es trocken',
+      'Horden laufen breit verteilt statt auf einer Spur',
+      'Jedes Tier hat eigene Lebenspunkte und fällt einzeln. Türme und Wachen zielen auf bestimmte Tiere, je Fraktion anders, große Tiere haben einen eigenen Lebensbalken',
+    ],
+  },
+  {
+    version: '0.6.51',
+    date: '2026-12-25',
+    changes: [
+      'Gebäude zeigen jetzt, was sie tun: Rauch, Funken und Licht im Betrieb, Kühlung, Warteschlange und die eigene Wirkung jedes Kombi-Gebäudes',
+      'Das Zünden hat eine Animation: Blitz und Druckwelle vom Kraftwerk, dann läuft die Kraft sichtbar zu den Anlagen, je Fraktion anders',
+      'Felsen, Kristalle und Wasser neben Bauten bleiben auf ihrer Kachel, die Wasserpumpe steht auf Pfählen',
+      'Die Leute zeigen, wie oft jemand einzieht',
+      'Neu im Test-Modus: „Alle Effekte ansehen“ und „Ohne Gebäude-Effekte“',
+    ],
+  },
+  {
+    version: '0.6.50',
+    date: '2026-12-25',
+    changes: [
+      'Die Anführer der Horden sind neu gezeichnet: bei den Insekten eine goldene Königin, bei den Bestien ein weißer Alpha, beide doppelt so groß wie ein normales Tier und mit leuchtendem Ring',
+    ],
+  },
   {
     version: '0.6.49',
     date: '2026-12-25',

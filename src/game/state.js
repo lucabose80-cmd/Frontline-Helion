@@ -3,7 +3,7 @@ import { PENDING, START_RESOURCES, START_STAFF } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -48,6 +48,8 @@ export function createState(seed, now) {
     // Stationen auf Fundstellen, Bauaufträge im freien Land, gebaute Straßen (stations.js, roads.js).
     stations: [],
     works: [],
+    // Felsen und Wasser, die gerade geräumt werden (clearing.js).
+    clearing: [],
     roads: {},
     // Straßen ab Stufe 2 und ab Stufe 3 (roads.js).
     paved: [{}, {}],

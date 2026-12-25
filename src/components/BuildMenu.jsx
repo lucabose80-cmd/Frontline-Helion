@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { COOLING, DEPOT_CAP, QUEUE_SLOTS } from '../game/balance.js';
+import { COOLING, DEPOT_CAP, PERCH_RANGE, QUEUE_SLOTS } from '../game/balance.js';
 import {
   buildableIn,
   buildBlocker,
@@ -11,6 +11,8 @@ import {
   findAnchor,
   isLarge,
   marchTo,
+  perches,
+  terrainsOf,
   unlockLevel,
 } from '../game/build.js';
 import { recipeAt, recipeOf } from '../game/buildInfo.js';
@@ -46,7 +48,8 @@ const limitGrows = (state, id, base) =>
 /** Alles, was eine Karte und ihr Infofeld über den Bau an dieser Stelle wissen müssen. */
 function offerOf(state, base, tile, place, id) {
   const terrain = base.tiles[tile.y * base.w + tile.x].t;
-  const fitsTerrain = BUILDINGS[id].terrain.includes(terrain);
+  const perch = perches(state);
+  const fitsTerrain = terrainsOf(id, perch).includes(terrain);
   let blocker = buildBlocker(state, id, tile.x, tile.y, place);
   if (!fitsTerrain && blocker !== 'locked') blocker = 'terrain';
   const cost = buildCost(id, 0);
@@ -69,7 +72,7 @@ function offerOf(state, base, tile, place, id) {
     rearrange,
     ready: blocker === null || rearrange,
     // Wo es nach einem Tipp stünde. Große Gebäude setzt man erst danach.
-    anchor: fitsTerrain && !isLarge(id) ? findAnchor(base, id, tile.x, tile.y) : null,
+    anchor: fitsTerrain && !isLarge(id) ? findAnchor(base, id, tile.x, tile.y, perch) : null,
   };
 }
 
@@ -261,6 +264,7 @@ function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
         {factionName(look, id) && `${buildingName(id)}: `}
         {id === 'turret' || id === 'plasma' ? gunText(state, 1) : id === 'guard' ? `${guardText(state, 1)}${place === HOME ? ` ${HOME_GUARDS}` : ''}` : BUILDINGS[id].what}
       </p>
+      {perches(state) && (id === 'turret' || id === 'plasma') && <p><small>Auf Fels: {PERCH_RANGE} Kachel weiter.</small></p>}
       <Rates id={id} state={state} base={base} anchor={anchor} />
       {id === 'plasma' && <HomeEffect state={state} anchor={anchor} />}
       <Neighbours id={id} base={base} anchor={anchor} />
@@ -285,7 +289,7 @@ export function BuildMenu({ state, tile, accent, onBuild, onMove }) {
   const base = placeById(state, place);
   const terrain = base.tiles[tile.y * base.w + tile.x].t;
   // Auf Boden steht auch, was es nur auf Fels oder Wasser gibt, sonst erführe man davon nie.
-  const choices = buildableIn(place, state).filter((id) => terrain === 'ground' || BUILDINGS[id].terrain.includes(terrain));
+  const choices = buildableIn(place, state).filter((id) => terrain === 'ground' || terrainsOf(id, perches(state)).includes(terrain));
   const offers = Object.fromEntries(choices.map((id) => [id, offerOf(state, base, tile, place, id)]));
   const inGroup = (group) => choices.filter((id) => BUILDINGS[id].group === group);
   const filled = Object.keys(GROUPS).filter((group) => inGroup(group).length > 0);

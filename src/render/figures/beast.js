@@ -1,6 +1,6 @@
-import { WAVES } from '../../game/balance.js';
 import { BROODS as RULES, broodOf } from '../../game/nests.js';
-import { BEASTS, beastPixels } from './beastArt.js';
+import { bigOnes } from '../../game/pack.js';
+import { BEASTS, beastPixels, DEATH } from './beastArt.js';
 
 // Jede Kreatur auf der Karte läuft über diese eine Stelle: am Nest, auf Patrouille und im Kampf.
 
@@ -14,19 +14,19 @@ const LINEUP = [0, 1, 2, 3, 0, 1, 0, 2, 0, 3, 1, 0, 0, 2];
 
 export { broodOf };
 
-/** Nummer des ersten gewöhnlichen Tiers dieser Welle: Vor ihnen laufen in einer Horde Anführer und besondere Gegner. */
-export const firstPlain = (wave) => (WAVES[wave]?.elite ? 1 + WAVES[wave].elite : 0);
-
 /** Form von Tier n eines Rudels. Eine Horde führt der Anführer an (n = 0), dahinter kommen die besonderen Gegner. */
 export function beastKind(brood, n, wave) {
   const { kinds, leader } = BROODS[brood];
-  const plain = n - firstPlain(wave);
+  const plain = n - bigOnes(wave);
   if (plain >= 0) return kinds[LINEUP[plain % LINEUP.length]];
   const { elite } = RULES[brood];
   const special = elite[(n - 1) % elite.length];
   // Ohne eigenes Bild sehen sie aus wie der Anführer.
   return n && BEASTS[special] ? special : leader;
 }
+
+/** Nur Flieger kommen über Wasser. */
+export const canFly = (brood, n, wave) => Boolean(BEASTS[beastKind(brood, n, wave)].flies);
 
 const cache = new Map();
 
@@ -56,22 +56,43 @@ export function beastPose(kind, pose, step) {
   return pose;
 }
 
+/** Leuchtender Ring am Boden unter einem Anführer, damit man ihn auch im Gedränge und weit weg findet. */
+function crownRing(ctx, at, size, unit, frame) {
+  const [rx, ry] = [size * 0.46, size * 0.15];
+  const y = at.y + size * 0.4;
+  const dot = Math.max(unit, 1.5);
+  for (let i = 0; i < 28; i++) {
+    const angle = (i / 28) * Math.PI * 2;
+    // Ein heller Bogen läuft um den Ring.
+    const lit = (i + frame) % 14 < 5;
+    ctx.fillStyle = lit ? '#fff6c2' : '#ffb21f';
+    ctx.fillRect(at.x + Math.cos(angle) * rx - dot, y + Math.sin(angle) * ry - dot / 2, dot * 2, dot);
+  }
+}
+
 const GRID = 24; // Raster der gewöhnlichen Tiere
 const WIDTH = 1.3; // Kacheln
 
 /**
  * Kreatur Nummer n ihres Rudels, Mitte bei at. brood: siehe broodOf, wave: Nummer in WAVES, pose: 'walk',
  * 'eat', 'sleep' oder 'look', left: Blickrichtung, grow: wie weit sie geschlüpft ist. Ein Grafik-Pixel ist
- * wie bei den Nestern eine ganze Zahl Gerätepixel. Gibt Breite und Höhe zurück.
+ * wie bei den Nestern eine ganze Zahl Gerätepixel. hit: eben getroffen, blitzt weiß auf. dying: 0 bis 1, wie
+ * weit es gestorben ist, bei 1 ist nichts mehr da. Gibt Breite und Höhe zurück.
  */
-export function drawBeast(ctx, at, tile, frame, { brood = 0, n = 0, wave, pose = 'walk', left = false, grow = 1 } = {}) {
+export function drawBeast(ctx, at, tile, frame, { brood = 0, n = 0, wave, pose = 'walk', left = false, grow = 1, hit = false, dying = 0 } = {}) {
   const kind = beastKind(brood, n, wave);
-  const image = beastSprite(kind, beastPose(kind, pose, frame + n), left);
+  const dead = dying > 0 && DEATH[Math.min(DEATH.length - 1, Math.floor(dying * DEATH.length))];
+  const image = beastSprite(kind, dead || (hit ? 'hit' : beastPose(kind, pose, frame + n)), left);
   const ratio = ctx.getTransform().a || 1;
   const unit = (Math.max(1, Math.round((Math.max(14, tile * WIDTH) * ratio) / GRID)) / ratio) * (0.35 + 0.65 * grow);
   const size = image.width * unit;
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
+  if (kind === BROODS[brood].leader && !dead) crownRing(ctx, at, size, unit, frame);
+  const alpha = ctx.globalAlpha;
+  // Erst im letzten Drittel verblassen, vorher soll man es fallen sehen.
+  if (dead) ctx.globalAlpha = alpha * Math.max(0, Math.min(1, (1 - dying) * 3));
   ctx.drawImage(image, snap(at.x - size / 2), snap(at.y - size / 2), size, size);
+  ctx.globalAlpha = alpha;
   return { width: size, height: size };
 }

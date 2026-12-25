@@ -23,6 +23,7 @@ import { towerSpot } from '../game/towers.js';
 import { targetName } from '../game/stations.js';
 import { drawBolt } from './decay.js';
 import { drawHits, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
+import { drawAbove, drawBelow, terrainLook } from './clearing.js';
 import { drawBuilding, drawFarBuilding, drawFoundations, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -146,7 +147,7 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
-function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, selected = null, stalled, ghost, now, extras, floor = false, emblem, gaps }) {
+function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, selected = null, stalled, ghost, now, extras, floor = false, emblem, gaps, terrain }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
   if (!rect) return;
   const { tile } = camera;
@@ -181,6 +182,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
     ctx.imageSmoothingEnabled = false;
   }
   if (tile >= 12) drawFoundations(ctx, base.buildings, tile, look);
+  if (terrain && tile >= 12) drawBelow(ctx, base, tile, terrain);
   for (const building of base.buildings) {
     if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id), extras);
     else drawFarBuilding(ctx, building, tile, color, extras?.worn);
@@ -188,6 +190,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
   // Der Leitstand zeigt, wie der ganze Außenposten versorgt ist.
   const command = floor && tile >= 12 && base.buildings.find((b) => b.type === 'command');
   if (command) drawBolt(ctx, (command.x + 1.7) * tile, (command.y + 0.3) * tile, extras.worn(command).dim);
+  if (terrain && tile >= 12) drawAbove(ctx, base, tile, terrain);
   if (ghost) drawGhost(ctx, ghost, tile, color);
   if (tile >= 12) for (const merge of extras?.merges ?? []) drawMergeFrame(ctx, merge, tile);
   if (selected) {
@@ -428,6 +431,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     name: 'Deine Basis',
     emblem: { look, own: true },
     selected: selected && !selected.place ? selected : null,
+    terrain: terrainLook(state, 0, selected && !selected.place ? selected : null, now),
     stalled,
     gaps: wallGaps(outer, { ...own.origin, w: base.w, h: base.h }),
     ghost: ghost && !ghost.place ? ghost : null,
@@ -443,6 +447,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
         ? `${targetName(state, outpost.id)}${supplyOf(state, outpost) < 99.5 ? ` · ${Math.round(supplyOf(state, outpost))} % versorgt` : ''}`
         : `${targetName(state, outpost.id)}: ${isLinked(state, outpost) ? 'Straße unterbrochen' : 'abgeschnitten'}`,
       selected: selected?.place === outpost.id ? selected : null,
+      terrain: terrainLook(state, outpost.id, selected?.place === outpost.id ? selected : null, now),
       ghost: ghost?.place === outpost.id ? ghost : null,
       now,
       extras: { aimed: true, worn: wornLook(state, 'post', () => dimOf(supplyOf(state, outpost))) },

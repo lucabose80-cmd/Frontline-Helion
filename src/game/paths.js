@@ -49,10 +49,10 @@ export function flood(world, starts, extraCost, { costs = COSTS, blocked } = {})
 
 const cache = new WeakMap();
 
-/** Alle Wege von einem Rechteck aus, je Welt und Rechteck nur einmal gerechnet. */
-function from(world, rect) {
-  let floods = cache.get(world);
-  if (!floods) cache.set(world, (floods = new Map()));
+/** Alle Wege von einem Rechteck aus, je Welt (oder Wasserkarte) und Rechteck nur einmal gerechnet. */
+function from(world, rect, land) {
+  let floods = cache.get(land ?? world);
+  if (!floods) cache.set(land ?? world, (floods = new Map()));
   const key = `${rect.x},${rect.y},${rect.w},${rect.h}`;
   let found = floods.get(key);
   if (!found) {
@@ -60,7 +60,8 @@ function from(world, rect) {
     for (let dy = 0; dy < rect.h; dy++) {
       for (let dx = 0; dx < rect.w; dx++) starts.push(wrapY(world, rect.y + dy) * world.w + rect.x + dx);
     }
-    floods.set(key, (found = flood(world, starts)));
+    const options = land && { blocked: (i) => land.wet[i] === 1 };
+    floods.set(key, (found = flood(world, starts, land && ((i) => 2 * land.shore[i]), options || {})));
   }
   return found;
 }
@@ -68,11 +69,14 @@ function from(world, rect) {
 /**
  * Weg vom Rechteck rect (z. B. dem Baufeld) zur Stelle (x, y): { length (Kacheln), points }.
  * points sind die Ecken in Kachelmitten; y wird fortlaufend gezählt und kann über den Ring hinauslaufen.
+ * land: Wasserkarte aus wetness (dry.js) für alle, die nicht schwimmen. Nur wenn es trocken nicht geht, führt
+ * der Weg durchs Wasser.
  */
-export function tilePath(world, rect, x, y) {
-  const { previous } = from(world, rect);
+export function tilePath(world, rect, x, y, land) {
   const { w, h } = world;
   const tiles = [wrapY(world, Math.floor(y)) * w + Math.min(w - 1, Math.max(0, Math.floor(x)))];
+  let { cost, previous } = from(world, rect, land);
+  if (land && cost[tiles[0]] === NONE) ({ previous } = from(world, rect));
   while (previous[tiles[0]] >= 0) tiles.unshift(previous[tiles[0]]);
   const points = [];
   let row = Math.floor(tiles[0] / w);

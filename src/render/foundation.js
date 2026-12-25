@@ -59,6 +59,29 @@ export const slabImage = (look, w, h) =>
     }));
   });
 
+/** Steg für Bauten im Wasser: vier Pfähle mit Kragen, dazwischen bleibt das Wasser zu sehen. */
+export const pierImage = (look) =>
+  remember(`pier/${look}`, () => {
+    const { top, light, side, lamp } = SLAB[look];
+    return fine(canvas(PX, PX, (rect) => {
+      for (const y of [2, 11]) {
+        rect(LINE, 1, y - 1, 14, 5);
+        rect(top, 2, y, 12, 2);
+        rect(light, 2, y, 12, 1);
+        rect(side, 2, y + 2, 12, 1);
+      }
+      for (const x of [1, 12]) {
+        rect(LINE, x - 1, 0, 5, 16);
+        rect(top, x, 1, 3, 12);
+        rect(light, x, 1, 1, 12);
+        rect(side, x, 13, 3, 2);
+        rect(lamp, x + 1, 1, 1, 1);
+      }
+      rect('#8fc4cc', 0, 15, 5, 1);
+      rect('#8fc4cc', 11, 15, 5, 1);
+    }));
+  });
+
 /** Schlagschatten von Gebäuden: nach rechts unten, vor dem Bild der Gebäude gezeichnet. s: Kachelgröße. */
 export function drawShadow(ctx, { x, y, w, h }, s) {
   const u = s / PX;

@@ -19,19 +19,28 @@ export function buildingAt(base, x, y) {
   });
 }
 
+/** Dürfen bei dieser Fraktion Türme auf Fels stehen? */
+export const perches = (state) => rulesOf(state).terrain.kind === 'perch';
+
+/** Geländearten, auf denen ein Gebäude stehen darf. perch: Türme auch auf Fels (perches). */
+export const terrainsOf = (type, perch) =>
+  perch && (type === 'plasma' || type === 'turret') ? [...BUILDINGS[type].terrain, 'rock'] : BUILDINGS[type].terrain;
+
 /** Darf diese Kachel zu einem Gebäude des Typs gehören? ignoreId zählt als frei (Versetzen). */
-export function cellFits(base, type, x, y, ignoreId) {
+export function cellFits(base, type, x, y, ignoreId, perch) {
   if (x < 0 || y < 0 || x >= base.w || y >= base.h) return false;
-  if (!BUILDINGS[type].terrain.includes(base.tiles[y * base.w + x].t)) return false;
+  const tile = base.tiles[y * base.w + x];
+  // Wo gerade geräumt wird, lässt sich nicht bauen.
+  if (tile.work !== undefined || !terrainsOf(type, perch).includes(tile.t)) return false;
   const taken = buildingAt(base, x, y);
   return !taken || taken.id === ignoreId;
 }
 
 /** Passt ein Gebäude mit der linken oberen Ecke auf (x, y)? */
-export function fits(base, type, x, y, ignoreId) {
+export function fits(base, type, x, y, ignoreId, perch) {
   const { w, h } = BUILDINGS[type];
   for (let dy = 0; dy < h; dy++) {
-    for (let dx = 0; dx < w; dx++) if (!cellFits(base, type, x + dx, y + dy, ignoreId)) return false;
+    for (let dx = 0; dx < w; dx++) if (!cellFits(base, type, x + dx, y + dy, ignoreId, perch)) return false;
   }
   return true;
 }
@@ -42,18 +51,18 @@ export function isLarge(type) {
 }
 
 /** Linke obere Ecke, bei der das Gebäude die angetippte Kachel bedeckt, sonst null. */
-export function findAnchor(base, type, x, y) {
+export function findAnchor(base, type, x, y, perch) {
   const { w, h } = BUILDINGS[type];
   for (let dy = 0; dy < h; dy++) {
     for (let dx = 0; dx < w; dx++) {
-      if (fits(base, type, x - dx, y - dy)) return { x: x - dx, y: y - dy };
+      if (fits(base, type, x - dx, y - dy, undefined, perch)) return { x: x - dx, y: y - dy };
     }
   }
   return null;
 }
 
 /** Die passende linke obere Ecke, deren Gebäudemitte der Kachel (x, y) am nächsten ist, sonst null. */
-export function nearestAnchor(base, type, x, y, ignoreId) {
+export function nearestAnchor(base, type, x, y, ignoreId, perch) {
   const { w, h } = BUILDINGS[type];
   let best = null;
   let bestDistance = Infinity;
@@ -62,7 +71,7 @@ export function nearestAnchor(base, type, x, y, ignoreId) {
       const dx = ax + (w - 1) / 2 - x;
       const dy = ay + (h - 1) / 2 - y;
       const distance = dx * dx + dy * dy;
-      if (distance < bestDistance && fits(base, type, ax, ay, ignoreId)) {
+      if (distance < bestDistance && fits(base, type, ax, ay, ignoreId, perch)) {
         best = { x: ax, y: ay };
         bestDistance = distance;
       }
@@ -124,7 +133,7 @@ export function buildBlocker(state, type, x, y, placeId = HOME) {
   if (coreLevel(place) < unlockLevel(type, placeId)) return 'locked';
   if (countOf(place, type) >= countLimit(type, place, state)) return 'limit';
   // Große Gebäude dürfen irgendwo stehen, der Platz wird in der Vorschau gewählt.
-  const room = isLarge(type) ? nearestAnchor(place, type, x, y) : findAnchor(place, type, x, y);
+  const room = isLarge(type) ? nearestAnchor(place, type, x, y) : findAnchor(place, type, x, y, perches(state));
   if (!room) return 'space';
   if (crewBusy(state)) return 'busy';
   if (state.res.alloy < buildCost(type, 0)) return 'cost';
@@ -201,7 +210,7 @@ function pay(state, cost, sign = 1) {
 
 export function startBuild(state, type, x, y, now, placeId = HOME) {
   const place = placeById(state, placeId);
-  const anchor = place && findAnchor(place, type, x, y);
+  const anchor = place && findAnchor(place, type, x, y, perches(state));
   if (!anchor || buildBlocker(state, type, x, y, placeId)) return state;
   return placeBuilding(state, type, anchor, now, placeId);
 }
@@ -209,7 +218,7 @@ export function startBuild(state, type, x, y, now, placeId = HOME) {
 /** Wie startBuild, aber mit fester linker oberer Ecke (Platzieren großer Gebäude). */
 export function startBuildAt(state, type, x, y, now, placeId = HOME) {
   const place = placeById(state, placeId);
-  if (!place || !fits(place, type, x, y) || buildBlocker(state, type, x, y, placeId)) return state;
+  if (!place || !fits(place, type, x, y, undefined, perches(state)) || buildBlocker(state, type, x, y, placeId)) return state;
   return placeBuilding(state, type, { x, y }, now, placeId);
 }
 
@@ -293,7 +302,7 @@ export function moveBlocker(state, id, x, y) {
   const target = findBuilding(state, id);
   if (!target || BUILDINGS[target.type].unique) return 'unique';
   if (target.buildEnd !== null) return 'building';
-  if (!fits(placeById(state, placeOf(state, id)), target.type, x, y, id)) return 'space';
+  if (!fits(placeById(state, placeOf(state, id)), target.type, x, y, id, perches(state))) return 'space';
   return null;
 }
 

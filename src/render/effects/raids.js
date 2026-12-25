@@ -1,5 +1,7 @@
+import { dryReach } from '../lanes.js';
 import { RAID_SECONDS_PER_TILE } from '../../game/balance.js';
 import { isHidden } from '../../game/guns.js';
+import { BEATS } from '../../game/pack.js';
 import { knownWay, raidOutlook, raidPlan, raidsActive } from '../../game/raiders.js';
 import { outpostsOf } from '../../game/places.js';
 import { tilePoints } from '../../game/roads.js';
@@ -40,10 +42,10 @@ export function raidersAt(state, now) {
 }
 
 /**
- * Wo auf dem Weg (in Kacheln) nacheinander ein Streuner fällt: jeder trägt den gleichen Teil ihrer Stärke.
- * Der Erste hält bis zuletzt durch.
+ * Für Rückblicke von vor den Einzelwesen: wo auf dem Weg (in Kacheln) nacheinander ein Streuner fällt. Jeder
+ * trägt den gleichen Teil ihrer Stärke, der Erste hält bis zuletzt durch.
  */
-function fallenOf({ damage, strength, size }, end) {
+function oldFalls({ damage, strength, size }, end) {
   const out = [];
   for (let k = 1; k < size; k++) {
     const need = (strength * k) / size;
@@ -55,16 +57,24 @@ function fallenOf({ damage, strength, size }, end) {
   return out;
 }
 
+/** Wegkachel, bei der ein Kampf endet: wo das letzte Tier fällt, oder am Ziel. */
+const endOf = ({ holds, fallsAt, falls }, last) => (!holds ? last : falls ? Math.max(...falls) : fallsAt);
+
+/** Mitte der Wegkachel n, wo Einzelschläge treffen. Auf der letzten Kachel ist schon ihr Anfang das Ende. */
+const middleOf = ({ holds, fallsAt, falls, shooters }, n) => (n === shooters.length - 1 || (!falls && holds && n === fallsAt) ? n : n + 0.5);
+
 /** Ein Trupp age ms nach dem Aufbruch, wenn er tile ms je Kachel braucht. */
 function groupAt(state, raid, outlook, age, tile) {
   const last = raid.tiles.length - 1;
-  const end = outlook.holds ? outlook.fallsAt : last;
+  const end = endOf(outlook, last);
   const walked = Math.min(end, age / tile);
   const over = age - end * tile;
-  const step = Math.floor(walked);
+  const step = Math.min(outlook.holds ? outlook.fallsAt : last, Math.floor(walked));
   const before = step ? outlook.damage[step - 1] : 0;
-  const dealt = before + (outlook.damage[step] - before) * (walked === end ? 1 : walked - step);
-  const fallen = fallenOf(outlook, end).map((at) => ({ at, age: walked >= at ? (walked - at) * tile + Math.max(0, over) : -1 }));
+  const dealt = before + (outlook.damage[step] - before) * (walked === end ? 1 : Math.min(1, walked - step));
+  // Hat die Abwehr gehalten, fällt auch in alten Rückblicken der Erste am Ende um.
+  const falls = outlook.falls ?? Object.assign(outlook.holds ? [end] : [], ...oldFalls(outlook, end).map((at, k) => ({ [outlook.size - 1 - k]: at })));
+  const fallen = falls.flatMap((at, n) => (at === null ? [] : [{ n, at, age: walked >= at ? (walked - at) * tile + Math.max(0, over) : -1 }]));
   return {
     raid,
     points: tilePoints(worldFor(state.seed), raid.tiles),
@@ -79,6 +89,33 @@ function groupAt(state, raid, outlook, age, tile) {
     fallen,
     outlook,
   };
+}
+
+/** Wer noch lebt: Nummern der Tiere. */
+export function livingOf(group) {
+  const gone = new Set(group.fallen.filter(({ age }) => age >= 0).map(({ n }) => n));
+  return Array.from({ length: group.outlook.size }, (_, n) => n).filter((n) => !gone.has(n));
+}
+
+/** Nummer des Tiers, auf das dieser Verteidiger gerade zielt. In alten Rückblicken immer der Erste. */
+export function aimOf(group, gun) {
+  const { walked, step, over, outlook } = group;
+  // Wer gerade nicht schießt, behält sein letztes Ziel im Auge.
+  let n = step;
+  while (n >= 0 && !gun.aims?.[n]?.length) n--;
+  if (n < 0) return 0;
+  const all = gun.aims[n];
+  const beat = n === step && over < 0 ? Math.floor((walked - n) * BEATS) : all.length - 1;
+  return all[Math.min(all.length - 1, Math.max(0, beat))] ?? outlook.size - 1;
+}
+
+/** Lebensrest eines großen Tiers (0 bis 1), null, wenn es keine eigene Anzeige hat. */
+export function lifeOf({ walked, outlook }, n) {
+  const all = outlook.wounds?.[n];
+  if (!all) return null;
+  let left = 1;
+  for (const [at, share] of all) if (at <= walked) left = share;
+  return left;
 }
 
 const REPLAY_TILE = [700, 2200]; // ms je Kachel beim Abspielen, mindestens und höchstens
@@ -99,7 +136,7 @@ export function replayFrom(state, entry) {
   return Math.max(0, Math.min(Math.max(known, (shot < 0 ? end : shot) - lead), end - lead));
 }
 
-const replayEnd = (entry) => (entry.holds ? entry.fallsAt : entry.tiles.length - 1);
+const replayEnd = (entry) => endOf(entry, entry.tiles.length - 1);
 
 /** ms je Kachel: Kurze Kämpfe laufen langsamer ab, damit man alle Verteidiger sieht. */
 export function replayTile(entry) {
@@ -122,7 +159,13 @@ export const replayElapsed = (state, { entry, start, at, speed }, now) =>
 /** Wer je Wegkachel schoss, mit demselben Objekt für denselben Verteidiger. */
 function shootersOf(entry) {
   const guns = entry.guns.map((rects, n) => ({ supply: 1, rects, wear: entry.wear.guns[n], kind: entry.kinds?.[n], fight: entry.fights?.[n] }));
-  return entry.fire.map((here) => here.map((n) => guns[n]));
+  if (entry.aims) guns.forEach((gun) => (gun.aims = []));
+  return entry.fire.map((here, tile) =>
+    here.map((n, i) => {
+      if (entry.aims) guns[n].aims[tile] = entry.aims[tile][i];
+      return guns[n];
+    }),
+  );
 }
 
 /** Ein vergangener Überfall, elapsed ms nach Beginn des Abspielens, wie ein Eintrag von raidersAt. */
@@ -176,7 +219,7 @@ function shotNow({ walked, over, tile, outlook }, gun, { cycle, impact }) {
   for (let n = end; n >= 0; n--) {
     if (!outlook.shooters[n].includes(gun)) continue;
     // Der letzte Treffer entscheidet, danach lösen sie sich auf.
-    const beat = Math.floor((clock - (n + (n === end ? 0 : 0.5)) * tile) / 100) + impact;
+    const beat = Math.floor((clock - middleOf(outlook, n) * tile) / 100) + impact;
     if (beat >= 0 && beat < cycle) return { n, beat };
   }
   return null;
@@ -203,7 +246,7 @@ export function ambushesAt({ walked, over, tile, outlook }) {
   for (let n = 0; n <= end; n++) {
     const guns = outlook.shooters[n].filter((gun) => isHidden(gun.fight) && gun.supply > 0);
     // Wie in shotBeat: Getroffen wird in der Mitte der Kachel, beim letzten Schlag an ihrem Anfang.
-    const at = n + (n === end ? 0 : 0.5);
+    const at = middleOf(outlook, n);
     const age = clock - at * tile;
     if (!guns.length || age < 0 || age >= STRIKE_MS) continue;
     const before = n ? outlook.damage[n - 1] : 0;
@@ -304,6 +347,7 @@ export function squadAt(state, group, { gun, from, to, firing }, spot = null) {
   if (group.fading !== null) share *= Math.max(0, 1 - group.fading);
   // Sind die Streuner abgezogen, gehen die Wachen heim.
   if (!group.outlook.holds && group.over > LEAVE_MS) share *= Math.max(0, 1 - (group.over - LEAVE_MS) / (BITE_MS - LEAVE_MS));
-  const go = share * reach;
+  // Am Ufer bleiben sie stehen und schießen von dort.
+  const go = dryReach(state, world, home, there, share * reach);
   return { x: home.x + (there.x - home.x) * go, y: home.y + (there.y - home.y) * go, share, back: !firing || group.fading !== null || group.over > LEAVE_MS };
 }

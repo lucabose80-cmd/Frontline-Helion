@@ -265,3 +265,15 @@ export const DUTY_MS = 5 * 60000;
 /** Gegenschlag: So lange braucht die Wache zum Nest und noch einmal zurück, und so oft kann jede los. */
 export const SORTIE_MS = 15 * 60000;
 export const SORTIE_EVERY_MS = 12 * HOUR_MS;
+
+// Felsen räumen und Wasser zuschütten (clearing.js): Legierung je Kachel mal Kernstufe, Grundzeit in Sekunden.
+export const CLEAR_COST = { rock: 30, water: 60 };
+export const CLEAR_SECONDS = { rock: 300, water: 600 };
+/** So viel bleibt zu Hause immer: Kacheln für Bohrer und Plätze für Pumpen neben einer Schmelze. */
+export const RESERVE_ROCK = 8;
+export const RESERVE_PUMPS = 2;
+/** Kacheln je Ort, die sich verstecken lassen, ab Kernstufe HIDE_TILES_CORE mehr. */
+export const HIDE_TILES = [4, 8];
+export const HIDE_TILES_CORE = 6;
+/** So viel weiter schießt ein Turm, der auf Fels steht. */
+export const PERCH_RANGE = 1;
