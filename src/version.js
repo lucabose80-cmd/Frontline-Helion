@@ -7,6 +7,7 @@ export const CHANGELOG = [
     version: '0.6.61',
     date: '2026-12-25',
     changes: [
+      'Licht deutlich kräftiger: tiefere Dämmerung, größere Lichtkreise mit farbigem Schein (Variante „Abend“)',
       'Gebäude ohne Strom liegen im Dunkeln und tragen einen großen blinkenden Blitz, die Laternen der Basis glimmen dann rot',
       'Test-Modus: „Stromausfall“ statt „Energie leer“, hält an, bis man ihn wieder ausschaltet',
     ],

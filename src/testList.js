@@ -22,8 +22,13 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 export const TEST_LIST = [
   {
     version: '0.6.61',
-    title: 'Stromausfall sichtbar',
+    title: 'Abendlicht und Stromausfall',
     points: [
+      {
+        id: 'light-evening',
+        text: 'Licht „Abend“: Ist es jetzt deutlich zu sehen und trotzdem alles gut lesbar, auch Gelände und Figuren am Rand? Bei jeder Fraktion?',
+        steps: [dev('Kael'), dev('Aurora'), dev('Ferron'), dev('Vanta'), go('home', 'Zur Basis')],
+      },
       {
         id: 'blackout',
         text: '„Alle Effekte ansehen“, „Stromausfall“: Siehst du bei jeder Fraktion (auch Kael) sofort, welche Gebäude ohne Strom sind? Noch einmal „Stromausfall“ beendet ihn.',
