@@ -1,7 +1,7 @@
 import { fine } from './fine.js';
 import { grid } from './siteArt.js';
 
-// Fundamente und Schatten unter Gebäuden, Mauer und Tore um ein Baufeld. Je Fraktion eigen, 16 Grafik-Pixel je
+// Schatten und Stege unter Gebäuden, Mauer und Tore um ein Baufeld. Je Fraktion eigen, 16 Grafik-Pixel je
 // Kachel. Die Mauer steht ganz außerhalb des Baufelds und verdeckt deshalb nichts, was darin gebaut ist.
 
 const LINE = '#0a0e17';
@@ -31,33 +31,13 @@ const hash = (a, b) => {
   return ((v ^ (v >>> 13)) >>> 0) % 97;
 };
 
-/** Farben des Fundaments: Fläche, helle und dunkle Kante, Licht an den Ecken. */
+/** Farben je Fraktion für den Steg: Fläche, helle und dunkle Kante, Licht an den Pfählen. */
 const SLAB = {
   aurora: { top: '#4b5a78', light: '#7f93b3', side: '#2b3650', lamp: '#4fe3ff' },
   ferron: { top: '#4a4139', light: '#7a6a56', side: '#2a2420', lamp: '#ff4040' },
   vanta: { top: '#241c3a', light: '#43346b', side: '#130e22', lamp: '#8d5fd6' },
   kael: { top: '#4a4f45', light: '#727a62', side: '#272b24', lamp: '#ff9a2e' },
 };
-
-/** Fundament für w × h Kacheln, ringsum ein Pixel frei. */
-export const slabImage = (look, w, h) =>
-  remember(`slab/${look}/${w}/${h}`, () => {
-    const { top, light, side, lamp } = SLAB[look];
-    const [W, H] = [w * PX, h * PX];
-    return fine(canvas(W, H, (rect) => {
-      rect(LINE, 0, 0, W, H);
-      rect(top, 1, 1, W - 2, H - 4);
-      rect(light, 1, 1, W - 2, 1);
-      rect(light, 1, 1, 1, H - 4);
-      rect(side, 1, H - 3, W - 2, 2);
-      // Fugen zwischen den Platten
-      for (let x = PX; x < W; x += PX) rect(side, x, 2, 1, H - 5);
-      for (let y = PX; y < H - 3; y += PX) rect(side, 2, y, W - 3, 1);
-      if (look === 'kael') for (let x = 1; x < W - 1; x++) if ((x >> 1) % 4 < 2) rect('#a8742a', x, H - 3, 1, 1);
-      if (look === 'vanta') for (let x = 2; x < W - 2; x += 3) if (hash(x, W) % 3 === 0) rect(LINE, x, H - 4, 2, 2);
-      for (const [x, y] of [[1, 1], [W - 3, 1], [1, H - 5], [W - 3, H - 5]]) rect(lamp, x, y, look === 'aurora' ? 2 : 1, 1);
-    }));
-  });
 
 /** Steg für Bauten im Wasser: vier Pfähle mit Kragen, dazwischen bleibt das Wasser zu sehen. */
 export const pierImage = (look) =>
@@ -82,12 +62,17 @@ export const pierImage = (look) =>
     }));
   });
 
-/** Schlagschatten von Gebäuden: nach rechts unten, vor dem Bild der Gebäude gezeichnet. s: Kachelgröße. */
+/**
+ * Weicher Schatten am Fuß eines Gebäudes. Keine Platte und kein Rahmen darunter: Der Boden der Fraktion läuft
+ * unter den Bauten durch, sonst wirken sie wie aufgesetzt. s: Kachelgröße.
+ */
 export function drawShadow(ctx, { x, y, w, h }, s) {
   const u = s / PX;
-  ctx.fillStyle = '#04060b80';
-  ctx.fillRect((x + w) * s, y * s + 5 * u, 3 * u, h * s - 5 * u);
-  ctx.fillRect(x * s + 4 * u, (y + h) * s, w * s - u, 3 * u);
+  const [left, width, bottom] = [x * s + 2 * u, w * s - 4 * u, (y + h) * s];
+  ctx.fillStyle = '#04060b30';
+  ctx.fillRect(left, bottom - 4 * u, width + 3 * u, 6 * u);
+  ctx.fillStyle = '#04060b50';
+  ctx.fillRect(left + 2 * u, bottom - 2 * u, width - 2 * u, 3 * u);
 }
 
 /** Höhe der Mauer oben und unten und Breite an den Seiten, in Grafik-Pixeln. */

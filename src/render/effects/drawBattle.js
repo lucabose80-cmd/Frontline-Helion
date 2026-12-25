@@ -2,7 +2,7 @@ import { structureAt } from '../../game/repairs.js';
 import { SPIT_RANGE, WAVES } from '../../game/balance.js';
 import { stageOf } from '../../game/condition.js';
 import { BUILDINGS, buildingName } from '../../game/buildings.js';
-import { dryWays, wetness } from '../../game/dry.js';
+import { nearWay, wetness } from '../../game/dry.js';
 import { spitOf } from '../../game/nests.js';
 import { pathLength, pointAlong } from '../../game/route.js';
 import { bigOnes, packSpot } from '../../game/pack.js';
@@ -599,7 +599,7 @@ function biteRoute(world, ground, from, to) {
   if (!known) routes.set(ground.wet, (known = new Map()));
   const key = `${tile(from)}>${tile(to)}`;
   let tiles = known.get(key);
-  if (!tiles) known.set(key, (tiles = dryWays(world, [tile(to)], ground)(tile(from))));
+  if (!tiles) known.set(key, (tiles = nearWay(world, tile(from), tile(to), ground) ?? []));
   // Die Kacheln dazwischen, erste und letzte sind die genauen Stellen.
   const between = tiles.slice(1, -1).map((i) => {
     const x = (i % world.w) + 0.5;
@@ -610,8 +610,7 @@ function biteRoute(world, ground, from, to) {
 
 export function leavers(scene, group) {
   if (group.over >= BITE_MS) return [];
-  const { state } = scene;
-  const world = worldFor(state.seed);
+  const { state, world } = scene;
   const ground = wetness(state, world);
   const { wet } = ground;
   const end = raiderPoint(group);

@@ -153,6 +153,29 @@ describe('Tiere und Wasser', () => {
     expect(jumps).toBe(0);
   });
 
+  it('liegt ein Graben mit Lücke bis an den Rand des Baufelds, geht der Weg außen herum zur Lücke', () => {
+    let checked = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const found = siege(seed, 'aurora', HORDE, 0);
+      if (!found) continue;
+      const { state, world } = found;
+      const { w, h, buildings } = state.base;
+      const around = (x, y) => buildings.some((b) => Math.abs(x - b.x - 0.5) <= 2 && Math.abs(y - b.y - 0.5) <= 2);
+      // Nur Wasser ringsum (auch über die oberste Reihe), rechts offen, sonst nackter Boden.
+      const tiles = state.base.tiles.map((_, i) => {
+        const [x, y] = [i % w, Math.floor(i / w)];
+        const rim = (y === 0 || y === h - 2 || x === 1) && x >= 1;
+        return { t: rim && !around(x, y) ? 'water' : 'ground' };
+      });
+      const moated = { ...state, base: { ...state.base, tiles } };
+      const raid = homeRaid(moated);
+      const { wet } = wetness(moated, world);
+      expect(raid.tiles.filter((i) => wet[i])).toEqual([]);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(4);
+  });
+
   it('auch Wachen, Bautrupps und Reparaturteams gehen um Wasser herum', () => {
     let steps = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {

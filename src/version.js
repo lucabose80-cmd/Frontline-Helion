@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.56';
+export const APP_VERSION = '0.6.57';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.57',
+    date: '2026-12-25',
+    changes: [
+      'Angriff der Horde ruckelt nicht mehr: Wasser und Wege werden beim Zeichnen nicht mehr ständig neu berechnet',
+      'Liegt Wasser quer vor der Basis, geht die Horde außen herum zur freien Seite statt hindurch',
+      'Gebäude stehen direkt auf dem Boden, ohne eigene Platte darunter',
+    ],
+  },
   {
     version: '0.6.56',
     date: '2026-12-25',
