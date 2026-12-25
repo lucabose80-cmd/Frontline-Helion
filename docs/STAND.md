@@ -370,7 +370,8 @@ Vorgabe aus dem Test zu 0.6.67: Alle Angriffe brauchen dasselbe Niveau wie die T
 
 - Ferron, Vanta und Kael stehen in `src/render/effects/weapons/` (`ferron.js`, `vanta.js`, `kael.js`), je mit `turret` (Plasmaturm und Geschützturm) und `tower` (Straßenturm). Aurora ist unverändert.
 - Gezeichnet wird in feinen Pixeln (`u / 2`, 32 je Kachel), nicht in Klötzchen von `u`. Geschosse sind Sprites mit Kontur und Kantenlicht wie die Türme (`weapons/fine.js`: `makeSprite`, `stamp`), 24 Drehstufen.
-- Ferron: Stachler (Drohnen aus Chrom und Panzerblech) und Wabeneinschläge. Vanta: Sicheln aus der Linse, Ranken aus den Krallen des Lauerpostens, Dornenkranz, Krallenhieb beim zweiten Schlag. Kael: Mündungsfeuer je Rohr, Hülsen, Leuchtspur, fliegende Granaten, Feuerball mit Krater.
+- Ferron: Stachler (Drohnen aus Chrom und Panzerblech) und Wabeneinschläge. Vanta: Sicheln aus der Linse; am Lauerposten Blick, Bodenriss und zwei Krallen in der Form der Turmkrallen, die zuschnappen; Krallenhieb beim zweiten Schlag.
+- Ferrons Türme haben kein Rohr (Rückmeldung: „warum sieht es aus wie ein Geschütz, wenn er Drohnen schießt“): Plasmaturm und Geschützturm tragen ein flaches Startdeck mit Wabenzellen (`DECK` in `bigTowers.js`), das sich nicht dreht; die Stachler heben aus den Zellen ab und landen dort wieder. Kael: Mündungsfeuer je Rohr, Hülsen, Leuchtspur, fliegende Granaten, Feuerball mit Krater.
 - `cycle` und `impact` sind wie vorher, an der Rechnung ändert sich nichts. `shot.type` sagt, ob ein Plasmaturm oder Geschützturm schießt.
 - Offen als nächster Schritt: Angriffe, Treffer und Explosionen der Gegner auf dasselbe Niveau.
 - Alte Rückblicke: Ein Rechteck 1 × 1 passt zu keinem großen Turm (`turretOn`), dort wird nichts gezeichnet.

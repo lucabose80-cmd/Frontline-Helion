@@ -8,8 +8,8 @@ export const CHANGELOG = [
     date: '2026-12-25',
     changes: [
       'Die Turmangriffe von Ferron, Vanta und Kael sind neu gezeichnet, so fein wie die Türme selbst',
-      'Ferron schickt Stachler mit Flügeln und Düse, Treffer schlagen Waben',
-      'Vantas Geschütz wirft Schattensicheln aus der Linse, der Lauerposten schlägt mit Dornenranken aus seinen Krallen',
+      'Ferron schickt Stachler mit Flügeln und Düse, Treffer schlagen Waben; sein Turm ist jetzt ein Startdeck mit Wabenzellen statt eines Geschützes',
+      'Vantas Geschütz wirft Schattensicheln aus der Linse, unter dem Ziel des Lauerpostens brechen Krallen wie seine eigenen hervor und schnappen zu',
       'Kaels Rohre haben Mündungsfeuer, Hülsen und Pulverdampf, seine Granaten sieht man fliegen und einschlagen',
     ],
   },

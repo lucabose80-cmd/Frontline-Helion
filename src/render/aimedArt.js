@@ -24,6 +24,8 @@ export const shapeOf = (type) => SHAPES[type];
 export const canAim = (type) => type in SHAPES;
 /** Vom Drehpunkt bis zur Mündung, als Anteil der Kantenlänge des Turms. */
 export const REACH = { plasma: 0.42, turret: 0.48 };
+/** Ferrons Türme haben kein Rohr: Die Drohnen starten von der Deckmitte. */
+export const DECK_LOOK = 'ferron';
 
 const cellsOf = (look, type, part, stage) => (type === 'plasma' ? bigCells(look, part, stage) : towerCells(look, type, part, stage));
 

@@ -159,85 +159,83 @@ export const turret = {
   },
 };
 
-/** Dornenranke von der Kralle zum Ziel, gewachsen bis share. */
-function tendril(ctx, from, to, side, share, beat, f) {
-  if (share <= 0) return;
-  const path = (t) => {
-    const p = curve(from, to, side * 0.22, t, 18 * f);
-    return { x: p.x, y: p.y + Math.sin(t * 9 - beat * 0.9 + side) * 3.5 * Math.sin(t * Math.PI) * f };
+/** Eine Kralle wie die des Lauerpostens: wächst aus dem Boden (grow) und klappt nach innen (shut). side: -1 links. */
+function fang(ctx, foot, f, side, high, grow, shut, scale = 1) {
+  if (grow <= 0.05) return;
+  const tall = high * grow * scale;
+  const point = (t) => ({
+    x: foot.x + side * (Math.sin(t * Math.PI * 0.85) * 13 - shut * 30 * t * t) * scale * f,
+    y: foot.y - tall * t * (1 - 0.2 * shut * t) * f,
+  });
+  const taper = (w) => (s, t) => Math.max(1, w * scale * Math.sqrt(Math.max(0, 1 - t)));
+  stroke(ctx, LINE, point, 0, 1, taper(17), f);
+  stroke(ctx, '#4f427a', point, 0, 1, taper(14), f);
+  stroke(ctx, '#6b5aa8', (t) => ({ x: point(t).x - 2.5 * (1 - t) * scale * f, y: point(t).y }), 0, 1, taper(8), f);
+  stroke(ctx, '#8270bd', (t) => ({ x: point(t).x - 4 * (1 - t) * scale * f, y: point(t).y }), 0.1, 0.9, taper(3), f);
+  stroke(ctx, V.glow, point, 0.82, 1, () => 1.5, f);
+  // Dornen außen
+  for (const t of [0.28, 0.52]) {
+    const p = point(t);
+    const tip = { x: p.x + side * (13 - t * 8) * scale * f, y: p.y - 6 * scale * f };
+    line(ctx, LINE, tip, p, 5 * scale, f, true);
+    line(ctx, '#8270bd', { x: tip.x - side * f, y: tip.y + f }, p, 2.5 * scale, f, true);
+  }
+}
+
+/** Der Blick des Lauerpostens: Das Auge flammt auf, ein Riss kriecht vom Turm unter das Ziel. */
+function gaze(ctx, { from, to, u, beat }) {
+  const f = u / 2;
+  if (beat >= 22) return;
+  const flare = 1 + (beat % 3) * 0.2;
+  glow(ctx, GOLD, from, (8 + Math.min(beat, 8)) * flare * (beat > 14 ? 0.6 : 1), f);
+  line(ctx, V.gold, { x: from.x, y: from.y - (5 + flare * 2) * f }, { x: from.x, y: from.y + (5 + flare * 2) * f }, 1.8, f);
+  line(ctx, '#fff0a0', { x: from.x - 6 * flare * f, y: from.y }, { x: from.x + 6 * flare * f, y: from.y }, 1, f);
+  const start = { x: from.x, y: from.y + 24 * f };
+  const end = { x: to.x, y: to.y + 14 * f };
+  const angle = heading(start, end);
+  // Zackig wie ein Sprung im Boden: feste Knicke, keine Welle.
+  const kink = (k) => (k % 8 === 0 ? 0 : (noise(k, 9) - 0.5) * 13);
+  const crooked = (t) => {
+    const k = Math.min(7, Math.floor(t * 8));
+    return offset(mix(start, end, t), angle, f, 0, kink(k) + (kink(k + 1) - kink(k)) * (t * 8 - k));
   };
-  const thick = (w) => (s, t) => Math.max(1, w * (1 - t * 0.55));
-  stroke(ctx, LINE, path, 0, share, thick(9), f);
-  stroke(ctx, V.mid, path, 0, share, thick(6.5), f);
-  stroke(ctx, V.violet, (t) => ({ x: path(t).x, y: path(t).y - 1.4 * (1 - t * 0.55) * f }), 0, share, thick(2.2), f);
-  // Widerhaken, abwechselnd oben und unten
-  for (let k = 1; k < 9; k++) {
-    const t = k / 9;
-    if (t > share - 0.04) break;
-    const a = heading(path(t - 0.03), path(t + 0.03));
-    const foot = path(t);
-    const out = k % 2 ? 1 : -1;
-    const tip = offset(foot, a, f, 5, out * 7);
-    line(ctx, LINE, tip, foot, 4, f, true);
-    line(ctx, V.edge, offset(foot, a, f, 4, out * 5.5), foot, 2, f, true);
-  }
-  // Die Spitze ist eine Klaue.
-  const end = path(share);
-  const a = heading(path(Math.max(0, share - 0.05)), end);
-  for (const out of [-1, 1]) {
-    const hook = (t) => offset(end, a, f, Math.sin(t * 2.4) * 8, out * t * 6 * (1 - t * 0.5));
-    stroke(ctx, LINE, hook, 0, 1, (s) => 4 - s * 3, f);
-    stroke(ctx, V.glow, hook, 0, 0.9, (s) => 2 - s, f);
+  const share = clamp(beat / 9);
+  const fade = beat > 17 ? clamp(1 - (beat - 17) / 5) : 1;
+  stroke(ctx, `rgba(11,7,20,${0.85 * fade})`, crooked, 0, share, (s) => 4.5 - s * 2.5, f);
+  stroke(ctx, `rgba(${VIOLET},${fade})`, crooked, 0, share, () => 1, f);
+  if (share < 1) {
+    // Das Auge wandert voraus, wo der Riss gerade ist.
+    const head = crooked(share);
+    glow(ctx, GOLD, head, 8, f, 1.3);
+    dot(ctx, '#fff0a0', head.x, head.y, f, 3);
   }
 }
 
-/** Das Auge des Lauerpostens flammt auf, aus seinen Krallen schnellen Ranken ins Ziel. */
-function reach(ctx, { from, to, u, beat, power }) {
+/** Unter dem Ziel brechen zwei Krallen hervor, so geformt wie die des Turms, und schnappen zu. */
+function snap(ctx, { to, u, beat, power }) {
   const f = u / 2;
-  if (beat < 14) {
-    const flare = 1 + (beat % 3) * 0.2;
-    glow(ctx, GOLD, from, (9 + Math.min(beat, 6)) * flare, f);
-    line(ctx, V.gold, { x: from.x, y: from.y - (5 + flare * 2) * f }, { x: from.x, y: from.y + (5 + flare * 2) * f }, 1.6, f);
-    line(ctx, '#fff0a0', { x: from.x - 5 * flare * f, y: from.y }, { x: from.x + 5 * flare * f, y: from.y }, 1, f);
-  }
-  const share = beat < 13 ? clamp((beat - 1) / 11) ** 1.3 : clamp(1 - (beat - 19) / 6);
-  if (beat > 24) return;
-  for (const side of [-1, 1]) {
-    // Kralle links und rechts oben am Turm
-    const claw = { x: from.x + side * 24 * f, y: from.y - 3 * f };
-    tendril(ctx, claw, { x: to.x + side * 9 * f, y: to.y + 2 * f }, side, share, beat, f);
-  }
-}
-
-/** Danach bricht unter dem Ziel ein Kranz aus Dornen heraus. */
-const CROWN = [[-18, -8, 0.6, -13, 1], [18, -8, 0.6, 13, 1], [0, -5, 1, 2, 0], [-30, 2, 0.48, -18, 2], [30, 2, 0.48, 18, 2], [-12, 10, 0.45, -8, 3], [14, 10, 0.45, 9, 3]];
-const RISE = [0.45, 1.1, 1, 1, 1, 1, 0.95, 0.9, 0.6, 0.25];
-
-function eruption(ctx, { to, u, beat, power }) {
-  const f = u / 2;
-  const foot = { x: to.x, y: to.y + 12 * f };
+  const foot = { x: to.x, y: to.y + 15 * f };
   const age = beat - 13;
-  const wide = clamp((beat - 7) / 6) * clamp(1 - (age - 9) / 8) * (38 + power * 6);
-  if (wide > 2) {
-    disc(ctx, `rgba(${VIOLET},0.55)`, foot, wide + 2, f, 0.4);
-    disc(ctx, 'rgba(11,7,20,0.82)', foot, wide, f, 0.4);
-    for (let i = 0; i < 7; i++) {
-      const a = i * 0.9 + beat * 0.4;
-      dot(ctx, V.violet, foot.x + Math.cos(a) * wide * 0.7 * f, foot.y + Math.sin(a) * wide * 0.26 * f, f, 2);
-    }
+  const open = clamp((beat - 6) / 6) * clamp(1 - (age - 7) / 7);
+  if (open > 0.05) {
+    disc(ctx, `rgba(${VIOLET},0.5)`, foot, open * (36 + power * 4) + 2, f, 0.4);
+    disc(ctx, 'rgba(11,7,20,0.85)', foot, open * (36 + power * 4), f, 0.4);
   }
-  if (age < 0) return;
-  for (const [x, y, size, lean, late] of CROWN) {
-    spine(ctx, { x: foot.x + x * f, y: foot.y + y * f }, f, (70 + power * 10) * size * (RISE[age - late] ?? 0), 15 * Math.sqrt(size), lean * 1.3);
-  }
-  if (age < 7) ringFine(ctx, age < 2 ? V.glow : `rgba(${VIOLET},${1 - age / 8})`, foot, 30 + age * 10, f, { squash: 0.42, size: 2 });
-  burst(ctx, { x: to.x, y: to.y - 4 * f }, age, f, 15 + power * 2, 3);
+  if (beat < 8) return;
+  const grow = age < 6 ? clamp((beat - 7) / 4) : clamp(1 - (age - 6) / 7);
+  const shut = clamp((age + 1) / 2);
+  const high = 56 + power * 7;
+  burst(ctx, { x: to.x, y: to.y - 8 * f }, age, f, 9 + power, 3);
+  for (const side of [-1, 1]) fang(ctx, { x: foot.x + side * 30 * f, y: foot.y }, f, side, high, grow, shut);
+  if (age >= 0 && age < 7) ringFine(ctx, age < 2 ? V.glow : `rgba(${VIOLET},${1 - age / 8})`, foot, 30 + age * 9, f, { squash: 0.42, size: 2 });
+  // Funken, wo die Spitzen aufeinanderschlagen
+  if (age >= 0 && age < 5) sparks(ctx, { x: to.x, y: foot.y - high * 0.8 * f }, age, f, { count: 12, speed: 6, seed: 11, colors: [V.glow, V.violet, '#ffffff'] });
 }
 
-/** Straßenturm: Ranken aus den Krallen, dann der Dornenkranz. Beim zweiten Mal reißen Krallen von hinten. */
+/** Straßenturm: Blick und Riss, dann schnappen die Krallen zu. Beim zweiten Mal reißen Krallen von hinten. */
 export const tower = {
   cycle: 32,
   impact: 13,
-  draw: (ctx, shot) => shot.again || reach(ctx, shot),
-  over: (ctx, shot) => (shot.again ? claws(ctx, shot) : eruption(ctx, shot)),
+  draw: (ctx, shot) => shot.again || gaze(ctx, shot),
+  over: (ctx, shot) => (shot.again ? claws(ctx, shot) : snap(ctx, shot)),
 };

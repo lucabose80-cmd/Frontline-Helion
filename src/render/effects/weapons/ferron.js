@@ -1,3 +1,4 @@
+import { DECK } from '../../bigTowers.js';
 import { curve, disc, dot, glow, heading, line, LINE, makeSprite, mix, noise, offset, ringFine, sparks, stamp, stroke } from './fine.js';
 
 // Ferrons Schwarm: Stachler aus demselben Chrom und Panzerblech wie ihre Türme und Arbeitsdrohnen.
@@ -74,7 +75,14 @@ function impact(ctx, at, age, f, size, seed) {
   sparks(ctx, at, age, f, { count: 7, speed: size * 0.6, seed, colors: [F.hot, F.red, '#ffffff'] });
 }
 
-/** Geschütz: Stachler starten aus dem Kopf, stechen im Überflug zu und kehren im Bogen zurück. */
+/** Startplatz i auf dem Deck. Das Geschützturm-Deck ist halb so groß. */
+function cell(from, i, f, small) {
+  const [x, y] = DECK[i % DECK.length];
+  const k = small ? 0.4 : 1;
+  return { x: from.x + x * k * f, y: from.y + y * k * f };
+}
+
+/** Geschütz: Stachler heben aus den Zellen des Startdecks ab, stechen im Überflug zu und landen wieder. */
 export const turret = {
   cycle: 24,
   draw(ctx, { from, to, u, beat, power, type }) {
@@ -89,7 +97,8 @@ export const turret = {
       const aim = { x: to.x + (noise(i, 3) - 0.5) * 16 * f, y: to.y + (noise(i, 4) - 0.5) * 12 * f };
       // Raus schnell auf die Stelle kurz vor dem Ziel, zurück auf der anderen Seite.
       const near = offset(aim, heading(from, aim), f, -12, side * 30);
-      const path = (s) => (out ? curve(from, near, side, s) : curve(near, from, side * 0.8, s, 14 * f));
+      const home = cell(from, i, f, type === 'turret');
+      const path = (s) => (out ? curve(home, near, side, s) : curve(near, home, side * 0.8, s, 14 * f));
       const p = path(t);
       const angle = heading(path(Math.max(0, t - 0.06)), path(Math.min(1, t + 0.06)));
       // Glutspur
@@ -100,8 +109,8 @@ export const turret = {
       needle(ctx, offset(p, angle, f, 10 * scale), aim, (share - 0.36) / 0.18, f);
       impact(ctx, aim, (share - 0.53) * 24, f, 6 + power, i * 17);
       if (share < 0.09) {
-        glow(ctx, RED, from, 9, f, 1.3);
-        hexagon(ctx, '#ff6a4a', from, 3 + share * 60, f);
+        glow(ctx, RED, home, 8, f, 1.3);
+        hexagon(ctx, '#ff6a4a', home, 3 + share * 60, f);
       }
       // Beim Start und bei der Landung kleiner: Sie kommen aus dem Turm und kriechen wieder hinein.
       const size = scale * Math.min(1, 0.45 + Math.min(share, 1 - share) * 6);
