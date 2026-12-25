@@ -43,7 +43,7 @@ function fly(ctx, p, angle, f, scale, flicker) {
   const tail = offset(p, angle, f, -9 * scale);
   glow(ctx, '255,140,60', tail, (4 + (flicker % 2)) * scale, f);
   line(ctx, '#ff8a3a', offset(p, angle, f, -(13 + (flicker % 3) * 2) * scale), tail, 2.4 * scale, f, true);
-  line(ctx, '#ffe45c', offset(p, angle, f, -10 * scale), tail, 1, f);
+  line(ctx, '#ffe45c', offset(p, angle, f, -10), tail, 1, f);
   stamp(ctx, DRONES[flicker % 2], p, angle, f, scale);
 }
 
@@ -75,20 +75,18 @@ function impact(ctx, at, age, f, size, seed) {
   sparks(ctx, at, age, f, { count: 7, speed: size * 0.6, seed, colors: [F.hot, F.red, '#ffffff'] });
 }
 
-/** Startplatz i auf dem Deck. Das Geschützturm-Deck ist halb so groß. */
-function cell(from, i, f, small) {
+/** Startplatz i auf dem Deck. */
+function cell(from, i, f) {
   const [x, y] = DECK[i % DECK.length];
-  const k = small ? 0.4 : 1;
-  return { x: from.x + x * k * f, y: from.y + y * k * f };
+  return { x: from.x + x * f, y: from.y + y * f };
 }
 
 /** Geschütz: Stachler heben aus den Zellen des Startdecks ab, stechen im Überflug zu und landen wieder. */
 export const turret = {
   cycle: 24,
-  draw(ctx, { from, to, u, beat, power, type }) {
+  draw(ctx, { from, to, u, beat, power }) {
     const f = u / 2;
     const count = 4 + power;
-    const scale = type === 'turret' ? 0.82 : 1;
     for (let i = 0; i < count; i++) {
       const share = ((beat + (i * 24) / count) % 24) / 24;
       const side = (i % 2 ? 1 : -1) * (0.2 + noise(i) * 0.22);
@@ -97,7 +95,7 @@ export const turret = {
       const aim = { x: to.x + (noise(i, 3) - 0.5) * 16 * f, y: to.y + (noise(i, 4) - 0.5) * 12 * f };
       // Raus schnell auf die Stelle kurz vor dem Ziel, zurück auf der anderen Seite.
       const near = offset(aim, heading(from, aim), f, -12, side * 30);
-      const home = cell(from, i, f, type === 'turret');
+      const home = cell(from, i, f);
       const path = (s) => (out ? curve(home, near, side, s) : curve(near, home, side * 0.8, s, 14 * f));
       const p = path(t);
       const angle = heading(path(Math.max(0, t - 0.06)), path(Math.min(1, t + 0.06)));
@@ -106,14 +104,14 @@ export const turret = {
         const s = t - k * 0.07;
         if (s > 0) dot(ctx, `rgba(255,110,60,${0.55 - k * 0.11})`, path(s).x, path(s).y, f, 3 - k * 0.5);
       }
-      needle(ctx, offset(p, angle, f, 10 * scale), aim, (share - 0.36) / 0.18, f);
+      needle(ctx, offset(p, angle, f, 10), aim, (share - 0.36) / 0.18, f);
       impact(ctx, aim, (share - 0.53) * 24, f, 6 + power, i * 17);
       if (share < 0.09) {
         glow(ctx, RED, home, 8, f, 1.3);
         hexagon(ctx, '#ff6a4a', home, 3 + share * 60, f);
       }
       // Beim Start und bei der Landung kleiner: Sie kommen aus dem Turm und kriechen wieder hinein.
-      const size = scale * Math.min(1, 0.45 + Math.min(share, 1 - share) * 6);
+      const size = Math.min(1, 0.45 + Math.min(share, 1 - share) * 6);
       fly(ctx, p, angle, f, size, beat + i);
     }
   },

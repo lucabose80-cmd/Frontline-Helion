@@ -213,7 +213,17 @@ function oldTowers(state, now) {
     crew: n < count ? null : 0,
   }));
   base = { ...base, nextId: base.nextId + towers.length, buildings: [...base.buildings, ...towers] };
-  return parseSave(serialize({ ...next, v: 18, base, notice: null })) ?? state;
+  // Außenposten bekommen wieder vier kleine Geschütztürme.
+  let id = base.nextId;
+  const outposts = next.outposts.map((post) => {
+    const rest = post.buildings.filter((b) => b.type !== 'turret');
+    const level = coreLevel(post);
+    const guns = [[0, 0], [7, 0], [0, 7], [7, 7]]
+      .filter(([x, y]) => cellFits({ ...post, buildings: rest }, 'turret', x, y))
+      .map(([x, y]) => ({ id: id++, type: 'turret', x, y, lvl: level, buildEnd: null, crew: null }));
+    return { ...post, buildings: [...rest, ...guns] };
+  });
+  return parseSave(serialize({ ...next, v: 18, base: { ...base, nextId: id }, outposts, notice: null })) ?? state;
 }
 
 /** Alles für einen Gegenschlag: ausgeruhte Wachstube, bekannte Nester, Überfälle erst in zwei Stunden. */

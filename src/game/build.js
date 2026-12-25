@@ -92,8 +92,8 @@ export const buildableIn = (placeId, state) =>
 /** Wie viele Gebäude dieses Typs erlaubt sind. state: für die Regeln der Fraktion. */
 export function countLimit(type, base, state) {
   if (BUILDINGS[type].unique) return 1;
-  // Geschütztürme: zwei, ab Leitstand 3 drei, ab 5 vier.
-  if (type === 'turret') return Math.ceil((2 + (coreLevel(base) >= 3) + (coreLevel(base) >= 5)) * rulesOf(state).towers);
+  // Geschütztürme: Jeder große zählt wie zwei kleine (früher zwei, ab Leitstand 3 drei, ab 5 vier), aufgerundet.
+  if (type === 'turret') return Math.ceil(Math.ceil((2 + (coreLevel(base) >= 3) + (coreLevel(base) >= 5)) * rulesOf(state).towers) / BUILDINGS.turret.power);
   if (type === 'guard') return 1;
   if (type === 'depot' || type === 'pump') return coreLevel(base) < 6 ? 1 : 2;
   if (type === 'fabricator' || type === 'coil') return 1;

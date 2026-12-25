@@ -57,4 +57,21 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.70',
+    title: 'Große Türme im Außenposten',
+    points: [
+      {
+        id: 'post-towers',
+        text: 'Außenposten je Fraktion: Sehen die großen Türme gut aus, auch beschädigt und ohne Energie? Schießen sie passend im Überfall?',
+        steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), go('turret', 'Zum Turm draußen'), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('Alles beschädigen')],
+      },
+      {
+        id: 'post-towers-old',
+        text: '„Alte Türme laden“ setzt kleine Türme und lädt sie wie einen alten Stand: Wird im Außenposten aus je zwei ein großer, stimmt der Hinweis?',
+        steps: [dev('Außenposten sofort', { risky: true }), dev('Alte Türme laden', { risky: true }), go('turret', 'Zum Turm draußen')],
+        warn: '„Alte Türme laden“ ersetzt deine Türme in Basis und Außenposten.',
+      },
+    ],
+  },
 ];

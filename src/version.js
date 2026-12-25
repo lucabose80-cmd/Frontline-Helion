@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.69';
+export const APP_VERSION = '0.6.70';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.70',
+    date: '2026-12-25',
+    changes: [
+      'Auch in den Außenposten stehen jetzt große Geschütztürme (2 × 2), mit denselben Zeichnungen wie in der Hauptbasis',
+      'Ein großer Turm ist doppelt so stark, teuer und stromhungrig wie bisher ein kleiner, dafür gibt es halb so viele',
+      'Alte Spielstände: Aus je zwei Geschütztürmen wird ein großer, laufende Aufträge werden erstattet',
+    ],
+  },
   {
     version: '0.6.69',
     date: '2026-12-25',

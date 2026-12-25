@@ -213,7 +213,7 @@ export function defenders(state) {
       const { w, h } = BUILDINGS[b.type];
       const here = { x: outpost.x + b.x, y: outpost.y + b.y, w, h };
       if (b !== house) {
-        out.push({ ...common, kind: 'turret', fight, range: range + perchBonus(state, outpost, b), rects: [here] });
+        out.push({ ...common, kind: 'turret', fight, range: range + perchBonus(state, outpost, b), rects: [here], power: BUILDINGS.turret.power });
         continue;
       }
       const always = guard.from === 'command';
@@ -280,7 +280,9 @@ export function raidOutlook(state, raid) {
     const hits = strikes(d.fight, d.lvl, raid.tiles.map((i) => covers(world, d, i))).map((hit) => hit * (d.power ?? 1));
     // Keiner schafft eine große Welle allein: Was er zu viel hätte, verteilt sich auf seinen ganzen Beschuss.
     const all = (hits.reduce((a, b) => a + b, 0) * d.supply) / 100;
-    return { ...d, hits: all > limit ? hits.map((hit) => (hit * limit) / all) : hits };
+    // Ein großer Turm schafft so viel wie die kleinen, die er ersetzt.
+    const most = limit * (d.power ?? 1);
+    return { ...d, hits: all > most ? hits.map((hit) => (hit * most) / all) : hits };
   });
   const shooters = raid.tiles.map((_, n) => list.filter((d) => d.hits[n] > 0));
   let sum = 0;

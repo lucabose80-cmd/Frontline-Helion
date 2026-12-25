@@ -1,10 +1,9 @@
-import { PIVOT, TOWER_SIZE, shade, towerCells } from './baseTowers.js';
 import { BIG, BIG_PIVOT, bigCells, RISE } from './bigTowers.js';
+import { shade } from './shade.js';
 
-// Türme, die sich zum Ziel drehen: Sockel und Kopf aus bigTowers.js (Plasmaturm, 2 × 2 Kacheln) und
-// baseTowers.js (Geschützturm im Außenposten, 1 × 1). Die Bilder sind schon fein gezeichnet (fineArt),
-// fine.js lässt sie deshalb, wie sie sind. image.up: so viele feine Pixel ragt ein Bild oben über seine
-// Kacheln hinaus.
+// Türme, die sich zum Ziel drehen: Sockel und Kopf aus bigTowers.js, 2 × 2 Kacheln, zu Hause (plasma) wie im
+// Außenposten (turret). Die Bilder sind schon fein gezeichnet (fineArt), fine.js lässt sie deshalb, wie sie
+// sind. image.up: so viele feine Pixel ragt ein Bild oben über seine Kacheln hinaus.
 
 const TURNS = 16;
 /** Feine Pixel je Kachel. */
@@ -15,19 +14,15 @@ const FINE = 32;
  * des Kopfs), turned (Kantenlänge des gedrehten Kopfs, mit Platz für lange Rohre), center (Drehpunkt auf der
  * Zeichenfläche).
  */
-const SHAPES = {
-  plasma: { tiles: 2, up: RISE, pivot: BIG_PIVOT, art: BIG, turned: BIG + 2, center: [BIG / 2, BIG / 2] },
-  turret: { tiles: 1, up: 0, pivot: PIVOT.turret, art: TOWER_SIZE, turned: 40, center: PIVOT.turret },
-};
+const BIG_SHAPE = { tiles: 2, up: RISE, pivot: BIG_PIVOT, art: BIG, turned: BIG + 2, center: [BIG / 2, BIG / 2] };
+const SHAPES = { plasma: BIG_SHAPE, turret: BIG_SHAPE };
 
 export const shapeOf = (type) => SHAPES[type];
 export const canAim = (type) => type in SHAPES;
 /** Vom Drehpunkt bis zur Mündung, als Anteil der Kantenlänge des Turms. */
-export const REACH = { plasma: 0.42, turret: 0.48 };
+export const REACH = { plasma: 0.42, turret: 0.42 };
 /** Ferrons Türme haben kein Rohr: Die Drohnen starten von der Deckmitte. */
 export const DECK_LOOK = 'ferron';
-
-const cellsOf = (look, type, part, stage) => (type === 'plasma' ? bigCells(look, part, stage) : towerCells(look, type, part, stage));
 
 const cache = new Map();
 function remember(key, make) {
@@ -59,7 +54,7 @@ export const socketSprite = (type, look, stage) =>
   remember(`${type}/${look}/${stage}/base`, () => {
     const { tiles, up } = shapeOf(type);
     const wide = tiles * FINE;
-    return paint(canvas(wide, wide + up, up), shade(cellsOf(look, type, 'base', stage), wide));
+    return paint(canvas(wide, wide + up, up), shade(bigCells(look, 'base', stage), wide));
   });
 
 /** Sockel und Kopf in Ruhe, für Baumenü, Baustelle und weit herausgezoomt. */
@@ -81,7 +76,7 @@ export const turnOf = (angle) => ((Math.round((angle / (2 * Math.PI)) * TURNS) %
 
 /** Zellen des Kopfs um den Drehpunkt gedreht, in harten Pixeln, turned × turned groß. */
 export function turnedHead(type, look, stage, turn) {
-  const head = cellsOf(look, type, 'head', stage);
+  const head = bigCells(look, 'head', stage);
   const { art, turned, center } = shapeOf(type);
   const [px, py] = center;
   const real = (turn / TURNS) * 2 * Math.PI;
