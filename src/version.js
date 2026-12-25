@@ -1,8 +1,15 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.66';
+export const APP_VERSION = '0.6.67';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.67',
+    date: '2026-12-25',
+    changes: [
+      'Kaels Turm in der Hauptbasis und sein Geschützturm im Außenposten feuern aus dem Doppelrohr flache Leuchtspuren statt Granaten im Bogen',
+    ],
+  },
   {
     version: '0.6.66',
     date: '2026-12-25',
