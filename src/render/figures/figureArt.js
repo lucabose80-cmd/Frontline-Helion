@@ -202,63 +202,85 @@ function vanta(p, pose, role) {
   }
 }
 
-// ---------------------------------------------------------------- Kael: breite Panzerung, Stahlschultern, oranges Visier
-const KA = { olive: '#7f8d46', hi: '#aab866', dark: '#4f5a2c', steel: '#a3adbb', steelD: '#5d6678', steelH: '#dfe6f0', visor: '#ff9a2e', glint: '#ffd7a0', wood: '#8a6a42' };
+// ---------------------------------------------------------------- Kael: gedrungen wie ein Zwerg. Fast von vorn
+// gesehen: runder Helm in der Mitte, links und rechts je eine Schulter und eine große Faust, kurze Beine.
+const KA = { olive: '#8c9c4c', hi: '#b7c672', dark: '#5a6832', steel: '#a3adbb', steelD: '#646e80', steelH: '#e6ecf5', visor: '#ff9a2e', glint: '#ffe0b0', wood: '#8a6a42', line: '#0a0e17' };
+
+/** Kurzes, dickes Bein mit Stiefel. */
+function stump(p, x, hip, footX, lift, color) {
+  const foot = FOOT - 1 - lift;
+  p.line(color, [[x, hip], [footX, foot - 3]], 4);
+  p.rect(KA.steelD, footX - 2, foot - 2, 5, 3);
+  p.rect(KA.steel, footX - 2, foot - 2, 5, 1);
+}
+
+/** Runde Schulterplatte mit Fuge und Glanz. */
+function pauldron(p, cx, cy, color, shine) {
+  p.oval(KA.line, cx, cy, 4, 3.6);
+  p.oval(color, cx, cy, 3, 2.7);
+  p.rect(shine, Math.round(cx) - 2, Math.round(cy) - 2, 3, 1);
+}
+
+/** Faust als runder Stahlhandschuh. */
+function fist(p, x, y, color) {
+  p.rect(KA.line, x - 1, y - 1, 6, 6);
+  p.rect(color, x, y, 4, 4);
+  p.rect(KA.steelH, x, y, 3, 1);
+}
 
 function kael(p, pose, role) {
   const [front, back, liftF, liftB, bob] = gait(pose);
   const build = pose.startsWith('build') && role !== 'guard';
-  const crouch = build ? 2 : 0;
-  const top = 6 + bob + crouch;
-  const hip = 18 + bob + crouch;
-  leg(p, MID - 2, hip, MID + back - 1, liftB, KA.dark, KA.steelD, 3);
-  // Hintere Schulterplatte
-  p.oval(KA.steelD, MID - 4.5, top + 8, 3, 3);
-  leg(p, MID + 2, hip, MID + front, liftF, KA.olive, KA.steelD, 3);
-  // Breiter Brustpanzer und Gürtel
-  p.poly(KA.olive, [[MID - 5, top + 6], [MID + 6, top + 6], [MID + 5, hip + 1], [MID - 4, hip + 1]]);
-  p.poly(KA.hi, [[MID, top + 7], [MID + 5, top + 7], [MID + 4, top + 11], [MID + 1, top + 11]]);
-  p.rect(KA.dark, MID - 4, hip - 2, 10, 2);
-  p.rect(KA.visor, MID + 1, hip - 2, 2, 2);
-  // Helm: eckig, mit Stirnwulst und Visierschlitz
-  p.poly(KA.olive, [[MID - 3, top + 1], [MID - 1, top - 1], [MID + 4, top - 1], [MID + 6, top + 2], [MID + 6, top + 6], [MID - 3, top + 6]]);
-  p.rect(KA.hi, MID - 1, top - 1, 4, 1);
-  p.rect(KA.steelD, MID - 2, top + 1, 9, 1);
-  p.rect(KA.visor, MID + 1, top + 2, 6, 2);
-  p.set(KA.glint, MID + 5, top + 2);
-  // Schulterplatte vorn
-  p.oval(KA.steel, MID - 1.5, top + 8.5, 3.6, 3.2);
-  p.rect(KA.steelH, MID - 3, top + 6, 3, 1);
-  p.set(KA.visor, MID - 2, top + 9);
-  if (role === 'resident2') { p.rect(KA.steel, MID - 1, top - 2, 2, 2); p.rect(KA.visor, MID - 1, top - 3, 2, 1); p.rect(KA.dark, MID - 7, top + 9, 2, 6); }
-  if (role === 'builder') { p.rect('#ffd34d', MID - 2, top - 2, 7, 2); p.rect('#ffd34d', MID - 3, top, 10, 1); p.set('#fff6c2', MID + 2, top - 2); }
+  const top = 8 + bob + (build ? 1 : 0);
+  const hip = top + 12;
+  const swing = Math.round(front / 3);
+  stump(p, MID - 2, hip, MID - 3 + Math.round(back / 4), liftB, KA.dark);
+  stump(p, MID + 3, hip, MID + 4 + Math.round(front / 4), liftF, KA.olive);
+  // Rumpf wie ein Fass mit Brustplatte, Gürtel und Schnalle
+  p.oval(KA.olive, MID + 0.5, top + 9.5, 6, 4.8);
+  p.rect(KA.hi, MID - 2, top + 7, 6, 3);
+  p.rect(KA.dark, MID - 5, top + 11, 11, 2);
+  p.rect(KA.visor, MID - 1, top + 11, 3, 2);
+  // Hinterer Arm, dann beide Schultern
+  if (role !== 'guard' && !build) fist(p, MID - 9, top + 10 + swing, KA.steelD);
+  pauldron(p, MID - 5, top + 7, KA.steelD, KA.steel);
+  pauldron(p, MID + 7, top + 7, KA.steel, KA.steelH);
+  // Helm: Kuppel mit Stahlband und breitem Visier
+  p.oval(KA.line, MID + 0.5, top + 2.5, 5.8, 5.4);
+  p.oval(KA.olive, MID + 0.5, top + 2.5, 5, 4.6);
+  p.rect(KA.hi, MID - 2, top - 1, 4, 1);
+  p.rect(KA.steel, MID - 4, top + 1, 10, 1);
+  p.rect(KA.line, MID - 2, top + 2, 8, 4);
+  p.rect(KA.visor, MID - 1, top + 3, 7, 2);
+  p.rect(KA.glint, MID + 3, top + 3, 2, 1);
+  if (role === 'resident2') { p.rect(KA.steel, MID, top - 3, 2, 2); p.rect(KA.visor, MID, top - 4, 2, 1); }
+  if (role === 'builder') { p.rect('#ffd34d', MID - 4, top - 1, 10, 2); p.rect('#ffd34d', MID - 3, top - 3, 8, 2); p.set('#fff6c2', MID + 2, top - 3); p.rect('#8a5a10', MID - 4, top + 1, 10, 1); }
   if (role === 'guard') {
     const strike = pose === 'strike';
     const up = pose === 'aim' || strike;
-    // Schlagstock hinter dem Schild
-    p.line(KA.steelD, [[MID + 2, top + 11], up ? [MID + 8, top + (strike ? 9 : 1)] : [MID + 3, top + 16]], 2);
-    // Hoher Turmschild, vorn getragen, mit Nieten und orangem Band
-    const x = MID + (up ? 5 : 4) - (strike ? 1 : 0);
-    const y = top + (up ? 2 : 3);
-    p.poly(KA.steelD, [[x, y + 1], [x + 3, y - 1], [x + 7, y + 1], [x + 7, y + 14], [x + 3, y + 16], [x, y + 14]]);
-    p.poly(KA.steel, [[x + 1, y + 2], [x + 3, y], [x + 6, y + 2], [x + 6, y + 13], [x + 3, y + 14], [x + 1, y + 13]]);
-    p.line(KA.steelH, [[x + 1, y + 3], [x + 1, y + 12]]);
-    p.rect(KA.visor, x + 1, y + 6, 6, 2);
-    p.set(KA.glint, x + 3, y + 3); p.set(KA.steelD, x + 3, y + 11);
-    if (strike) for (const [dx, dy] of [[7, 3], [7, 7], [7, 11]]) p.rect(dy === 7 ? '#ffffff' : KA.visor, x + dx - 1, y + dy, 2, 1);
+    fist(p, MID - 9, top + 9, KA.steelD);
+    // Schild vorn, unten spitz, der Helm schaut darüber
+    const x = MID + (up ? 4 : 3);
+    const y = top + (up ? 4 : 5);
+    p.poly(KA.line, [[x - 1, y - 1], [x + 9, y - 1], [x + 9, y + 6], [x + 4, y + 11], [x - 1, y + 6]]);
+    p.poly(KA.steel, [[x, y], [x + 8, y], [x + 8, y + 6], [x + 4, y + 9], [x, y + 6]]);
+    p.rect(KA.steelH, x, y, 8, 1);
+    p.rect(KA.steelH, x, y, 1, 7);
+    p.rect(KA.steelD, x + 1, y + 3, 7, 3);
+    p.rect(KA.visor, x + 1, y + 4, 7, 1);
+    if (strike) for (const [dy, color] of [[0, KA.visor], [4, '#ffffff'], [8, KA.visor]]) p.rect(color, x + 7, y + dy, 2, 1);
   } else if (build) {
     const hit = pose === 'build1';
-    const hand = hit ? [MID + 5, top + 12] : [MID + 5, top + 6];
-    p.line(KA.olive, [[MID, top + 9], hand], 3);
-    // Vorschlaghammer
-    const head = hit ? [hand[0] + 3, hand[1] + 2] : [hand[0] + 2, hand[1] - 7];
+    const hand = hit ? [MID + 7, top + 10] : [MID + 7, top + 5];
+    const head = hit ? [hand[0] + 2, hand[1] + 2] : [hand[0] + 1, hand[1] - 6];
     p.line(KA.wood, [hand, head], 2);
     p.rect(KA.steelD, head[0] - 2, head[1] - 1, 6, 4);
     p.rect(KA.steelH, head[0] - 2, head[1] - 1, 6, 1);
-    if (hit) for (const [x, y] of [[-3, 3], [4, 2], [4, 3], [-2, 3]]) p.set(x % 2 ? '#ffffff' : KA.visor, head[0] + x, head[1] + y);
+    fist(p, hand[0] - 2, hand[1] - 1, KA.steel);
+    fist(p, MID - 9, top + 10, KA.steelD);
+    if (hit) for (const [dx, dy] of [[-3, 3], [3, 3], [-2, 4]]) p.set(dx % 2 ? '#ffffff' : KA.visor, head[0] + dx, head[1] + dy);
   } else {
-    p.line(KA.olive, [[MID, top + 10], [MID + 1 + Math.round(front / 3), top + 15]], 3);
-    p.rect(KA.steelD, MID + Math.round(front / 3), top + 15, 3, 2);
+    fist(p, MID + 6, top + 10 - swing, KA.steel);
   }
 }
 

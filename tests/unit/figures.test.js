@@ -244,6 +244,7 @@ describe('Kampf-Vorführung', () => {
     const start = demoFrame(0, 192);
     expect(start.guards.length + start.beasts.length).toBe(12);
     const end = demoFrame(DEMO_STEPS - 1, 192);
+    expect(start.guards.every((g) => g.target === null)).toBe(true);
     expect(end.beasts).toHaveLength(0);
     expect(end.guards.length).toBeGreaterThan(0);
   });
