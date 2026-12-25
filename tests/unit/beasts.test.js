@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WAVES } from '../../src/game/balance.js';
 import { worldFor } from '../../src/game/sight.js';
 import { beastKind, beastPose, broodOf } from '../../src/render/figures/beast.js';
-import { BEASTS, beastPixels } from '../../src/render/figures/beastArt.js';
+import { BEASTS, beastPixels, DEATH } from '../../src/render/figures/beastArt.js';
 
 const KINDS = Object.keys(BEASTS);
 const POSES = ['look', 'walkA', 'walkB', 'eat', 'sleep'];
@@ -48,5 +48,31 @@ describe('Kreaturen', () => {
   it('wer fliegt, schlägt auch im Stehen mit den Flügeln', () => {
     expect(new Set([0, 2].map((step) => beastPose('stecher', 'look', step))).size).toBe(2);
     expect(new Set([0, 2].map((step) => beastPose('hetzer', 'look', step))).size).toBe(1);
+  });
+
+  it('der Anführer ist größer als alle anderen und trägt keine ihrer Hauptfarben', () => {
+    const main = (kind) => {
+      const count = new Map();
+      for (const color of beastPixels(kind)) if (color) count.set(color, (count.get(color) ?? 0) + 1);
+      return [...count].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([color]) => color).filter((c) => !['#0a0e17', '#05070d'].includes(c));
+    };
+    for (const brood of [0, 1]) {
+      const [leader, ...rest] = Array.from({ length: WAVES[2].size }, (_, n) => beastKind(brood, n, 2));
+      for (const kind of new Set(rest)) {
+        expect(BEASTS[leader].size).toBeGreaterThan(BEASTS[kind].size);
+        expect(main(kind).some((color) => main(leader).includes(color))).toBe(false);
+      }
+    }
+  });
+
+  it.each(KINDS)('%s: Treffer blitzt weiß auf, im Sterben bleibt immer weniger übrig', (kind) => {
+    const look = beastPixels(kind);
+    const hit = beastPixels(kind, 'hit');
+    expect(hit.map(Boolean)).toEqual(look.map(Boolean));
+    expect(hit.filter((c) => c === '#ffffff').length).toBeGreaterThan(look.length * 0.1);
+    // Gezählt wird die Kontur: Der Saft am Boden wird mehr, das Tier weniger.
+    const left = DEATH.map((pose) => beastPixels(kind, pose).filter((c) => c === '#0a0e17').length);
+    expect(left[0]).toBeGreaterThan(left[1]);
+    expect(left[1]).toBeGreaterThan(left[2]);
   });
 });
