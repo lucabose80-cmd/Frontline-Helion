@@ -187,40 +187,6 @@ export const KAEL = {
       hazard(g, 21, 6, 8, 1);
     }
   },
-  // Lagergeschütz: Rohr auf Dreibein zwischen Sandsäcken.
-  turret(g, n) {
-    const { rect, outline } = g;
-    for (const x of n ? [4, 9] : [6]) rect(K.steel, x, n === 2 ? 0 : 2, n ? 3 : 4, 9);
-    rect(K.mid, 4, 7, 8, 5);
-    outline();
-    for (const x of n ? [4, 9] : [6]) {
-      rect(K.bright, x, n === 2 ? 0 : 2, 1, 7);
-      rect(K.orange, x, n === 2 ? 0 : 2, n ? 3 : 4, n === 2 ? 2 : 1);
-    }
-    rect(K.light, 4, 7, 8, 1);
-    rect(LINE, 6, 9, 4, 1);
-    rect(K.orange, 7, 9, 2, 1);
-    sandbags(g, n === 2 ? [3, 9] : [3, 9], 13);
-    if (n) sandbags(g, [6], 12);
-  },
-  // Geschützstand: niedrige Panzerkuppel mit einem dicken Rohr zwischen Sandsäcken.
-  plasma(g, n) {
-    const { rect, oval, outline } = g;
-    const wide = n > 1;
-    rect(K.steel, wide ? 5 : 6, [3, 1, 1, 0][n], wide ? 6 : 4, 8);
-    oval(K.mid, 8, 10, [4.6, 5, 5.6, 6][n], [3.6, 4, 4, 4.4][n]);
-    outline();
-    rect(K.bright, wide ? 5 : 6, [3, 1, 1, 0][n], 1, 6);
-    rect(LINE, 7, [3, 1, 1, 0][n], 2, 1);
-    rect(K.orange, wide ? 5 : 6, [4, 2, 2, 1][n], wide ? 6 : 4, n === 3 ? 2 : 1);
-    if (n === 3) rect(K.deep, 7, 4, 2, 2);
-    rect(K.light, 6, 7, 4, 1);
-    rect(LINE, 5, 10, 6, 1);
-    rect(K.orange, 7, 10, 2, 1);
-    if (n) hazard(g, 5, 12, 6, 1);
-    sandbags(g, [3, 9], 13);
-    if (wide) sandbags(g, [6], 13);
-  },
   // Nachschublager: Kisten unter einem Tarnnetz, grüne Zeichen.
   hydro(g, n) {
     const { rect, poly, outline } = g;

@@ -282,9 +282,10 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
 export function drawFarBuilding(ctx, building, tile, accent, worn) {
   const { w, h } = BUILDINGS[building.type];
   const rect = [building.x * tile, building.y * tile, w * tile, h * tile];
-  ctx.imageSmoothingEnabled = tile * (ctx.getTransform().a || 1) < ART_TILE;
+  const image = decay(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), worn?.(building));
+  ctx.imageSmoothingEnabled = tile * (ctx.getTransform().a || 1) < image.width / w;
   if (building.lvl === 0) ctx.globalAlpha = 0.5;
-  ctx.drawImage(decay(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), worn?.(building)), ...rect);
+  ctx.drawImage(image, ...rect);
   ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = false;
   if (building.buildEnd === null) return;

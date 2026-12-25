@@ -3,7 +3,7 @@ import { LINE, WHITE, sheet } from './factions/sheet.js';
 // Türme der Basis (Plasmaturm) und der Außenposten (Geschützturm) in der Feinheit der Figuren:
 // 32 Grafik-Pixel je Kachel, je Fraktion eigener Sockel und drehbarer Kopf. Der Kopf zeigt im Bild
 // nach oben, sein Drehpunkt liegt in PIVOT. Links und rechts bleiben 4 Pixel Gasse.
-// Entwurf: noch nicht im Spiel eingebaut.
+// Drehen und Zwischenspeichern: aimedArt.js.
 
 export const TOWER_SIZE = 32;
 export const PIVOT = { plasma: [16, 14], turret: [16, 17] };
@@ -375,20 +375,9 @@ export function towerCells(look, type, part, stage) {
   return g.cells;
 }
 
-/** Kopf um angle (0 = oben, im Uhrzeigersinn) um den Drehpunkt gedreht, in harten Pixeln. */
-export function turned(cells, type, angle) {
-  const [px, py] = PIVOT[type];
-  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-  return cells.map((_, n) => {
-    const [dx, dy] = [(n % TOWER_SIZE) + 0.5 - px, Math.floor(n / TOWER_SIZE) + 0.5 - py];
-    const [i, j] = [Math.floor(px + dx * cos + dy * sin), Math.floor(py - dx * sin + dy * cos)];
-    return i >= 0 && j >= 0 && i < TOWER_SIZE && j < TOWER_SIZE ? cells[j * TOWER_SIZE + i] : null;
-  });
-}
-
 /** Wie fine.js: Kantenlicht von links oben, Schatten rechts unten, etwas Körnung. Leuchtendes bleibt. */
 export function shade(cells) {
-  const size = TOWER_SIZE;
+  const size = Math.sqrt(cells.length);
   const at = (x, y) => (x >= 0 && y >= 0 && x < size && y < size ? cells[y * size + x] : null);
   const edge = (x, y) => !at(x, y) || at(x, y) === LINE;
   return cells.map((color, i) => {
