@@ -10,16 +10,18 @@ const hex = (color, alpha) => color + Math.round(alpha * 255).toString(16).padSt
 // plain: ohne Boje oder Luke, weil dort eine Einfahrt steht
 const SURFACE = {
   // Weiße Platten mit leuchtender Ader, auf Wasser ein Glassteg. Licht fällt auf den Boden daneben.
-  aurora({ d, t, water, lvl }) {
-    const plate = t % 8 === 7 ? '#8fb0cc' : water ? '#9fdcf0' : '#eef6ff';
+  aurora({ d, t, i, water, lvl }) {
+    const plate = t % 8 === 7 ? '#5f7694' : water ? '#7fc3dc' : '#a9bdd6';
+    // Laternen am Rand, auf jeder zweiten Kachel
+    if (i % 2 && d >= 5 && d < 8 && t >= 6 && t < 10) return d < 6 ? '#33415b' : t > 6 && t < 9 && d < 7 ? '#ffe9a0' : LINE;
     if (lvl === 2) {
       // Breiter, mit einem zweiten Band aus Lichtstreifen.
       if (d < 1) return '#ffffff';
       if (d < 2) return '#4fe3ff';
-      if (d < 3) return '#eef6ff';
-      if (d < 4) return t % 8 < 5 ? '#4fe3ff' : '#c3d4e8';
+      if (d < 3) return '#a9bdd6';
+      if (d < 4) return t % 8 < 5 ? '#4fe3ff' : '#8ba3c0';
       if (d < 6) return plate;
-      if (d < 7) return t % 8 < 2 ? '#ffffff' : '#5f7f9f';
+      if (d < 7) return t % 8 < 2 ? '#dfeaf6' : '#4a5a76';
       return hex('#4fe3ff', 0.45);
     }
     if (lvl === 3) {
@@ -35,9 +37,9 @@ const SURFACE = {
     }
     if (d < 1) return t % 8 < 6 ? '#e8fbff' : '#4fe3ff';
     if (d < 2) return '#4fe3ff';
-    if (d < 5) return t % 8 === 7 ? '#8fb0cc' : water ? '#9fdcf0' : d < 4 ? '#eef6ff' : '#c3d4e8';
-    if (d < 6) return '#5f7f9f';
-    return hex('#4fe3ff', d < 7 ? 0.28 : 0.12);
+    if (d < 5) return d < 4 ? plate : t % 8 === 7 ? '#5f7694' : '#7f95b2';
+    if (d < 6) return '#4a5a76';
+    return d < 7 ? LINE : hex('#4fe3ff', 0.2);
   },
   // Keine Straße, nur eine Flugbahn: rote Striche in der Luft, auf jeder zweiten Kachel eine Boje.
   ferron({ d, t, x, y, i, lvl, plain }) {
@@ -200,7 +202,7 @@ const YARD = {
     if (e < 1) return hex('#4fe3ff', 0.3);
     if (e < 2) return '#5f7f9f';
     if (e < 3) return ['#eef6ff', '#4fe3ff', '#ffd34d'][lvl - 1];
-    return x % 8 === 7 || y % 8 === 7 ? '#8fa9c4' : '#b4c8de';
+    return x % 8 === 7 || y % 8 === 7 ? '#5f7694' : '#8ba3c0';
   },
   // Kein Boden, nur ein markierter Landeplatz mit Bojen an den Ecken.
   ferron({ e, x, y, lvl }) {
@@ -269,23 +271,6 @@ export function drawYard(ctx, { look, lit, lvl = 1 }, at, tile, gates) {
   }
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(yards.get(key), at.x - tile * 1.5, at.y - tile * 1.5, tile * 3, tile * 3);
-}
-
-const POST = { aurora: ['#ffffff', '#4fe3ff'], ferron: ['#b9a58a', '#ff4040'], vanta: ['#4a3d6e', '#ffd34d'], kael: ['#8b9a52', '#ff9a2e'] };
-/** Zwei Pfosten am Rand eines Baufelds. at: Mitte der Straße auf dem Rand, dir: Richtung der Straße. */
-export function drawGate(ctx, look, at, tile, [dx]) {
-  const u = tile / 16;
-  const [body, light] = POST[look];
-  for (const side of [-1, 1]) {
-    const [x, y] = [at.x + (dx ? 0 : side * 8 * u), at.y + (dx ? side * 8 * u : 0)];
-    const box = (color, px, py, w, h) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(x + px * u, y + py * u, w * u, h * u);
-    };
-    box(LINE, -3, -5, 6, 9);
-    box(body, -2, -4, 4, 7);
-    box(light, -1, -3, 2, 2);
-  }
 }
 
 /** Farbe der Straße als Punkte im Ring. */

@@ -271,8 +271,9 @@ function paint(area) {
     }
     return canvas;
   }
-  const inside = (x, y) => x >= left + rim && y >= top + rim && x < left + w - rim && y < top + h - rim;
-  drawThings(ctx, area, (x, y) => !plate || !inside(x, y) || typeAt(x, y) !== 'ground');
+  // Auf den Platten und dort, wo ringsum die Mauer steht, liegen keine Kiesel und Pflanzen.
+  const paved = (x, y) => plate && x >= left + rim - 1 && y >= top + rim - 1 && x <= left + w - rim && y <= top + h - rim;
+  drawThings(ctx, area, (x, y) => !paved(x, y) || typeAt(x, y) !== 'ground');
   return canvas;
 }
 
@@ -402,7 +403,7 @@ export function placeFloor(world, place, origin, look, post) {
     const area = { typeAt, left: origin.x - RIM, top: origin.y - RIM + world.h, w, h, rim: RIM, turn: (y) => wrapY(world, y) };
     const over = Object.assign(document.createElement('canvas'), { width: w * GROUND_PIXELS, height: h * GROUND_PIXELS });
     const near = (x, y) => [-2, -1, 0, 1, 2].some((dy) => [-2, -1, 0, 1, 2].some((dx) => inside(x + dx, y + dy) !== inside(x, y)));
-    drawThings(over.getContext('2d'), area, (x, y) => near(x, y) && (typeAt(x, y) !== 'ground' || !inside(x, y)));
+    drawThings(over.getContext('2d'), area, (x, y) => near(x, y) && typeAt(x, y) !== 'ground');
     images.set(key, { stamp, image: paint({ ...area, plate: (post ? POST_PLATES : PLATES)[look] }), over });
   }
   return images.get(key);

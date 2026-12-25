@@ -66,7 +66,11 @@ it('das Aussehen wechselt in der Basis bei 4, 7 und 10, draußen bei 3 und 5', (
   expect(towerArt('kael', { lvl: 5 })).toBe('tower-kael@2');
   expect(stationArt('aurora', 'titanmine', 3)).toBe('titanmine@1');
   expect(stationArt('vanta', 'collector', 5)).toBe('collector-vanta@2');
-  // Ohne Turm (Vorschau) bleibt es beim ersten.
+});
+
+it('jeder Turm hat je Ausbaustufe ein ruhiges und ein offenes Bild', () => {
+  const all = ['aurora', ...RIVALS].flatMap((look) => [1, 3, 5].flatMap((lvl) => [towerArt(look, { lvl }), towerArt(look, { lvl }, true)]));
+  expect(new Set(all.map((kind) => String(sitePixels(kind)))).size).toBe(24);
 });
 
 it('die Auswahl umfasst das ganze Gebäude, egal welche Kachel angetippt wurde', () => {

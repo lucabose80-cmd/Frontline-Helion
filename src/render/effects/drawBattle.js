@@ -15,6 +15,7 @@ import { worldToScreen } from '../camera.js';
 import { broodOf, drawBeast } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
+import { fine } from '../fine.js';
 import { decay } from '../decay.js';
 import { drawGroundTile } from '../ground.js';
 import { roadPainter } from '../drawOuter.js';
@@ -114,7 +115,7 @@ function conditionBar(ctx, x, y, width, condition) {
 }
 
 /** Wie hoch über der Mitte seiner Kachel ein Straßenturm schießt, in Kacheln. */
-const MUZZLE = { aurora: 0.72, ferron: 0.25, vanta: 0.3, kael: 0.85 };
+const MUZZLE = { aurora: 0.58, ferron: 0.4, vanta: 0.3, kael: 0.85 };
 const CYCLE = 16; // Bilder zwischen zwei Speisalven
 const FLIGHT = 7;
 
@@ -127,6 +128,12 @@ function gunAt({ state, world }, { rects: [rect] }) {
   return { turret, tower: turret ? null : towerOn(state, world, rect) };
 }
 
+/** Wer einzeln zuschlägt (single aus shotBeat), folgt der Rechnung, alle anderen feuern durchgehend, bis die Überlebenden abziehen. */
+const isHot = (group, fight, single) => (single === undefined ? fight.firing && group.fading === null && group.over < LEAVE_MS : single !== null);
+
+/** 0 bis 1, je länger er schon auf dasselbe Rudel schießt. */
+const heatOf = (fight) => Math.min(1, (fight.to - fight.from + 1) / 6);
+
 /** Turm oder Geschütz im Kampf: Er schießt, die Streuner speien zurück, und er nimmt sichtbar Schaden. */
 function gunMover(scene, group, fight, n) {
   const { state, world, camera, view, faction } = scene;
@@ -135,10 +142,9 @@ function gunMover(scene, group, fight, n) {
   const { turret, tower } = gunAt(scene, fight.gun);
   const kind = turret ? 'turret' : 'tower';
   const attack = ATTACKS[kind][style(scene)];
-  // Wer einzeln zuschlägt, folgt der Rechnung, alle anderen feuern durchgehend, bis die Überlebenden abziehen.
   const single = shotBeat(group, fight.gun, attack);
   const again = isSecondHit(group, fight.gun, attack);
-  const hot = single === undefined ? fight.firing && group.fading === null && group.over < LEAVE_MS : single !== null;
+  const hot = isHot(group, fight, single);
   // Solange er beschossen wird, sieht man wenigstens Kratzer.
   const stage = Math.max(hot ? 1 : 0, stageOf(condition));
   const front = raiderPoint(group, n % 2 ? 0.9 : 0);
@@ -146,7 +152,7 @@ function gunMover(scene, group, fight, n) {
   // Speien können sie nur auf kurze Entfernung.
   const spat = Math.hypot(front.x - cx, deltaY(world, cy, front.y)) <= spitOf(nestOf(group), group.outlook.wave) + 1;
   const power = outsideStage((turret ?? tower)?.lvl ?? 1);
-  const heat = Math.min(1, (fight.to - fight.from + 1) / 6);
+  const heat = heatOf(fight);
   return {
     x: rect.x + rect.w / 2,
     y: rect.y + rect.h / 2,
@@ -188,16 +194,21 @@ function gunMover(scene, group, fight, n) {
   };
 }
 
-/** Was von einem einzelnen Schlag über den Streunern liegt, z. B. Dornen, die zwischen ihnen herausbrechen. */
+/** Was von einem Angriff über den Streunern liegt, z. B. Dornen, die zwischen ihnen herausbrechen. */
 function overMovers(scene, group, fights) {
-  return fights.flatMap(({ gun }, n) => {
-    if (isSquad(gun)) return [];
-    const { turret, tower } = gunAt(scene, gun);
+  return fights.flatMap((fight, n) => {
+    if (isSquad(fight.gun)) return [];
+    const { turret, tower } = gunAt(scene, fight.gun);
     const attack = ATTACKS[turret ? 'turret' : 'tower'][style(scene)];
-    const beat = attack.over ? (shotBeat(group, gun, attack) ?? null) : null;
-    if (beat === null) return [];
-    const shot = { beat, power: outsideStage((turret ?? tower)?.lvl ?? 1), again: isSecondHit(group, gun, attack) };
-    return [{ ...raiderPoint(group, n % 2 ? 0.9 : 0), paint: (ctx, to, { tile }) => attack.over(ctx, { to, u: Math.max(1, tile / 16), ...shot }) }];
+    const single = shotBeat(group, fight.gun, attack);
+    if (!attack.over || !isHot(group, fight, single)) return [];
+    const power = outsideStage((turret ?? tower)?.lvl ?? 1);
+    const again = isSecondHit(group, fight.gun, attack);
+    const heat = heatOf(fight);
+    return [{
+      ...raiderPoint(group, n % 2 ? 0.9 : 0),
+      paint: (ctx, to, { tile }, frame) => attack.over(ctx, { to, u: Math.max(1, tile / 16), beat: single ?? (frame + n * 7) % attack.cycle, power, heat, again }),
+    }];
   });
 }
 
@@ -303,7 +314,7 @@ function paintTarget(ctx, scene, at, key, stage) {
     paintAimed(ctx, at, tile, building, faction, 0, { stage, seed: building.id });
   } else {
     const { w, h } = BUILDINGS[building.type];
-    const image = decay(buildingSprite(building.type, FACTIONS[faction].accent, buildingStage(building.type, building.lvl)), { stage, seed: building.id });
+    const image = fine(decay(buildingSprite(building.type, FACTIONS[faction].accent, buildingStage(building.type, building.lvl)), { stage, seed: building.id }));
     ctx.drawImage(image, at.x - (w * tile) / 2, at.y - (h * tile) / 2, w * tile, h * tile);
   }
 }

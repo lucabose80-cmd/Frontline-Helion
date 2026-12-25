@@ -1,8 +1,20 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.48';
+export const APP_VERSION = '0.6.49';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.49',
+    date: '2026-12-25',
+    changes: [
+      'Neue Straßentürme für Aurora, Ferron und Kael: Im Kampf öffnen sie sich, jede Ausbaustufe sieht anders aus',
+      'Neue Angriffe: Auroras Lichtlanze mit Lichtsäulen, Ferrons Drohnenschwarm, Kaels Granatensalve',
+      'Alle Gebäude, Stationen und Einfahrten sind feiner gezeichnet, mit Licht, Schatten und eigenem Fundament',
+      'Basis und Außenposten haben eine Mauer mit Toren, bei jeder Fraktion anders',
+      'Baustellen je Fraktion: Lichtprojektoren, Schweißdrohnen, dunkler Nebel oder ein Kran',
+      'Auroras Straßen sind dunkler, mit Laternen am Rand',
+    ],
+  },
   {
     version: '0.6.48',
     date: '2026-12-25',

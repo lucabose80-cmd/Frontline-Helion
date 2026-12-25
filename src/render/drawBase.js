@@ -1,7 +1,10 @@
-import { BUILDINGS, jobSeconds, roleOf } from '../game/buildings.js';
+import { BUILDINGS, roleOf } from '../game/buildings.js';
 import { buildingAt } from '../game/build.js';
 import { buildingStage } from './stages.js';
 import { decay } from './decay.js';
+import { fine, isPlainBuildings } from './fine.js';
+import { drawShadow, slabImage } from './foundation.js';
+import { buildShare, drawScaffold } from './scaffold.js';
 import { canAim, socketSprite } from './aimedArt.js';
 import { ART_TILE, buildingSprite, CHARGE_CORES, lookOf } from './buildingArt.js';
 
@@ -44,29 +47,6 @@ export function drawTerrain(ctx, type, x, y, s, checker) {
     rect('#8a7a5c', 0.42, 0.55, 0.22, 0.35);
     rect('#8a7a5c', 0.72, 0.18, 0.16, 0.72);
   }
-}
-
-/** Gerüst aus Lichtstreben um eine Baustelle. */
-function drawScaffold(ctx, x, y, w, h, s, color) {
-  const px = s / 16;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1, px);
-  ctx.beginPath();
-  const bays = Math.max(1, Math.round(w / s));
-  for (let i = 0; i <= bays; i++) {
-    const at = x + (i * w) / bays;
-    ctx.moveTo(at, y - px);
-    ctx.lineTo(at, y + h);
-    if (i === bays) continue;
-    ctx.moveTo(at, y + h);
-    ctx.lineTo(x + ((i + 1) * w) / bays, y + h / 2);
-    ctx.lineTo(at, y);
-  }
-  for (const at of [y, y + h / 2]) {
-    ctx.moveTo(x, at);
-    ctx.lineTo(x + w, at);
-  }
-  ctx.stroke();
 }
 
 /** Kacheln der Auswahl: das ganze Gebäude unter der Kachel, sonst nur sie selbst. */
@@ -175,7 +155,7 @@ export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
   }
   const def = BUILDINGS[type];
   ctx.globalAlpha = 0.6;
-  ctx.drawImage(buildingSprite(type, accent), x * s, y * s, def.w * s, def.h * s);
+  ctx.drawImage(fine(buildingSprite(type, accent)), x * s, y * s, def.w * s, def.h * s);
   ctx.globalAlpha = 1;
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
@@ -184,12 +164,20 @@ export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
   ctx.setLineDash([]);
 }
 
+/** Fundamente und Schatten aller Gebäude eines Orts, vor den Gebäuden selbst. */
+export function drawFoundations(ctx, buildings, s, look) {
+  if (isPlainBuildings()) return;
+  const spots = buildings.map((b) => ({ x: b.x, y: b.y, ...BUILDINGS[b.type] }));
+  for (const { x, y, w, h } of spots) ctx.drawImage(slabImage(look, w, h), x * s, y * s, w * s, h * s);
+  for (const spot of spots) drawShadow(ctx, spot, s);
+}
+
 /** Von unten her den schon fertigen Teil eines Bildes. */
 function drawRising(ctx, image, left, top, def, s, progress) {
   const rows = Math.round(image.height * progress);
   if (!rows) return;
   const from = image.height - rows;
-  const scale = s / ART_TILE;
+  const scale = (def.h * s) / image.height;
   ctx.drawImage(image, 0, from, image.width, rows, left, top + from * scale, def.w * s, rows * scale);
 }
 
@@ -207,31 +195,25 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
   const w = def.w * s - 2 * inset;
   const h = def.h * s - 2;
   const unfinished = building.lvl === 0;
-  let progress = 1;
-  if (building.buildEnd !== null) {
-    // KI-Basen bringen ihre eigene Auftragsdauer mit.
-    const total = building.buildMs ?? jobSeconds(building) * 1000;
-    progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
-  }
-  const image = decay(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), extras.worn?.(building));
+  const progress = buildShare(building, now);
+  const image = fine(decay(buildingSprite(building.type, accent, buildingStage(building.type, building.lvl)), extras.worn?.(building)));
   const left = building.x * s;
   const top = building.y * s;
+  const scaffold = () => building.buildEnd !== null && drawScaffold(ctx, lookOf(accent) ?? 'aurora', { ...building, w: def.w, h: def.h }, s);
   if (unfinished) {
     // Ein Neubau wächst von unten nach oben, beim Ausbau bleibt das Gebäude stehen.
-    ctx.fillStyle = '#0d1a2acc';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 3]);
-    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    ctx.setLineDash([]);
+    // Was noch fehlt, schimmert als Umriss durch.
+    ctx.globalAlpha = 0.25;
+    ctx.drawImage(image, left, top, def.w * s, def.h * s);
+    ctx.globalAlpha = 1;
     drawRising(ctx, image, left, top, def, s, progress);
+    scaffold();
   } else {
     if (building.merging) {
       // Die Teile stehen noch, das neue Gebäude wächst von unten darüber.
       for (const part of building.parts) {
         const size = BUILDINGS[part.type];
-        const sprite = buildingSprite(part.type, accent, buildingStage(part.type, building.lvl));
+        const sprite = fine(buildingSprite(part.type, accent, buildingStage(part.type, building.lvl)));
         ctx.drawImage(sprite, left + part.dx * s, top + part.dy * s, size.w * s, size.h * s);
       }
       drawRising(ctx, image, left, top, def, s, progress);
@@ -241,9 +223,10 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     } else if (extras.aimed && canAim(building.type)) {
       // Der Kopf dreht sich und liegt deshalb bei allem, was sich bewegt (effects/aim.js).
       const socket = socketSprite(building.type, lookOf(accent), buildingStage(building.type, building.lvl));
-      ctx.drawImage(decay(socket, extras.worn?.(building)), left, top, s, s);
+      ctx.drawImage(fine(decay(socket, extras.worn?.(building))), left, top, s, s);
     } else ctx.drawImage(image, left, top, def.w * s, def.h * s);
-    // Stufe auf dunklem Schild unten rechts.
+    scaffold();
+    // Stufe auf dunklem Schild unten rechts, auch über dem Gerüst lesbar.
     const size = Math.max(8, Math.round(s * 0.3));
     ctx.font = `bold ${size}px system-ui, sans-serif`;
     const text = String(building.lvl);
@@ -272,7 +255,6 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
   if (place >= 0) drawQueueNumber(ctx, place + 1, x + w, y, s);
 
   if (building.buildEnd !== null) {
-    drawScaffold(ctx, x, y, w, h, s, `${accent}99`);
     ctx.fillStyle = '#000a';
     ctx.fillRect(x + 3, y + 3, w - 6, 4);
     ctx.fillStyle = '#ffe45c';

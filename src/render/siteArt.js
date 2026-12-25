@@ -1,4 +1,5 @@
 import { decay } from './decay.js';
+import { fine } from './fine.js';
 import { FACTION_SITES } from './factions/sites.js';
 import { NEST_ART } from './nestArt.js';
 import { PROBE_ART } from './probeArt.js';
@@ -112,33 +113,6 @@ function bigCollector({ set, rect, oval, poly, outline }, last) {
   for (const x of [5, 11, 17, 30, 36, 42]) set('#ffe45c', x, 40);
 }
 
-function bigPillar({ set, rect, oval, poly, outline }, last) {
-  const w = last ? 4 : 2;
-  oval(SHADOW, 16, 28, 9 + w, 3);
-  if (last) {
-    for (const x of [5, 27]) {
-      poly('#eef6ff', [[x - 3, 28], [x - 2, 19], [x + 2, 19], [x + 3, 28]]);
-      poly('#4fe3ff', [[x, 9], [x + 3, 13], [x, 17], [x - 3, 13]]);
-    }
-  }
-  poly('#9fb4cc', [[8 - w, 26], [24 + w, 26], [22 + w, 30], [10 - w, 30]]);
-  poly('#eef6ff', [[9 - w, 25], [23 + w, 25], [22 + w, 28], [10 - w, 28]]);
-  poly('#eef6ff', [[12 - w / 2, 25], [14 - w / 4, 11], [18 + w / 4, 11], [20 + w / 2, 25]]);
-  poly('#9fb4cc', [[17, 25], [16.5, 11], [18 + w / 4, 11], [20 + w / 2, 25]]);
-  poly('#4fe3ff', [[16, 0], [20 + w / 2, 5], [16, 10], [12 - w / 2, 5]]);
-  outline();
-  poly('#c8f7ff', [[16, 1], [16, 9], [13 - w / 2, 5]]);
-  rect('#4fe3ff', 14, 14, w > 2 ? 4 : 3, 10);
-  rect('#e8fbff', 15, 14, 1, 10);
-  rect(last ? GOLD : '#4fe3ff', 11, 17, 10, 1);
-  rect(last ? GOLD : '#4fe3ff', 10, 22, 12, 1);
-  if (last) {
-    rect(GOLD, 6, 25, 20, 1);
-    rect('#ffffff', 15, 4, 2, 2);
-  }
-  for (const x of [11, 20]) set('#4fe3ff', x, 27);
-}
-
 const ART = {
   ...PROBE_ART,
   // Titan: helle, kantige Metalladern, die aus dunklem Geröll ragen.
@@ -249,57 +223,6 @@ const ART = {
     for (const x of [3, 27]) rect('#ffe45c', x, 15, 2, 2);
     set('#ff5a5a', 15, 3);
     set('#ff5a5a', 16, 3);
-  },
-
-  // Lichtpfeiler: schlanker weißer Obelisk, oben ein schwebender Kristall.
-  'tower-aurora'({ set, rect, oval, poly, outline }) {
-    oval(SHADOW, 16, 28, 9, 3);
-    poly('#9fb4cc', [[8, 26], [24, 26], [22, 30], [10, 30]]);
-    poly('#eef6ff', [[9, 25], [23, 25], [22, 28], [10, 28]]);
-    poly('#eef6ff', [[12, 25], [14, 11], [18, 11], [20, 25]]);
-    poly('#9fb4cc', [[17, 25], [16.5, 11], [18, 11], [20, 25]]);
-    poly('#4fe3ff', [[16, 0], [20, 5], [16, 10], [12, 5]]);
-    outline();
-    poly('#c8f7ff', [[16, 1], [16, 9], [13, 5]]);
-    rect('#4fe3ff', 15, 14, 2, 10);
-    rect('#e8fbff', 15, 14, 1, 10);
-    for (const x of [11, 20]) set('#4fe3ff', x, 27);
-  },
-  // Ausbau: breiterer Pfeiler mit Lichtringen, am Ende mit zwei Nebenkristallen.
-  'tower-aurora@1': (g) => bigPillar(g, false),
-  'tower-aurora@2': (g) => bigPillar(g, true),
-  // Drohnennest: dunkler Korb mit roten Waben, Drohnen schwirren darum.
-  'tower-ferron'({ set, rect, oval, poly, outline }) {
-    oval(SHADOW, 16, 28, 11, 3);
-    rect('#55637d', 9, 24, 3, 6);
-    rect('#55637d', 20, 24, 3, 6);
-    oval('#6f604c', 16, 18, 10, 9);
-    oval('#b9a58a', 14.5, 16, 7.5, 6.5);
-    for (const [x, y] of [[4, 4], [23, 2], [27, 12], [1, 14]]) rect('#b9a58a', x, y, 4, 3);
-    outline();
-    for (const [x, y] of [[11, 13], [16, 12], [13, 17], [18, 17], [11, 21], [16, 22]]) {
-      rect('#1b1012', x, y, 4, 3);
-      rect('#ff4040', x + 1, y + 1, 2, 1);
-    }
-    for (const [x, y] of [[4, 4], [23, 2], [27, 12], [1, 14]]) rect('#ff4040', x + 1, y + 1, 2, 1);
-  },
-  // Wachbunker: niedrig, breit, gepanzert, ein dickes Rohr und Sandsäcke.
-  'tower-kael'({ set, rect, oval, poly, outline }) {
-    oval(SHADOW, 16, 28, 16, 3);
-    poly('#4b5629', [[1, 28], [5, 13], [27, 13], [31, 28], [29, 31], [3, 31]]);
-    poly('#7a8947', [[3, 25], [7, 13], [25, 13], [29, 25]]);
-    rect('#a3b262', 7, 13, 18, 1);
-    rect('#4b5629', 9, 6, 14, 8);
-    rect('#7a8947', 9, 6, 14, 5);
-    rect('#55606e', 13, 0, 6, 10);
-    rect('#a3adbb', 13, 0, 2, 10);
-    rect('#ff9a2e', 13, 0, 6, 2);
-    for (const x of [2, 8, 20, 26]) oval('#b39a63', x + 2, 28, 3.4, 2.2);
-    outline();
-    rect('#0a0e17', 8, 18, 16, 3);
-    rect('#ff9a2e', 10, 19, 3, 1);
-    rect('#ff9a2e', 19, 19, 3, 1);
-    for (let x = 6; x < 26; x += 4) rect('#ff9a2e', x, 23, 2, 2);
   },
 
   // Krater in einer Straße: aufgeworfene Platten um ein dunkles Loch mit Glut.
@@ -626,90 +549,6 @@ const ICONS = {
       '................',
     ],
   },
-  'tower-aurora': {
-    colors: { w: '#eef6ff', b: '#9fb4cc', c: '#4fe3ff' },
-    rows: [
-      '.......kk.......',
-      '......kcck......',
-      '.....kcwcck.....',
-      '.....kccwck.....',
-      '......kcck......',
-      '......kkkk......',
-      '......kwbk......',
-      '......kcbk......',
-      '......kcbk......',
-      '......kcbk......',
-      '.....kwcbbk.....',
-      '.....kwcbbk.....',
-      '....kkkkkkkk....',
-      '....kwwwwbbk....',
-      '....kkkkkkkk....',
-      '................',
-    ],
-  },
-  'tower-ferron': {
-    colors: { a: '#b9a58a', b: '#6f604c', r: '#ff4040' },
-    rows: [
-      '.kkk.......kkk..',
-      '.krk.......krk..',
-      '.kkk..kkk..kkk..',
-      '....kkaaakk.....',
-      '...kaaaaabbk....',
-      '..kakkakkabbk...',
-      '..kakrakrabbkkk.',
-      '..kaaaaaaabbkrk.',
-      '..kaakkakkabkkk.',
-      '..kaakrakrabk...',
-      '...kaaaaabbk....',
-      '....kkkkkkk.....',
-      '....kbk.kbk.....',
-      '....kbk.kbk.....',
-      '....kkk.kkk.....',
-      '................',
-    ],
-  },
-  'tower-vanta': {
-    colors: { a: '#8270bd', b: '#4f427a', v: '#8d5fd6', g: '#ffd34d' },
-    rows: [
-      '.......kk.......',
-      '......kabk......',
-      '.....kaabbk.....',
-      '....kaaabbbk....',
-      '....kaakkbbk....',
-      '...kaakkkkbbk...',
-      '...kaakggkbbk...',
-      '...kaakggkbbk...',
-      '...kaakggkbbk...',
-      '...kaakkkkbbk...',
-      '...kaaakkbbbk...',
-      '...kkaaabbbkk...',
-      '..kvvkkkkkkvvk..',
-      '...kkkkkkkkkk...',
-      '................',
-      '................',
-    ],
-  },
-  'tower-kael': {
-    colors: { a: '#7a8947', b: '#4b5629', o: '#ff9a2e', g: '#a3adbb', s: '#b39a63' },
-    rows: [
-      '................',
-      '......kkkk......',
-      '......kook......',
-      '......kggk......',
-      '......kggk......',
-      '....kkkggkkk....',
-      '....kaaaaabk....',
-      '..kkkkkkkkkkkk..',
-      '..kaaaaaaaaabk..',
-      '.kakkkkkkkkkabk.',
-      '.kakokkkkkokabk.',
-      '.kaaaaaaaaaaabk.',
-      'kaoaaoaaoaaoabbk',
-      'kssksskssksskssk',
-      '.kkkkkkkkkkkkkk.',
-      '................',
-    ],
-  },
   crater: {
     colors: { l: '#b7c2d4', m: '#7f8aa0', s: '#5a5260', d: '#1b1720', o: '#ff7a1a', y: '#ffe45c' },
     rows: [
@@ -903,28 +742,6 @@ const TANKS = {
 };
 ICONS['collector@1'] = grown('collector', {}, TANKS);
 ICONS['collector@2'] = grown('collector', { g: '#ffd34d', p: '#ffb3ec' }, TANKS);
-ICONS['tower-aurora@1'] = grown('tower-aurora', {}, {
-  6: '.....kwwbbk.....',
-  7: '.....kcccck.....',
-  8: '.....kwcbbk.....',
-  9: '.....kwcbbk.....',
-  10: '....kwwcbbbk....',
-  11: '....kcccccck....',
-});
-ICONS['tower-aurora@2'] = grown('tower-aurora', { g: '#ffd34d' }, {
-  4: '..k...kcck...k..',
-  5: '.kck..kkkk..kck.',
-  6: 'kcwckkwwbbkkcwck',
-  7: '.kck.kggggk.kck.',
-  8: '..k..kwcbbk..k..',
-  9: '.kwk.kwcbbk.kwk.',
-  10: '.kwkkwwcbbbkkwk.',
-  11: '.kwkkggggggkkwk.',
-  12: 'kkkkkkkkkkkkkkkk',
-  13: 'kwwwwwwwwbbbbbbk',
-  14: 'kkkkkkkkkkkkkkkk',
-});
-
 for (const pose of ['walkA', 'walkB', 'sleep']) ICONS[`boss-${pose}`] = ICONS.boss;
 
 Object.assign(ART, FACTION_SITES, NEST_ART);
@@ -992,9 +809,11 @@ const ICON_MIN = 24;
 export function drawSite(ctx, kind, x, y, width, min = ICON_MIN, look = undefined) {
   const ratio = ctx.getTransform().a || 1;
   const big = width >= BIG_FROM;
-  const size = big ? artSize(kind) : SITE_ICON_SIZE;
+  const small = big ? artSize(kind) : SITE_ICON_SIZE;
+  const damaged = decay(sprite(`${kind}/${small}`, small, () => (big ? sitePixels(kind) : siteIconPixels(kind))), look);
+  const image = big ? fine(damaged) : damaged;
+  const size = image.width;
   const step = Math.max(1, Math.round((Math.max(width, min) * ratio) / size)) / ratio;
-  const image = decay(sprite(`${kind}/${size}`, size, () => (big ? sitePixels(kind) : siteIconPixels(kind))), look);
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, snap(x - (size * step) / 2), snap(y - (size * step) / 2), size * step, size * step);
