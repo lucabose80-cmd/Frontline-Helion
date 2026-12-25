@@ -4,8 +4,9 @@ import { FACTION_IDS } from '../../src/game/factions.js';
 import { hitOf } from '../../src/game/guns.js';
 import { homeFighters } from '../../src/game/homeguard.js';
 import { lodesOf } from '../../src/game/lodes.js';
-import { raidOutlook, raidPlan, raidStrength, walkMs } from '../../src/game/raiders.js';
+import { guardsAway, raidOutlook, raidPlan, raidStrength, walkMs } from '../../src/game/raiders.js';
 import { siteOf } from '../../src/game/nests.js';
+import { HOME } from '../../src/game/places.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { distance, homePlot, revealRect, worldFor } from '../../src/game/sight.js';
 import { SORTIE_HITS, sortieOffer, startSortie } from '../../src/game/sortie.js';
@@ -110,5 +111,18 @@ describe('Gegenschlag', () => {
     const later = shiftTime(sent, HOUR, 0);
     expect(later.sorties[0].start).toBe(-HOUR);
     expect(raidStrength(later, raid)).toBe(raidStrength(sent, raid));
+  });
+
+  it('sagt, wenn Wachen deshalb bei der Abwehr fehlen, und merkt es sich für den Rückblick', () => {
+    const { state } = colony();
+    const home = raidPlan(state).find((r) => r.target.kind === 'base');
+    const attacked = { ...state, raids: { ...state.raids, [home.nest]: 60000 - walkMs(home) } };
+    const other = Object.keys(state.raids).find((nest) => nest !== home.nest);
+    const sent = { ...attacked, sorties: [{ nest: other, house: 90, place: HOME, start: 0, raid: state.raids[other], power: 1 }] };
+    expect(guardsAway(attacked, home)).toBe(0);
+    expect(guardsAway(sent, home)).toBe(2 * SORTIE_MS);
+    expect(guardsAway({ ...sent, simTime: 2 * SORTIE_MS }, home)).toBe(0);
+    expect(tick(attacked, 120000).raidLog.at(-1).away).toBe(false);
+    expect(tick(sent, 120000).raidLog.at(-1).away).toBe(true);
   });
 });

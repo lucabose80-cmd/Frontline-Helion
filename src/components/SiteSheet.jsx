@@ -79,7 +79,7 @@ function Sortie({ state, setState, nest, now }) {
   const notes = {
     calm: 'Gegenschlag: Dieses Nest greift dich nicht an. Deine Wache kann nur Nester schwächen, die dich überfallen.',
     unseen: 'Für einen Gegenschlag musst du dieses Nest erst entdecken.',
-    done: running && (now < running.start + SORTIE_MS ? `Deine Wache ist unterwegs, da in ${formatCountdown((running.start + SORTIE_MS - now) / 1000)}.` : 'Dieser Überfall ist durch deinen Gegenschlag schon geschwächt.'),
+    done: running && (now < running.start + SORTIE_MS ? `Deine Wache greift das Nest an, fertig in ${formatCountdown((running.start + SORTIE_MS - now) / 1000)}.` : 'Dieser Überfall ist durch deinen Gegenschlag schon geschwächt.'),
     house: 'Gegenschlag: Dafür brauchst du eine Wachstube.',
     late: 'Gegenschlag: zu spät, sie brechen auf, bevor deine Wache da wäre.',
     rest: `Gegenschlag: Deine Wache ruht noch ${formatDuration(Math.ceil((ready - now) / 60000) * 60)}.`,

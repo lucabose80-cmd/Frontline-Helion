@@ -25,6 +25,7 @@ import {
   REPLAY_KEEP_MS,
   SCAR_MS,
   SORTIE_EVERY_MS,
+  SORTIE_MS,
   SPIT_RANGE,
   STEP_MS,
   SUPPLY_MIN,
@@ -42,7 +43,7 @@ import { fits } from './build.js';
 import { everyOf, forceOf, packShare, packSize, spitOf } from './nests.js';
 import { supplyOf } from './outposts.js';
 import { flood } from './paths.js';
-import { outpostsOf } from './places.js';
+import { HOME, outpostsOf } from './places.js';
 import { deltaY, ownHomeIndex } from './ring.js';
 import { charge } from './resources.js';
 import { paceOf, rectTiles, roadsFrom, roadTiles, roadWay, segmentTile, stationRect, worldTile } from './roads.js';
@@ -229,6 +230,15 @@ export function defenders(state) {
     out.push({ key: `base:${b.id}`, kind, fight: style, range: far, lvl, supply: homeShare(state, fighter), rects: kind === 'plasma' ? [here] : [here, plot] });
   }
   return out;
+}
+
+/** Bis wann Wachen beim Gegenschlag sind, die diesen Überfall sonst mit abwehrten. 0: Es fehlt keiner. */
+export function guardsAway(state, raid) {
+  const gone = new Map(state.sorties.filter((s) => isAway(state, s.house)).map((s) => [`${s.place === HOME ? 'base' : 'post'}:${s.house}`, s.start + 2 * SORTIE_MS]));
+  if (!gone.size) return 0;
+  const world = worldFor(state.seed);
+  const missed = defenders({ ...state, sorties: [] }).filter((d) => gone.has(d.key) && raid.tiles.some((i) => covers(world, d, i)));
+  return Math.max(0, ...missed.map((d) => gone.get(d.key)));
 }
 
 /** Liegt die Weltkachel i im quadratischen Schussfeld? */
@@ -526,7 +536,8 @@ export function strike(draft, target, at, by, { hits, force = 1 } = {}) {
 /**
  * Alles, was man braucht, um einen Überfall später noch einmal zu sehen: wer wann wo stand und schoss.
  * guns: Verteidiger, fire: je Wegkachel ihre Nummern, wear: Zustand vorher und nachher, des Ziels (hit,
- * Schlüssel key), von allem Getroffenen (hits) und je Verteidiger (guns, null bei Leuten).
+ * Schlüssel key), von allem Getroffenen (hits) und je Verteidiger (guns, null bei Leuten). away: Fehlten Wachen,
+ * weil sie beim Gegenschlag waren?
  */
 function record(draft, raid, outlook, at, stolen) {
   const guns = [];
@@ -555,7 +566,7 @@ function record(draft, raid, outlook, at, stolen) {
   const wounds = outlook.wounds.map((all) => all.map(([at, left]) => [short(at), short(left)]));
   const { strength, power, holds, fallsAt, wave, size, key, hit, hits } = outlook;
   const damage = outlook.damage.map((d) => Math.round(d * 10) / 10);
-  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, stolen, wave, size, strength, power, holds, fallsAt, damage, guns, kinds, fights, faction: draft.faction, fire, aims, falls, wounds, wear: { key, hit, hits, guns: gunWear } };
+  const entry = { id: `${raid.nest}/${at}`, at, tiles: raid.tiles, target: raid.target, stolen, wave, size, strength, power, holds, fallsAt, damage, guns, kinds, fights, away: guardsAway(draft, raid) > 0, faction: draft.faction, fire, aims, falls, wounds, wear: { key, hit, hits, guns: gunWear } };
   draft.raidLog = [...draft.raidLog, entry].slice(-RAID_LOG);
 }
 

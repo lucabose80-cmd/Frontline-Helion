@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.52';
+export const APP_VERSION = '0.6.53';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.53',
+    date: '2026-12-25',
+    changes: [
+      'Wachen beim Gegenschlag laufen sichtbar zum Nest und tragen ein Schild, wann sie zurück sind, statt auf der Stelle zu treten',
+      'Fehlen Wachen deshalb bei der Abwehr, sagen es jetzt die Warnung, die Übersicht „Überfälle und Abwehr“ und der Rückblick',
+      'Die Test-Knöpfe für Angriffe auf die Hauptbasis holen die Wachen vorher heim',
+    ],
+  },
   {
     version: '0.6.52',
     date: '2026-12-25',

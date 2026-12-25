@@ -23,7 +23,8 @@ export function replayPhase(state, look, entry, elapsed) {
   if (group.over >= 0) return `${name} ist durch und greift an: ${target}.`;
   if (ambushesAt(group).length) return 'Schlag aus dem Versteck!';
   const firing = engaged(group).filter((fight) => fight.firing).map(({ gun }) => gun);
-  if (!firing.length) return `${name} rückt an, ${outlook.size} Streuner.`;
+  const away = entry.away ? ' Deine Wachen waren beim Gegenschlag.' : '';
+  if (!firing.length) return `${name} rückt an, ${outlook.size} Streuner.${away}`;
   const count = { turret: 0, plasma: 0, tower: 0, squad: 0 };
   for (const gun of firing) count[isSquad(gun) ? 'squad' : gun.kind in count ? gun.kind : 'tower']++;
   const names = [
@@ -32,7 +33,7 @@ export function replayPhase(state, look, entry, elapsed) {
     count.tower && `${count.tower} × ${towerName(state)}`,
     count.squad && 'Wachen',
   ].filter(Boolean);
-  return `Es verteidigen: ${names.join(', ')}.`;
+  return `Es verteidigen: ${names.join(', ')}.${away}`;
 }
 
 const LINGER_MS = 6000; // so lange bleibt das Ende stehen, dann geht der Rückblick von selbst zu
