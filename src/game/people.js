@@ -5,6 +5,7 @@ import {
   HABITAT_ROOM,
   HOUR_MS,
   HUNGRY_TIME,
+  SHIFT_TIME,
   START_STAFF,
   STEP_MS,
   TEAM_TIME,
@@ -53,15 +54,15 @@ export function sizeFactor(size) {
 
 /** Faktor auf die Bauzeit eines Auftrags, der jetzt beginnt. */
 export function teamTime(state) {
-  return Math.min(TIME_MAX, sizeFactor(teamSize(state)) * (state.people?.hungry ? HUNGRY_TIME : 1));
+  return Math.min(TIME_MAX, sizeFactor(teamSize(state)) * (state.people?.hungry ? HUNGRY_TIME : 1)) * (arcologies(state, 'shifts').length ? SHIFT_TIME : 1);
 }
 
 /** Dauer einer Bauarbeit von seconds Sekunden mit dem jetzigen Trupp, in ms. Immer hierüber. */
 export const teamMs = (state, seconds) => Math.round(seconds * teamTime(state)) * 1000;
 
-/** Fertige Arkologien, wenn sie bei dieser Fraktion so wirken (merge in factions.js). */
+/** Fertige Arkologien, wenn sie bei dieser Fraktion so wirken (merge in factions.js). Alte Spielstände haben beim Laden noch keine. */
 const arcologies = (state, effect) =>
-  rulesOf(state).merge.arcology === effect ? state.base.buildings.filter((b) => b.type === 'arcology' && !b.merging) : [];
+  rulesOf(state)?.merge.arcology === effect ? state.base.buildings.filter((b) => b.type === 'arcology' && !b.merging) : [];
 
 /** Nahrung je Stunde. Sparsame Arkologien senken sie. */
 export function foodUse(state) {
