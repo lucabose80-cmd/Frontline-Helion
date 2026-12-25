@@ -332,7 +332,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
       {working && <Whereabouts state={state} building={building} status={statusId} />}
       {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
       {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
-      {(building.type === 'turret' || building.type === 'plasma') && <p className="muted">{gunText(state, Math.max(1, building.lvl))}</p>}
+      {(building.type === 'turret' || building.type === 'plasma') && <p className="muted">{gunText(state, Math.max(1, building.lvl), BUILDINGS[building.type].power)}</p>}
       {squad && building.type !== 'arcology' && <p className="muted">{guardText(state, squad.lvl)} {HOME_GUARDS}</p>}
             {building.type === 'guard' && working && !fighterOf(state, 'guard') && <p className="muted">Ruht: Deine Wachen starten {home ? 'vom Kern' : 'vom Leitstand'} aus.</p>}
       {!home && ['guard', 'command'].includes(building.type) && working && fighterOf(state, building.type) && <GuardDuty state={state} outpost={base} building={building} now={now} onDuty={onDuty} />}

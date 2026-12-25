@@ -262,7 +262,7 @@ function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
       </header>
       <p>
         {factionName(look, id) && `${buildingName(id)}: `}
-        {id === 'turret' || id === 'plasma' ? gunText(state, 1) : id === 'guard' ? `${guardText(state, 1)}${place === HOME ? ` ${HOME_GUARDS}` : ''}` : BUILDINGS[id].what}
+        {id === 'turret' || id === 'plasma' ? gunText(state, 1, BUILDINGS[id].power) : id === 'guard' ? `${guardText(state, 1)}${place === HOME ? ` ${HOME_GUARDS}` : ''}` : BUILDINGS[id].what}
       </p>
       {perches(state) && (id === 'turret' || id === 'plasma') && <p><small>Auf Fels: {PERCH_RANGE} Kachel weiter.</small></p>}
       <Rates id={id} state={state} base={base} anchor={anchor} />

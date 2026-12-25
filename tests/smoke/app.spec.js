@@ -913,9 +913,9 @@ test('Hauptbasis: Türme stellen, Horde abspielen, Schäden sehen', async ({ pag
   await expectGoodLayout(page);
   await sheet.getByRole('button', { name: 'Schließen' }).click();
 
-  // Vantas Türme: normale Höchstzahl, dazu eine Wachstube.
+  // Vantas große Türme: normale Höchstzahl, dazu eine Wachstube.
   await dev('Alles reparieren', 'Vanta', 'Türme sofort', 'Nest greift Basis an');
-  await expect.poll(async () => (await read()).base.buildings.filter((b) => b.type === 'plasma').length).toBe(4);
+  await expect.poll(async () => (await read()).base.buildings.filter((b) => b.type === 'plasma').length).toBe(2);
   await expect(page.locator('.map__notice--alarm')).toContainText('deiner Hauptbasis');
   await expectGoodLayout(page);
 });

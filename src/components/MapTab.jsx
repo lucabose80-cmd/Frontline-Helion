@@ -858,6 +858,10 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           {state.notice.home && 'Neu: Ab Kern 5 greift regelmäßig ein Nest deine Hauptbasis an, frühestens in 24 Stunden. Baue Plasmatürme und eine Wachstube (Baumenü, Verteidigung). '}
           {state.notice.probes && 'Neu: Sonden, Arkologie, Großschmelze und Plasmakraftwerk können jetzt je Fraktion etwas Eigenes. Tippe sie an. '}
           {state.notice.people && 'Neu: Deine Leute bauen jetzt selbst und essen mit. '}
+          {state.notice.towers &&
+            `Neu: Aus je drei Plasmatürmen ist ein großer geworden (2 × 2), mit dreifacher Kraft. Versetzen kostet nichts, stell sie an den Weg der Streuner. ${
+              state.notice.towers.refund > 0 ? `${formatAmount(state.notice.towers.refund)} Legierung erstattet. ` : ''
+            }`}
           {state.notice.refund !== undefined &&
             'Neu: Sonden fliegen den Weg, den du antippst. Außer Sicht bleibt alles auf dem letzten Stand.'}
           {state.notice.energy > 0 && ` Deine Sektorsonde ist zurück, ${formatAmount(state.notice.energy)} Energie erstattet.`}

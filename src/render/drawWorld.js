@@ -1,4 +1,5 @@
 import { aiBaseAt } from '../game/ai.js';
+import { BUILDINGS } from '../game/buildings.js';
 import { nestFill } from '../game/nests.js';
 import { isKnown, lastSeen, rectInSight } from '../game/sight.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
@@ -185,7 +186,9 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
   }
   if (tile >= 12) drawFoundations(ctx, base.buildings, tile, look);
   if (terrain && tile >= 12) drawBelow(ctx, base, tile, terrain);
-  for (const building of base.buildings) {
+  // Von hinten nach vorn (nach der unteren Kante): Hohe Türme verdecken, was hinter ihnen steht.
+  const bottom = (b) => b.y + BUILDINGS[b.type].h;
+  for (const building of [...base.buildings].sort((a, b) => bottom(a) - bottom(b))) {
     if (tile >= 12) drawBuilding(ctx, building, tile, now, color, stalled?.has(building.id), extras);
     else drawFarBuilding(ctx, building, tile, color, extras?.worn);
   }

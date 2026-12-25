@@ -8,7 +8,8 @@ import { ART_TILE, buildingOps } from '../../src/render/buildingArt.js';
 import { factionPixels } from '../../src/render/factionArt.js';
 import { SITE_KINDS } from '../../src/render/drawWorld.js';
 import { buildingStage, nextLook, outsideStage, stageCount } from '../../src/render/stages.js';
-import { canAim, turnedHead } from '../../src/render/aimedArt.js';
+import { canAim, shapeOf, turnedHead } from '../../src/render/aimedArt.js';
+import { bigCells } from '../../src/render/bigTowers.js';
 import { PIVOT, TOWER_SIZE, towerCells } from '../../src/render/baseTowers.js';
 import { stationArt, towerArt } from '../../src/render/towerArt.js';
 import { PROBE_ART } from '../../src/render/probeArt.js';
@@ -124,4 +125,24 @@ it.each(Object.keys(PIVOT))('Turm der Basis %s: je Fraktion und Stufe ein eigene
     }
   }
   expect(seen.size).toBe(4 * stageCount(type));
+});
+
+it('der große Plasmaturm: je Fraktion und Stufe ein eigenes Bild in 64 Pixeln, Gasse frei, beim Drehen nichts abgeschnitten', () => {
+  const seen = new Set();
+  const { art, turned, center, up } = shapeOf('plasma');
+  for (const look of ['aurora', ...RIVALS]) {
+    for (let stage = 0; stage < 4; stage++) {
+      const parts = ['base', 'head'].map((part) => bigCells(look, part, stage));
+      expect(parts.map((cells) => cells.length)).toEqual([art * (art + up), art * art]);
+      for (const cells of parts) {
+        expect(cells.every((c) => c === null || /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+        expect(cells.filter((c, i) => c && (i % art < 2 || i % art >= art - 2))).toHaveLength(0);
+      }
+      seen.add(String(parts));
+      const far = parts[1].map((c, i) => (c ? Math.hypot((i % art) + 0.5 - center[0], Math.floor(i / art) + 0.5 - center[1]) : 0));
+      expect(Math.max(...far), `${look} ${stage}`).toBeLessThanOrEqual(turned / 2);
+      expect(turnedHead('plasma', look, stage, 4).some(Boolean)).toBe(true);
+    }
+  }
+  expect(seen.size).toBe(16);
 });

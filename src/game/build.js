@@ -98,7 +98,8 @@ export function countLimit(type, base, state) {
   if (type === 'depot' || type === 'pump') return coreLevel(base) < 6 ? 1 : 2;
   if (type === 'fabricator' || type === 'coil') return 1;
   const limit = BUILDINGS[type].max * (1 + Math.floor(coreLevel(base) / 3));
-  return type === 'plasma' ? Math.ceil(limit * rulesOf(state).towers) : limit;
+  // Ein großer Turm ersetzt mehrere kleine, aufgerundet.
+  return type === 'plasma' ? Math.ceil(Math.ceil(limit * rulesOf(state).towers) / BUILDINGS.plasma.power) : limit;
 }
 
 /** Wie viele Gebäude dieses Typs stehen. Verschmolzene zählen mit ihren Teilen. */

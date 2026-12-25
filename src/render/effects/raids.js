@@ -1,3 +1,4 @@
+import { BUILDINGS } from '../../game/buildings.js';
 import { dryReach } from '../lanes.js';
 import { RAID_SECONDS_PER_TILE } from '../../game/balance.js';
 import { isHidden } from '../../game/guns.js';
@@ -289,13 +290,14 @@ export function gunCondition(group, { gun, from, to }) {
 }
 
 /** Geschütz- oder Plasmaturm auf dieser Kachel, sonst null. */
-export function turretOn(state, world, { x, y }) {
+export function turretOn(state, world, { x, y, w = 1 }) {
   for (const post of outpostsOf(state)) {
     const found = post.buildings.find((b) => b.type === 'turret' && post.x + b.x === x && deltaY(world, post.y + b.y, y) === 0);
     if (found) return found;
   }
   const plot = homePlot(state, world);
-  return state.base.buildings.find((b) => b.type === 'plasma' && plot.x + b.x === x && deltaY(world, plot.y + b.y, y) === 0) ?? null;
+  // Rückblicke aus der Zeit der kleinen Türme (1 × 1) gehören zu keinem heutigen.
+  return state.base.buildings.find((b) => b.type === 'plasma' && BUILDINGS[b.type].w === w && plot.x + b.x === x && deltaY(world, plot.y + b.y, y) === 0) ?? null;
 }
 
 /** Der Stand, wie er vor einem abgespielten Überfall war: Der Schaden entsteht vor den Augen. */

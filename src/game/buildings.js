@@ -69,7 +69,8 @@ export const BUILDINGS = {
 
   plasma: {
     what: 'Verteidigt die Hauptbasis. Am besten am Rand, wo der Weg der Streuner ankommt.',
-    group: 'defense', name: 'Plasmaturm', letter: 'X', w: 1, h: 1, terrain: ['ground'], cost: 40, max: 2,
+    // power: so viele frühere 1 × 1-Türme steckt in einem. Die Höchstzahl ist entsprechend kleiner.
+    group: 'defense', name: 'Plasmaturm', letter: 'X', w: 2, h: 2, terrain: ['ground'], cost: 120, max: 2, power: 3,
   },
 
   // where: 'outpost' gibt es nur in Außenposten, 'both' auch zu Hause. Der Leitstand begrenzt dort die Stufen der anderen.

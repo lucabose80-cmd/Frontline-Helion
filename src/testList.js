@@ -42,4 +42,31 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.66',
+    title: 'Große Türme (2 × 2) in der Hauptbasis',
+    points: [
+      {
+        id: 'big-towers-look',
+        text: 'Große Türme je Fraktion nah ansehen: Wirken sie mächtig und aus einem Guss mit Wachstube und Figuren? Auch nächstes Aussehen, beschädigt und Stromausfall.',
+        steps: [dev('Türme sofort'), go('plasma', 'Zum Plasmaturm'), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('Alles: nächstes Aussehen'), dev('Alles beschädigen'), dev('Stromausfall')],
+      },
+      {
+        id: 'big-towers-fight',
+        text: 'Basisangriff: Drehen sich die großen Köpfe sauber, sitzen Schüsse, Rauch und Balken richtig, und ist die Abwehr spürbar stark genug?',
+        steps: [dev('Alles reparieren'), dev('Türme sofort'), dev('Basisangriff ansehen'), dev('Horde auf Basis ansehen')],
+      },
+      {
+        id: 'big-towers-old',
+        text: '„Alte Türme laden“ (setzt kleine Türme und lädt sie wie einen alten Stand): Wird daraus je drei ein großer, stimmt der Hinweis mit der Erstattung?',
+        steps: [dev('Alte Türme laden', { risky: true }), go('plasma', 'Zum Plasmaturm')],
+        warn: '„Alte Türme laden“ ersetzt deine Plasmatürme.',
+      },
+      {
+        id: 'big-towers-place',
+        text: 'Einen Turm bauen oder versetzen, auch in voller Basis: Findest du Platz, und verdeckt der Turm nichts Wichtiges dahinter?',
+        steps: [go('home', 'Zur Basis')],
+      },
+    ],
+  },
 ];
