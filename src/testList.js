@@ -77,43 +77,6 @@ export const TEST_LIST = [
     ],
   },
   {
-    version: '0.6.37',
-    title: 'Fraktionen',
-    points: [
-      {
-        id: 'vanta-look',
-        text: '„Horde zum Ansehen“ mit „Vanta“: Gefällt dir der neue Straßenturm? Er steht geschlossen da und klappt zum Angriff auf, dann sieht man sein Auge.',
-        steps: [dev('Vanta'), dev('Horde zum Ansehen')],
-        tap: REPLAY,
-      },
-      {
-        id: 'vanta-attack',
-        text: 'Im selben Rückblick: Ein Riss läuft zur Horde, dann brechen große Dornen heraus. Beim zweiten Schlag reißen Krallen von hinten. Eindrucksvoll genug, auch ohne Zahlen?',
-        steps: [dev('Vanta'), dev('Horde zum Ansehen')],
-        tap: REPLAY,
-      },
-      {
-        id: 'merge-clear-2',
-        text: 'Arkologie, Großschmelze und Plasmakraftwerk bei jeder Fraktion antippen: Versteht man am gelben Streifen, was sie dort Besonderes können?',
-        warn: PARTS_WARN,
-        steps: [
-          parts('Arkologie', 'arcology'), go('arcology', 'Zur Arkologie'), dev('Bau sofort fertig', { unless: 'arcology' }),
-          parts('Großschmelze', 'megasmelter'), go('megasmelter', 'Zur Großschmelze'), dev('Bau sofort fertig', { unless: 'megasmelter' }),
-          parts('Plasmakraftwerk', 'plasmaplant'), go('plasmaplant', 'Zum Plasmakraftwerk'), dev('Bau sofort fertig', { unless: 'plasmaplant' }),
-          dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'),
-        ],
-        tap: ['.merge__go'],
-      },
-      {
-        id: 'sortie-home',
-        text: 'Mit „Aurora“ das Nest in der Bildmitte antippen, es greift deine Hauptbasis an: Auch dort gibt es jetzt den Gegenschlag. Bei Nestern, die dich nicht angreifen, steht der Grund.',
-        warn: '„Gegenschlag bereit“ stellt wenn nötig Türme und eine Wachstube hin und hebt den Kern auf mindestens Stufe 5.',
-        steps: [dev('Aurora'), dev('Gegenschlag bereit', { risky: true }), go('raider', 'Zum Nest')],
-        tap: ['Gegenschlag'],
-      },
-    ],
-  },
-  {
     version: '0.6.39',
     title: 'Wachen',
     points: [
@@ -174,6 +137,34 @@ export const TEST_LIST = [
         text: '„Zum Insekten-Nest“, dann „Zum Bestien-Nest“: Erkennst du auf einen Blick, wer dort brütet? Passen die neuen Nester zum Boden und zu den Tieren?',
         warn: 'Deckt die Karte dort auf.',
         steps: [dev('Zum Insekten-Nest'), dev('Zum Bestien-Nest')],
+      },
+    ],
+  },
+  {
+    version: '0.6.44',
+    title: 'Kombi-Gebäude',
+    points: [
+      {
+        id: 'merge-unique',
+        text: 'Arkologie, Großschmelze und Plasmakraftwerk bei jeder Fraktion antippen: Hat jetzt jede ihre eigene Wirkung, keine doppelt, und passt sie zu ihr?',
+        warn: PARTS_WARN,
+        steps: [
+          parts('Arkologie', 'arcology'), go('arcology', 'Zur Arkologie'), dev('Bau sofort fertig', { unless: 'arcology' }),
+          parts('Großschmelze', 'megasmelter'), go('megasmelter', 'Zur Großschmelze'), dev('Bau sofort fertig', { unless: 'megasmelter' }),
+          parts('Plasmakraftwerk', 'plasmaplant'), go('plasmaplant', 'Zum Plasmakraftwerk'), dev('Bau sofort fertig', { unless: 'plasmaplant' }),
+          dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'),
+        ],
+        tap: ['.merge__go'],
+      },
+      {
+        id: 'merge-surge',
+        text: 'Mit „Aurora“ das Plasmakraftwerk antippen und zünden: Versteht man, dass deine Basis dann stärker kämpft? Würdest du die Zündung für einen Angriff aufheben?',
+        warn: PARTS_WARN,
+        steps: [
+          dev('Aurora'), parts('Plasmakraftwerk', 'plasmaplant'), go('plasmaplant', 'Zum Plasmakraftwerk'), dev('Bau sofort fertig', { unless: 'plasmaplant' }),
+          dev('Zündung beenden'), dev('Spule voll laden'),
+        ],
+        tap: ['.merge__go', 'Zünden'],
       },
     ],
   },

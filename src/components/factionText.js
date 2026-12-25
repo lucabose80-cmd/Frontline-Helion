@@ -1,4 +1,4 @@
-import { BURST_BONUS, BURST_EVERY_MS, BURST_MS, GLOW_MS, HOUR_MS, STREAK_BONUS, STREAK_STEPS, WELCOME_SPEED } from '../game/balance.js';
+import { BURST_BONUS, BURST_EVERY_MS, BURST_MS, GLOW_MS, HOUR_MS, SHIFT_TIME, STREAK_BONUS, STREAK_STEPS, SURGE, TAPPED_USE, WELCOME_SPEED } from '../game/balance.js';
 import { PROBES, rulesOf } from '../game/factions.js';
 
 // Was Sonden und Kombi-Gebäude je Fraktion anders machen, in Worten. Die Zahlen kommen aus den Regeln.
@@ -8,12 +8,15 @@ const percent = (share) => `${Math.round(share * 100)} %`;
 
 const MERGES = {
   thrift: ['Dachgärten', 'Wer hier wohnt, isst ein Viertel weniger Nahrung.'],
+  shifts: ['Schichtbetrieb', `Hier wird rund um die Uhr gearbeitet: Alles, was du baust, dauert ${percent(1 - SHIFT_TIME)} kürzer. Mehrere zählen nicht doppelt.`],
   welcome: ['Unterschlupf', `Neue Leute ziehen ${WELCOME_SPEED === 2 ? 'doppelt' : `${WELCOME_SPEED}-mal`} so schnell in deine Basis.`],
   militia: ['Miliz', 'Wer hier wohnt, verteidigt die Basis mit. Bei mehreren kämpft nur die größte.'],
   streak: ['Serienbetrieb', `Läuft sie ohne Pause, bringt sie jede Stunde ${percent(STREAK_BONUS)} mehr Legierung, höchstens ${percent(STREAK_BONUS * STREAK_STEPS)}. Stockt sie, fängt sie von vorn an.`],
   burst: ['Stoßbetrieb', `Auf Knopfdruck ${hours(BURST_MS)} lang ${percent(BURST_BONUS)} mehr Legierung. Das geht alle ${hours(BURST_EVERY_MS)}.`],
+  tapped: ['Angezapfter Strom', `Zapft heimlich fremde Leitungen an und braucht selbst nur ${percent(TAPPED_USE)} der Energie.`],
   afterglow: ['Nachglühen', `Im Betrieb sammelt sie Glut. Fehlt Kristall oder Energie, läuft sie damit bis zu ${hours(GLOW_MS)} weiter.`],
   double: ['Doppelspeicher', 'Speichert Energie für zwei Zündungen statt für eine.'],
+  surge: ['Überspannung', `Während der Zündung kämpft deine Basis um ${percent(SURGE - 1)} stärker.`],
   auto: ['Selbstzünder', 'Zündet von allein, sobald der Speicher voll ist, auch wenn du weg bist.'],
   siphon: ['Abzweigung', 'Ist der Speicher voll, wird aus dem Überschuss Kristall.'],
 };

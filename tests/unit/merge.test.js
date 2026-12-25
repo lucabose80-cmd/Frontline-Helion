@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BURST_BONUS, CHARGE_CAP, COOLING, GLOW_MS, SIPHON } from '../../src/game/balance.js';
+import { BURST_BONUS, CHARGE_CAP, COOLING, GLOW_MS, SHIFT_TIME, SIPHON, SURGE, TAPPED_USE } from '../../src/game/balance.js';
 import {
   buildCost,
   cancelBuild,
@@ -10,11 +10,12 @@ import {
 } from '../../src/game/build.js';
 import { BUILDINGS, RECIPES } from '../../src/game/buildings.js';
 import { crewSlots } from '../../src/game/crews.js';
-import { canIgnite, capacity, coilCapacity, cooling, ignite, isBursting, resourceFlow, startBurst } from '../../src/game/economy.js';
+import { canIgnite, capacity, coilCapacity, cooling, ignite, isBursting, nominalUse, resourceFlow, startBurst } from '../../src/game/economy.js';
 import { mergeBlocker, mergeBuildings, mergeHints, mergeOptions, splitBuilding } from '../../src/game/merge.js';
-import { arrivalIn, foodUse } from '../../src/game/people.js';
-import { FACTION_IDS } from '../../src/game/factions.js';
-import { homeFighters } from '../../src/game/homeguard.js';
+import { arrivalIn, foodUse, teamTime } from '../../src/game/people.js';
+import { mergeText } from '../../src/components/factionText.js';
+import { FACTION_IDS, rulesOf } from '../../src/game/factions.js';
+import { homeFighters, homeShare } from '../../src/game/homeguard.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { createState } from '../../src/game/state.js';
 import { finishBuild, tick } from '../../src/game/time.js';
@@ -125,7 +126,7 @@ describe('Bauzeit', () => {
     const smelting = { ...start(colony(4, ['smelter', 0, 0, 4], ['smelter', 2, 0, 4])), faction: 'kael' };
     expect(merged(tick(smelting, 60000)).streakMs).toBeUndefined();
     expect(merged(tick(smelting, 300000)).streakMs).toBeLessThanOrEqual(10000);
-    let plant = start(colony(4, ['reactor', 0, 0, 4], ['coil', 2, 0, 4]));
+    const plant = { ...start(colony(4, ['reactor', 0, 0, 4], ['coil', 2, 0, 4])), faction: 'kael' };
     expect(coilCapacity(plant, merged(plant))).toBe(CHARGE_CAP[4]);
     expect(coilCapacity(plant, merged(tick(plant, 300000)))).toBe(2 * CHARGE_CAP[4]);
   });
@@ -171,7 +172,7 @@ describe('Verschmolzene Gebäude', () => {
   });
 
   it('Plasmakraftwerk: zwei Ladungen, Zünden nimmt eine, Trennen kappt auf eine', () => {
-    let state = merge(colony(4, ['reactor', 0, 0], ['coil', 2, 0]));
+    let state = { ...merge(colony(4, ['reactor', 0, 0], ['coil', 2, 0])), faction: 'kael' };
     state.res.energy = capacity(state.base);
     state = tick(state, 8 * HOUR);
     expect(state.charge).toBe(2 * CHARGE_CAP[1]);
@@ -204,11 +205,38 @@ describe('Eigene Wirkung je Fraktion', () => {
   };
   const alloy = (state) => state.res.alloy + (state.pending.alloy ?? 0);
 
-  it('Arkologie: sparen, schneller einziehen oder mitkämpfen', () => {
+  it('keine zwei Fraktionen haben dieselbe Wirkung', () => {
+    const effects = FACTION_IDS.flatMap((faction) => Object.values(rulesOf({ faction }).merge));
+    expect(new Set(effects).size).toBe(FACTION_IDS.length * RECIPES.length);
+    const texts = FACTION_IDS.flatMap((faction) => RECIPES.map((type) => mergeText({ faction }, type)[0]));
+    expect(new Set(texts).size).toBe(effects.length);
+  });
+
+  it('Angezapfter Strom: Vantas Großschmelze braucht halb so viel Energie und leistet dasselbe', () => {
+    const energy = (f) => resourceFlow(melting(f), 'energy').spending.find((e) => e.type === 'megasmelter').perHour;
+    expect(energy('vanta')).toBeCloseTo(energy('ferron') * TAPPED_USE);
+    expect(alloy(tick(melting('vanta'), HOUR / 2))).toBeCloseTo(alloy(tick(melting('ferron'), HOUR / 2)));
+    const listed = (f) => nominalUse(melting(f), merged(melting(f))).find((e) => e.id === 'energy').perHour;
+    expect(listed('vanta')).toBe(listed('ferron') * TAPPED_USE);
+  });
+
+  it('Überspannung: Während der Zündung kämpft Auroras Basis stärker, bei anderen nicht', () => {
+    const power = (faction, lit) => {
+      const state = as(faction, merge(colony(4, ['reactor', 0, 0, 4], ['coil', 2, 0, 4], ['guard', 6, 0, 2])));
+      return homeShare({ ...state, boostUntil: lit ? state.simTime + HOUR : 0 }, homeFighters(state).find((f) => f.building.type === 'guard'));
+    };
+    expect(power('aurora', true)).toBeCloseTo(power('aurora', false) * SURGE);
+    expect(power('kael', true)).toBe(power('kael', false));
+  });
+
+  it('Arkologie: sparen, schneller bauen, schneller einziehen oder mitkämpfen', () => {
     const state = merge(colony(4, ...towers()));
     const alone = splitBuilding(state, merged(state).id);
     const saves = FACTION_IDS.filter((f) => foodUse(as(f, state)) < foodUse(as(f, alone)));
-    expect(saves).toEqual(['aurora', 'ferron']);
+    expect(saves).toEqual(['aurora']);
+    // Ferron baut dafür schneller.
+    expect(teamTime(as('ferron', state)) / teamTime(as('aurora', state))).toBeCloseTo(SHIFT_TIME);
+    expect(teamTime(as('ferron', alone))).toBe(teamTime(as('aurora', alone)));
     const few = { ...state, people: { ...state.people, staff: 4 } };
     expect(arrivalIn(as('vanta', few))).toBe(arrivalIn(as('aurora', few)) / 2);
     const people = (s) => tick(s, HOUR).people.staff;
@@ -247,7 +275,7 @@ describe('Eigene Wirkung je Fraktion', () => {
       const state = as(faction, merge(colony(4, ['reactor', 0, 0, 4], ['coil', 2, 0, 4])));
       return { ...state, res: { ...state.res, energy: capacity(state.base), crystal: 0 }, pending: { ...state.pending, crystal: 0 }, charge: CHARGE_CAP[4] };
     };
-    expect(FACTION_IDS.map((f) => coilCapacity(plant(f), merged(plant(f))) / CHARGE_CAP[4])).toEqual([2, 1, 1, 2]);
+    expect(FACTION_IDS.map((f) => coilCapacity(plant(f), merged(plant(f))) / CHARGE_CAP[4])).toEqual([1, 1, 1, 2]);
     const auto = tick(plant('ferron'), 10000);
     expect(auto.boostUntil).toBeGreaterThan(10000);
     expect(tick(plant('vanta'), 10000).boostUntil).toBe(0);

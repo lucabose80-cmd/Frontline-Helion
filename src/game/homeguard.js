@@ -1,4 +1,4 @@
-import { CORE_GUARD_LESS, LOW, MIN_CORE, SORTIE_MS, SUPPLY_MIN } from './balance.js';
+import { CORE_GUARD_LESS, LOW, MIN_CORE, SORTIE_MS, SUPPLY_MIN, SURGE } from './balance.js';
 import { BUILDINGS } from './buildings.js';
 import { strengthShare } from './condition.js';
 import { rulesOf } from './factions.js';
@@ -51,10 +51,16 @@ export function homeNeed(uses) {
   return need;
 }
 
-/** Wirksame Kraft eines Verteidigers in Prozent: Versorgung mal Zustand, nie unter der Grenze. */
+/** Kämpft die Hauptbasis gerade mit Überspannung? Dann läuft eine Zündung aus dem Plasmakraftwerk. */
+export const isSurging = (state) =>
+  state.boostUntil > state.simTime &&
+  rulesOf(state).merge.plasmaplant === 'surge' &&
+  state.base.buildings.some((b) => b.type === 'plasmaplant' && b.lvl > 0 && !b.merging);
+
+/** Wirksame Kraft eines Verteidigers in Prozent: Versorgung mal Zustand, nie unter der Grenze, mit Überspannung mehr. */
 export function homeShare(state, { building, use }) {
   const supply = Math.min(100, ...Object.keys(use).map((id) => state.homeSupply[id]));
-  return strengthShare(state, `base:${building.id}`, Math.max(SUPPLY_MIN, supply));
+  return strengthShare(state, `base:${building.id}`, Math.max(SUPPLY_MIN, supply)) * (isSurging(state) ? SURGE : 1);
 }
 
 const ways = new Map();

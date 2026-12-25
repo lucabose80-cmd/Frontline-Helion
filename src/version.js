@@ -1,8 +1,18 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.43';
+export const APP_VERSION = '0.6.44';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.44',
+    date: '2026-12-25',
+    changes: [
+      'Jedes Kombi-Gebäude wirkt jetzt bei jeder Fraktion anders, keine Wirkung gibt es doppelt',
+      'Ferrons Arkologie: Schichtbetrieb, alles baut 10 % schneller. Sie spart keine Nahrung mehr',
+      'Vantas Großschmelze: Angezapfter Strom, sie braucht nur halb so viel Energie. Der Serienbetrieb bleibt bei Kael',
+      'Auroras Plasmakraftwerk: Überspannung, während der Zündung kämpft deine Basis um die Hälfte stärker. Die zweite Ladung bleibt bei Kael',
+    ],
+  },
   {
     version: '0.6.43',
     date: '2026-12-25',

@@ -90,7 +90,7 @@ function Rates({ id, state, base, anchor }) {
     perHour: anchor ? nominalOutput({ type: id, lvl: 1, ...anchor }, base).perHour : def.rate * def.factor[1],
   };
   const guarding = Object.entries(postUse(state, id)).map(([res, perHour]) => ({ id: res, perHour }));
-  const use = [...nominalUse({ type: id, lvl: 1 }), ...guarding];
+  const use = [...nominalUse(state, { type: id, lvl: 1 }), ...guarding];
   const extra = {
     habitat: `+${roomsOf({ type: 'habitat', lvl: 1 })} Wohnplätze`,
     depot: `+${DEPOT_CAP[1]} Lagerplatz`,
