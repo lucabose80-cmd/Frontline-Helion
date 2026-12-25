@@ -6,7 +6,7 @@ import { fine, isPlainBuildings } from './fine.js';
 import { drawShadow, pierImage, slabImage } from './foundation.js';
 import { buildShare, drawScaffold } from './scaffold.js';
 import { canAim, socketSprite } from './aimedArt.js';
-import { ART_TILE, buildingSprite, CHARGE_CORES, lookOf } from './buildingArt.js';
+import { ART_TILE, buildingSprite, chargeCore, lookOf } from './buildingArt.js';
 
 // Platzhalter-Grafik bis Etappe 3: farbige Kacheln, Gebäude aus buildingArt.js.
 
@@ -184,6 +184,9 @@ function drawRising(ctx, image, left, top, def, s, progress) {
   ctx.drawImage(image, 0, from, image.width, rows, left, top + from * scale, def.w * s, rows * scale);
 }
 
+/** Farben der Ladung im Gebäudebild je Fraktion: [Zelle, Glanz]. */
+const CHARGE_COLORS = { aurora: ['#4fe3ff', '#e8fbff'], ferron: ['#ff7a3c', '#ffe9a0'], vanta: ['#9a5fe0', '#e3ceff'], kael: ['#ffb454', '#fff6b0'] };
+
 /**
  * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), cooled (ids zum Hervorheben),
  * merges (Rahmen zum Verschmelzen, zeichnet drawWorld). worn(building): Schaden und Versorgung, auch im
@@ -243,12 +246,20 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
   }
 
   // Ist die Spule schwer beschädigt, bleibt ihre Anzeige dunkel.
-  const core = extras.worn?.(building).stage !== 3 && CHARGE_CORES[building.type];
+  const core = extras.worn?.(building).stage !== 3 && chargeCore(building.type, lookOf(accent));
   if (core && !unfinished && extras.charge > 0) {
     const px = s / ART_TILE;
     const rows = Math.max(1, Math.round(core.h * Math.min(1, extras.charge)));
-    ctx.fillStyle = extras.charge >= 1 ? '#fff6b0' : '#c58bff';
-    ctx.fillRect(left + core.x * px, top + (core.y + core.h - rows) * px, core.w * px, rows * px);
+    // Einzelne Zellen statt eines durchgehenden Strichs, in der Farbe der Fraktion.
+    const [color, bright] = CHARGE_COLORS[lookOf(accent) ?? 'aurora'];
+    for (let row = 0; row < rows; row++) {
+      if (row % 4 === 3) continue;
+      const y = top + (core.y + core.h - 1 - row) * px;
+      ctx.fillStyle = extras.charge >= 1 && row % 4 === 1 ? bright : color;
+      ctx.fillRect(left + core.x * px, y, core.w * px, px);
+      ctx.fillStyle = bright;
+      ctx.fillRect(left + (core.x + 1) * px, y, px, px);
+    }
   }
   if (extras.cooled?.includes(building.id)) drawGlow(ctx, x, y, w, h, COOL);
 

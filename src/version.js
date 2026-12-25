@@ -1,8 +1,16 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.55';
+export const APP_VERSION = '0.6.56';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.56',
+    date: '2026-12-25',
+    changes: [
+      'Die Ladeanzeige im Kraftwerk sitzt auch bei Ferron im Gebäude und zeigt einzelne Zellen in der Farbe der Fraktion',
+      'Die Horde springt beim Angreifen nicht mehr über Wasser: Sie läuft um den Graben herum bis an ihr Ziel',
+    ],
+  },
   {
     version: '0.6.55',
     date: '2026-12-25',

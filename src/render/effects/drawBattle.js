@@ -2,8 +2,9 @@ import { structureAt } from '../../game/repairs.js';
 import { SPIT_RANGE, WAVES } from '../../game/balance.js';
 import { stageOf } from '../../game/condition.js';
 import { BUILDINGS, buildingName } from '../../game/buildings.js';
-import { wetness } from '../../game/dry.js';
+import { dryWays, wetness } from '../../game/dry.js';
 import { spitOf } from '../../game/nests.js';
+import { pathLength, pointAlong } from '../../game/route.js';
 import { bigOnes, packSpot } from '../../game/pack.js';
 import { outpostsOf } from '../../game/places.js';
 import { cutPoint } from '../../game/raiders.js';
@@ -583,16 +584,36 @@ const BITES = [[0, -0.9], [-1.2, 0.2], [1.2, 0.3], [-0.6, 1.1], [0.7, 1.2], [-1.
 for (let n = 0; n < 16; n++) BITES.push([3.3 * Math.cos((n * Math.PI) / 8), 2.9 * Math.sin((n * Math.PI) / 8)]);
 const FLEE = 2.5; // Kacheln je Sekunde
 const SPREAD_MS = 900; // so lange laufen sie vom Weg zu dem, was sie treffen
+const FUNNEL = 3; // Kacheln, bis alle von ihrer Bahn auf den Weg eingeschwenkt sind
 
 /**
  * Die Überlebenden verteilen sich auf alles, was getroffen wird, nagen dort und laufen dann auf ihrem Weg
  * zurück, bis sie verschwinden.
  */
+const routes = new WeakMap();
+
+/** Weg zu Fuß vom Ende des Zugs zu einem Bissen, um Wasser herum: Punkte wie bei einem Überfall. */
+function biteRoute(world, ground, from, to) {
+  const tile = (p) => wrapY(world, Math.floor(p.y)) * world.w + Math.min(world.w - 1, Math.max(0, Math.floor(p.x)));
+  let known = routes.get(ground.wet);
+  if (!known) routes.set(ground.wet, (known = new Map()));
+  const key = `${tile(from)}>${tile(to)}`;
+  let tiles = known.get(key);
+  if (!tiles) known.set(key, (tiles = dryWays(world, [tile(to)], ground)(tile(from))));
+  // Die Kacheln dazwischen, erste und letzte sind die genauen Stellen.
+  const between = tiles.slice(1, -1).map((i) => {
+    const x = (i % world.w) + 0.5;
+    return { x, y: from.y + deltaY(world, from.y, Math.floor(i / world.w) + 0.5) };
+  });
+  return [from, ...between, to];
+}
+
 export function leavers(scene, group) {
   if (group.over >= BITE_MS) return [];
   const { state } = scene;
   const world = worldFor(state.seed);
-  const { wet } = wetness(state, world);
+  const ground = wetness(state, world);
+  const { wet } = ground;
   const end = raiderPoint(group);
   const spots = group.outlook.hits.map(({ key }) => structureAt(state, key)).filter(Boolean);
   const gone = Math.max(0, group.over - LEAVE_MS);
@@ -605,18 +626,34 @@ export function leavers(scene, group) {
     const places = BITES.filter(([x, y]) => flies || !wet[wrapY(world, Math.floor(spot.y + y)) * world.w + Math.min(world.w - 1, Math.max(0, Math.floor(spot.x + x)))]);
     const [dx, dy] = places[Math.floor(k / Math.max(1, spots.length)) % places.length] ?? [0, 0];
     const bite = { x: spot.x + dx, y: end.y + deltaY(world, end.y, spot.y) + dy };
-    // Wer weiter hinten läuft, kommt später an.
-    const run = SPREAD_MS + behind * 170;
+    // Zu Fuß geht es um das Wasser herum, Flieger nehmen die gerade Linie.
+    const route = flies ? [end, bite] : biteRoute(world, ground, end, bite);
+    const length = pathLength(route);
+    // Erst den Rest des Wegs, dann zum Bissen. Wer weiter hinten läuft, kommt später an.
+    const total = behind + length;
+    const run = SPREAD_MS + total * 170;
     const biting = group.over >= run && !gone;
-    // Vom Weg zu ihrem Bissen, nach dem Einschlag zurück auf den Weg.
-    const way = placeInLine(scene, group, n, gone ? (gone / 1000) * FLEE + behind * 0.4 : behind);
-    // Beim Nagen schauen sie auf das Ziel, auf dem Rückweg andersherum.
-    const left = biting ? dx > 0 : gone ? !way.left : bite.x < way.x;
-    const share = gone ? 1 - Math.min(1, gone / SPREAD_MS) : Math.min(1, group.over / run);
-    const here = { x: way.x + (bite.x - way.x) * share, y: way.y + (bite.y - way.y) * share };
+    // Zurück geht es denselben Weg.
+    const share = Math.min(1, group.over / run);
+    const walked = gone ? Math.max(0, total - (gone / 1000) * FLEE * 2) : share * total;
+    // Die eigene Bahn neben dem Weg läuft auf den ersten Kacheln aus.
+    const start = placeInLine(scene, group, n, behind);
+    const from = raiderPoint(group, behind);
+    const [ox, oy] = [start.x - from.x, deltaY(world, from.y, start.y)];
+    const along = (d) => {
+      const on = d < behind ? raiderPoint(group, behind - d) : pointAlong(route, d - behind);
+      const lane = Math.max(0, 1 - d / FUNNEL);
+      const mixed = { x: on.x + ox * lane, y: on.y + oy * lane };
+      return flies ? mixed : onLand(state, world, mixed, on);
+    };
+    const here = along(walked);
+    // Beim Nagen schauen sie auf das Ziel, sonst in Laufrichtung.
+    const next = along(Math.max(0, Math.min(total, walked + (gone ? -0.2 : 0.2))));
+    const left = biting ? dx > 0 : next.x < here.x;
     return {
       n,
-      ...(flies ? here : onLand(state, world, here, share > 0.5 ? bite : way)),
+      // Falls eine Ecke doch ins Wasser ragt, rücken sie zum Bissen hin ans Ufer.
+      ...(flies ? here : onLand(state, world, here, bite)),
       paint(ctx, p, { tile }, frame) {
         ctx.globalAlpha = Math.min(1, (BITE_MS - group.over) / 1200);
         drawBeast(ctx, p, tile, frame, { brood, n, wave, left, pose: biting ? 'eat' : 'walk' });
