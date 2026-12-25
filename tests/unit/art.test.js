@@ -8,13 +8,16 @@ import { ART_TILE, buildingOps } from '../../src/render/buildingArt.js';
 import { factionPixels } from '../../src/render/factionArt.js';
 import { SITE_KINDS } from '../../src/render/drawWorld.js';
 import { buildingStage, nextLook, outsideStage, stageCount } from '../../src/render/stages.js';
+import { canAim, turnedHead } from '../../src/render/aimedArt.js';
+import { PIVOT, TOWER_SIZE, towerCells } from '../../src/render/baseTowers.js';
 import { stationArt, towerArt } from '../../src/render/towerArt.js';
 import { PROBE_ART } from '../../src/render/probeArt.js';
 import { nestKind } from '../../src/render/nestArt.js';
 import { artSize, SITE_ICON_SIZE, sitePixels, siteIconPixels } from '../../src/render/siteArt.js';
 
 const RIVALS = ['ferron', 'vanta', 'kael'];
-const LOOKS = Object.keys(BUILDINGS).flatMap((type) => Array.from({ length: stageCount(type) }, (_, stage) => [type, stage]));
+// Die Türme der Basis haben eigene, feinere Bilder (Test weiter unten).
+const LOOKS = Object.keys(BUILDINGS).filter((type) => !canAim(type)).flatMap((type) => Array.from({ length: stageCount(type) }, (_, stage) => [type, stage]));
 
 it.each(LOOKS)('%s, Bild %i: lässt die Gasse für Figuren frei', (type, stage) => {
   const ops = buildingOps(type, '#4fe3ff', stage);
@@ -101,4 +104,24 @@ it('jede Art hat ein eigenes Nest, voll und leer verschieden', () => {
   expect(NESTS.map(artSize)).toEqual([48, 48, 48, 48]);
   expect(nestKind(1, 0.6)).toBe(nestKind(1));
   expect(nestKind(1, 0.4)).not.toBe(nestKind(1));
+});
+
+it.each(Object.keys(PIVOT))('Turm der Basis %s: je Fraktion und Stufe ein eigenes Bild, Gasse frei, beim Drehen nichts abgeschnitten', (type) => {
+  const seen = new Set();
+  for (const look of ['aurora', ...RIVALS]) {
+    for (let stage = 0; stage < stageCount(type); stage++) {
+      const parts = ['base', 'head'].map((part) => towerCells(look, type, part, stage));
+      for (const cells of parts) {
+        expect(cells.every((c) => c === null || /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+        expect(cells.filter((c, i) => c && (i % TOWER_SIZE < 3 || i % TOWER_SIZE >= TOWER_SIZE - 3))).toHaveLength(0);
+      }
+      seen.add(String(parts));
+      // Jeder Punkt des Kopfs liegt nah genug am Drehpunkt für das Kopfbild.
+      const [px, py] = PIVOT[type];
+      const far = parts[1].map((c, i) => (c ? Math.hypot((i % TOWER_SIZE) + 0.5 - px, Math.floor(i / TOWER_SIZE) + 0.5 - py) : 0));
+      expect(Math.max(...far)).toBeLessThan(20);
+      expect(turnedHead(type, look, stage, 4).some(Boolean)).toBe(true);
+    }
+  }
+  expect(seen.size).toBe(4 * stageCount(type));
 });

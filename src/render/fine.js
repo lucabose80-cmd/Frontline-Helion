@@ -25,7 +25,8 @@ export const isPlainBuildings = () => plain;
 
 /** image als doppelt so großes Canvas, je Bild nur einmal gerechnet. */
 export function fine(image) {
-  if (plain) return image;
+  // Schon fein gezeichnet (Türme der Basis).
+  if (plain || image.fineArt) return image;
   if (!cache.has(image)) cache.set(image, refine(image));
   return cache.get(image);
 }

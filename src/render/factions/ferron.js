@@ -140,40 +140,6 @@ export const FERRON = {
     if (n > 1) for (const [x, y] of [[31, 3], [41, 3], [28, 7], [44, 8], [33, 1], [39, 1]]) rect(n === 3 ? WHITE : F.red, x, y, 1, 2);
     if (n === 3) for (const [x, y] of [[4, 2], [22, 27]]) drone(g, x, y);
   },
-  // Stachelkugel: je Stufe mehr Stacheln.
-  turret({ rect, oval, poly, outline }, n) {
-    for (const x of [4, 11]) rect(F.dark, x, 11, 1, 4);
-    const spikes = [[[8, 0], [6.5, 6], [9.5, 6]], [[3, 3], [4, 9], [8, 5]], [[13, 3], [12, 9], [8, 5]], [[2.5, 10], [6, 7], [6, 11]], [[13.5, 10], [10, 7], [10, 11]]];
-    for (const points of spikes.slice(0, [1, 3, 5][n])) poly(F.light, points);
-    oval(F.mid, 8, 9, [3.4, 4, 4.4][n]);
-    outline();
-    oval(F.light, 7.2, 8.2, 2);
-    rect(LINE, 6, 9, 5, 3);
-    rect(F.red, 7, 10, 3, 1);
-    if (n === 2) for (const [x, y] of [[7, 0], [3, 4], [12, 4]]) rect(F.red, x, y, 1, 2);
-  },
-  // Stachelturm: eine Kugel auf einem dünnen Bein, rundum gespickt.
-  plasma({ rect, oval, poly, outline }, n) {
-    const cy = [8, 7, 7, 7][n];
-    rect(F.dark, 7, 9, 2, 6);
-    rect(F.dark, n > 1 ? 4 : 5, 14, n > 1 ? 8 : 6, 1);
-    const r = [3, 3.4, 3.6, 4][n];
-    const count = [5, 7, 8, 10][n];
-    for (let i = 0; i < count; i++) {
-      const angle = -Math.PI / 2 + (i / count) * Math.PI * 2;
-      const [x, y] = [Math.cos(angle), Math.sin(angle)];
-      const reach = i % 2 && n < 3 ? 5.4 : 6.6;
-      poly(F.light, [[8 + x * reach, cy + y * reach], [8 - y * 1.4 + x * 2, cy + x * 1.4 + y * 2], [8 + y * 1.4 + x * 2, cy - x * 1.4 + y * 2]]);
-    }
-    oval(F.shell, 8, cy, r);
-    outline();
-    oval(F.shade, 8.6, cy + 0.8, r - 0.8);
-    oval(F.shell, 7.6, cy - 0.4, r - 1);
-    rect(LINE, 6, cy - 1, 4, 3);
-    rect(F.red, n ? 6 : 7, cy, n ? 4 : 2, 1);
-    if (n > 1) rect('#ffd0a0', 7, cy, 2, 1);
-    if (n === 3) for (const [x, y] of [[7, 0], [2, 7], [13, 7]]) rect(F.red, x, y, 1, 2);
-  },
   // Kleiner Stock auf einer Kachel.
   habitat({ rect, outline }, n) {
     const widths = [[6, 10], [6, 10, 12], [4, 8, 12, 12], [6, 10, 12, 12]][n];

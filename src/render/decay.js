@@ -34,6 +34,7 @@ function filter(image, stage, dim, seed, flat) {
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
+  out.fineArt = image.fineArt;
   const ctx = out.getContext('2d');
   ctx.drawImage(image, 0, 0);
   const data = ctx.getImageData(0, 0, w, h);

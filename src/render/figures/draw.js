@@ -91,6 +91,8 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
           buildingSprite(part.type, accent, buildingStage(part.type, building.lvl)),
           (building.x + part.dx) * ART_TILE + out(part.dx, size.w, w),
           (building.y + part.dy) * ART_TILE + out(part.dy, size.h, h),
+          size.w * ART_TILE,
+          size.h * ART_TILE,
         );
       }
     }
