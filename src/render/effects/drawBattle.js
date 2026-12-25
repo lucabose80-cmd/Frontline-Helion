@@ -1,18 +1,20 @@
 import { structureAt } from '../../game/repairs.js';
-import { WAVES } from '../../game/balance.js';
+import { SPIT_RANGE, WAVES } from '../../game/balance.js';
 import { stageOf } from '../../game/condition.js';
 import { BUILDINGS, buildingName } from '../../game/buildings.js';
+import { wetness } from '../../game/dry.js';
 import { spitOf } from '../../game/nests.js';
+import { bigOnes, packSpot } from '../../game/pack.js';
 import { outpostsOf } from '../../game/places.js';
 import { cutPoint } from '../../game/raiders.js';
-import { deltaY } from '../../game/ring.js';
+import { deltaY, wrapY } from '../../game/ring.js';
 import { homePlot, inSight, worldFor } from '../../game/sight.js';
 import { towerName } from '../../game/towers.js';
 import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
 import { worldToScreen } from '../camera.js';
-import { broodOf, drawBeast } from '../figures/beast.js';
+import { broodOf, canFly, drawBeast } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
 import { fine } from '../fine.js';
@@ -20,6 +22,7 @@ import { decay } from '../decay.js';
 import { drawGroundTile } from '../ground.js';
 import { roadPainter } from '../drawOuter.js';
 import { roadFumes } from '../roadBreak.js';
+import { drySide, onLand } from '../lanes.js';
 import { drawSite } from '../siteArt.js';
 import { buildingStage, outsideStage } from '../stages.js';
 import { FACTIONS } from '../figures/sprites.js';
@@ -30,53 +33,55 @@ import { marching, packOf } from '../wildlife.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots, homeHouses, homeSpots } from './patrol.js';
-import { ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, raiderPoint, shotBeat, squadAt, isSecondHit, towerOn, turretOn } from './raids.js';
+import { aimOf, ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunCondition, isHomeSquad, isSquad, LEAVE_MS, lifeOf, livingOf, raiderPoint, shotBeat, squadAt, isSecondHit, towerOn, turretOn } from './raids.js';
 
 // Der Kampf eines Überfalls: Streuner, Türme und Wachen, Treffer und was am Ende kaputt ist. Live und im
 // Rückblick dasselbe Bild.
 
 const LINE = '#04060b';
 
-const ROW = [-2, -1, 0, 1, 2]; // quer zum Weg
-/** Vorn in der Horde: hinter dem Anführer die vier Großen, dazwischen kleine. */
-const FRONT = [[0, 0], [2, -1.3], [2.7, 1.4], [4.9, -1.2], [5.6, 1.5], [0.6, 1.4], [0.5, -1.5], [1.4, 0.2], [3.4, -1.7], [3.6, 0], [4.2, 1.7], [4.5, 0.4], [6.4, -1.7]];
+/** Kacheln von der Mitte eines großen Tiers bis zu seinem Balken. */
+const TOP = { leader: 1.7, special: 1.25 };
 
 /**
- * Platz von Tier n einer Welle: [Kacheln hinter dem Ersten, Kacheln neben dem Weg]. Alle übrigen drängen sich
- * in Fünferreihen.
+ * Wo Tier n im Zug läuft: { x, y, left (Blick nach links) }. Jedes hat seine eigene Bahn und pendelt etwas. Nur
+ * Flieger kreuzen Wasser, die anderen rücken enger zusammen. Am Anfang laufen alle dicht beieinander los.
+ * slot: Kacheln hinter dem Ersten.
  */
-function packPlace(n, wave) {
-  const front = WAVES[wave].elite ? FRONT : [[0, 0]];
-  if (n < front.length) return front[n];
-  const m = n - front.length;
-  const row = Math.floor(m / ROW.length);
-  // Leicht versetzt, damit es wimmelt statt marschiert.
-  return [front.at(-1)[0] + 1 + row * 0.95 + ((m * 7) % 5) * 0.13, ROW[m % ROW.length] + ((row % 2) - 0.5) * 0.35];
-}
-const packPlaces = (count, wave) => Array.from({ length: count }, (_, n) => packPlace(n, wave));
-
-/**
- * Platz eines Tiers im Zug: { x, y, left (Blick nach links) }, side quer zur Laufrichtung. Am Anfang laufen alle
- * dicht beieinander los, erst unterwegs zieht sich der Zug auseinander.
- */
-function placeInLine(group, slot, side) {
+function placeInLine({ state, world }, group, n, slot = packSpot(n, group.outlook.size, group.outlook.wave)[0]) {
+  const { size, wave } = group.outlook;
   const behind = slot * Math.min(1, (group.walked + 3) / 10);
+  const at = group.walked - behind;
   const [front, back] = [raiderPoint(group, behind - 1), raiderPoint(group, behind + 1)];
   const [dx, dy] = [front.x - back.x, front.y - back.y];
   const long = Math.hypot(dx, dy) || 1;
   const on = raiderPoint(group, behind);
-  return { x: on.x - (dy / long) * side, y: on.y + (dx / long) * side, left: dx < 0 };
+  const lane = packSpot(n, size, wave)[1] + (n ? 0.45 * Math.sin(group.walked * 1.1 + n * 2.4) : 0);
+  const flies = canFly(broodOf(nestOf(group)), n, wave);
+  const side = flies ? lane : drySide(state, world, group.raid.tiles, at, lane);
+  const spot = { x: on.x - (dy / long) * side, y: on.y + (dx / long) * side };
+  return { ...(flies ? spot : onLand(state, world, spot, on)), left: dx < 0 };
 }
 
-/** Lichtpunkte steigen auf, wo Streuner besiegt wurden. */
-function dissolve(ctx, at, tile, share) {
-  for (let i = 0; i < 9; i++) {
-    const size = Math.max(2, Math.round((tile / 8) * (1 - share)));
-    const x = at.x + (((i * 13) % 9) - 4) * (tile / 9) * (1 + share);
-    const y = at.y + (((i * 7) % 7) - 3) * (tile / 9) - share * tile * (0.6 + (i % 3) * 0.4);
-    ctx.fillStyle = ['#ffffff', '#4fe3ff', '#ffe45c'][i % 3];
-    ctx.fillRect(Math.round(x), Math.round(y), size, size);
-  }
+/** Wo Tier n gerade ist. Vom Nest aus reiht es sich erst ein, nach seinem Tod bleibt es, wo es fiel. */
+export function beastAt(scene, group, n) {
+  const { state, world, now, replay } = scene;
+  const fallen = group.fallen.find((f) => f.n === n && f.age >= 0);
+  const then = fallen ? { ...group, walked: fallen.at } : group;
+  const pack = packBehind(state, group, replay);
+  return marching(world, pack, n, { on: placeInLine(scene, then, n), walked: then.walked }, fallen && !replay ? now - fallen.age : now);
+}
+
+/** Wohin ein Verteidiger schießt: { n, x, y }. */
+function targetOf(scene, group, gun) {
+  const n = aimOf(group, gun);
+  return { n, ...beastAt(scene, group, n) };
+}
+
+/** Wie weit sie gerade speien: weiter nur, solange von den besonderen Gegnern noch einer lebt. */
+function spitNow(group) {
+  const { wave } = group.outlook;
+  return livingOf(group).some((n) => n && n < bigOnes(wave)) ? spitOf(nestOf(group), wave) : SPIT_RANGE;
 }
 
 /** Funken, wo etwas trifft. */
@@ -147,10 +152,10 @@ function gunMover(scene, group, fight, n) {
   const hot = isHot(group, fight, single);
   // Solange er beschossen wird, sieht man wenigstens Kratzer.
   const stage = Math.max(hot ? 1 : 0, stageOf(condition));
-  const front = raiderPoint(group, n % 2 ? 0.9 : 0);
+  const front = targetOf(scene, group, fight.gun);
   const [cx, cy] = [rect.x + rect.w / 2, rect.y + rect.h / 2];
   // Speien können sie nur auf kurze Entfernung.
-  const spat = Math.hypot(front.x - cx, deltaY(world, cy, front.y)) <= spitOf(nestOf(group), group.outlook.wave) + 1;
+  const spat = Math.hypot(front.x - cx, deltaY(world, cy, front.y)) <= spitNow(group) + 1;
   const power = outsideStage((turret ?? tower)?.lvl ?? 1);
   const heat = heatOf(fight);
   return {
@@ -206,7 +211,7 @@ function overMovers(scene, group, fights) {
     const again = isSecondHit(group, fight.gun, attack);
     const heat = heatOf(fight);
     return [{
-      ...raiderPoint(group, n % 2 ? 0.9 : 0),
+      ...targetOf(scene, group, fight.gun),
       paint: (ctx, to, { tile }, frame) => attack.over(ctx, { to, u: Math.max(1, tile / 16), beat: single ?? (frame + n * 7) % attack.cycle, power, heat, again }),
     }];
   });
@@ -240,7 +245,7 @@ function squadSpots(scene, gun) {
 /** Die beiden Wachen, die sonst Streife gehen, laufen den Streunern entgegen und greifen selbst an. */
 function squadMovers(scene, group, fight) {
   const { state, world, camera, view, faction } = scene;
-  const foe = raiderPoint(group);
+  const foe = targetOf(scene, group, fight.gun);
   const attack = ATTACKS.guard[style(scene)];
   const single = shotBeat(group, fight.gun, attack);
   return squadSpots(scene, fight.gun).map((spot, n) => {
@@ -384,7 +389,7 @@ function breakMovers(scene, group) {
     });
   }
   // Die Tiere liegen über allem, was sie anknabbern, die Schrift über allem.
-  return [...out, ...leavers(state, group), ...bars, ...labels];
+  return [...out, ...leavers(scene, group), ...bars, ...labels];
 }
 
 /** Zeigt im Rückblick, worauf sie es abgesehen haben. */
@@ -462,7 +467,7 @@ export function battleMovers(scene) {
     });
     out.push(...fallenMovers(scene, group, seen));
     if (through) out.push(...breakMovers(scene, group));
-    else if (!(group.fading >= 1)) out.push(...packMovers(scene, group, seen));
+    else if (!(group.fading >= 1)) out.push(...packMovers(scene, group, fights, seen));
     // Danach gehen die Wachen wieder Streife.
     for (const fight of isDone(group) ? [] : fights) if (isSquad(fight.gun)) out.push(...squadMovers(scene, group, fight));
     if (replay) out.push(...defenderMarks(scene, group, fights));
@@ -493,73 +498,80 @@ const packBehind = (state, group, replay) =>
     ? { nest: nestOf(group), wave: group.outlook.wave, size: group.outlook.size, start: -Infinity, herd: 0 }
     : packOf(state, group.raid.nest);
 
-/** Das laufende Rudel mit seiner Kraft als Balken, oder wie es sich auflöst. */
-function packMovers({ state, world, now, replay: named }, group, seen) {
-  const { size, wave, strength } = group.outlook;
+/** Wer gerade getroffen wird: Nummern der Tiere, auf die jemand schießt. */
+function struckNow(group, fights) {
+  const out = new Set();
+  for (const { gun, firing } of fights) if (firing && gun.supply > 0) out.add(aimOf(group, gun));
+  return out;
+}
+
+/** Ein schmaler Balken über einem Tier. */
+function lifeBar(ctx, at, top, width, left) {
+  ctx.fillStyle = LINE;
+  ctx.fillRect(at.x - width / 2 - 1, at.y - top - 1, width + 2, 5);
+  ctx.fillStyle = '#ff5a5a';
+  ctx.fillRect(at.x - width / 2, at.y - top, width * left, 3);
+}
+
+/** Das laufende Rudel, jedes Tier für sich, und über dem vordersten die Kraft des ganzen Rudels. */
+function packMovers(scene, group, fights, seen) {
+  if (group.fading !== null) return [];
+  const { size, wave } = group.outlook;
   const brood = broodOf(nestOf(group));
-  const pack = packBehind(state, group, named);
-  const out = packPlaces(size - group.fallen.filter(({ age }) => age >= 0).length, wave).flatMap(([behind, side], n) => {
-    // Es laufen genau die los, die sich am Nest gesammelt haben.
-    const place = placeInLine(group, behind, side);
-    const on = group.fading !== null ? place : marching(world, pack, n, { on: place, walked: group.walked }, now);
-    if (!seen(on)) return [];
-    return [
-      {
-        x: on.x,
-        y: on.y,
-        paint(ctx, at, { tile }, frame) {
-          if (group.fading !== null) dissolve(ctx, at, Math.max(12, tile), group.fading);
-          else drawBeast(ctx, at, tile, frame, { brood, n, wave, pose: on.pose, left: on.left });
-        },
+  const struck = struckNow(group, fights);
+  const living = livingOf(group).map((n) => ({ n, on: beastAt(scene, group, n) }));
+  const out = living.filter(({ on }) => seen(on)).map(({ n, on }) => {
+    const life = lifeOf(group, n);
+    return {
+      x: on.x,
+      y: on.y,
+      paint(ctx, at, { tile }, frame) {
+        drawBeast(ctx, at, tile, frame, { brood, n, wave, pose: on.pose, left: on.left, hit: struck.has(n) && (frame + n) % 4 === 0 });
+        if (life !== null && life < 1) lifeBar(ctx, at, tile * (n ? TOP.special : TOP.leader), Math.max(12, tile), life);
       },
-    ];
+    };
   });
-  if (group.fading !== null) return out;
   // Wer weiter unten steht, verdeckt die anderen.
   out.sort((a, b) => a.y - b.y);
+  const first = living.reduce((a, b) => (packSpot(b.n, size, wave)[0] < packSpot(a.n, size, wave)[0] ? b : a), living[0]);
+  if (!first) return out;
+  const top = bigOnes(wave) ? TOP.leader : 0.7;
   out.push({
-    ...raiderPoint(group),
+    x: first.on.x,
+    y: first.on.y,
     paint(ctx, at, { tile }) {
       const width = Math.max(26, tile * 1.4);
+      const y = at.y - tile * top - 11;
       ctx.fillStyle = LINE;
-      ctx.fillRect(at.x - width / 2 - 1, at.y - tile * 0.5 - 11, width + 2, 7);
+      ctx.fillRect(at.x - width / 2 - 1, y, width + 2, 7);
       // Was ein Schlag aus dem Versteck gerade gekostet hat, blitzt violett nach.
-      const [struck] = ambushesAt(group);
-      if (struck) {
+      const [blow] = ambushesAt(group);
+      if (blow) {
         ctx.fillStyle = STRIKE_COLOR;
-        ctx.fillRect(at.x - width / 2, at.y - tile * 0.5 - 10, width * struck.before, 5);
+        ctx.fillRect(at.x - width / 2, y + 1, width * blow.before, 5);
       }
       ctx.fillStyle = '#ff5a5a';
-      ctx.fillRect(at.x - width / 2, at.y - tile * 0.5 - 10, width * group.left, 5);
-      if (named) badge(ctx, at.x, at.y - tile * 0.5 - 21, `${WAVES[wave].name} ${Math.ceil(strength * group.left)}/${strength}`, '#ff8a8a');
+      ctx.fillRect(at.x - width / 2, y + 1, width * group.left, 5);
+      if (scene.replay) badge(ctx, at.x, y - 10, `${WAVES[wave].name}: ${living.length} von ${size}`, '#ff8a8a');
     },
   });
   return out;
 }
 
-/** Gefallene: Sie blitzen auf und lösen sich dort auf, wo sie getroffen wurden. Nichts bleibt liegen. */
-function fallenMovers({ state, world, now, replay }, group, seen) {
-  const pack = packBehind(state, group, replay);
+const DEATH_MS = 900;
+
+/** Gefallene kippen dort um, wo es sie traf, und verblassen. Nichts bleibt liegen. */
+function fallenMovers(scene, group, seen) {
   const [brood, wave] = [broodOf(nestOf(group)), group.outlook.wave];
-  return group.fallen.flatMap(({ at, age }, k) => {
-    if (age < 0 || age >= FADE_MS) return [];
-    const n = group.outlook.size - 1 - k;
-    const [behind, side] = packPlace(n, wave);
-    const place = placeInLine({ points: group.points, walked: at }, behind, side);
-    // Liegt das Nest nah an der Abwehr, trifft es manche, bevor sie sich eingereiht haben.
-    const on = marching(world, pack, n, { on: place, walked: at }, replay ? now : now - age);
+  return group.fallen.flatMap(({ n, age }) => {
+    if (age < 0 || age >= DEATH_MS) return [];
+    const on = beastAt(scene, group, n);
     if (!seen(on)) return [];
     return [
       {
         x: on.x,
         y: on.y,
-        paint(ctx, p, { tile }, frame) {
-          const size = Math.max(12, tile);
-          if (age < 300) {
-            drawBeast(ctx, p, tile, 0, { brood, n, wave, pose: 'look', left: on.left });
-            sparks(ctx, p, Math.max(1, Math.round(tile / 14)), frame, ['#ffffff']);
-          } else dissolve(ctx, p, size, age / FADE_MS);
-        },
+        paint: (ctx, p, { tile }, frame) => drawBeast(ctx, p, tile, frame, { brood, n, wave, pose: 'look', left: on.left, hit: age < 120, dying: age < 120 ? 0 : age / DEATH_MS }),
       },
     ];
   });
@@ -576,29 +588,35 @@ const SPREAD_MS = 900; // so lange laufen sie vom Weg zu dem, was sie treffen
  * Die Überlebenden verteilen sich auf alles, was getroffen wird, nagen dort und laufen dann auf ihrem Weg
  * zurück, bis sie verschwinden.
  */
-function leavers(state, group) {
+export function leavers(scene, group) {
   if (group.over >= BITE_MS) return [];
+  const { state } = scene;
   const world = worldFor(state.seed);
-  const alive = group.outlook.size - group.fallen.filter(({ age }) => age >= 0).length;
+  const { wet } = wetness(state, world);
   const end = raiderPoint(group);
   const spots = group.outlook.hits.map(({ key }) => structureAt(state, key)).filter(Boolean);
   const gone = Math.max(0, group.over - LEAVE_MS);
   const [brood, wave] = [broodOf(nestOf(group)), group.outlook.wave];
-  return packPlaces(alive, wave).map(([behind, side], n) => {
-    const [dx, dy] = BITES[Math.floor(n / Math.max(1, spots.length)) % BITES.length];
-    const spot = spots[n % spots.length] ?? end;
+  return livingOf(group).map((n, k) => {
+    const behind = packSpot(n, group.outlook.size, wave)[0];
+    const spot = spots[k % spots.length] ?? end;
+    // Am Wasser drängen sie sich auf der trockenen Seite.
+    const flies = canFly(brood, n, wave);
+    const places = BITES.filter(([x, y]) => flies || !wet[wrapY(world, Math.floor(spot.y + y)) * world.w + Math.min(world.w - 1, Math.max(0, Math.floor(spot.x + x)))]);
+    const [dx, dy] = places[Math.floor(k / Math.max(1, spots.length)) % places.length] ?? [0, 0];
     const bite = { x: spot.x + dx, y: end.y + deltaY(world, end.y, spot.y) + dy };
     // Wer weiter hinten läuft, kommt später an.
     const run = SPREAD_MS + behind * 170;
     const biting = group.over >= run && !gone;
     // Vom Weg zu ihrem Bissen, nach dem Einschlag zurück auf den Weg.
-    const way = placeInLine(group, gone ? (gone / 1000) * FLEE + behind * 0.4 : behind, side);
+    const way = placeInLine(scene, group, n, gone ? (gone / 1000) * FLEE + behind * 0.4 : behind);
     // Beim Nagen schauen sie auf das Ziel, auf dem Rückweg andersherum.
     const left = biting ? dx > 0 : gone ? !way.left : bite.x < way.x;
     const share = gone ? 1 - Math.min(1, gone / SPREAD_MS) : Math.min(1, group.over / run);
+    const here = { x: way.x + (bite.x - way.x) * share, y: way.y + (bite.y - way.y) * share };
     return {
-      x: way.x + (bite.x - way.x) * share,
-      y: way.y + (bite.y - way.y) * share,
+      n,
+      ...(flies ? here : onLand(state, world, here, share > 0.5 ? bite : way)),
       paint(ctx, p, { tile }, frame) {
         ctx.globalAlpha = Math.min(1, (BITE_MS - group.over) / 1200);
         drawBeast(ctx, p, tile, frame, { brood, n, wave, left, pose: biting ? 'eat' : 'walk' });
