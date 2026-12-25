@@ -1,4 +1,4 @@
-import { PENDING, START_RESOURCES } from './balance.js';
+import { COST, PENDING, START_RESOURCES } from './balance.js';
 import { BUILDINGS, jobSeconds } from './buildings.js';
 import { roadKey } from './condition.js';
 import { FACTION_IDS, PROBES } from './factions.js';
@@ -6,7 +6,7 @@ import { housing } from './people.js';
 import { mapBuildings } from './places.js';
 import { startQueued } from './crews.js';
 import { charge } from './resources.js';
-import { buildCost } from './build.js';
+import { buildCost, nearestAnchor, perches } from './build.js';
 import { homeSector, sectorRect, spotSector } from './explore.js';
 import { aiHomes, revealRect, worldFor } from './sight.js';
 import { createPending, SAVE_VERSION, startKnown } from './state.js';
@@ -113,6 +113,59 @@ function hitKey(save, target) {
   return `post:${command?.id ?? 0}`;
 }
 
+// Grundkosten und Zahl der kleinen Plasmatürme, die bis 0.6.65 auf einer Kachel standen.
+const SMALL_TOWER_COST = 40;
+const SMALL_TOWERS_PER_BIG = 3;
+
+/**
+ * Große Plasmatürme (2 × 2): Laufende und eingereihte Aufträge an Türmen werden erstattet, je drei fertige
+ * werden einer mit der höchsten Stufe und dem besten Zustand. Er steht auf seinem alten Feld oder so nah
+ * daran wie möglich. Findet er keinen Platz, kommt alles zurück, was in seine Gruppe geflossen ist. Die
+ * Erstattung darf über die Lagergrenze.
+ */
+function greatTowers(save) {
+  const old = save.base.buildings.filter((b) => b.type === 'plasma');
+  if (!old.length) return { ...save, v: 19 };
+  const step = (lvl) => SMALL_TOWER_COST * COST[lvl];
+  let refund = 0;
+  const finished = [];
+  const gone = new Set(old.map((b) => b.id));
+  for (const b of old) {
+    if (b.buildEnd !== null) refund += step(b.lvl);
+    if (save.queue.includes(b.id)) refund += step(b.lvl);
+    if (b.lvl > 0) finished.push({ ...b, buildEnd: null, crew: null });
+  }
+  finished.sort((a, b) => b.lvl - a.lvl || a.id - b.id);
+
+  const wear = { ...save.wear };
+  for (const id of gone) delete wear[`base:${id}`];
+  let base = { ...save.base, buildings: save.base.buildings.filter((b) => b.type !== 'plasma') };
+  for (let n = 0; n < finished.length; n += SMALL_TOWERS_PER_BIG) {
+    const group = finished.slice(n, n + SMALL_TOWERS_PER_BIG);
+    const [{ buildMs, march, ...first }] = group;
+    const spot = nearestAnchor(base, 'plasma', first.x, first.y, undefined, perches(save));
+    if (!spot) {
+      for (const { lvl } of group) for (let l = 0; l < lvl; l++) refund += step(l);
+      continue;
+    }
+    base = { ...base, buildings: [...base.buildings, { ...first, ...spot }] };
+    const best = Math.max(...group.map((b) => save.wear[`base:${b.id}`] ?? 100));
+    if (best < 100) wear[`base:${first.id}`] = best;
+  }
+  const next = {
+    ...save,
+    v: 19,
+    res: { ...save.res, alloy: save.res.alloy + refund },
+    base,
+    wear,
+    queue: save.queue.filter((id) => !gone.has(id)),
+    notice: { ...save.notice, towers: { refund } },
+  };
+  // Trupps, die an Türmen gebaut haben, sind frei.
+  startQueued(next, next.lastTick);
+  return next;
+}
+
 // Schritte von einer Spielstand-Version zur nächsten.
 const MIGRATIONS = {
   // Wirtschaft: Startvorräte auffüllen, Ausgang und Rechenzeit anlegen, Trupp-Nummern vergeben.
@@ -187,6 +240,7 @@ const MIGRATIONS = {
   }),
   // Felsen räumen und Wasser zuschütten.
   17: (save) => ({ ...save, v: 18, clearing: [] }),
+  18: greatTowers,
 };
 
 export function serialize(state) {

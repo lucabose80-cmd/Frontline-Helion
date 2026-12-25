@@ -1,8 +1,10 @@
 import { GLOW_MS, HOUR_MS, LIMITED, STREAK_STEPS, WAVE_ORDER } from '../game/balance.js';
 import { moatTiles } from './moat.js';
-import { buildableIn, buildingAt, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
+import { buildableIn, buildingAt, cellFits, coreLevel, countLimit, countOf, dequeue, nearestAnchor, startBuild, unlockLevel } from '../game/build.js';
 import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { cancelClearingAt } from '../game/clearing.js';
+import { rulesOf } from '../game/factions.js';
+import { parseSave, serialize } from '../game/save.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
 import { mergeBuildings, mergeOptions } from '../game/merge.js';
@@ -182,6 +184,36 @@ function homeTowers(state) {
   const spot = missing('guard') && nearestAnchor(next.base, 'guard', 5, 7);
   if (spot) add('guard', spot);
   return next;
+}
+
+/**
+ * Ein Stand wie aus 0.6.65 mit kleinen Türmen (1 × 1), durch dieselbe Übernahme geladen wie ein alter
+ * Spielstand: voll ausgestattet und einer noch im Bau. Ersetzt die großen Türme.
+ */
+function oldTowers(state, now) {
+  let next = homeTarget(state);
+  // Ab Kern 9 standen am meisten Türme, so sieht man die Übernahme am besten.
+  while (coreLevel(next.base) < 9) next = raiseCore(next);
+  const core = coreLevel(next.base);
+  const lvl = Math.max(1, core - 1);
+  const count = Math.ceil(2 * (1 + Math.floor(core / 3)) * rulesOf(next).towers);
+  let base = { ...next.base, buildings: next.base.buildings.filter((b) => b.type !== 'plasma') };
+  const free = [];
+  for (let y = 0; y < base.h; y++) for (let x = 0; x < base.w; x++) if (cellFits(base, 'plasma', x, y)) free.push({ x, y });
+  // Am Rand zuerst, gleichmäßig verteilt.
+  const edge = free.filter(({ x, y }) => x < 2 || y < 2 || x >= base.w - 2 || y >= base.h - 2);
+  const pool = edge.length > count ? edge : free;
+  const spots = Array.from({ length: Math.min(count + 1, pool.length) }, (_, n) => pool[Math.floor((n * pool.length) / (count + 1))]);
+  const towers = spots.map((spot, n) => ({
+    id: base.nextId + n,
+    type: 'plasma',
+    ...spot,
+    lvl: n < count ? lvl : 0,
+    buildEnd: n < count ? null : now + 600000,
+    crew: n < count ? null : 0,
+  }));
+  base = { ...base, nextId: base.nextId + towers.length, buildings: [...base.buildings, ...towers] };
+  return parseSave(serialize({ ...next, v: 18, base, notice: null })) ?? state;
 }
 
 /** Alles für einen Gegenschlag: ausgeruhte Wachstube, bekannte Nester, Überfälle erst in zwei Stunden. */
@@ -488,6 +520,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState(homeTowers)}>
           Türme sofort
+        </button>
+        <button type="button" onClick={() => setState((s) => oldTowers(s, Date.now()))}>
+          Alte Türme laden
         </button>
         <button type="button" onClick={() => setState((s) => homeAttack(s, 80000))}>
           Nest greift Basis an

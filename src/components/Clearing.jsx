@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { PERCH_RANGE } from '../game/balance.js';
-import { perches } from '../game/build.js';
 import { cancelClear, clearingAt, clearPlan, hideLimit, hideState, remaining, startClear, toggleHidden } from '../game/clearing.js';
 import { rulesOf } from '../game/factions.js';
+import { perchBonus } from '../game/raiders.js';
 import { HOME, placeById } from '../game/places.js';
 import { costText, formatCountdown, formatDuration } from './format.js';
 
@@ -87,7 +87,6 @@ export function Hideout({ state, setState, building }) {
 
 /** Kaels Felsstellung im Sheet eines Turms. */
 export function Perch({ state, place, building }) {
-  const tile = place.tiles[building.y * place.w + building.x];
-  if (!perches(state) || (building.type !== 'plasma' && building.type !== 'turret') || tile.t !== 'rock') return null;
+  if ((building.type !== 'plasma' && building.type !== 'turret') || !perchBonus(state, place, building)) return null;
   return <p className="muted">Felsstellung: schießt {PERCH_RANGE} Kachel weiter.</p>;
 }

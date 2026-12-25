@@ -229,13 +229,20 @@ export function defenders(state) {
     const { building: b, kind, fight: style, range: far, lvl } = fighter;
     const here = { x: plot.x + b.x, y: plot.y + b.y, w: BUILDINGS[b.type].w, h: BUILDINGS[b.type].h };
     // Wachen laufen zur angegriffenen Seite: Sie decken das ganze Baufeld.
-    out.push({ key: `base:${b.id}`, kind, fight: style, range: far + (kind === 'plasma' ? perchBonus(state, state.base, b) : 0), lvl, supply: homeShare(state, fighter), rects: kind === 'plasma' ? [here] : [here, plot] });
+    out.push({ key: `base:${b.id}`, kind, fight: style, range: far + (kind === 'plasma' ? perchBonus(state, state.base, b) : 0), lvl, supply: homeShare(state, fighter), rects: kind === 'plasma' ? [here] : [here, plot], power: kind === 'plasma' ? BUILDINGS.plasma.power : 1 });
   }
   return out;
 }
 
 /** So viel weiter schießt ein Turm, weil er auf Fels steht. */
-export const perchBonus = (state, place, b) => (perches(state) && place.tiles[b.y * place.w + b.x].t === 'rock' ? PERCH_RANGE : 0);
+export const perchBonus = (state, place, b) => {
+  if (!perches(state)) return 0;
+  const { w, h } = BUILDINGS[b.type];
+  // Die halbe Grundfläche muss Fels sein: eine Kachel bei 1 × 1, zwei bei 2 × 2.
+  let rock = 0;
+  for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) rock += place.tiles[(b.y + dy) * place.w + b.x + dx].t === 'rock';
+  return rock >= Math.ceil((w * h) / 2) ? PERCH_RANGE : 0;
+};
 
 /** Bis wann Wachen beim Gegenschlag sind, die diesen Überfall sonst mit abwehrten. 0: Es fehlt keiner. */
 export function guardsAway(state, raid) {
@@ -270,7 +277,7 @@ export function raidOutlook(state, raid) {
   // Zu Hause ist die Zahl der Türme begrenzt und die Stärke darauf abgestimmt, dort gilt die Grenze nicht.
   const limit = isHome(raid) ? Infinity : soloOf(state, wave) * strength;
   const list = defenders(state).map((d) => {
-    const hits = strikes(d.fight, d.lvl, raid.tiles.map((i) => covers(world, d, i)));
+    const hits = strikes(d.fight, d.lvl, raid.tiles.map((i) => covers(world, d, i))).map((hit) => hit * (d.power ?? 1));
     // Keiner schafft eine große Welle allein: Was er zu viel hätte, verteilt sich auf seinen ganzen Beschuss.
     const all = (hits.reduce((a, b) => a + b, 0) * d.supply) / 100;
     return { ...d, hits: all > limit ? hits.map((hit) => (hit * limit) / all) : hits };
@@ -435,7 +442,7 @@ export function bestHomeSpot(state) {
   for (let y = 0; y < state.base.h; y++) {
     for (let x = 0; x < state.base.w; x++) {
       if (!fits(state.base, 'plasma', x, y, undefined, perches(state))) continue;
-      const defender = { range: range + perchBonus(state, state.base, { type: 'plasma', x, y }), rects: [{ x: plot.x + x, y: plot.y + y, w: 1, h: 1 }] };
+      const defender = { range: range + perchBonus(state, state.base, { type: 'plasma', x, y }), rects: [{ x: plot.x + x, y: plot.y + y, w: BUILDINGS.plasma.w, h: BUILDINGS.plasma.h }] };
       const gain = strikes(kind, 1, raid.tiles.map((i) => covers(world, defender, i))).reduce((a, b) => a + b, 0);
       spots.push({ x, y, gain });
     }

@@ -35,6 +35,9 @@ function filter(image, stage, dim, seed, flat) {
   out.width = w;
   out.height = h;
   out.fineArt = image.fineArt;
+  out.up = image.up;
+  // Große, fein gezeichnete Bilder: weniger, dafür gröbere Risse und Löcher, sonst sieht es aus wie Rauschen.
+  const coarse = image.fineArt && w >= 64 ? 2 : 1;
   const ctx = out.getContext('2d');
   ctx.drawImage(image, 0, 0);
   const data = ctx.getImageData(0, 0, w, h);
@@ -82,7 +85,7 @@ function filter(image, stage, dim, seed, flat) {
   }
 
   // Risse: gezackte Linien von oben nach unten.
-  const cracks = Math.max(1, Math.round((bw / 14) * [0, 0.7, 1.2, 1.6][stage]));
+  const cracks = Math.max(1, Math.round((bw / (14 * coarse)) * [0, 0.7, 1.2, 1.6][stage]));
   for (let n = 0; n < cracks; n++) {
     let x = Math.round(x0 + (bw * (n + 0.3 + 0.4 * hash(n, 3, seed))) / cracks);
     const from = Math.round(y0 + bh * 0.15 * hash(n, 7, seed));
@@ -95,11 +98,11 @@ function filter(image, stage, dim, seed, flat) {
     }
   }
   // Löcher mit angesengtem Rand, bei schweren Schäden glüht es darin.
-  const holes = stage < 2 ? 0 : Math.max(1, Math.round((area / 260) * (stage - 1)));
+  const holes = stage < 2 ? 0 : Math.max(1, Math.round((area / (260 * coarse * coarse)) * (stage - 1)));
   for (let n = 0; n < holes; n++) {
     const cx = Math.round(x0 + bw * (0.18 + 0.64 * hash(n, 11, seed)));
     const cy = Math.round(y0 + bh * (0.25 + 0.55 * hash(n, 13, seed)));
-    const r = Math.min(bw, bh) > 20 ? 2 + (stage === 3) : 1.5;
+    const r = coarse * (Math.min(bw, bh) > 20 ? 2 + (stage === 3) : 1.5);
     for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
       if (!solid(x, y)) continue;
       const d = Math.hypot(x - cx, y - cy) + hash(x, y, seed) * 0.9;

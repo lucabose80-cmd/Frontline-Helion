@@ -146,6 +146,8 @@ function gunMover(scene, group, fight, n) {
   const [rect] = fight.gun.rects;
   const condition = gunCondition(group, fight);
   const { turret, tower } = gunAt(scene, fight.gun);
+  // Alte Rückblicke kennen Türme, die nicht mehr stehen: Dort wird nichts gezeichnet.
+  if (!turret && !tower) return null;
   const kind = turret ? 'turret' : 'tower';
   const attack = ATTACKS[kind][style(scene)];
   const single = shotBeat(group, fight.gun, attack);
@@ -178,8 +180,10 @@ function gunMover(scene, group, fight, n) {
         drawSite(ctx, towerArt(faction, tower, hot), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
       }
       const unit = Math.max(1, Math.round(tile / 14));
-      if (stage > 1) smoke(ctx, at.x, at.y - tile * 0.3, unit, frame, stage === 3);
-      conditionBar(ctx, at.x, at.y - tile * (turret ? 0.5 : 1) - 8, Math.max(20, tile), condition);
+      // Rauch und Balken sitzen am Kopf, beim großen Turm also höher und breiter.
+      const big = turret?.type === 'plasma';
+      if (stage > 1) smoke(ctx, at.x, at.y - tile * (big ? 0.9 : 0.3), unit, frame, stage === 3);
+      conditionBar(ctx, at.x, at.y - tile * (big ? 1.6 : turret ? 0.5 : 1) - 8, Math.max(20, tile * (big ? 1.5 : 1)), condition);
       if (!hot) return;
       const from = muzzle ?? { x: px, y: py - tile * MUZZLE[faction] };
       attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat, again });
@@ -205,6 +209,7 @@ function overMovers(scene, group, fights) {
   return fights.flatMap((fight, n) => {
     if (isSquad(fight.gun)) return [];
     const { turret, tower } = gunAt(scene, fight.gun);
+    if (!turret && !tower) return [];
     const attack = ATTACKS[turret ? 'turret' : 'tower'][style(scene)];
     const single = shotBeat(group, fight.gun, attack);
     if (!attack.over || !isHot(group, fight, single)) return [];
@@ -328,7 +333,8 @@ function paintTarget(ctx, scene, at, key, stage) {
   } else {
     const { w, h } = BUILDINGS[building.type];
     const image = fine(decay(buildingSprite(building.type, FACTIONS[faction].accent, buildingStage(building.type, building.lvl)), { stage, seed: building.id }));
-    ctx.drawImage(image, at.x - (w * tile) / 2, at.y - (h * tile) / 2, w * tile, h * tile);
+    const over = ((image.up ?? 0) / 32) * tile;
+    ctx.drawImage(image, at.x - (w * tile) / 2, at.y - (h * tile) / 2 - over, w * tile, h * tile + over);
   }
 }
 
@@ -367,7 +373,7 @@ function breakMovers(scene, group) {
     if (!spot || scene.camera.tile < 9) continue;
     const condition = hit[0] + (hit[1] - hit[0]) * Math.min(1, over / BREAK_MS);
     const stage = stageOf(condition);
-    const high = { station: 1.7, road: 0.5 }[spot.kind] ?? 1.1;
+    const high = { station: 1.7, road: 0.5 }[spot.kind] ?? (spot.building?.type === 'plasma' ? 1.7 : 1.1);
     out.push({
       x: spot.x,
       y: spot.y,
@@ -439,17 +445,17 @@ function defenderMarks(scene, group, fights) {
     const at = squad ? squadPlaces(scene, group, fight)[0].at : { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
     const text = squad ? 'Wachen' : fight.gun.kind !== 'tower' ? buildingName(fight.gun.kind, faction) : towerName(state);
     const near = marks.find((m) => m.text === text && Math.abs(m.x - at.x) <= TOGETHER && Math.abs(m.y - at.y) <= TOGETHER);
-    if (!near) marks.push({ ...at, text, count: 1 });
+    if (!near) marks.push({ ...at, text, count: 1, below: !squad && fight.gun.kind === 'plasma' ? 1 : 0.5 });
     else {
       near.count++;
       // Das Schild steht unter dem untersten.
       if (at.y > near.y) Object.assign(near, { x: at.x, y: at.y });
     }
   }
-  return marks.map(({ x, y, text, count }) => ({
+  return marks.map(({ x, y, text, count, below }) => ({
     x,
     y,
-    paint: (ctx, p, { tile }) => badge(ctx, p.x, p.y + tile * 0.5 + 10, count > 1 ? `${count} × ${text}` : text, FACTIONS[faction].accent),
+    paint: (ctx, p, { tile }) => badge(ctx, p.x, p.y + tile * below + 10, count > 1 ? `${count} × ${text}` : text, FACTIONS[faction].accent),
   }));
 }
 
@@ -471,7 +477,8 @@ export function battleMovers(scene) {
     // Der Rückblick ist abgedunkelt, was kämpft, steht hell darüber.
     if (replay && !through && group.fading === null) out.push(...aimMark(scene, group));
     fights.forEach((fight, n) => {
-      if (!isSquad(fight.gun)) out.push(gunMover(scene, group, fight, n));
+      const gun = !isSquad(fight.gun) && gunMover(scene, group, fight, n);
+      if (gun) out.push(gun);
     });
     out.push(...fallenMovers(scene, group, seen));
     if (through) out.push(...breakMovers(scene, group));
