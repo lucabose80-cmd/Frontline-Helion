@@ -1,4 +1,5 @@
 import { BUILDINGS } from '../game/buildings.js';
+import { canAim, restSprite } from './aimedArt.js';
 import { factionPixels } from './factionArt.js';
 import { FACTIONS } from './figures/sprites.js';
 
@@ -121,62 +122,6 @@ const ART = {
       p(accent, 3, 23, 26, 1);
     }
     for (const x of stage ? [6, 10, 19, 23] : [7, 15, 21]) p(WINDOW, x, 26, 3, 3);
-  },
-
-  // Geschützturm: Sockel mit drehbarer Kuppel und zwei Rohren.
-  turret({ p, disc }, accent, stage) {
-    const heavy = stage === 2;
-    p(LINE, 2, 8, 12, 8);
-    p(DARK, 3, 9, 10, 6);
-    p(heavy ? GOLD : LIGHT, 3, 9, 10, 1);
-    if (stage === 0) {
-      p(LINE, 6, 2, 4, 8);
-      p(LIGHT, 7, 3, 2, 6);
-      p('#ffb454', 7, 3, 2, 1);
-      disc(LINE, 8, 11, 4);
-      disc(STEEL, 8, 11, 3);
-      p(accent, 7, 10, 2, 2);
-      return;
-    }
-    for (const x of heavy ? [3, 7, 11] : [5, 9]) {
-      p(LINE, x - 1, 0, 4, 9);
-      p(LIGHT, x, 1, 2, 7);
-      p(heavy ? accent : '#ffb454', x, 1, 2, heavy ? 3 : 2);
-    }
-    disc(LINE, 8, 10, heavy ? 6 : 5);
-    disc(heavy ? GOLD : STEEL, 8, 10, heavy ? 5 : 4);
-    if (heavy) disc(DARK, 8, 10, 4);
-    p(accent, 6, 9, 4, heavy ? 3 : 2);
-    p(WHITE, 6, heavy ? 9 : 8, 2, 1);
-  },
-
-  // Prismenturm: schlanke weiße Säule, oben ein Dreieckskristall, der nach allen Seiten strahlt.
-  plasma({ p }, accent, stage) {
-    const trim = stage === 3 ? GOLD : LIGHT;
-    const top = [5, 3, 1, 0][stage];
-    const size = [6, 8, 8, 10][stage];
-    p(LINE, stage > 1 ? 2 : 3, 12, stage > 1 ? 12 : 10, 4);
-    p(DARK, stage > 1 ? 3 : 4, 13, stage > 1 ? 10 : 8, 2);
-    p(trim, stage > 1 ? 3 : 4, 13, stage > 1 ? 10 : 8, 1);
-    p(LINE, 5, top + 4, 6, 10 - top);
-    p(WHITE, 6, top + 4, 2, 9 - top);
-    p(STEEL, 8, top + 4, 2, 9 - top);
-    if (stage > 0) p(accent, 6, 11, 4, 1);
-    if (stage > 1) {
-      for (const x of [2, 12]) {
-        p(LINE, x, 9, 2, 5);
-        p(stage === 3 ? GOLD : accent, x, 9, 2, 2);
-      }
-    }
-    // Der Kristall, Zeile für Zeile breiter
-    for (let row = 0; row < size; row++) {
-      const half = 1 + Math.floor((row * (size / 2)) / size);
-      p(LINE, 8 - half - 1, top + row, half * 2 + 2, 1);
-      p(accent, 8 - half, top + row, half * 2, 1);
-      p(WHITE, 8 - half, top + row, Math.max(1, half - 1), 1);
-    }
-    p(LINE, 8 - size / 2 - 1, top + size, size + 2, 1);
-    p('#a8f1ff', 8, top + size - 2, 1, 1);
   },
 
   // Wachstube: gepanzerte Kaserne mit Kuppel, Sichtschlitz, Schleusentür und Standarte.
@@ -710,6 +655,8 @@ export const lookOf = (accent) => Object.keys(FACTIONS).find((id) => FACTIONS[id
 
 /** Einmal vorgezeichnetes Bild je Typ und Fraktion (über ihre Farbe). */
 export function buildingSprite(type, accent, stage = 0) {
+  // Die Türme der Basis haben feinere eigene Bilder.
+  if (canAim(type)) return restSprite(type, lookOf(accent) ?? 'aurora', stage);
   const key = `${type}/${accent}/${stage}`;
   if (!cache.has(key)) {
     const { w, h, letter } = BUILDINGS[type];

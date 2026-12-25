@@ -1,61 +1,17 @@
-import { factionPixels } from './factionArt.js';
-import { ART_TILE, buildingOps } from './buildingArt.js';
-import { FACTIONS } from './figures/sprites.js';
+import { PIVOT, TOWER_SIZE, shade, towerCells } from './baseTowers.js';
 
-// Türme, die sich zum Ziel drehen: das Bild aus buildingArt.js, geteilt in Sockel und drehbaren Kopf.
+// Türme, die sich zum Ziel drehen: Sockel und Kopf aus baseTowers.js. Die Bilder sind schon fein
+// gezeichnet (fineArt), fine.js lässt sie deshalb, wie sie sind.
 
-/**
- * Wo der Kopf aufhört. ops: Aurora zeichnet mit Rechtecken, die ersten sind der Sockel (als Liste je Ausbaustufe). rows: Bei den anderen
- * gehören alle Zeilen darüber zum Kopf. pivot: Drehpunkt in Grafik-Pixeln. lean: Ruhelage des Bilds, von oben
- * im Uhrzeigersinn.
- */
-const PARTS = {
-  plasma: {
-    aurora: { ops: [6, 7, 11, 11], pivot: [8, 7] },
-    ferron: { rows: 12, pivot: [8, 7.5], fill: '#3a4152' },
-    vanta: { rows: 10, pivot: [8, 11], lean: 0.35, fill: '#33265a' },
-    kael: { rows: 12, pivot: [8, 9.5], fill: '#7a8947' },
-  },
-  turret: {
-    aurora: { ops: 3, pivot: [8, 10] },
-    ferron: { rows: 11, pivot: [8, 8], fill: '#3a4152' },
-    vanta: { rows: 10, pivot: [8, 11], lean: 0.3, fill: '#4f427a' },
-    kael: { rows: 12, pivot: [8, 9], fill: '#7a8947' },
-  },
-};
-
-const LINE = '#0a0e17';
 const TURNS = 16;
-/** Kantenlänge des Kopfbilds in Grafik-Pixeln. Der Drehpunkt liegt in der Mitte. */
-export const HEAD_SIZE = 26;
+/** Feine Pixel des Kopfbilds. Der Drehpunkt liegt in der Mitte, auch lange Rohre bleiben beim Drehen drin. */
+const HEAD = 40;
+/** Dasselbe in Grafik-Pixeln (16 je Kachel). */
+export const HEAD_SIZE = HEAD / 2;
+/** Vom Drehpunkt bis zur Mündung, als Anteil der Kachel. */
+export const REACH = { plasma: 0.42, turret: 0.48 };
 
-export const canAim = (type) => type in PARTS;
-
-/** Farbe je Grafik-Pixel von Sockel und Kopf. */
-function split(type, look, stage) {
-  const part = PARTS[type][look];
-  const cells = { base: Array(ART_TILE ** 2).fill(null), head: Array(ART_TILE ** 2).fill(null) };
-  if (part.ops) {
-    const socket = part.ops[stage] ?? part.ops;
-    buildingOps(type, FACTIONS[look].accent, stage).forEach(([color, x, y, w, h], n) => {
-      const target = n < socket ? cells.base : cells.head;
-      for (let j = Math.max(0, y); j < Math.min(ART_TILE, y + h); j++) for (let i = Math.max(0, x); i < Math.min(ART_TILE, x + w); i++) target[j * ART_TILE + i] = color;
-    });
-    return { ...cells, part };
-  }
-  factionPixels(look, type, stage, ART_TILE, ART_TILE).forEach((color, i) => {
-    cells[Math.floor(i / ART_TILE) < part.rows ? 'head' : 'base'][i] = color;
-  });
-  // Unter dem Kopf ist der Sockel geschlossen.
-  const [cx, cy] = part.pivot;
-  for (let y = 0; y < part.rows; y++) {
-    for (let x = 0; x < ART_TILE; x++) {
-      const far = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
-      if (far < 4.5) cells.base[y * ART_TILE + x] = far < 3.5 ? part.fill : LINE;
-    }
-  }
-  return { ...cells, part };
-}
+export const canAim = (type) => type in PIVOT;
 
 const cache = new Map();
 function remember(key, make) {
@@ -63,45 +19,56 @@ function remember(key, make) {
   return cache.get(key);
 }
 
-const parts = (type, look, stage) => remember(`${type}/${look}/${stage}`, () => split(type, look, stage));
-
-function canvas(size, colorAt) {
+function canvas(size) {
   const image = document.createElement('canvas');
   image.width = size;
   image.height = size;
-  const ctx = image.getContext('2d');
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const color = colorAt(x, y);
-      if (!color) continue;
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, 1, 1);
-    }
-  }
+  image.fineArt = true;
   return image;
 }
 
-/** Sockel ohne Kopf, so groß wie das Gebäudebild. */
+function paint(image, cells) {
+  const ctx = image.getContext('2d');
+  cells.forEach((color, i) => {
+    if (!color) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(i % image.width, Math.floor(i / image.width), 1, 1);
+  });
+  return image;
+}
+
+/** Sockel ohne Kopf, eine Kachel groß. */
 export const socketSprite = (type, look, stage) =>
-  remember(`${type}/${look}/${stage}/base`, () => canvas(ART_TILE, (x, y) => parts(type, look, stage).base[y * ART_TILE + x]));
+  remember(`${type}/${look}/${stage}/base`, () => paint(canvas(TOWER_SIZE), shade(towerCells(look, type, 'base', stage))));
+
+/** Sockel und Kopf in Ruhe, für Baumenü, Baustelle und weit herausgezoomt. */
+export const restSprite = (type, look, stage) =>
+  remember(`${type}/${look}/${stage}/rest`, () => {
+    const image = paint(canvas(TOWER_SIZE), shade(towerCells(look, type, 'base', stage)));
+    return paint(image, shade(towerCells(look, type, 'head', stage)));
+  });
 
 /** Nummer der Drehstufe zu einem Winkel (0 = oben, im Uhrzeigersinn, Bogenmaß). */
 export const turnOf = (angle) => ((Math.round((angle / (2 * Math.PI)) * TURNS) % TURNS) + TURNS) % TURNS;
 
-/** Kopf in Richtung angle, HEAD_SIZE groß, in harten Pixeln gedreht. */
-export function headSprite(type, look, stage, angle) {
-  const turn = turnOf(angle);
-  return remember(`${type}/${look}/${stage}/${turn}`, () => {
-    const { head, part } = parts(type, look, stage);
-    const real = (turn / TURNS) * 2 * Math.PI - (part.lean ?? 0);
-    const [sin, cos] = [Math.sin(real), Math.cos(real)];
-    return canvas(HEAD_SIZE, (x, y) => {
-      const [dx, dy] = [x + 0.5 - HEAD_SIZE / 2, y + 0.5 - HEAD_SIZE / 2];
-      const [i, j] = [Math.floor(part.pivot[0] + dx * cos + dy * sin), Math.floor(part.pivot[1] - dx * sin + dy * cos)];
-      return i >= 0 && j >= 0 && i < ART_TILE && j < ART_TILE ? head[j * ART_TILE + i] : null;
-    });
+/** Zellen des Kopfs um den Drehpunkt gedreht, in harten Pixeln, HEAD × HEAD groß. */
+export function turnedHead(type, look, stage, turn) {
+  const head = towerCells(look, type, 'head', stage);
+  const [px, py] = PIVOT[type];
+  const real = (turn / TURNS) * 2 * Math.PI;
+  const [sin, cos] = [Math.sin(real), Math.cos(real)];
+  return Array.from({ length: HEAD * HEAD }, (_, n) => {
+    const [dx, dy] = [(n % HEAD) + 0.5 - HEAD / 2, Math.floor(n / HEAD) + 0.5 - HEAD / 2];
+    const [i, j] = [Math.floor(px + dx * cos + dy * sin), Math.floor(py - dx * sin + dy * cos)];
+    return i >= 0 && j >= 0 && i < TOWER_SIZE && j < TOWER_SIZE ? head[j * TOWER_SIZE + i] : null;
   });
 }
 
+/** Kopf in Richtung angle. Das Licht kommt auch gedreht von links oben. */
+export function headSprite(type, look, stage, angle) {
+  const turn = turnOf(angle);
+  return remember(`${type}/${look}/${stage}/${turn}`, () => paint(canvas(HEAD), shade(turnedHead(type, look, stage, turn))));
+}
+
 /** Drehpunkt eines Turms auf seiner Kachel, als Anteil der Kachel. */
-export const pivotOf = (type, look) => PARTS[type][look].pivot.map((v) => v / ART_TILE);
+export const pivotOf = (type) => PIVOT[type].map((v) => v / TOWER_SIZE);

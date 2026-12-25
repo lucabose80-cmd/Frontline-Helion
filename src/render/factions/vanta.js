@@ -127,41 +127,6 @@ export const VANTA = {
     rect(n > 1 ? V.gold : V.violet, 14, 16, 4, n > 1 ? 4 : 2);
     if (n > 1) rect(WHITE, 15, 17, 2, 1);
   },
-  // Bodendorn: fährt aus einer Klappe.
-  turret({ rect, poly, outline }, n) {
-    poly(V.mid, [[3, 13], [5, 10], [11, 10], [13, 13], [11, 15], [5, 15]]);
-    const top = [5, 2, 0][n];
-    poly(V.edge, [[6, 12], [7, top + 3], [11, top], [9.5, top + 5], [10, 12]]);
-    if (n) poly(V.edge, [[4, 12], [3, 6], [6, 10]]);
-    if (n > 1) poly(V.edge, [[12, 12], [13, 5], [10, 10]]);
-    outline();
-    rect(LINE, 5, 12, 6, 2);
-    rect(n === 2 ? V.gold : V.violet, 6, 12, 4, 1);
-    rect(V.glow, 9, top + 1, 2, n ? 3 : 2);
-    if (n === 2) rect(V.gold, 7, 7, 2, 1);
-  },
-  // Dornturm: ein gebogener schwarzer Dorn mit violetter Spitze.
-  plasma({ rect, poly, outline }, n) {
-    const top = [4, 2, 1, 0][n];
-    if (n > 0) poly(V.dark, [[3, 14], [2.5, 9], [4, 6], [5, 9], [6.5, 14]]);
-    if (n > 2) poly(V.dark, [[10, 14], [12, 10], [12.5, 5], [13.8, 10], [13, 14]]);
-    poly(V.dark, [[4.5, 14], [5, 9], [7, top + 4], [12, top], [10, top + 5], [9.5, 9], [11.5, 14]]);
-    poly(V.mid, [[4.5, 14], [5, 9], [7, top + 4], [12, top], [8, top + 5.5], [6.8, 14]]);
-    rect(V.black, 3, 14, 10, 1);
-    outline();
-    rect(V.glow, 10, top + 1, 2, 1);
-    rect(V.violet, 9, top + 2, 2, 1);
-    if (n > 0) rect(V.violet, 3, 7, 1, 2);
-    if (n > 1) {
-      rect(V.gold, 6, 10, 4, 1);
-      rect(V.glow, 7, top + 4, 1, 2);
-    }
-    if (n > 2) {
-      rect(V.gold, 5, 13, 6, 1);
-      rect(V.violet, 12, 6, 1, 2);
-      rect(WHITE, 11, top, 1, 1);
-    }
-  },
   // Statt einer Schmelze steht hier der Schwarzmarkt.
   smelter(g, n) {
     VANTA.market(g, n);
