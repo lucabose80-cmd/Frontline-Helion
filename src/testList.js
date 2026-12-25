@@ -21,62 +21,6 @@ const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und kann ei
 
 export const TEST_LIST = [
   {
-    version: '0.6.31',
-    title: 'Boss',
-    points: [
-      {
-        id: 'boss-trail',
-        text: 'Seinen Spuren folgen: Erkennt man den Weg? Findest du seinen Bau, eine Höhle mit Knochen davor?',
-        steps: [dev('Zum nächsten Boss')],
-      },
-      {
-        id: 'boss-sheet',
-        text: 'Den Boss antippen: Steht da, ob er schläft oder läuft, und wie lange noch?',
-        steps: [dev('Zum nächsten Boss')],
-      },
-      {
-        id: 'boss-last-seen',
-        text: '„Alles in Sicht“ ausschalten: Steht er jetzt blass da, mit „gesehen vor …“, und bleibt dort stehen?',
-        steps: [dev('Zum nächsten Boss'), dev('Alles in Sicht', { off: true, label: '„Alles in Sicht“ aus' })],
-      },
-    ],
-  },
-  {
-    version: '0.6.35',
-    title: 'Testliste',
-    points: [
-      { id: 'strip-clean', text: 'Mehrere Punkte mit „Passt nicht“ und Notiz durchgehen: Bleibt immer nur eine Zeile mit Schritten stehen und leuchtet alles ruhig?' },
-    ],
-  },
-  {
-    version: '0.6.36',
-    title: 'Boss und Rudel',
-    points: [
-      {
-        id: 'boss-poison',
-        text: '„Sonde zum Boss“ und gleich hinsehen: Er speit Gift auf die Sonde statt eines Lasers. Passt das zu einem Alien, wirkt er bedrohlich?',
-        warn: 'Die Sonde geht dabei verloren.',
-        steps: [dev('Sonde zum Boss')],
-      },
-      {
-        id: 'boss-wake',
-        text: '„Boss wecken“: Er läuft sofort los, falls er schlief. Im Schlaf lässt er Sonden jetzt in Ruhe. Findest du das gut?',
-        steps: [dev('Boss wecken')],
-      },
-      {
-        id: 'nest-hatch',
-        text: '„Rudel sammelt sich“ und gut zwei Minuten am Nest bleiben: Kriechen die Tiere einzeln aus dem Nest statt plötzlich dazustehen?',
-        warn: 'Hebt deinen Kern auf mindestens Stufe 5 und löst einen echten Angriff auf deine Basis aus.',
-        steps: [dev('Rudel sammelt sich', { risky: true })],
-      },
-      {
-        id: 'nest-same-pack',
-        text: 'Weiter zusehen: Laufen dann genau diese Tiere in derselben Größe los und greifen deine Basis an? Vier bleiben als Bewohner am Nest.',
-        steps: [go('home', 'Zur Hauptbasis')],
-      },
-    ],
-  },
-  {
     version: '0.6.37',
     title: 'Fraktionen',
     points: [
@@ -174,6 +118,37 @@ export const TEST_LIST = [
         text: '„Zum Insekten-Nest“, dann „Zum Bestien-Nest“: Erkennst du auf einen Blick, wer dort brütet? Passen die neuen Nester zum Boden und zu den Tieren?',
         warn: 'Deckt die Karte dort auf.',
         steps: [dev('Zum Insekten-Nest'), dev('Zum Bestien-Nest')],
+      },
+    ],
+  },
+  {
+    version: '0.6.44',
+    title: 'Horden',
+    points: [
+      {
+        id: 'horde-many',
+        text: '„Horde auf Basis ansehen“ und den Rückblick abspielen: Fühlt es sich mit 30 Tieren nach einer Horde an? Läuft es auf deinem Handy flüssig?',
+        warn: '„Türme sofort“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
+        steps: [dev('Türme sofort', { risky: true }), dev('Horde auf Basis ansehen')],
+        tap: REPLAY,
+      },
+      {
+        id: 'horde-special',
+        text: 'Im selben Rückblick: Erkennst du hinter dem Anführer die vier großen besonderen Gegner, und wirken sie gefährlicher als die übrigen?',
+        steps: [dev('Horde auf Basis ansehen')],
+        tap: REPLAY,
+      },
+      {
+        id: 'nest-all-leave',
+        text: '„Horde sammelt sich“ und gut zwei Minuten am Nest bleiben: Ziehen alle Tiere los, auch die Bewohner, und ist das Nest danach leer?',
+        warn: 'Hebt deinen Kern auf mindestens Stufe 5 und löst einen echten Angriff auf deine Basis aus.',
+        steps: [dev('Horde sammelt sich', { risky: true })],
+      },
+      {
+        id: 'nest-weak',
+        text: '„Nest gerade leer“ und das Nest antippen: Steht da, dass es leer ist und wann es wieder voll ist? Mit „Aurora“ trifft der Gegenschlag so lange härter.',
+        warn: 'Hebt deinen Kern auf mindestens Stufe 5.',
+        steps: [dev('Aurora'), dev('Nest gerade leer', { risky: true })],
       },
     ],
   },

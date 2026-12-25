@@ -1,4 +1,5 @@
 import { aiBaseAt } from '../game/ai.js';
+import { nestFill } from '../game/nests.js';
 import { isKnown, lastSeen, rectInSight } from '../game/sight.js';
 import { SEGMENT, wrapY } from '../game/ring.js';
 import { worldToScreen } from './camera.js';
@@ -382,7 +383,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     const at = visible(site.x + 1, site.y + 1);
     if (!at) continue;
     // Nester ragen eine halbe Kachel über ihren Platz, alles andere ist zwei Kacheln breit. Weit weg ein Mindestmaß.
-    if (site.kind === 'nest') drawSite(ctx, nestKind(broodOf(site.key)), at.x, at.y, camera.tile * 3);
+    if (site.kind === 'nest') drawSite(ctx, nestKind(broodOf(site.key), nestFill(state, site.key, now)), at.x, at.y, camera.tile * 3);
     else drawSite(ctx, site.kind === 'boss' ? 'lair' : site.kind, at.x, at.y, camera.tile * 2);
   }
   if (!allSight) drawDim(ctx, { state, world, camera, view, now });

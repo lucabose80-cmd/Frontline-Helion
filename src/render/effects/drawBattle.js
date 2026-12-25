@@ -12,7 +12,7 @@ import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
 import { worldToScreen } from '../camera.js';
-import { broodOf, drawBeast, firstPlain } from '../figures/beast.js';
+import { broodOf, drawBeast } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
 import { decay } from '../decay.js';
@@ -36,25 +36,30 @@ import { ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunConditio
 
 const LINE = '#04060b';
 
-const ROW = [-1.65, -0.55, 0.55, 1.65]; // quer zum Weg
+const ROW = [-2, -1, 0, 1, 2]; // quer zum Weg
+/** Vorn in der Horde: hinter dem Anführer die vier Großen, dazwischen kleine. */
+const FRONT = [[0, 0], [2, -1.3], [2.7, 1.4], [4.9, -1.2], [5.6, 1.5], [0.6, 1.4], [0.5, -1.5], [1.4, 0.2], [3.4, -1.7], [3.6, 0], [4.2, 1.7], [4.5, 0.4], [6.4, -1.7]];
 
 /**
- * Platz von Tier n einer Welle: [Kacheln hinter dem Ersten, Kacheln neben dem Weg]. In einer Horde laufen
- * vorn der Anführer und die Großen mit Abstand, dahinter drängen sich die übrigen in Viererreihen.
+ * Platz von Tier n einer Welle: [Kacheln hinter dem Ersten, Kacheln neben dem Weg]. Alle übrigen drängen sich
+ * in Fünferreihen.
  */
 function packPlace(n, wave) {
-  if (!n) return [0, 0];
-  const big = firstPlain(wave);
-  if (n < big) return [2.2 * Math.ceil(n / 2), n % 2 ? -1.25 : 1.25];
-  const m = n - Math.max(1, big);
+  const front = WAVES[wave].elite ? FRONT : [[0, 0]];
+  if (n < front.length) return front[n];
+  const m = n - front.length;
   const row = Math.floor(m / ROW.length);
   // Leicht versetzt, damit es wimmelt statt marschiert.
-  return [(big ? 2.2 * Math.ceil((big - 1) / 2) + 1.8 : 1.2) + row * 1.05 + ((m * 7) % 5) * 0.13, ROW[m % ROW.length] + ((row % 2) - 0.5) * 0.35];
+  return [front.at(-1)[0] + 1 + row * 0.95 + ((m * 7) % 5) * 0.13, ROW[m % ROW.length] + ((row % 2) - 0.5) * 0.35];
 }
 const packPlaces = (count, wave) => Array.from({ length: count }, (_, n) => packPlace(n, wave));
 
-/** Platz eines Tiers im Zug: { x, y, left (Blick nach links) }, side quer zur Laufrichtung. */
-function placeInLine(group, behind, side) {
+/**
+ * Platz eines Tiers im Zug: { x, y, left (Blick nach links) }, side quer zur Laufrichtung. Am Anfang laufen alle
+ * dicht beieinander los, erst unterwegs zieht sich der Zug auseinander.
+ */
+function placeInLine(group, slot, side) {
+  const behind = slot * Math.min(1, (group.walked + 3) / 10);
   const [front, back] = [raiderPoint(group, behind - 1), raiderPoint(group, behind + 1)];
   const [dx, dy] = [front.x - back.x, front.y - back.y];
   const long = Math.hypot(dx, dy) || 1;
@@ -444,7 +449,7 @@ export function battleMovers(scene) {
     fights.forEach((fight, n) => {
       if (!isSquad(fight.gun)) out.push(gunMover(scene, group, fight, n));
     });
-    out.push(...fallenMovers(group, seen));
+    out.push(...fallenMovers(scene, group, seen));
     if (through) out.push(...breakMovers(scene, group));
     else if (!(group.fading >= 1)) out.push(...packMovers(scene, group, seen));
     // Danach gehen die Wachen wieder Streife.
@@ -471,17 +476,22 @@ const STRIKE_COLOR = '#d9b8ff';
 /** Schlüssel des Nests, aus dem ein Rudel kommt. Im Protokoll steht er nur in der id (nest/Zeit). */
 const nestOf = ({ raid }) => raid.nest ?? raid.id.slice(0, raid.id.lastIndexOf('/'));
 
+/** Das Rudel am Nest, das hier kämpft. Im Rückblick und nach dem Durchbruch sind längst alle geschlüpft. */
+const packBehind = (state, group, replay) =>
+  replay || state.raids[group.raid.nest] === undefined
+    ? { nest: nestOf(group), wave: group.outlook.wave, size: group.outlook.size, start: -Infinity, herd: 0 }
+    : packOf(state, group.raid.nest);
+
 /** Das laufende Rudel mit seiner Kraft als Balken, oder wie es sich auflöst. */
 function packMovers({ state, world, now, replay: named }, group, seen) {
   const { size, wave, strength } = group.outlook;
   const brood = broodOf(nestOf(group));
-  const live = !named && group.fading === null && state.raids[group.raid.nest] !== undefined;
-  const pack = live && packOf(state, group.raid.nest);
+  const pack = packBehind(state, group, named);
   const out = packPlaces(size - group.fallen.filter(({ age }) => age >= 0).length, wave).flatMap(([behind, side], n) => {
-    // Live laufen genau die los, die sich am Nest gesammelt haben.
+    // Es laufen genau die los, die sich am Nest gesammelt haben.
     const place = placeInLine(group, behind, side);
-    const on = !live ? place : marching(world, pack, n, { on: place, behind, walked: group.walked }, now);
-    if (!seen(on) || (named && n && group.walked < behind)) return [];
+    const on = group.fading !== null ? place : marching(world, pack, n, { on: place, walked: group.walked }, now);
+    if (!seen(on)) return [];
     return [
       {
         x: on.x,
@@ -517,11 +527,16 @@ function packMovers({ state, world, now, replay: named }, group, seen) {
 }
 
 /** Gefallene: Sie blitzen auf und lösen sich dort auf, wo sie getroffen wurden. Nichts bleibt liegen. */
-function fallenMovers(group, seen) {
+function fallenMovers({ state, world, now, replay }, group, seen) {
+  const pack = packBehind(state, group, replay);
   const [brood, wave] = [broodOf(nestOf(group)), group.outlook.wave];
   return group.fallen.flatMap(({ at, age }, k) => {
     if (age < 0 || age >= FADE_MS) return [];
-    const on = placeInLine({ points: group.points, walked: at }, ...packPlace(group.outlook.size - 1 - k, wave));
+    const n = group.outlook.size - 1 - k;
+    const [behind, side] = packPlace(n, wave);
+    const place = placeInLine({ points: group.points, walked: at }, behind, side);
+    // Liegt das Nest nah an der Abwehr, trifft es manche, bevor sie sich eingereiht haben.
+    const on = marching(world, pack, n, { on: place, walked: at }, replay ? now : now - age);
     if (!seen(on)) return [];
     return [
       {
@@ -530,7 +545,7 @@ function fallenMovers(group, seen) {
         paint(ctx, p, { tile }, frame) {
           const size = Math.max(12, tile);
           if (age < 300) {
-            drawBeast(ctx, p, tile, 0, { brood, n: group.outlook.size - 1 - k, wave, pose: 'look', left: on.left });
+            drawBeast(ctx, p, tile, 0, { brood, n, wave, pose: 'look', left: on.left });
             sparks(ctx, p, Math.max(1, Math.round(tile / 14)), frame, ['#ffffff']);
           } else dissolve(ctx, p, size, age / FADE_MS);
         },

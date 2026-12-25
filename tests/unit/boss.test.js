@@ -196,7 +196,7 @@ describe('Kreaturen am Nest', () => {
       let last = packBeast(world, site, pack, k, pack.start - 100);
       for (let t = pack.start; t < pack.start + 60000; t += 100) {
         const walked = Math.min(tiles.length - 1, (t - pack.start) / (RAID_SECONDS_PER_TILE * 1000));
-        const here = marching(world, pack, k, { on: pointAlong(points, Math.max(0, walked - behind)), behind, walked }, t);
+        const here = marching(world, pack, k, { on: pointAlong(points, Math.max(0, walked - behind)), walked }, t);
         expect(distance(world, last, here)).toBeLessThan(0.5);
         last = here;
       }

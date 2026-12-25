@@ -119,18 +119,18 @@ export function gathering(state, site, now) {
 }
 
 /**
- * Wo das k-te Tier eines laufenden Rudels ist: Es bricht von seinem Platz am Nest auf, sobald es an der
- * Reihe ist, und reiht sich ein. on: sein Platz im Zug { x, y, left }, behind: Kacheln hinter dem Ersten.
+ * Wo das k-te Tier eines laufenden Rudels ist: Alle brechen zugleich von ihrem Platz am Nest auf
+ * und reihen sich ein. on: sein Platz im Zug { x, y, left }, walked: Kacheln, die der Erste gelaufen ist.
  */
-export function marching(world, pack, k, { on, behind, walked }, now) {
-  const share = Math.min(1, Math.max(0, walked - behind) / JOIN);
+export function marching(world, pack, k, { on, walked }, now) {
+  const share = Math.min(1, walked / JOIN);
   const site = share < 1 && world.sites.find((s) => s.key === siteOf(pack.nest));
   const from = site && packBeast(world, site, pack, k, now);
   if (!from) return { ...on, pose: 'walk' };
   const left = share ? on.x < from.x : from.left;
   return { x: from.x + (on.x - from.x) * share, y: from.y + deltaY(world, from.y, on.y) * share, left, pose: share ? 'walk' : from.pose };
 }
-const JOIN = 2; // Wegkacheln, bis eines im Zug läuft
+const JOIN = 3; // Wegkacheln, bis alle im Zug laufen
 
 /** Eine Kreatur am Nest. look: wie bei drawBeast, shift versetzt die Bewegungen. */
 function paintBeast(ctx, at, tile, frame, { shift, ...look }) {
