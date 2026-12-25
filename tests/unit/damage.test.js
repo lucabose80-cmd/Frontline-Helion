@@ -93,6 +93,13 @@ function lostRaid() {
   return { state, entry: state.raidLog[0] };
 }
 
+/** Ein Eintrag von vor den Einzelwesen: ohne eigene Lebenspunkte je Tier. */
+function plainEntry(entry) {
+  const old = { ...entry };
+  for (const key of ['falls', 'aims', 'wounds']) delete old[key];
+  return old;
+}
+
 describe('Rückblick', () => {
   it('spielt den ganzen Überfall in Sekunden ab und beginnt erst im bekannten Land', () => {
     let state = damaged();
@@ -126,7 +133,7 @@ describe('Rückblick', () => {
     const moversAt = (log, at) =>
       battleMovers({ state, world, faction: 'aurora', camera: { tile: 26 }, view: {}, now: 0, replay: { entry: log, start: 0, at, speed: 1 } });
     for (const holds of [true, false]) {
-      const log = { ...entry, holds, fallsAt: holds ? entry.tiles.length - 2 : -1 };
+      const log = { ...plainEntry(entry), holds, fallsAt: holds ? entry.tiles.length - 2 : -1 };
       const end = replayMs(state, log);
       // Übrig bleiben die Türme und am Ziel Marke, Schaden, Balken und Schrift, sonst steht dort niemand mehr.
       const late = moversAt(log, end).length;
@@ -137,7 +144,7 @@ describe('Rückblick', () => {
 
   it('lässt die Streuner nacheinander fallen, je nach Schaden', () => {
     const { state, entry } = lostRaid();
-    const steps = Array.from({ length: 40 }, (_, n) => replayAt(state, { ...entry, strength: 50, damage: entry.damage.map((_, i) => i * 4) }, n * 300));
+    const steps = Array.from({ length: 40 }, (_, n) => replayAt(state, { ...plainEntry(entry), strength: 50, damage: entry.damage.map((_, i) => i * 4) }, n * 300));
     const dead = steps.map((group) => group.fallen.filter(({ age }) => age >= 0).length);
     expect(dead.every((n, i) => !i || n >= dead[i - 1])).toBe(true);
     expect(dead.at(-1)).toBeGreaterThan(1);
@@ -225,7 +232,7 @@ describe('Kampf', () => {
     const { x, y } = replayAt(state, entry, 0).points[2];
     const post = { x: Math.floor(x) + 4, y: Math.floor(y), w: 2, h: 2 };
     // Eine Wachstube neben dem Weg, die von der ersten Kachel an eingreift und alles abwehrt.
-    const guarded = { ...entry, holds: true, fallsAt: 4, guns: [[post]], kinds: ['guard'], fights: ['charge'], fire: entry.fire.map(() => [0]) };
+    const guarded = { ...plainEntry(entry), holds: true, fallsAt: 4, guns: [[post]], kinds: ['guard'], fights: ['charge'], fire: entry.fire.map(() => [0]) };
     const at = (ms) => {
       const group = replayAt(state, guarded, ms);
       const [fight] = engaged(group);

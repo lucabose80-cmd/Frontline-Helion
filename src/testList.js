@@ -64,6 +64,29 @@ export const TEST_LIST = [
   },
   {
     version: '0.6.52',
+    title: 'Horden als Einzelwesen, niemand läuft über Wasser',
+    points: [
+      {
+        id: 'horde-lanes',
+        text: 'Horde ansehen und abspielen: Laufen die Tiere breit verteilt statt auf einer Spur, und fallen sie einzeln nacheinander, während die Zahl über der Horde mitzählt?',
+        steps: [dev('Horde zum Ansehen'), dev('Horde auf Basis ansehen')],
+        tap: REPLAY,
+      },
+      {
+        id: 'horde-factions',
+        text: 'Dasselbe mit jeder Fraktion: Aurora holt zuerst die Großen, Ferron zuerst die Kleinen, Vanta das stärkste Tier, Kael reißt ganze Gruppen um?',
+        steps: [dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('Horde zum Ansehen')],
+        tap: REPLAY,
+      },
+      {
+        id: 'no-water',
+        text: 'Gegner, Wachen und Arbeiter beobachten: Läuft noch jemand, der nicht fliegt, durchs Wasser? Über eine eigene Straße darf man.',
+        steps: [dev('Horde auf Basis ansehen'), dev('Horde sammelt sich')],
+      },
+    ],
+  },
+  {
+    version: '0.6.53',
     title: 'Felsen räumen und Wasser zuschütten',
     points: [
       {

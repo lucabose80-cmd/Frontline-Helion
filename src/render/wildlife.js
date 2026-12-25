@@ -1,11 +1,12 @@
 import { NEST_FILL_MS } from '../game/balance.js';
 import { bossesNear, bossesOf, bossSighting, bossTrail } from '../game/boss.js';
 import { leftAt, nestFill, packSize, partnerOf, siteOf } from '../game/nests.js';
+import { bigOnes } from '../game/pack.js';
 import { raidPlan, raidsActive, raidStrength, waveOf } from '../game/raiders.js';
 import { deltaY, TERRAIN_TYPES, wrapY } from '../game/ring.js';
 import { inSight, isKnown } from '../game/sight.js';
 import { worldToScreen } from './camera.js';
-import { broodOf, drawBeast, firstPlain } from './figures/beast.js';
+import { broodOf, drawBeast } from './figures/beast.js';
 import { drawSite } from './siteArt.js';
 
 // Kreaturen um die Nester und die wandernden Bosse. Reine Anzeige aus der Uhrzeit.
@@ -104,7 +105,7 @@ export function packOf(state, nest) {
  * solange es nicht geschlüpft ist. Sie kommen einzeln heraus, nur die Bewohner sind schon da.
  */
 export function packBeast(world, site, { nest, wave, size, start, herd }, k, now) {
-  const n = k - firstPlain(wave);
+  const n = k - bigOnes(wave);
   if (n >= 0 && n < herd) return hatch(site, nestBeast(world, site, n, now), -Infinity, now);
   const born = start - GATHER_MS + ((n < 0 ? k : k - herd) * (GATHER_MS - 2 * HATCH_MS)) / (size - herd);
   return hatch(site, nestBeast(world, site, firstOf(nest) + k, now), born, now);

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildBlocker, cellFits, startBuild } from '../../src/game/build.js';
 import { cancelClear, clearPlan, hiddenIds, remaining, startClear, tileCost, toggleHidden } from '../../src/game/clearing.js';
 import { parseSave, serialize } from '../../src/game/save.js';
+import { wetness } from '../../src/game/dry.js';
+import { wrapY } from '../../src/game/ring.js';
+import { homePlot, worldFor } from '../../src/game/sight.js';
 import { createState } from '../../src/game/state.js';
 import { finishClearing, shiftTime, tick } from '../../src/game/time.js';
 
@@ -120,5 +123,25 @@ describe('Räumen', () => {
     const running = startClear(rich('aurora'), ...at(state, find(state, 'rock')), 0);
     expect(parseSave(serialize(running)).clearing).toHaveLength(1);
     expect(shiftTime(running, 3600000, 3600000).clearing).toEqual([]);
+  });
+});
+
+describe('Räumen und die Wege', () => {
+  it('macht zugeschüttetes Wasser begehbar, zu Hause und im Außenposten', () => {
+    const start = rich('kael');
+    const world = worldFor(start.seed);
+    const i = find(start, 'water');
+    const plot = homePlot(start, world);
+    const [x, y] = at(start, i);
+    const k = wrapY(world, plot.y + y) * world.w + plot.x + x;
+    expect(wetness(start, world).wet[k]).toBe(1);
+    const filled = finishClearing(startClear(start, x, y, 0), 0);
+    expect(wetness(filled, world).wet[k]).toBe(0);
+
+    const post = { id: 1, x: 2, y: 2, w: 8, h: 8, buildings: [], tiles: Array.from({ length: 64 }, () => ({ t: 'water' })) };
+    const j = wrapY(world, 2) * world.w + 2;
+    expect(wetness({ ...start, outposts: [post] }, world).wet[j]).toBe(1);
+    const dried = { ...post, tiles: post.tiles.map(() => ({ t: 'ground', was: 'water' })) };
+    expect(wetness({ ...start, outposts: [dried] }, world).wet[j]).toBe(0);
   });
 });

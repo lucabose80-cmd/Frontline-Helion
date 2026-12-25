@@ -1,15 +1,24 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.52';
+export const APP_VERSION = '0.6.53';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
   {
-    version: '0.6.52',
+    version: '0.6.53',
     date: '2026-12-25',
     changes: [
       'Felsen räumen und Wasser zuschütten, in der Basis und in Außenposten. Für Bohrer und Pumpen bleibt immer genug, und alles lässt sich zurückverwandeln',
       'Jede Fraktion macht es anders: Auroras Lichtschnitt (2 × 2), Ferrons Drohnen mit Ertrag, Vantas Versteck auf geräumtem Grund, Kaels Türme auf Fels mit mehr Reichweite',
       'Test-Modus: „Räumen sofort fertig“ und „Gelände zurücksetzen“',
+    ],
+  },
+  {
+    version: '0.6.52',
+    date: '2026-12-25',
+    changes: [
+      'Wer nicht fliegt, geht um Wasser herum: Gegner, Wachen, Bautrupps und Reparaturteams. Über eine eigene Straße darf man auch auf dem Wasser. Um die Nester ist es trocken',
+      'Horden laufen breit verteilt statt auf einer Spur',
+      'Jedes Tier hat eigene Lebenspunkte und fällt einzeln. Türme und Wachen zielen auf bestimmte Tiere, je Fraktion anders, große Tiere haben einen eigenen Lebensbalken',
     ],
   },
   {
