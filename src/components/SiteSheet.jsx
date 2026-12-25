@@ -2,13 +2,15 @@ import { bossesOf, bossSighting } from '../game/boss.js';
 import { aiBaseAt } from '../game/ai.js';
 import { lastSeen, rectInSight } from '../game/sight.js';
 import { buildingName } from '../game/buildings.js';
+import { rulesOf } from '../game/factions.js';
 import { wrapY } from '../game/ring.js';
 import { tilePath, TRAVEL_SECONDS_PER_TILE } from '../game/paths.js';
 import { formatCountdown, formatDuration, formatTravel } from './format.js';
 import { raidPlan, raidsActive } from '../game/raiders.js';
 import { RaidLine } from './Raids.jsx';
+import { leftAt, nestFill } from '../game/nests.js';
 import { sortieOffer, startSortie } from '../game/sortie.js';
-import { SORTIE_EVERY_MS, SORTIE_MS } from '../game/balance.js';
+import { NEST_FILL_MS, SORTIE_EVERY_MS, SORTIE_MS } from '../game/balance.js';
 import { Sheet } from './Sheet.jsx';
 
 export const SITE_INFO = {
@@ -53,6 +55,19 @@ function AiDetails({ layout, look, now, seen }) {
         {[...counts].map(([type, count]) => `${count} × ${buildingName(type, look)}`).join(', ')}
       </p>
     </>
+  );
+}
+
+/** Nach einem Aufbruch ist ein Nest leer. Nur wer es kennt, sieht das. */
+function NestState({ state, nest, now }) {
+  const fill = nestFill(state, nest, now);
+  if (fill === 1) return null;
+  const full = Math.max(leftAt(state, nest, now), leftAt(state, `home/${nest}`, now)) + NEST_FILL_MS;
+  return (
+    <p>
+      <strong>{fill < 0.25 ? 'Nest leer' : 'Nest geschwächt'}</strong>, voll in {formatDuration(Math.max(60, Math.ceil((full - now) / 60000) * 60))}. Bis dahin sind Angriffe von hier schwächer
+      {rulesOf(state).sortie && ', und dein Gegenschlag trifft härter'}.
+    </p>
   );
 }
 
@@ -121,6 +136,7 @@ export function SiteSheet({ world, state, setState, allSight, plot, site, now, o
               <RaidLine state={state} raid={raid} now={now} />
             </p>
           ))}
+          {site.kind === 'nest' && raidsActive(state) && <NestState state={state} nest={site.key} now={now} />}
           {site.kind === 'nest' && <Sortie state={state} setState={setState} nest={site.key} now={now} />}
           {site.kind === 'ai' && <AiDetails layout={site.home.ai} look={site.home.faction} now={now} seen={seen} />}
           {/* Nebeneinander, damit das Sheet auch auf kleinen Handys nicht scrollt. */}
