@@ -104,7 +104,7 @@ describe('Tiere und Wasser', () => {
   });
 
   it('kein Weg führt durchs Wasser, wenn es einen trockenen gibt, und Läufer bleiben auch daneben trocken', () => {
-    let [bites, seen, wetWalkers, wetBites, paths] = [0, 0, 0, 0, 0];
+    let [bites, seen, wetWalkers, wetBites, paths, jumps] = [0, 0, 0, 0, 0, 0];
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const found = siege(seed, 'aurora', HORDE);
       if (!found) continue;
@@ -128,12 +128,17 @@ describe('Tiere und Wasser', () => {
       if (!found) continue;
       const { state, raid, world } = found;
       const start = walkMs(raid);
+      const before = new Map();
       for (let now = start; now < start + 8000; now += 250) {
         for (const group of raidersAt(state, now)) {
           if (group.outlook.holds || group.over < 0) continue;
           const all = leavers({ state, world, now, replay: null }, group);
           for (const on of all) {
             bites++;
+            const id = `${group.raid.nest}/${on.n}`;
+            const last = before.get(id);
+            if (last && !canFly(broodOf(raid.nest), on.n, HORDE) && Math.hypot(on.x - last.x, on.y - last.y) > 3) jumps++;
+            before.set(id, on);
             if (!canFly(broodOf(raid.nest), on.n, HORDE)) wetBites += wetAt(state, world, on);
           }
         }
@@ -144,6 +149,8 @@ describe('Tiere und Wasser', () => {
     expect(paths).toBe(0);
     expect(wetWalkers).toBe(0);
     expect(wetBites).toBe(0);
+    // Niemand springt: In einer Viertelsekunde kommt keiner weiter als ein paar Schritte.
+    expect(jumps).toBe(0);
   });
 
   it('auch Wachen, Bautrupps und Reparaturteams gehen um Wasser herum', () => {

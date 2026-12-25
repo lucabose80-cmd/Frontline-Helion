@@ -21,26 +21,18 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.55',
-    title: 'Reaktor-Effekte, Kampf am Nest, Wasser im Weg',
+    version: '0.6.56',
+    title: 'Ladeanzeige und Angriff am Wassergraben',
     points: [
       {
-        id: 'reactor-factions',
-        text: 'Mit allen vier Fraktionen „Alle Effekte ansehen“: Sieht das Kraftwerk bei jeder deutlich anders aus, im Betrieb, beim Laden und nach „Spule zünden“?',
+        id: 'charge-slot',
+        text: 'Mit „Ferron“ und „Aurora“ je „Alle Effekte ansehen“: Sitzt die Ladeanzeige jetzt im Gebäude und sieht sie nicht mehr nach einem Strich aus?',
         warn: '„Alle Effekte ansehen“ hebt wenn nötig den Kern, baut Gebäude um und setzt die Lager.',
-        steps: [dev('Aurora'), dev('Alle Effekte ansehen', { risky: true }), dev('Ferron'), dev('Vanta'), dev('Kael'), go('home', 'Zur Basis')],
-        tap: ['.main-action'],
+        steps: [dev('Ferron'), dev('Alle Effekte ansehen', { risky: true }), dev('Aurora'), go('home', 'Zur Basis')],
       },
       {
-        id: 'sortie-fight',
-        text: '„Gegenschlag“ am Nest, dann „Wache ist am Nest“: Greifen die Wachen wirklich an, bewegen sie sich und fallen die Tiere?',
-        warn: '„Gegenschlag bereit“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
-        steps: [dev('Aurora'), dev('Gegenschlag bereit', { risky: true }), go('raider', 'Zum Nest'), dev('Wache ist am Nest')],
-        tap: ['Gegenschlag'],
-      },
-      {
-        id: 'moat-walk',
-        text: '„Wassergraben“, „Horde auf Basis ansehen“, abspielen: Gehen Tiere ohne Flügel, Arbeiter und Wachen durch die Lücke statt durchs Wasser?',
+        id: 'moat-bite',
+        text: '„Wassergraben“, „Horde auf Basis ansehen“, abspielen: Laufen die Tiere auch beim Angreifen durch die Lücke, ohne zu springen? Flieger dürfen über Wasser.',
         warn: '„Wassergraben“ legt Wasser um deine Gebäude und reißt die Plasmatürme ab. „Gelände zurücksetzen“ nimmt das Wasser wieder weg.',
         steps: [dev('Wassergraben', { risky: true }), dev('Horde auf Basis ansehen'), go('home', 'Zur Basis')],
         tap: REPLAY,

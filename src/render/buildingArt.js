@@ -23,6 +23,9 @@ export const COIL_CORE = { x: 6, y: 6, w: 4, h: 19 };
 /** Wo welches Gebäude seine Ladung zeigt. Im Plasmakraftwerk steht die Spule rechts. */
 export const CHARGE_CORES = { coil: COIL_CORE, plasmaplant: { x: 37, y: 6, w: 4, h: 19 } };
 
+/** Wo im Bild einer Fraktion die Ladung steht, wenn nicht an derselben Stelle wie bei allen. */
+export const chargeCore = (type, look) => (look === 'ferron' && type === 'plasmaplant' ? { x: 35, y: 11, w: 4, h: 16 } : CHARGE_CORES[type]);
+
 /** Sammelt Rechtecke [Farbe, x, y, Breite, Höhe]. */
 function brush(ops) {
   const p = (color, x, y, w = 1, h = 1) => ops.push([color, x, y, w, h]);

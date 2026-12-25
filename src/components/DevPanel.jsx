@@ -289,10 +289,10 @@ function moat(state) {
   // Ohne Plasmatürme kommt die Horde bis in die Basis und muss sich den Weg am Wasser vorbei suchen.
   const base = { ...next.base, buildings: next.base.buildings.filter((b) => b.type !== 'plasma') };
   const boxes = base.buildings.map((b) => ({ ...b, right: b.x + BUILDINGS[b.type].w - 1, bottom: b.y + BUILDINGS[b.type].h - 1 }));
-  const left = Math.max(0, Math.min(...boxes.map((b) => b.x)) - 2);
-  const right = Math.min(base.w - 1, Math.max(...boxes.map((b) => b.right)) + 2);
-  const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - 2);
-  const bottom = Math.min(base.h - 1, Math.max(...boxes.map((b) => b.bottom)) + 2);
+  const left = Math.max(0, Math.min(...boxes.map((b) => b.x)) - 3);
+  const right = Math.min(base.w - 1, Math.max(...boxes.map((b) => b.right)) + 3);
+  const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - 3);
+  const bottom = Math.min(base.h - 1, Math.max(...boxes.map((b) => b.bottom)) + 3);
   const tiles = base.tiles.map((tile, i) => {
     const [x, y] = [i % base.w, Math.floor(i / base.w)];
     const rim = x >= left && x <= right && y >= top && y <= bottom && (x === left || x === right || y === top || y === bottom);
