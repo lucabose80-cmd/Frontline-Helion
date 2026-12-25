@@ -102,7 +102,7 @@ describe('Türme und Wachen je Art', () => {
 
   it('Nester greifen Vanta seltener an als die anderen', () => {
     for (const faction of FACTION_IDS) {
-      const every = ['road', 'base'].map((kind) => raidEvery({ faction }, { target: { kind } }) / HOUR);
+      const every = ['s1', 'home/s1'].map((nest) => raidEvery({ faction }, { nest }) / HOUR);
       expect(every).toEqual(faction === 'vanta' ? [8, 16] : [6, 12]);
     }
   });

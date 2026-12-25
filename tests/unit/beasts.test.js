@@ -21,13 +21,16 @@ describe('Kreaturen', () => {
     expect(new Set(images.map(String)).size).toBeGreaterThanOrEqual(BEASTS[kind].flies ? 4 : 5);
   });
 
-  it('schon ein Spähtrupp hat vier Formen, nur die Horde einen Anführer', () => {
+  it('schon ein Spähtrupp hat vier Formen, nur die Horde einen Anführer und besondere Gegner', () => {
     for (const brood of [0, 1]) {
       const pack = (wave) => Array.from({ length: WAVES[wave].size }, (_, n) => beastKind(brood, n, wave));
       expect(new Set(pack(0)).size).toBe(4);
-      expect(new Set(pack(2)).size).toBe(5);
-      expect(pack(2).filter((kind) => BEASTS[kind].size === 32)).toHaveLength(1);
-      expect(pack(1).some((kind) => BEASTS[kind].size === 32)).toBe(false);
+      expect(pack(2)).toHaveLength(30);
+      // Vorn der Anführer und vier Besondere, dahinter dieselben Formen in derselben Folge wie am Nest.
+      expect(pack(2).slice(0, 5).every((kind) => BEASTS[kind].size > 24)).toBe(true);
+      expect(pack(2).slice(5).some((kind) => BEASTS[kind].size > 24)).toBe(false);
+      expect(pack(2).slice(5, 9)).toEqual(pack(0).slice(0, 4));
+      expect(pack(1).some((kind) => BEASTS[kind].size > 24)).toBe(false);
     }
     expect(beastKind(0, 1)).not.toBe(beastKind(1, 1));
   });

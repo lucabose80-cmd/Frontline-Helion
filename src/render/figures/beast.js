@@ -1,3 +1,5 @@
+import { WAVES } from '../../game/balance.js';
+import { BROODS as RULES, broodOf } from '../../game/nests.js';
 import { BEASTS, beastPixels } from './beastArt.js';
 
 // Jede Kreatur auf der Karte läuft über diese eine Stelle: am Nest, auf Patrouille und im Kampf.
@@ -9,19 +11,21 @@ const BROODS = [
 ];
 /** Tier n im Rudel ist diese Form. Die ersten vier sind alle verschieden, danach überwiegen die schnellen. */
 const LINEUP = [0, 1, 2, 3, 0, 1, 0, 2, 0, 3, 1, 0, 0, 2];
-const HORDE = 2; // Nummer in WAVES
 
-/** Welche Art ein Nest brütet: aus seinem Schlüssel, auch dem eines Angriffs auf die Hauptbasis. */
-export function broodOf(nest) {
-  let sum = 0;
-  for (const c of nest.replace('home/', '')) sum = (Math.imul(sum, 31) + c.charCodeAt(0)) >>> 0;
-  return (sum ^ (sum >>> 7)) % BROODS.length;
-}
+export { broodOf };
 
-/** Form von Tier n eines Rudels. Nur eine Horde hat einen Anführer (n = 0). */
+/** Nummer des ersten gewöhnlichen Tiers dieser Welle: Vor ihnen laufen in einer Horde Anführer und besondere Gegner. */
+export const firstPlain = (wave) => (WAVES[wave]?.elite ? 1 + WAVES[wave].elite : 0);
+
+/** Form von Tier n eines Rudels. Eine Horde führt der Anführer an (n = 0), dahinter kommen die besonderen Gegner. */
 export function beastKind(brood, n, wave) {
   const { kinds, leader } = BROODS[brood];
-  return wave === HORDE && !n ? leader : kinds[LINEUP[n % LINEUP.length]];
+  const plain = n - firstPlain(wave);
+  if (plain >= 0) return kinds[LINEUP[plain % LINEUP.length]];
+  const { elite } = RULES[brood];
+  const special = elite[(n - 1) % elite.length];
+  // Ohne eigenes Bild sehen sie aus wie der Anführer.
+  return n && BEASTS[special] ? special : leader;
 }
 
 const cache = new Map();

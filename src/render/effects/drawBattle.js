@@ -1,7 +1,8 @@
 import { structureAt } from '../../game/repairs.js';
-import { SPIT_RANGE, WAVES } from '../../game/balance.js';
+import { WAVES } from '../../game/balance.js';
 import { stageOf } from '../../game/condition.js';
 import { BUILDINGS, buildingName } from '../../game/buildings.js';
+import { spitOf } from '../../game/nests.js';
 import { outpostsOf } from '../../game/places.js';
 import { cutPoint } from '../../game/raiders.js';
 import { deltaY } from '../../game/ring.js';
@@ -11,7 +12,7 @@ import { lodeOf, STATION_KINDS } from '../../game/stations.js';
 import { openTiles, roadTiles } from '../../game/roads.js';
 import { badge } from '../badge.js';
 import { worldToScreen } from '../camera.js';
-import { broodOf, drawBeast } from '../figures/beast.js';
+import { broodOf, drawBeast, firstPlain } from '../figures/beast.js';
 import { paintGuard, WAIST } from '../figures/guard.js';
 import { buildingSprite } from '../buildingArt.js';
 import { decay } from '../decay.js';
@@ -24,7 +25,7 @@ import { FACTIONS } from '../figures/sprites.js';
 import { stationArt, towerArt } from '../towerArt.js';
 import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
 import { canAim } from '../aimedArt.js';
-import { marching } from '../wildlife.js';
+import { marching, packOf } from '../wildlife.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
 import { guardSpots, homeHouses, homeSpots } from './patrol.js';
@@ -35,9 +36,22 @@ import { ambushesAt, battlesAt, BITE_MS, BREAK_MS, engaged, FADE_MS, gunConditio
 
 const LINE = '#04060b';
 
-/** Die Streuner eines Rudels: [Kacheln hinter dem Ersten, Kacheln neben dem Weg]. Große laufen zu dritt nebeneinander. */
-const PACK = [[0, 0], [1.2, -0.65], [1.4, 0.65], [2.6, -0.6], [2.8, 0.7]];
-for (let n = 0; n < 9; n++) PACK.push([4.1 + 1.35 * Math.floor(n / 3) + 0.25 * (n % 2), [-1.15, 0.05, 1.15][n % 3]]);
+const ROW = [-1.65, -0.55, 0.55, 1.65]; // quer zum Weg
+
+/**
+ * Platz von Tier n einer Welle: [Kacheln hinter dem Ersten, Kacheln neben dem Weg]. In einer Horde laufen
+ * vorn der Anführer und die Großen mit Abstand, dahinter drängen sich die übrigen in Viererreihen.
+ */
+function packPlace(n, wave) {
+  if (!n) return [0, 0];
+  const big = firstPlain(wave);
+  if (n < big) return [2.2 * Math.ceil(n / 2), n % 2 ? -1.25 : 1.25];
+  const m = n - Math.max(1, big);
+  const row = Math.floor(m / ROW.length);
+  // Leicht versetzt, damit es wimmelt statt marschiert.
+  return [(big ? 2.2 * Math.ceil((big - 1) / 2) + 1.8 : 1.2) + row * 1.05 + ((m * 7) % 5) * 0.13, ROW[m % ROW.length] + ((row % 2) - 0.5) * 0.35];
+}
+const packPlaces = (count, wave) => Array.from({ length: count }, (_, n) => packPlace(n, wave));
 
 /** Platz eines Tiers im Zug: { x, y, left (Blick nach links) }, side quer zur Laufrichtung. */
 function placeInLine(group, behind, side) {
@@ -125,7 +139,7 @@ function gunMover(scene, group, fight, n) {
   const front = raiderPoint(group, n % 2 ? 0.9 : 0);
   const [cx, cy] = [rect.x + rect.w / 2, rect.y + rect.h / 2];
   // Speien können sie nur auf kurze Entfernung.
-  const spat = Math.hypot(front.x - cx, deltaY(world, cy, front.y)) <= SPIT_RANGE + 1;
+  const spat = Math.hypot(front.x - cx, deltaY(world, cy, front.y)) <= spitOf(nestOf(group), group.outlook.wave) + 1;
   const power = outsideStage((turret ?? tower)?.lvl ?? 1);
   const heat = Math.min(1, (fight.to - fight.from + 1) / 6);
   return {
@@ -461,11 +475,12 @@ const nestOf = ({ raid }) => raid.nest ?? raid.id.slice(0, raid.id.lastIndexOf('
 function packMovers({ state, world, now, replay: named }, group, seen) {
   const { size, wave, strength } = group.outlook;
   const brood = broodOf(nestOf(group));
-  const out = PACK.slice(0, size - group.fallen.filter(({ age }) => age >= 0).length).flatMap(([behind, side], n) => {
+  const live = !named && group.fading === null && state.raids[group.raid.nest] !== undefined;
+  const pack = live && packOf(state, group.raid.nest);
+  const out = packPlaces(size - group.fallen.filter(({ age }) => age >= 0).length, wave).flatMap(([behind, side], n) => {
     // Live laufen genau die los, die sich am Nest gesammelt haben.
-    const pack = { nest: group.raid.nest, size, start: state.raids[group.raid.nest] };
     const place = placeInLine(group, behind, side);
-    const on = named || group.fading !== null ? place : marching(world, pack, n, { on: place, behind, walked: group.walked }, now);
+    const on = !live ? place : marching(world, pack, n, { on: place, behind, walked: group.walked }, now);
     if (!seen(on) || (named && n && group.walked < behind)) return [];
     return [
       {
@@ -506,7 +521,7 @@ function fallenMovers(group, seen) {
   const [brood, wave] = [broodOf(nestOf(group)), group.outlook.wave];
   return group.fallen.flatMap(({ at, age }, k) => {
     if (age < 0 || age >= FADE_MS) return [];
-    const on = placeInLine({ points: group.points, walked: at }, ...PACK[group.outlook.size - 1 - k]);
+    const on = placeInLine({ points: group.points, walked: at }, ...packPlace(group.outlook.size - 1 - k, wave));
     if (!seen(on)) return [];
     return [
       {
@@ -526,6 +541,8 @@ function fallenMovers(group, seen) {
 
 /** Plätze um das Ziel, an dem sie nagen. */
 const BITES = [[0, -0.9], [-1.2, 0.2], [1.2, 0.3], [-0.6, 1.1], [0.7, 1.2], [-1.4, -1], [1.4, -1], [-2.3, 0.7], [2.3, 0.8], [0, 2.2], [-1.6, 1.9], [1.7, 2], [-2.6, -0.5], [2.6, -0.5]];
+// Für eine ganze Horde an einem Ziel: ein Ring darum.
+for (let n = 0; n < 16; n++) BITES.push([3.3 * Math.cos((n * Math.PI) / 8), 2.9 * Math.sin((n * Math.PI) / 8)]);
 const FLEE = 2.5; // Kacheln je Sekunde
 const SPREAD_MS = 900; // so lange laufen sie vom Weg zu dem, was sie treffen
 
@@ -540,17 +557,19 @@ function leavers(state, group) {
   const end = raiderPoint(group);
   const spots = group.outlook.hits.map(({ key }) => structureAt(state, key)).filter(Boolean);
   const gone = Math.max(0, group.over - LEAVE_MS);
-  const biting = group.over >= SPREAD_MS && !gone;
   const [brood, wave] = [broodOf(nestOf(group)), group.outlook.wave];
-  return PACK.slice(0, alive).map(([behind, side], n) => {
+  return packPlaces(alive, wave).map(([behind, side], n) => {
     const [dx, dy] = BITES[Math.floor(n / Math.max(1, spots.length)) % BITES.length];
     const spot = spots[n % spots.length] ?? end;
     const bite = { x: spot.x + dx, y: end.y + deltaY(world, end.y, spot.y) + dy };
+    // Wer weiter hinten läuft, kommt später an.
+    const run = SPREAD_MS + behind * 170;
+    const biting = group.over >= run && !gone;
     // Vom Weg zu ihrem Bissen, nach dem Einschlag zurück auf den Weg.
-    const way = placeInLine(group, gone ? (gone / 1000) * FLEE : behind, side);
+    const way = placeInLine(group, gone ? (gone / 1000) * FLEE + behind * 0.4 : behind, side);
     // Beim Nagen schauen sie auf das Ziel, auf dem Rückweg andersherum.
     const left = biting ? dx > 0 : gone ? !way.left : bite.x < way.x;
-    const share = gone ? 1 - Math.min(1, gone / SPREAD_MS) : Math.min(1, group.over / SPREAD_MS);
+    const share = gone ? 1 - Math.min(1, gone / SPREAD_MS) : Math.min(1, group.over / run);
     return {
       x: way.x + (bite.x - way.x) * share,
       y: way.y + (bite.y - way.y) * share,

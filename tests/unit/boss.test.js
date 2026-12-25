@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_REST_MS, BOSS_SECONDS_PER_TILE, RAID_SECONDS_PER_TILE, SHOOT_RANGE } from '../../src/game/balance.js';
+import { BOSS_REST_MS, BOSS_SECONDS_PER_TILE, HOME_RAID_MS, NEST_FILL_MS, RAID_SECONDS_PER_TILE, SHOOT_RANGE } from '../../src/game/balance.js';
 import { bossAt, bossesOf, bossSighting, bossTrail } from '../../src/game/boss.js';
 import { sectorOf } from '../../src/game/explore.js';
 import { createWorld, TERRAIN_TYPES } from '../../src/game/ring.js';
@@ -11,7 +11,8 @@ import { probeFate, shooterAt } from '../../src/game/probes.js';
 import { distance, plotRect, worldFor } from '../../src/game/sight.js';
 import { createState } from '../../src/game/state.js';
 import { tick } from '../../src/game/time.js';
-import { gathering, marching, nestBeast, packBeast } from '../../src/render/wildlife.js';
+import { nestFill } from '../../src/game/nests.js';
+import { gathering, marching, nestBeast, packBeast, resident } from '../../src/render/wildlife.js';
 
 const MINUTE = 60000;
 const setup = (seed = 1) => ({ state: createState(seed, 0), world: worldFor(seed) });
@@ -153,20 +154,37 @@ describe('Kreaturen am Nest', () => {
     expect(gathering(state, site, 2 * MINUTE)).toEqual([]);
     const [pack] = gathering(state, site, 0);
     const out = (t) => Array.from({ length: pack.size }, (_, k) => packBeast(world, site, pack, k, t)).filter(Boolean);
-    let last = 0;
+    // Die vier Bewohner sind schon da und ziehen mit.
+    expect(pack.herd).toBe(4);
+    let last = 5;
+    expect(out(0)).toHaveLength(last);
     for (let t = 0; t < 2 * MINUTE; t += 1000) {
       const here = out(t);
       expect(here.length - last).toBeGreaterThanOrEqual(0);
       expect(here.length - last).toBeLessThanOrEqual(1);
       // Wer neu ist, kommt klein aus der Mitte.
       if (here.length > last) {
-        expect(here.at(-1).grow).toBeLessThan(0.35);
-        expect(distance(world, here.at(-1), { x: site.x + 1, y: site.y + 1.4 })).toBeLessThan(1.5);
+        const small = here.reduce((a, b) => (b.grow < a.grow ? b : a));
+        expect(small.grow).toBeLessThan(0.35);
+        expect(distance(world, small, { x: site.x + 1, y: site.y + 1.4 })).toBeLessThan(1.5);
       }
       last = here.length;
     }
     expect(last).toBe(pack.size);
     expect(out(2 * MINUTE - 1).every(({ grow }) => grow === 1)).toBe(true);
+  });
+
+  it('nach dem Aufbruch ist das Nest leer und füllt sich einzeln wieder', () => {
+    const { world, site, state } = raidSoon();
+    const count = (s, t) => [0, 1, 2, 3].filter((n) => resident(s, world, site, n, t)).length;
+    expect(count(state, 2 * MINUTE - 1)).toBe(4);
+    const seen = [];
+    for (let t = 2 * MINUTE; t <= 2 * MINUTE + NEST_FILL_MS; t += NEST_FILL_MS / 8) seen.push(count(state, t));
+    expect(seen).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4]);
+    // Ist der Überfall abgerechnet, zählt derselbe Aufbruch weiter.
+    const [key] = Object.keys(state.raids);
+    const later = { ...state, raids: { [key]: 2 * MINUTE + HOME_RAID_MS }, raidWaves: { [key]: 1 } };
+    expect(nestFill(later, site.key, 3 * MINUTE)).toBe(nestFill(state, site.key, 3 * MINUTE));
   });
 
   it('dieselben Tiere ziehen los, ohne Sprung', () => {

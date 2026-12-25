@@ -199,15 +199,21 @@ export const SCAR_MS = 24 * HOUR_MS;
 export const RAID_SUPPLY_LOSS = 10;
 /**
  * Wellen: share Anteil der Grundstärke, size Streuner, force Wucht der Schäden, hits so viele Bauwerke
- * trifft ein Durchbruch, solo Anteil der Welle, den ein einzelner Verteidiger höchstens schafft (1: alles).
+ * trifft ein Durchbruch, elite besondere Gegner darunter (Regeln je Art: nests.js), solo Anteil der Welle, den ein einzelner Verteidiger höchstens schafft (1: alles).
  */
 export const WAVES = [
-  { name: 'Spähtrupp', share: 0.7, size: 4, force: 0.7, hits: 1, solo: 1 },
-  { name: 'Rudel', share: 1.1, size: 8, force: 1, hits: 2, solo: 0.6 },
-  { name: 'Horde', share: 1.7, size: 14, force: 1.4, hits: 3, solo: 0.4 },
+  { name: 'Spähtrupp', share: 0.7, size: 6, force: 0.7, hits: 1, solo: 1 },
+  { name: 'Rudel', share: 1.1, size: 16, force: 1, hits: 2, solo: 0.6 },
+  { name: 'Horde', share: 1.7, size: 30, elite: 4, force: 1.4, hits: 3, solo: 0.4 },
 ];
 /** In dieser Folge schickt jedes Nest seine Wellen (Nummern in WAVES). */
 export const WAVE_ORDER = [1, 0, 1, 2];
+/** So lange braucht ein Nest, bis es nach einem Aufbruch wieder voll ist. */
+export const NEST_FILL_MS = 5 * HOUR_MS;
+/** Bricht aus einem eben geleerten Nest das nächste Rudel auf, fehlt ihm bis zu diesem Anteil. */
+export const NEST_WEAK = 0.4;
+/** So viel mehr nimmt ein Gegenschlag einem leeren Nest ab. */
+export const NEST_BARE = 0.5;
 /** Je Station und Außenposten kommen mehr Streuner, bis zu dieser Grenze. */
 export const RAID_GROWTH = 0.04;
 export const RAID_GROWTH_MAX = 0.4;
