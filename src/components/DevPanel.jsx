@@ -4,6 +4,7 @@ import { MAX_LEVEL, RECIPES, buildingName } from '../game/buildings.js';
 import { cancelClearingAt } from '../game/clearing.js';
 import { startQueued } from '../game/crews.js';
 import { housing } from '../game/people.js';
+import { mergeBuildings, mergeOptions } from '../game/merge.js';
 import { activeCoil, capacity, coilCapacity, limitOf } from '../game/economy.js';
 import { stepMs } from '../game/flight.js';
 import { probeAtBoss, wakeBoss } from './devBoss.js';
@@ -375,9 +376,23 @@ function prepare(state, type) {
   return placeRecipe(next, type);
 }
 
+/** Alle drei Kombi-Gebäude fertig verschmolzen, mit voller Spule: So sieht man ihre Effekte sofort. */
+function showEffects(state, now) {
+  let next = state;
+  for (const type of RECIPES) {
+    if (next.base.buildings.some((b) => b.type === type)) continue;
+    next = prepare(next, type);
+    const option = mergeOptions(next).find((o) => o.type === type && o.ready);
+    if (option) next = finishBuild(mergeBuildings(next, type, option.ids, now), now);
+  }
+  // Halb volle Lager, damit die Anlagen laufen.
+  const half = Object.fromEntries(Object.keys(createResources()).map((id) => [id, LIMITED.includes(id) ? capacity(next.base) / 2 : next.res[id]]));
+  return fillCoil({ ...next, res: half, pending: createPending(), boostUntil: 0 });
+}
+
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
 export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo, hint }) {
-  const { figures, toggleFrozen, toggleMany, togglePlainBuildings, togglePlainGround } = figureSettings;
+  const { figures, toggleFrozen, toggleMany, togglePlainBuildings, togglePlainGround, toggleStillBuildings } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
     e.target.closest('dialog').close();
@@ -578,6 +593,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" aria-pressed={figures.plainGround} onClick={togglePlainGround}>
           Alter Boden
         </button>
+        <button type="button" aria-pressed={figures.stillBuildings} onClick={toggleStillBuildings}>
+          Ohne Gebäude-Effekte
+        </button>
         <button type="button" aria-pressed={figures.plainBuildings} onClick={togglePlainBuildings}>
           Einfache Bauten
         </button>
@@ -589,6 +607,11 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
       </div>
       <h2 className="dev-head">Rezept hinstellen</h2>
+      <div className="button-grid">
+        <button type="button" onClick={() => setState((s) => showEffects(s, Date.now()))}>
+          Alle Effekte ansehen
+        </button>
+      </div>
       <div className="button-grid">
         {RECIPES.map((type) => (
           <button type="button" key={type} onClick={() => setState((s) => prepare(s, type))}>

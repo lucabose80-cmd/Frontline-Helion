@@ -1,9 +1,9 @@
-import { BUILDINGS, roleOf } from '../game/buildings.js';
+import { BUILDINGS } from '../game/buildings.js';
 import { buildingAt } from '../game/build.js';
 import { buildingStage } from './stages.js';
 import { decay } from './decay.js';
 import { fine, isPlainBuildings } from './fine.js';
-import { drawShadow, slabImage } from './foundation.js';
+import { drawShadow, pierImage, slabImage } from './foundation.js';
 import { buildShare, drawScaffold } from './scaffold.js';
 import { canAim, socketSprite } from './aimedArt.js';
 import { ART_TILE, buildingSprite, CHARGE_CORES, lookOf } from './buildingArt.js';
@@ -73,12 +73,10 @@ function drawWarning(ctx, x, y, s) {
   ctx.fillText('!', x + size / 2, y + size + 1);
 }
 
-/** Was die Zündung beschleunigt. */
-const BOOSTED = ['drill', 'smelter', 'recycler', 'hydro'];
-const BOOST = '#ffb454';
+const QUEUED = '#ffb454';
 const COOL = '#8fd0ff';
 
-/** Heller Rahmen um ein Gebäude: gekühlter Partner oder Zündung. */
+/** Heller Rahmen um ein Gebäude: gekühlter Partner. */
 function drawGlow(ctx, x, y, w, h, color) {
   ctx.fillStyle = `${color}33`;
   ctx.fillRect(x, y, w, h);
@@ -127,7 +125,7 @@ function drawQueueNumber(ctx, number, x, y, s) {
   const r = Math.max(6, s * 0.2);
   ctx.beginPath();
   ctx.arc(x - r, y + r, r, 0, Math.PI * 2);
-  ctx.fillStyle = BOOST;
+  ctx.fillStyle = QUEUED;
   ctx.fill();
   ctx.fillStyle = '#000';
   ctx.font = `bold ${Math.round(r * 1.5)}px system-ui, sans-serif`;
@@ -168,8 +166,13 @@ export function drawGhost(ctx, { type, x, y, cells }, s, accent = ACCENT) {
 export function drawFoundations(ctx, buildings, s, look) {
   if (isPlainBuildings()) return;
   const spots = buildings.map((b) => ({ x: b.x, y: b.y, ...BUILDINGS[b.type] }));
-  for (const { x, y, w, h } of spots) ctx.drawImage(slabImage(look, w, h), x * s, y * s, w * s, h * s);
-  for (const spot of spots) drawShadow(ctx, spot, s);
+  // Was nur im Wasser stehen kann, steht auf Pfählen.
+  const wet = ({ terrain }) => terrain?.every((type) => type === 'water');
+  for (const spot of spots) {
+    const { x, y, w, h } = spot;
+    ctx.drawImage(wet(spot) ? pierImage(look) : slabImage(look, w, h), x * s, y * s, w * s, h * s);
+  }
+  for (const spot of spots) if (!wet(spot)) drawShadow(ctx, spot, s);
 }
 
 /** Von unten her den schon fertigen Teil eines Bildes. */
@@ -182,7 +185,7 @@ function drawRising(ctx, image, left, top, def, s, progress) {
 }
 
 /**
- * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), boost, cooled (ids zum Hervorheben),
+ * extras nur für die eigene Basis: queue (ids), charge (0 bis 1), cooled (ids zum Hervorheben),
  * merges (Rahmen zum Verschmelzen, zeichnet drawWorld). worn(building): Schaden und Versorgung, auch im
  * Außenposten. aimed: Drehbare Türme nur als Sockel, den Kopf zeichnet effects/aim.js.
  */
@@ -247,7 +250,6 @@ export function drawBuilding(ctx, building, s, now, accent = ACCENT, warn = fals
     ctx.fillStyle = extras.charge >= 1 ? '#fff6b0' : '#c58bff';
     ctx.fillRect(left + core.x * px, top + (core.y + core.h - rows) * px, core.w * px, rows * px);
   }
-  if (extras.boost && !unfinished && BOOSTED.includes(roleOf(building.type))) drawGlow(ctx, x, y, w, h, BOOST);
   if (extras.cooled?.includes(building.id)) drawGlow(ctx, x, y, w, h, COOL);
 
   if (warn) drawWarning(ctx, x + 2, y + 2, s);
