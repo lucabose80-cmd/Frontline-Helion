@@ -19,6 +19,7 @@ import { lodeOf } from '../game/stations.js';
 import { drawDock, isFront } from './dockArt.js';
 import { buildingMovers, ignitionMovers } from './effects/buildingEffects.js';
 import { constructionMovers } from './scaffold.js';
+import { powerMovers } from './effects/powerLights.js';
 import { builtSoFar, docksOf } from './drawOuter.js';
 import { worldToScreen } from './camera.js';
 import { broodOf, drawBeast } from './figures/beast.js';
@@ -515,7 +516,7 @@ function depots({ state, world, camera }) {
     }));
 }
 
-const KINDS = [buildingMovers, constructionMovers, depots, trucks, docks, repairMovers, idleTurrets, guards, crews, nestMovers, patrols, bossMovers, battleMovers, damageMovers, sortieMovers, losses, probes, ignitionMovers];
+const KINDS = [powerMovers, buildingMovers, constructionMovers, depots, trucks, docks, repairMovers, idleTurrets, guards, crews, nestMovers, patrols, bossMovers, battleMovers, damageMovers, sortieMovers, losses, probes, ignitionMovers];
 
 /** Zeichnet alles Sichtbare. Gibt zurück, ob etwas im Bild war. */
 export function drawMovers(ctx, scene, frame) {

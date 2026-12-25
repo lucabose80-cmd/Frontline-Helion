@@ -24,6 +24,7 @@ import { targetName } from '../game/stations.js';
 import { drawBolt } from './decay.js';
 import { drawHits, drawRanges, drawTowerGhost, drawTowers } from './effects/drawRaids.js';
 import { drawAbove, drawBelow, terrainLook } from './clearing.js';
+import { drawNight } from './light.js';
 import { drawBuilding, drawFarBuilding, drawFoundations, drawGhost, drawMergeFrame, drawTerrain, selectionRect } from './drawBase.js';
 
 const CHUNK = 16; // Kacheln je Block
@@ -147,9 +148,10 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
+/** Gibt zurück, was nach dem Licht noch obenauf kommt: das Namensschild. */
 function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, selected = null, stalled, ghost, now, extras, floor = false, emblem, gaps, terrain }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
-  if (!rect) return;
+  if (!rect) return null;
   const { tile } = camera;
   ctx.save();
   ctx.translate(rect.x, rect.y);
@@ -207,7 +209,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
   if (tile < FAR_TILE || isPlainGround()) frame(ctx, rect, color);
   // Weit weg sagt das Wappen, wem die Basis gehört.
   // Über der Mauer, damit er lesbar bleibt.
-  drawName(ctx, name, tile < 12 ? rect : { ...rect, y: rect.y - (WALL.high / GROUND_PIXELS) * tile }, color, tile < 12 && emblem);
+  return () => drawName(ctx, name, tile < 12 ? rect : { ...rect, y: rect.y - (WALL.high / GROUND_PIXELS) * tile }, color, tile < 12 && emblem);
 }
 
 /** Die Erde rings um ein Baufeld, mit allem, was über seine Grenze ragt. */
@@ -389,15 +391,18 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawRoads(ctx, { ...outer, preview: road });
   drawSites(ctx, outer);
   drawTowers(ctx, outer);
+  // Namen liegen über der Dämmerung, deshalb erst am Ende.
+  const names = [];
   for (const home of shown) {
     if (home.own) continue;
-    drawPlot(ctx, camera, view, world, home.plot, home.origin, {
+    const name = drawPlot(ctx, camera, view, world, home.plot, home.origin, {
       color: home.color,
       look: home.faction,
       name: `KI-Basis · ${FACTIONS[home.faction].name}`,
       now: home.at,
       emblem: { look: home.faction },
     });
+    if (name) names.push(name);
   }
   const visible = (x, y) => {
     const at = worldToScreen(camera, view, world, x, y);
@@ -425,7 +430,7 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     label(ctx, `gesehen vor ${minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`}`, at.x, at.y + Math.max(18, camera.tile * 1.9), '#ff9a9a');
   }
   const own = homes.find((h) => h.own);
-  drawPlot(ctx, camera, view, world, base, own.origin, {
+  names.push(drawPlot(ctx, camera, view, world, base, own.origin, {
     color: accent,
     look,
     name: 'Deine Basis',
@@ -437,10 +442,10 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     ghost: ghost && !ghost.place ? ghost : null,
     now,
     extras: { ...extras, aimed: true, worn: wornLook(state, 'base', (b) => (extras?.starved?.has(b.id) ? 2 : 0)) },
-  });
+  }));
   drawGates(ctx, outer, base, { ...own.origin, w: base.w, h: base.h });
   for (const outpost of state.outposts) {
-    drawPlot(ctx, camera, view, world, outpost, outpost, {
+    names.push(drawPlot(ctx, camera, view, world, outpost, outpost, {
       color: accent,
       look,
       name: isConnected(state, outpost)
@@ -453,9 +458,15 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
       extras: { aimed: true, worn: wornLook(state, 'post', () => dimOf(supplyOf(state, outpost))) },
       floor: true,
       gaps: wallGaps(outer, outpost),
-    });
+    }));
     drawGates(ctx, outer, outpost, outpost);
   }
+  // Beim Bauen und Planen bleibt es hell, damit man Kacheln und Gelände erkennt.
+  if (!ghost && !founding && !towerGhost && !plan && !road) {
+    const nests = world.sites.filter((s) => s.kind === 'nest').map((s) => ({ x: s.x + 1, y: s.y + 1, brood: broodOf(s.key) }));
+    drawNight(ctx, { state, world, camera, view, base, homes, shown, look, nests });
+  }
+  for (const name of names) name?.();
   drawFoundings(ctx, { state, world, camera, view, now, ghost: founding });
   for (const { points, color } of lines) drawLine(ctx, camera, view, world, points, color);
   drawRanges(ctx, outer, ranges);

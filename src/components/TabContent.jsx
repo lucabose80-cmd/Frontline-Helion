@@ -2,12 +2,15 @@ import { APP_VERSION, CHANGELOG } from '../version.js';
 import { PixelIcon } from './PixelIcon.jsx';
 import { ChipSheet } from './Sheet.jsx';
 
-function MoreTab({ figures, onFigures, alarm }) {
+function MoreTab({ figures, onFigures, light, onLight, alarm }) {
   return (
     <>
       <p>Version {APP_VERSION}</p>
       <button type="button" className="chip" aria-pressed={figures} onClick={onFigures}>
         Figuren: {figures ? 'an' : 'aus'}
+      </button>
+      <button type="button" className="chip" aria-pressed={light} onClick={onLight}>
+        Licht: {light ? 'an' : 'aus'}
       </button>
       {alarm.possible && (
         <>
@@ -37,13 +40,13 @@ function MoreTab({ figures, onFigures, alarm }) {
   );
 }
 
-export function TabContent({ tab, figures, onFigures, alarm }) {
+export function TabContent({ tab, figures, onFigures, light, onLight, alarm }) {
   return (
     <section className="tab-content" aria-labelledby="tab-title">
       <PixelIcon id={tab.id} size={64} />
       <h1 id="tab-title">{tab.name}</h1>
       {tab.id === 'more' ? (
-        <MoreTab figures={figures} onFigures={onFigures} alarm={alarm} />
+        <MoreTab figures={figures} onFigures={onFigures} light={light} onLight={onLight} alarm={alarm} />
       ) : (
         <>
           <p>{tab.hint}</p>
