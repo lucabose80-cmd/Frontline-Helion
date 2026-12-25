@@ -111,8 +111,9 @@ describe('Türme und Wachen je Art', () => {
     expect(strikes('shell', 1, near('.#######'))).toEqual([0, 15, 0, 0, 15, 0, 0, 15]);
   });
 
-  it('der Ausfall dauert fünf Kacheln, Schildträger kämpfen durchgehend', () => {
-    expect(total('charge', '##########')).toBe(50);
+  it('der Ausfall trifft vier Kacheln voll und danach schwächer, Schildträger kämpfen durchgehend gleich', () => {
+    expect(strikes('charge', 1, near('.######.'))).toEqual([0, 10, 10, 10, 10, 2.5, 2.5, 0]);
+    expect(total('charge', '##########')).toBe(55);
     expect(total('shield', '##########')).toBe(50);
     expect(total('shield', '#####')).toBe(25);
   });
