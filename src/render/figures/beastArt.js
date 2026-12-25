@@ -173,6 +173,88 @@ export const BEASTS = {
     },
   },
 
+  // Skorpion: gepanzert, Scheren vorn, der Giftstachel ragt über den Kopf.
+  skorpion: {
+    size: 40, c: CHITIN,
+    draw(p, c, { s, sleep, bite }) {
+      const z = sleep ? 4 : 0;
+      p.oval(SHADOW, 19, 36.5, 19, 3);
+      if (!sleep) insectLegs(p, c.f, [[11, 27, -4, -7, -7], [16, 27, 0, -8, -1], [21, 27, 5, -7, 7]], 34, -s, 2);
+      // Schwanz in Gliedern, im Bogen nach vorn
+      const strike = bite ? 4 : 0;
+      const tail = [[7, 24, 4.6], [3.8, 18.5, 3.8], [4.5, 12.5, 3.5], [8.5, 7.5, 3.3], [14.5, 5, 3.1]];
+      for (const [x, y, r] of tail) { p.oval(c.d, x, y + z, r, r); p.oval(c.m, x - 0.4, y - 0.6 + z, r - 1, r - 1.2); }
+      if (bite) p.oval(c.d, 18, 6 + z, 3, 2.6);
+      p.oval(ACID[0], 20 + strike, 6 + strike / 2 + z, 4, 3.4);
+      p.oval(ACID[1], 19.5 + strike, 5.4 + strike / 2 + z, 3, 2.4);
+      p.poly(BONE, [[22 + strike, 5 + strike / 2 + z], [27 + strike, 9 + strike + z], [28 + strike, 14 + strike + z], [24 + strike, 9.5 + strike / 2 + z]]);
+      // Leib aus Platten
+      p.oval(c.d, 15, 26 + z, 11.5, 6.5);
+      p.oval(c.m, 15, 24.5 + z, 10.5, 5);
+      p.oval(c.l, 13, 22.5 + z, 7, 2.4);
+      const b = z + (bite ? 1 : 0);
+      p.oval(c.m, 26, 26 + b, 5.5, 4.6);
+      p.oval(c.l, 25.5, 24 + b, 4, 2);
+      if (!sleep) insectLegs(p, c.d, [[9, 28, -5, -4, -7], [15, 29, -2, -3, -3], [21, 29, 2, -4, 3]], 36, s, 2);
+      p.line(c.d, [[27, 29 + b], [30, 31 + b]], 3);
+      p.outline();
+      // Zwei Scheren mit dunkler Kontur, damit sie sich vom Kopf abheben
+      for (const [x, y, dark, light] of [[34, 23, c.d, c.m], [32, 31, c.m, c.l]]) {
+        const jaw = bite ? 0 : 1;
+        p.oval(LINE, x, y + b, 4.4, 4);
+        p.poly(LINE, [[x - 1, y - 4 + b], [x + 8, y - 5 - jaw + b], [x + 8, y + b], [x + 2, y + 1 + b]]);
+        p.poly(LINE, [[x, y + b], [x + 8, y - 1 + jaw + b], [x + 7, y + 4 + b], [x, y + 4 + b]]);
+        p.oval(dark, x, y + b, 3.4, 3);
+        p.poly(light, [[x, y - 3 + b], [x + 6, y - 4 - jaw + b], [x + 7, y - 2 - jaw + b], [x + 2, y + b]]);
+        p.poly(dark, [[x + 1, y + 1 + b], [x + 6, y + 1 + jaw + b], [x + 5, y + 3 + b], [x, y + 3 + b]]);
+        p.set(c.h, x - 1, y - 2 + b);
+      }
+      for (const x of [9, 14, 19]) p.line(c.f, [[x, 21 + z], [x + 1, 25 + z], [x, 30 + z]]);
+      for (const [x, y] of [[8, 22], [13, 21], [18, 21]]) p.rect(c.h, x + 2, y + z, 2, 1);
+      for (const [x, y] of tail) p.set(c.h, Math.round(x) - 1, Math.round(y) - 2 + z);
+      p.set(ACID[2], 19 + strike, 4 + Math.floor(strike / 2) + z);
+      eye(p, c, 27, 24 + b, sleep); if (!sleep) { p.set(c.e, 25, 23 + b); p.set(c.e, 30, 26 + b); }
+    },
+  },
+  // Brutmutter: schleppt einen riesigen Eiersack, in dem es leuchtet.
+  brutmutter: {
+    size: 40, c: CHITIN,
+    draw(p, c, { s, sleep, bite }) {
+      const z = sleep ? 3 : 0;
+      p.oval(SHADOW, 19, 36.5, 19, 3);
+      if (!sleep) insectLegs(p, c.f, [[20, 26, -1, -9, -3], [25, 25, 4, -9, 6], [28, 24, 7, -7, 10]], 34, -s, 2);
+      // Eiersack
+      p.oval(c.d, 12.5, 21 + z, 12, 13);
+      p.oval(c.m, 12, 19.5 + z, 10.8, 11);
+      p.oval(c.l, 10, 15 + z, 7.5, 6);
+      p.oval(c.d, 21, 24 + z, 5, 5);
+      // schlanker Oberkörper mit Krone
+      p.poly(c.m, [[20, 27 + z], [21, 18 + z], [26, 13 + z], [31, 15 + z], [29, 23 + z], [24, 29 + z]]);
+      p.poly(c.l, [[22, 20 + z], [26, 14 + z], [29, 15.5 + z], [26, 21 + z]]);
+      const b = z + (bite ? 4 : 0);
+      for (const [x, y] of [[22, 1], [26, 0], [31, 1]]) p.poly(c.h, [[26, 9 + b], [x, y + b], [31, 9 + b]]);
+      p.poly(c.m, [[24, 8 + b], [31, 6 + b], [37, 11 + b], [34, 15 + b], [26, 14 + b]]);
+      p.poly(c.l, [[26, 8 + b], [31, 7 + b], [34, 10 + b], [27, 10.5 + b]]);
+      if (!sleep) {
+        insectLegs(p, c.d, [[19, 28, -3, -5, -5], [23, 28, 1, -4, 2], [26, 26, 5, -5, 7]], 36, s, 2);
+        p.line(BONE, [[29, 19], [35, 17 - s], [38, 23 - s]], 2);
+      }
+      p.outline();
+      // Eier schimmern durch die Haut
+      for (const [x, y, r] of [[7, 21, 3], [14, 24, 3.2], [12, 14, 2.6], [5, 14, 2], [18, 17, 2.3], [9, 28, 2.6]]) {
+        p.oval(ACID[0], x, y + z, r + 0.7, r + 1);
+        p.oval(ACID[1], x, y + z, r, r + 0.2);
+        p.set(ACID[2], Math.floor(x) - 1, Math.floor(y) - 1 + z);
+      }
+      p.line(c.d, [[2, 18 + z], [6, 18 + z], [11, 19 + z], [17, 21 + z], [22, 19 + z]]);
+      p.line(c.d, [[10, 9 + z], [9, 13 + z], [10, 19 + z], [12, 27 + z], [11, 32 + z]]);
+      p.rect(c.h, 7, 10 + z, 3, 1); p.set(c.h, 5, 12 + z);
+      for (const y of [17, 20, 23]) p.rect(c.f, 23, y + z, 4, 1);
+      eye(p, c, 30, 9 + b, sleep); if (!sleep) p.set(c.e, 28, 9 + b);
+      p.line(BONE, [[33, 15 + b], [35, 18 + b]]); p.line(BONE, [[29, 14 + b], [30, 17 + b]]);
+    },
+  },
+
   // ---- Bestien: Verwandte des Bosses, Fleisch und Horn
   reisser: {
     size: 24, c: HIDE,
@@ -291,6 +373,76 @@ export const BEASTS = {
       eye(p, c, 25, 10 + b, sleep); if (!sleep) p.rect(c.e, 27, 10 + b, 1, 2);
       p.rect(LINE, 24, 14 + b, 7, sleep ? 1 : 2); for (const x of [25, 27, 29]) p.set(BONE, x, 14 + b);
       if (!sleep) for (const x of [15, 17, 19]) p.rect(BONE, x + s, 27, 1, 2);
+    },
+  },
+  // Behemoth: Berg aus Muskeln und Knochen, Stoßzähne bis zum Boden.
+  behemoth: {
+    size: 40, c: HIDE,
+    draw(p, c, { s, sleep, bite }) {
+      const z = sleep ? 5 : 0;
+      p.oval(SHADOW, 19, 36.5, 19, 3);
+      if (!sleep) { p.rect(c.f, 8 + s, 26, 6, 9); p.rect(c.f, 24 - s, 26, 6, 9); }
+      p.poly(c.d, [[1, 28 + z], [2, 18 + z], [7, 11 + z], [15, 7 + z], [24, 9 + z], [29, 16 + z], [27, 29 + z], [16, 32 + z], [5, 32 + z]]);
+      p.poly(c.m, [[2, 25 + z], [4, 17 + z], [9, 11 + z], [16, 8 + z], [23, 10 + z], [26, 17 + z], [22, 25 + z], [8, 27 + z]]);
+      p.poly(c.l, [[6, 18 + z], [10, 13 + z], [16, 9.5 + z], [22, 12 + z], [18, 16 + z], [10, 20 + z]]);
+      const b = z + (bite ? 3 : 0);
+      p.poly(c.m, [[22, 12 + b], [29, 9 + b], [36, 14 + b], [37, 22 + b], [33, 27 + b], [25, 25 + b]]);
+      p.poly(c.l, [[24, 13 + b], [29, 10 + b], [34, 14 + b], [27, 17 + b]]);
+      p.poly('#e8ddc8', [[25, 12 + b], [20, 5 + b], [22, 1 + b], [25, 6 + b], [30, 10 + b]]);
+      if (!sleep) { p.rect(c.d, 4 - s, 27, 7, 9); p.rect(c.d, 18 + s, 27, 7, 9); }
+      p.outline();
+      // Rückenplatten aus Knochen
+      for (const [x, y] of [[4, 14], [9, 9], [15, 6], [21, 8]]) {
+        p.poly(LINE, [[x - 3, y + 4 + z], [x - 1, y - 6 + z], [x + 5, y + 4 + z]]);
+        p.poly('#e8ddc8', [[x - 1.5, y + 3 + z], [x - 0.5, y - 4 + z], [x + 3.5, y + 3 + z]]);
+        p.line('#c9b39d', [[x + 1, y + z], [x + 2, y + 2 + z]]);
+      }
+      // Narben, Rippen, Augen
+      for (const x of [8, 12, 16]) p.line(c.f, [[x, 21 + z], [x + 1, 26 + z]]);
+      p.line(c.h, [[12, 13 + z], [17, 11 + z]]); p.line(c.h, [[27, 11 + b], [30, 11 + b]]);
+      eye(p, c, 31, 15 + b, sleep); if (!sleep) p.rect(c.e, 33, 15 + b, 1, 2);
+      p.rect(LINE, 28, 22 + b, 9, 3); for (const x of [30, 33]) p.set(BONE, x, 22 + b);
+      // Stoßzähne
+      const tusk = [[28, 21 + b], [31, 28 + b], [36, 30 + b], [40, 26 + b], [40, 23 + b], [36, 26.5 + b], [33, 25 + b], [31, 20 + b]];
+      p.poly(LINE, tusk.map(([x, y]) => [x, y + 1])); p.poly(BONE, tusk);
+      if (!sleep) for (const x of [4 - s, 18 + s]) for (const d of [0, 3, 6]) p.rect(BONE, x + d, 34, 1, 2);
+    },
+  },
+  // Hydra: drei Köpfe auf langen Hälsen.
+  hydra: {
+    size: 40, c: HIDE,
+    draw(p, c, { s, sleep, bite }) {
+      const z = sleep ? 4 : 0;
+      p.oval(SHADOW, 19, 36.5, 19, 3);
+      if (!sleep) { p.rect(c.f, 11 + s, 28, 5, 7); p.rect(c.f, 21 - s, 28, 5, 7); }
+      p.poly(c.d, [[10, 23 + z], [4, 25 + z], [0, 20 + z], [0, 27 + z], [5, 32 + z], [12, 31 + z]]);
+      p.oval(c.d, 16, 27 + z, 10.5, 7);
+      p.oval(c.m, 15.5, 25.5 + z, 9.5, 5.5);
+      p.oval(c.l, 14, 23 + z, 6, 2.6);
+      // [Halsansatz, Knick, Kopf], von hinten nach vorn
+      const nod = bite ? 5 : 0;
+      const heads = sleep
+        ? [[[17, 26], [14, 20], [19, 19]], [[21, 27], [23, 22], [28, 24]], [[23, 31], [27, 31], [31, 33]]]
+        : [[[16, 22], [11, 11 - s], [16, 5 - s]], [[20, 22], [21, 12 + s], [27, 9 + s]], [[23, 25], [29, 22 - s], [32, 19 - s + nod]]];
+      heads.forEach(([a, k, h], i) => {
+        const [neck, light] = i ? [c.m, c.l] : [c.d, c.m];
+        p.line(neck, [a, k, h], 4);
+        p.line(light, [a, k, h], 2);
+        const [x, y] = h;
+        p.poly('#e8ddc8', [[x + 1, y], [x - 5, y - 4], [x - 1, y - 4], [x + 4, y]]);
+        p.poly(neck, [[x - 1, y], [x + 4, y - 2], [x + 8, y + 2], [x + 8, y + 5], [x + 1, y + 6]]);
+        p.poly(light, [[x, y], [x + 4, y - 1.4], [x + 7, y + 2], [x + 2, y + 2]]);
+      });
+      if (!sleep) { p.rect(c.d, 7 - s, 29, 6, 7); p.rect(c.d, 18 + s, 29, 6, 7); }
+      p.outline();
+      for (const [, , [x, y]] of heads) {
+        eye(p, c, x + 3, y, sleep);
+        p.line(LINE, [[x + 3, y + 4], [x + 7, y + 3]]);
+        p.set(BONE, x + 5, y + 4); p.set(BONE, x + 7, y + 4);
+      }
+      for (const [x, y] of [[8, 24], [12, 26], [17, 27], [10, 29]]) p.rect(c.f, x, y + z, 2, 1);
+      p.rect(c.h, 11, 21 + z, 4, 1);
+      if (!sleep) { p.set(ACID[1], 38, 25 - s + nod); for (const x of [7 - s, 18 + s]) for (const d of [0, 2, 5]) p.rect(BONE, x + d, 35, 1, 1); }
     },
   },
 };
