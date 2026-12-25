@@ -1,0 +1,458 @@
+import { CHARGE_CAP, GLOW_MS, STREAK_BONUS } from '../../game/balance.js';
+import { BUILDINGS, roleOf } from '../../game/buildings.js';
+import { activeCoil, buildingStatuses, coilCapacity, coolingPartners, effectOf, isBoosting, isBursting, streakBonus } from '../../game/economy.js';
+import { homeFighters, isSurging } from '../../game/homeguard.js';
+import { arrivalIn } from '../../game/people.js';
+import { homePlot } from '../../game/sight.js';
+import { paintGuard } from '../figures/guard.js';
+import { figureSprite } from '../figures/sprites.js';
+import { box, drone, LINE, mix, pool, ray, ring, star } from './strokes.js';
+
+// Was man einem Gebäude der eigenen Basis ansieht: dass es läuft, dass seine Wirkung gerade greift und
+// dass etwas ausgelöst wurde. Reine Anzeige. Neue Wirkungen bekommen hier immer auch ein Bild.
+
+const NEAR = 12; // Kachelgröße, ab der Gebäude nah gezeichnet werden (wie in drawWorld)
+
+/** Farben der Kraft je Fraktion: [Schein, Farbe, Kern]. */
+const POWER = {
+  aurora: ['#1f74a6', '#4fe3ff', '#ffffff'],
+  ferron: ['#8e2433', '#ff5a3c', '#ffe9a0'],
+  vanta: ['#4f2f8a', '#b18cff', '#f0e4ff'],
+  kael: ['#a8541a', '#ffb454', '#fff6b0'],
+};
+
+/** Dampf oder Rauch der Schmelzen, von frisch nach verweht. */
+const SMOKE = {
+  aurora: ['#dfeaf6', '#9fb4cc', '#5f7090'],
+  ferron: ['#ff8a5a', '#7a5a4c', '#40363a'],
+  vanta: ['#b18cff', '#5a4390', '#2d2348'],
+  kael: ['#a3a79c', '#6a6e66', '#3c403b'],
+};
+
+/** Zündung verstärkt diese Gebäude. */
+export const BOOSTED = ['drill', 'smelter', 'recycler', 'hydro'];
+
+/** Steigender Rauch über einer Stelle. strong: dichter und höher. */
+function smoke(ctx, colors, x, y, u, frame, strong = false) {
+  const life = strong ? 18 : 24;
+  const count = strong ? 4 : 2;
+  for (let i = 0; i < count; i++) {
+    const age = ((frame + (i * life) / count) % life) / life;
+    const r = (1.5 + age * (strong ? 4 : 2.5)) * u;
+    ctx.globalAlpha = 0.8 * (1 - age);
+    pool(ctx, colors[Math.min(2, Math.floor(age * 3))], { x: x + Math.sin(age * 5 + i) * 2 * u, y: y - age * (strong ? 20 : 13) * u }, r, r * 0.8, u);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Teilchen, die über dem Gebäude aufsteigen und verlöschen. */
+function rise(ctx, colors, { left, top, w, h }, u, frame, count, size = 1.5) {
+  for (let i = 0; i < count; i++) {
+    const age = ((frame * 0.7 + i * 7) % 20) / 20;
+    ctx.globalAlpha = 1 - age * age;
+    box(ctx, colors[i % colors.length], left + w * (0.12 + ((i * 0.37) % 0.78)), top + h * 0.75 - age * (h * 0.6 + 8 * u), size * u);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Laufender Betrieb je Aufgabe, bewusst klein: So sieht man, was steht und was läuft. box: Rahmen am Bildschirm. */
+const RUN = {
+  smelter(ctx, area, u, frame, faction, big) {
+    for (const share of big ? [0.18, 0.82] : [0.3]) smoke(ctx, SMOKE[faction], area.left + area.w * share, area.top + 2 * u, u, frame + share * 20);
+  },
+  // Splitter springen aus dem Bohrloch.
+  drill(ctx, { left, top, w, h }, u, frame) {
+    for (let i = 0; i < 3; i++) {
+      const age = (frame + i * 4) % 12;
+      if (age > 6) continue;
+      const side = i - 1 || 0.4;
+      box(ctx, i % 2 ? '#d9a8ff' : '#8a7a5c', left + w / 2 + side * age * 1.1 * u, top + h * 0.82 - (age * 2.2 - age * age * 0.34) * u, 1.5 * u);
+    }
+  },
+  recycler(ctx, { left, top, w, h }, u, frame) {
+    const age = frame % 16;
+    if (age < 7) box(ctx, '#8fd0ff', left + w * 0.5, top + h * 0.45 + age * 0.9 * u, 1.5 * u, 2 * u);
+    else if (age < 11) ring(ctx, '#8fd0ff', { x: left + w * 0.5, y: top + h * 0.88 }, (age - 6) * u, u, 6);
+  },
+  hydro: (ctx, area, u, frame) => rise(ctx, ['#7ddc6f', '#c4f5a0'], area, u, frame * 0.6, 2),
+  // Ein Lichtpuls läuft vom Reaktor nach außen.
+  reactor(ctx, { left, top, w, h }, u, frame) {
+    const age = frame % 20;
+    if (age < 8) {
+      ctx.globalAlpha = 1 - age / 8;
+      ring(ctx, '#ffe45c', { x: left + w / 2, y: top + h / 2 }, (2 + age * 0.9) * u, 1.5 * u, 12);
+      ctx.globalAlpha = 1;
+    }
+  },
+};
+
+/** Wie die Kraft vom Kraftwerk zu einem Gebäude läuft, je Fraktion anders. */
+const LINK = {
+  // Gerade Lichtbahn, auf der Lichtpakete laufen
+  aurora(ctx, from, to, u, frame) {
+    ctx.globalAlpha = 0.35;
+    ray(ctx, '#4fe3ff', from, to, u);
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) {
+      const at = mix(from, to, (frame * 0.05 + i / 3) % 1);
+      box(ctx, i ? '#4fe3ff' : '#ffffff', at.x, at.y, 3 * u);
+    }
+  },
+  // Zuckende rote Blitze
+  ferron(ctx, from, to, u, frame) {
+    if (frame % 5 > 2) return;
+    const jag = (t) => ((((Math.floor(t * 9) * 37 + frame * 13) % 11) - 5) * u) * Math.min(1, 6 * t * (1 - t));
+    ray(ctx, '#ff5a3c', from, to, 1.5 * u, 0, 1, jag);
+    ray(ctx, '#ffe9a0', from, to, Math.max(1, u / 2), 0, 1, jag);
+  },
+  // Dunkle Ranke, die am Boden entlangkriecht
+  vanta(ctx, from, to, u, frame) {
+    const wave = (t) => Math.sin(t * 14 - frame * 0.25) * 2.5 * u;
+    ctx.globalAlpha = 0.75;
+    ray(ctx, '#2d1f52', from, to, 2 * u, 0, 1, wave);
+    ctx.globalAlpha = 1;
+    const at = (frame * 0.04) % 1;
+    ray(ctx, '#b18cff', from, to, 1.5 * u, Math.max(0, at - 0.18), at, wave);
+  },
+  // Dickes Kabel mit wandernden orangefarbenen Strichen
+  kael(ctx, from, to, u, frame) {
+    ray(ctx, '#1c2019', from, to, 2 * u);
+    for (let t = (frame % 8) / 40; t < 1; t += 0.2) ray(ctx, '#ffb454', from, to, 1.5 * u, t, Math.min(1, t + 0.09));
+  },
+};
+
+/** Funken an den Ecken eines Gebäudes, das gerade mehr leistet. */
+function sparkle(ctx, { left, top, w, h }, u, frame, [, color, core], count = 2) {
+  for (let i = 0; i < count; i++) {
+    const beat = (frame + i * 5) % 10;
+    if (beat > 4) continue;
+    const n = Math.floor((frame + i * 5) / 10) + i * 3;
+    star(ctx, { x: left + w * ((n * 0.37) % 1), y: top + h * ((n * 0.61) % 1) }, (3.5 - Math.abs(beat - 2)) * u, u, [color, core]);
+  }
+}
+
+/** Leuchtende Ecken statt eines Rahmens: Dieses Gebäude wird verstärkt. */
+function corners(ctx, color, { left, top, w, h }, u, frame) {
+  const out = frame % 10 < 5 ? 1 : 2;
+  for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const [x, y] = [left + sx * w + (sx ? out : -out) * u, top + sy * h + (sy ? out : -out) * u];
+    box(ctx, color, x + (sx ? -2 : 2) * u, y, 5 * u, 1.5 * u);
+    box(ctx, color, x, y + (sy ? -2 : 2) * u, 1.5 * u, 5 * u);
+  }
+}
+
+/** Eigene Wirkung der Kombi-Gebäude (merge in factions.js), solange sie greift. info: Zahlen aus dem Spielstand. */
+const EFFECTS = {
+  // Aurora, Dachgärten: Blätter wehen herab, ein Falter kreist.
+  thrift(ctx, { left, top, w, h }, u, frame) {
+    for (let i = 0; i < 6; i++) {
+      const age = ((frame * 0.5 + i * 6) % 34) / 34;
+      box(ctx, i % 3 ? '#7ddc6f' : '#ffb3d9', left + w * ((i * 0.29) % 1) + Math.sin(age * 9 + i) * 3 * u, top + h * (age * 0.95), 1.5 * u);
+    }
+    const turn = frame * 0.09;
+    const [x, y] = [left + w * (0.5 + Math.cos(turn) * 0.42), top + h * (0.4 + Math.sin(turn * 1.7) * 0.25)];
+    box(ctx, '#ffffff', x, y, (frame % 4 < 2 ? 4 : 2) * u, 2 * u);
+    box(ctx, LINE, x, y, u, 2 * u);
+  },
+  // Ferron, Schichtbetrieb: Drohnen kreisen um den Bau, bei Bauarbeiten doppelt so viele und schneller.
+  shifts(ctx, { left, top, w, h }, u, frame, { busy }) {
+    const count = busy ? 4 : 2;
+    for (let i = 0; i < count; i++) {
+      const turn = frame * (busy ? 0.12 : 0.05) + (i / count) * Math.PI * 2;
+      drone(ctx, left + w / 2 + Math.cos(turn) * (w / 2 + 3 * u), top + h / 2 + Math.sin(turn) * (h / 2 + 2 * u), u, frame + i);
+    }
+  },
+  // Vanta, Unterschlupf: Vermummte kommen aus dem Dunkeln, solange noch Platz ist.
+  welcome(ctx, { left, top, w, h }, u, frame, { arriving, faction }) {
+    box(ctx, frame % 14 < 10 ? '#ffb454' : '#c47a2e', left + w / 2, top + h - 5 * u, 3 * u, 4 * u);
+    if (!arriving) return;
+    for (const [i, side] of [-1, 1].entries()) {
+      const t = ((frame + i * 25) % 50) / 50;
+      const image = figureSprite(faction, frame % 4 < 2 ? 'walkA' : 'walkB', side > 0);
+      ctx.globalAlpha = Math.min(1, t * 3, (1 - t) * 5);
+      const x = left + w / 2 + side * (1 - t) * (w / 2 + 14 * u);
+      ctx.drawImage(image, x - (image.width * u) / 2, top + h + 4 * u - image.height * u, image.width * u, image.height * u);
+    }
+    ctx.globalAlpha = 1;
+  },
+  // Kael, Miliz: zwei Bewaffnete gehen vor dem Haus Streife, darüber weht die Fahne.
+  militia(ctx, { left, top, w, h }, u, frame, { faction }) {
+    box(ctx, LINE, left + w / 2, top - 3 * u, 2 * u, 14 * u);
+    for (let i = 0; i < 4; i++) box(ctx, i % 2 ? '#ff9a2e' : '#ffc46a', left + w / 2 + (2 + i * 2) * u, top - 7 * u + Math.sin(frame * 0.4 - i) * u, 2 * u, 5 * u);
+    for (const n of [0, 1]) {
+      const t = ((frame * 0.6 + n * 40) % 80) / 40;
+      paintGuard(ctx, faction, frame % 4 < 2 ? 'walkA' : 'walkB', t > 1, { x: left + w * (t < 1 ? t : 2 - t), y: top + h + 4 * u }, u);
+    }
+  },
+  // Kael, Serienbetrieb: je Stufe eine Flamme mehr auf dem Dach.
+  streak(ctx, { left, top, w }, u, frame, { steps }) {
+    for (let i = 0; i < steps; i++) {
+      const at = { x: left + w * (0.42 + i * 0.16), y: top + 2 * u };
+      const high = (5 + ((frame + i * 3) % 4)) * u;
+      box(ctx, '#ff7a1a', at.x, at.y - high / 2, 4 * u, high);
+      box(ctx, '#ffe45c', at.x, at.y - high / 3, 2 * u, high * 0.6);
+    }
+  },
+  // Aurora, Stoßbetrieb: Lichtsäulen schießen aus den Öfen.
+  burst(ctx, area, u, frame, { bursting }) {
+    if (!bursting) return;
+    for (const share of [0.18, 0.82]) {
+      const x = area.left + area.w * share;
+      const high = (16 + (frame % 4) * 2) * u;
+      ctx.globalAlpha = 0.5;
+      box(ctx, '#4fe3ff', x, area.top - high / 2 + 4 * u, 6 * u, high);
+      ctx.globalAlpha = 1;
+      box(ctx, '#ffffff', x, area.top - high / 2 + 4 * u, 2 * u, high);
+    }
+    corners(ctx, '#4fe3ff', area, u, frame);
+    rise(ctx, ['#ffe45c', '#ffffff', '#4fe3ff'], area, u, frame * 2, 8);
+  },
+  // Vanta, angezapfter Strom: Fremde Energie kriecht von außen heran.
+  tapped(ctx, { left, top, w, h }, u, frame, { running }) {
+    if (!running) return;
+    const middle = { x: left + w / 2, y: top + h * 0.7 };
+    for (const [dx, dy] of [[-1, 0.4], [1, 0.1]]) LINK.vanta(ctx, { x: middle.x + dx * (w / 2 + 14 * u), y: middle.y + dy * 12 * u }, middle, u, frame + dx * 9);
+  },
+  // Ferron, Nachglühen: Je mehr Glut, desto mehr Funken. Läuft sie nur noch damit, pulsiert alles rot.
+  afterglow(ctx, area, u, frame, { glow, glowing }) {
+    rise(ctx, ['#ff5a3c', '#ffb454'], area, u, frame, Math.ceil(glow * 6));
+    if (glowing) {
+      ctx.globalAlpha = 0.14 + 0.12 * Math.sin(frame * 0.35);
+      box(ctx, '#ff4a1a', area.left + area.w / 2, area.top + area.h / 2, area.w, area.h);
+      ctx.globalAlpha = 1;
+      corners(ctx, '#ff5a3c', area, u, frame);
+    }
+  },
+  // Kael, Doppelspeicher: zwei Lampen auf dem Dach, eine je volle Ladung.
+  double(ctx, { left, top, w }, u, frame, { charges }) {
+    for (const n of [0, 1]) {
+      const lit = charges >= n + 1 - 1e-6;
+      const at = { x: left + w / 2 + (n ? 5 : -5) * u, y: top - 2 * u };
+      box(ctx, LINE, at.x, at.y, 7 * u, 6 * u);
+      box(ctx, lit ? '#ffb454' : '#4a4f45', at.x, at.y, 5 * u, 4 * u);
+      if (lit) box(ctx, frame % 12 < 8 ? '#fff6b0' : '#ffb454', at.x, at.y, 2 * u);
+    }
+  },
+  // Aurora, Überspannung: Ringe aus Licht heben sich vom Kraftwerk, solange die Zündung läuft.
+  surge(ctx, { left, top, w, h }, u, frame, { boosting }) {
+    if (!boosting) return;
+    for (const n of [0, 1]) {
+      const age = ((frame + n * 8) % 16) / 16;
+      ctx.globalAlpha = 1 - age;
+      for (let i = 0; i < 20; i++) {
+        const turn = (i / 20) * Math.PI * 2;
+        box(ctx, i % 2 ? '#ffffff' : '#4fe3ff', left + w / 2 + Math.cos(turn) * w * 0.45, top + h * 0.6 - age * 22 * u + Math.sin(turn) * h * 0.18, 2 * u);
+      }
+    }
+    ctx.globalAlpha = 1;
+  },
+  // Ferron, Selbstzünder: Die Zündlampe blinkt immer schneller, je voller der Speicher ist.
+  auto(ctx, { left, top, w }, u, frame, { charges, boosting }) {
+    const pause = Math.max(3, Math.round(24 * (1 - Math.min(1, charges))));
+    const on = boosting || frame % pause < Math.max(2, pause / 3);
+    box(ctx, LINE, left + w / 2, top - u, 7 * u, 5 * u);
+    box(ctx, on ? '#ff4040' : '#5a2a2a', left + w / 2, top - u, 5 * u, 3 * u);
+    if (on) star(ctx, { x: left + w / 2, y: top - u }, 5 * u, u, ['#ff4040', '#ffe9a0']);
+  },
+  // Vanta, Abzweigung: Ist der Speicher voll, wachsen Kristallsplitter aus dem Überschuss.
+  siphon(ctx, area, u, frame, { charges }) {
+    if (charges < 1 - 1e-6) return;
+    for (let i = 0; i < 4; i++) {
+      const age = ((frame + i * 9) % 36) / 36;
+      const at = { x: area.left + area.w * (0.2 + i * 0.2), y: area.top + area.h * 0.4 - age * 18 * u };
+      ctx.globalAlpha = 1 - age;
+      box(ctx, '#8a4fd0', at.x, at.y, 3 * u, 5 * u);
+      box(ctx, '#f0d9ff', at.x - u, at.y - u, u, 3 * u);
+    }
+    ctx.globalAlpha = 1;
+  },
+};
+
+/** Ladung: ab und zu ein Funke, je voller desto öfter. Voll knistert die Spule ständig. */
+function charging(ctx, area, u, frame, colors, share) {
+  if (share <= 0.02) return;
+  const pause = Math.max(4, Math.round(30 * (1 - share)));
+  if (frame % pause > 2) return;
+  const n = Math.floor(frame / pause);
+  const from = { x: area.left + area.w * ((n * 0.37) % 1), y: area.top };
+  const to = { x: area.left + area.w * ((n * 0.61 + 0.3) % 1), y: area.top + area.h * 0.5 };
+  ray(ctx, colors[1], from, to, u, 0, 1, (t) => (((Math.floor(t * 6) * 5 + frame) % 5) - 2) * u);
+  box(ctx, colors[2], to.x, to.y, 2 * u);
+}
+
+/** Kalter Dunst zieht von der Pumpe zur Schmelze. */
+function cool(ctx, from, to, u, frame) {
+  for (let i = 0; i < 4; i++) {
+    const t = ((frame * 0.5 + i * 5) % 20) / 20;
+    const at = mix(from, to, t);
+    ctx.globalAlpha = 0.85 * Math.min(1, 4 * t * (1 - t) + 0.15);
+    box(ctx, '#8fd0ff', at.x, at.y - Math.sin(t * Math.PI) * 4 * u, 3 * u);
+    box(ctx, '#ffffff', at.x - u / 2, at.y - Math.sin(t * Math.PI) * 4 * u - u / 2, u);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** So lange (ms) dauert das Hochfahren nach dem Zünden. */
+export const IGNITE_MS = 2600;
+const WAVE = 11; // Kacheln je Sekunde, so schnell läuft die Druckwelle
+
+/** Letzte gesehene Zündung, damit man auch eine von selbst ausgelöste sieht. Nur Anzeige. */
+let seen = null;
+
+/** Millisekunden seit dem Zünden, null ohne frische Zündung. Beim Laden mitten in einer Zündung blitzt nichts. */
+export function ignitionAge(state, now) {
+  const fresh = seen?.seed === state.seed && state.boostUntil > seen.until && isBoosting(state);
+  if (fresh) seen = { seed: state.seed, until: state.boostUntil, at: now };
+  else if (seen?.seed !== state.seed || state.boostUntil < seen.until) seen = { seed: state.seed, until: state.boostUntil, at: null };
+  if (seen.at === null) return null;
+  const age = now - seen.at;
+  return age >= 0 && age < IGNITE_MS ? age : null;
+}
+
+const known = new WeakMap();
+
+/** Schalter im Test-Modus: Gebäude ohne Effekte zeigen. */
+let still = false;
+export const setStillBuildings = (on) => {
+  still = on;
+};
+export const isStillBuildings = () => still;
+
+/** Alles, was die Bilder vom Spielstand wissen müssen, je Stand einmal gerechnet. */
+function facts(state) {
+  if (!known.has(state)) {
+    const coil = activeCoil(state.base);
+    known.set(state, {
+      statuses: buildingStatuses(state),
+      coil,
+      charge: coil ? Math.min(1, state.charge / coilCapacity(state, coil)) : 0,
+      fighters: isSurging(state) ? new Set(homeFighters(state).map((f) => f.building.id)) : new Set(),
+      info: {
+        busy: state.base.buildings.some((b) => b.buildEnd !== null) || state.works.length > 0,
+        arriving: arrivalIn(state) !== null,
+        charges: coil ? state.charge / CHARGE_CAP[coil.lvl] : 0,
+        boosting: isBoosting(state),
+      },
+    });
+  }
+  return known.get(state);
+}
+
+/** Rahmen eines Gebäudes am Bildschirm um seine Mitte. */
+const areaAt = (at, { w, h }, tile) => ({ left: at.x - (w * tile) / 2, top: at.y - (h * tile) / 2, w: w * tile, h: h * tile });
+const middleOf = (b) => ({ x: b.x + BUILDINGS[b.type].w / 2, y: b.y + BUILDINGS[b.type].h / 2 });
+
+/** Wirkungen aller fertigen Gebäude der eigenen Basis. Im Rückblick und weit weg nichts. */
+export function buildingMovers({ state, world, camera, now, faction, replay }) {
+  if (camera.tile < NEAR || replay || still) return [];
+  const { statuses, coil, charge, fighters, info } = facts(state);
+  const plot = homePlot(state, world);
+  const age = ignitionAge(state, now);
+  const colors = POWER[faction];
+  return state.base.buildings.flatMap((b) => {
+    if (b.lvl < 1 || b.merging) return [];
+    const def = BUILDINGS[b.type];
+    const role = roleOf(b.type);
+    const status = statuses.get(b.id);
+    const running = status === 'running' || status === 'glow';
+    const effect = effectOf(state, b);
+    const partners = b.type === 'pump' ? coolingPartners(state.base, 'pump', b.x, b.y).map((id) => state.base.buildings.find((o) => o.id === id)).filter((o) => o.lvl > 0) : [];
+    const queued = b.type === 'fabricator' && state.queue.length > 0;
+    const middle = middleOf(b);
+    // Verstärkt wird erst, wenn die Welle nach dem Zünden angekommen ist.
+    const source = coil && middleOf(coil);
+    const reached = age === null || !source || (age / 1000) * WAVE >= Math.hypot(middle.x - source.x, middle.y - source.y);
+    const boosted = info.boosting && reached && running && BOOSTED.includes(role);
+    if (!(running && RUN[role]) && !effect && !partners.length && !queued && b !== coil && !boosted && !fighters.has(b.id)) return [];
+    const own = {
+      ...info,
+      faction,
+      running,
+      glowing: status === 'glow',
+      bursting: isBursting(b),
+      steps: Math.round(streakBonus(b) / STREAK_BONUS),
+      glow: Math.min(1, (b.glowMs ?? 0) / GLOW_MS),
+    };
+    return [{
+      x: plot.x + middle.x,
+      y: plot.y + middle.y,
+      paint(ctx, at, { tile }, frame) {
+        const u = tile / 16;
+        const beat = frame + b.id * 7;
+        const area = areaAt(at, def, tile);
+        const place = (o) => ({ x: at.x + (middleOf(o).x - middle.x) * tile, y: at.y + (middleOf(o).y - middle.y) * tile });
+        // Gleich nach dem Zünden sieht man alle Leitungen, danach reihum, sonst wird es in großen Basen unruhig.
+        const linked = age !== null || (Math.floor(frame / 20) + b.id) % 4 === 0;
+        // Während der Zündung läuft alles sichtbar schneller.
+        if (running) RUN[role]?.(ctx, area, u, boosted ? beat * 2 : beat, faction, def.w > 2);
+        for (const partner of partners) cool(ctx, at, place(partner), u, beat);
+        if (queued) sparkle(ctx, area, u, beat, [null, '#ffe45c', '#ffffff']);
+        if (boosted) {
+          if (linked) LINK[faction](ctx, place(coil), at, u, beat);
+          corners(ctx, colors[1], area, u, beat);
+          sparkle(ctx, area, u, beat, colors);
+        }
+        if (fighters.has(b.id) && reached) {
+          if (linked) LINK[faction](ctx, place(coil), at, u, beat);
+          sparkle(ctx, area, u, beat, colors, 3);
+          ring(ctx, colors[1], { x: at.x, y: at.y + area.h * 0.3 }, area.w * 0.6, 1.5 * u, 10, frame * 0.08);
+        }
+        if (b === coil) {
+          if (info.boosting) {
+            corners(ctx, colors[1], area, u, frame);
+            sparkle(ctx, area, u, frame, colors, 4);
+          } else charging(ctx, area, u, frame, colors, charge);
+        }
+        if (effect) EFFECTS[effect]?.(ctx, area, u, frame, own);
+      },
+    }];
+  });
+}
+
+/** Der Augenblick des Zündens, über allem anderen: Kraft zieht sich zusammen, Blitz, dann läuft eine Welle durch die Basis. */
+export function ignitionMovers({ state, world, camera, now, faction, replay }) {
+  if (replay || still) return [];
+  const age = ignitionAge(state, now);
+  const coil = activeCoil(state.base);
+  if (age === null || !coil) return [];
+  const plot = homePlot(state, world);
+  const { x, y } = middleOf(coil);
+  const [shade, color, core] = POWER[faction];
+  return [{
+    x: plot.x + x,
+    y: plot.y + y,
+    // Die Welle ist auch zu sehen, wenn das Kraftwerk selbst neben dem Bild steht.
+    wide: true,
+    paint(ctx, at, { tile }) {
+      const u = Math.max(1, tile / 16);
+      const t = age / 1000;
+      if (t < 0.35) {
+        for (let i = 0; i < 14; i++) {
+          const far = (0.35 - t) * 9 * tile;
+          const turn = i * 0.45 + t * 4;
+          box(ctx, i % 2 ? core : color, at.x + Math.cos(turn) * far, at.y + Math.sin(turn) * far, 3 * u);
+        }
+        return;
+      }
+      const since = t - 0.35;
+      const far = Math.max(tile, since * WAVE * tile);
+      const count = Math.min(140, Math.round(far / (2 * u)));
+      ctx.globalAlpha = Math.max(0, 1 - since / 2.1);
+      ring(ctx, shade, at, far * 0.88, 5 * u, count);
+      ring(ctx, color, at, far, 5 * u, count);
+      ring(ctx, core, at, far + 2 * u, 2 * u, count);
+      ctx.globalAlpha = 1;
+      if (since < 0.9) {
+        // Säule aus Kraft über dem Kraftwerk
+        const wide = (0.9 - since) * tile * 1.3;
+        const high = 6 * tile;
+        ctx.globalAlpha = 0.45;
+        box(ctx, color, at.x, at.y - high / 2, wide * 1.8, high);
+        ctx.globalAlpha = 1;
+        box(ctx, color, at.x, at.y - high / 2, wide, high);
+        box(ctx, core, at.x, at.y - high / 2, wide * 0.5, high);
+        star(ctx, at, (0.9 - since) * 3 * tile, u, [color, core]);
+      }
+    },
+  }];
+}
