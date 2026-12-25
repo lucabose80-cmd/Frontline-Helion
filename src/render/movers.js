@@ -20,6 +20,7 @@ import { drawDock, isFront } from './dockArt.js';
 import { buildingMovers, ignitionMovers } from './effects/buildingEffects.js';
 import { constructionMovers } from './scaffold.js';
 import { builtSoFar, docksOf } from './drawOuter.js';
+import { badge } from './badge.js';
 import { worldToScreen } from './camera.js';
 import { broodOf, drawBeast } from './figures/beast.js';
 import { FACTIONS, figureSprite } from './figures/sprites.js';
@@ -241,7 +242,8 @@ function probes({ state, world, now }) {
   });
 }
 
-const FIGHT = 0.12; // Anteil eines Wegs, den die Wache am Nest kämpft
+const MARCH = 1; // Kacheln je Sekunde, so schnell sieht man die Wache zum Nest laufen
+const BESIDE = 2; // Kacheln vor dem Nest bleibt sie stehen
 const sortieWays = new Map();
 
 /** Weg einer Elitewache von ihrer Wachstube zum Nest. */
@@ -258,17 +260,21 @@ function sortieWay(state, world, { nest, house, place, start }) {
   return way;
 }
 
-/** Elitewachen beim Gegenschlag: hin, am Nest kämpfen und zurück. */
-function sorties({ state, world, camera, now, faction }) {
+/** Elitewachen beim Gegenschlag: hin, am Nest kämpfen und zurück. Ein Rückblick zeigt sie nicht, sie gehören zu heute. */
+function sorties({ state, world, camera, now, faction, replay }) {
+  if (replay) return [];
   return state.sorties.flatMap((sortie) => {
-    const t = (now - sortie.start) / SORTIE_MS;
-    const way = t >= 0 && t < 2 ? sortieWay(state, world, sortie) : null;
+    const age = now - sortie.start;
+    const left = 2 * SORTIE_MS - age;
+    const way = age >= 0 && left > 0 ? sortieWay(state, world, sortie) : null;
     if (!way) return [];
-    const length = pathLength(way);
-    const share = Math.max(0, Math.min(1, t < 1 ? t / (1 - FIGHT) : (2 - t) / (1 - FIGHT)));
+    const length = Math.max(1, pathLength(way) - BESIDE);
+    // Kurze Wege laufen sie zügig und kämpfen dafür länger, sonst träten sie auf der Stelle.
+    const march = Math.min(SORTIE_MS * 0.9, (length / MARCH) * 1000);
+    const share = Math.min(1, age / march, left / march);
     const fights = share === 1;
     const at = pointAlong(way, share * length);
-    const ahead = pointAlong(way, share * length + (t < 1 ? 1 : -1));
+    const ahead = pointAlong(way, share * length + (age < left ? 1 : -1));
     const nest = way.at(-1);
     return [-1, 0, 1].map((n) => ({
       x: at.x + n * 0.7,
@@ -282,6 +288,8 @@ function sorties({ state, world, camera, now, faction }) {
           ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
           return;
         }
+        // Wer das ist und warum er nicht zu Hause steht.
+        if (n === 1) badge(ctx, p.x - 0.7 * tile, p.y - 24 * u, `Gegenschlag, zurück in ${Math.ceil(left / 60000)} min`, FACTIONS[faction].accent);
         const step = (frame >> 1) % 2 ? 'walkA' : 'walkB';
         paintGuard(ctx, faction, fights ? 'shoot' : step, (fights ? nest.x : ahead.x) < at.x, p, u, fights);
         if (!fights) return;

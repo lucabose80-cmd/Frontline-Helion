@@ -1305,7 +1305,7 @@ test('Aurora: Stoßbetrieb und Gegenschlag', async ({ page }, testInfo) => {
   const sheet = page.getByRole('dialog', { name: 'Nest' });
   await expectGoodLayout(page);
   await sheet.getByRole('button', { name: /^Gegenschlag · nächster Überfall −/ }).click();
-  await expect(sheet).toContainText('Deine Wache ist unterwegs');
+  await expect(sheet).toContainText('Deine Wache greift das Nest an');
   await expect(sheet).toContainText('fällt aus');
   await expectGoodLayout(page);
   await page.screenshot({ path: testInfo.outputPath('gegenschlag.png') });

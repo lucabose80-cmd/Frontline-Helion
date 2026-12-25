@@ -85,4 +85,22 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.53',
+    title: 'Wachen beim Gegenschlag',
+    points: [
+      {
+        id: 'sortie-seen',
+        text: '„Gegenschlag bereit“, „Zum Nest“, dort „Gegenschlag“ antippen: Sieht man die Wachen mit Schild zum Nest laufen und dort kämpfen?',
+        warn: '„Gegenschlag bereit“ hebt deinen Kern auf mindestens Stufe 5 und stellt Türme und eine Wachstube hin.',
+        steps: [dev('Aurora'), dev('Gegenschlag bereit', { risky: true }), go('raider', 'Zum Nest')],
+        tap: ['Gegenschlag'],
+      },
+      {
+        id: 'sortie-away',
+        text: 'Gleich danach den Schild-Knopf rechts antippen: Steht beim Angriff auf die Hauptbasis „Wachen fehlen noch“? Dann „Horde auf Basis ansehen“: Kämpfen sie wieder mit?',
+        steps: [dev('Horde auf Basis ansehen')],
+      },
+    ],
+  },
 ];
