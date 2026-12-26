@@ -51,7 +51,8 @@ export function drawFigures(ctx, { crowd, faction, frame, demo }) {
       const kind = beastKind(0, b.n);
       const pose = b.biting ? 'eat' : b.moving ? 'walk' : 'look';
       const image = beastSprite(kind, beastPose(kind, pose, demo + b.n), b.n % 2 === 1);
-      const size = BEASTS[kind].size;
+      // Das Bild ist doppelt so fein wie diese Ebene.
+      const size = BEASTS[kind].size / FINE;
       ctx.drawImage(image, b.x - Math.floor(size / 2), b.y - size + 1, size, size);
     }
     // Die Angriffe der Fraktion, dieselben wie im Spiel.

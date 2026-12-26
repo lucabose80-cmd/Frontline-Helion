@@ -13,7 +13,7 @@ describe('Kreaturen', () => {
     const images = POSES.map((pose) => beastPixels(kind, pose));
     for (const cells of images) {
       expect(cells).toHaveLength(size * size);
-      expect(cells.every((c) => c === null || /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+      expect(cells.every((c) => c === null || /^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(c))).toBe(true);
       // Fein gezeichnet: genug Fläche und Farben wie bei Nest und Boss.
       expect(cells.filter(Boolean).length).toBeGreaterThan(size * size * 0.25);
       expect(new Set(cells).size).toBeGreaterThan(7);
@@ -27,10 +27,10 @@ describe('Kreaturen', () => {
       expect(new Set(pack(0)).size).toBe(4);
       expect(pack(2)).toHaveLength(30);
       // Vorn der Anführer und vier Besondere, dahinter dieselben Formen in derselben Folge wie am Nest.
-      expect(pack(2).slice(0, 5).every((kind) => BEASTS[kind].size > 24)).toBe(true);
-      expect(pack(2).slice(5).some((kind) => BEASTS[kind].size > 24)).toBe(false);
+      expect(pack(2).slice(0, 5).every((kind) => BEASTS[kind].size > 48)).toBe(true);
+      expect(pack(2).slice(5).some((kind) => BEASTS[kind].size > 48)).toBe(false);
       expect(pack(2).slice(5, 9)).toEqual(pack(0).slice(0, 4));
-      expect(pack(1).some((kind) => BEASTS[kind].size > 24)).toBe(false);
+      expect(pack(1).some((kind) => BEASTS[kind].size > 48)).toBe(false);
     }
     expect(beastKind(0, 1)).not.toBe(beastKind(1, 1));
   });
@@ -54,7 +54,7 @@ describe('Kreaturen', () => {
     const main = (kind) => {
       const count = new Map();
       for (const color of beastPixels(kind)) if (color) count.set(color, (count.get(color) ?? 0) + 1);
-      return [...count].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([color]) => color).filter((c) => !['#0a0e17', '#05070d'].includes(c));
+      return [...count].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([color]) => color).filter((c) => !['#0a0e17', '#05070d99', '#05070d55'].includes(c));
     };
     for (const brood of [0, 1]) {
       const [leader, ...rest] = Array.from({ length: WAVES[2].size }, (_, n) => beastKind(brood, n, 2));
