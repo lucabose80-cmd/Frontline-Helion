@@ -12,7 +12,7 @@ import { tilePath } from '../../src/game/paths.js';
 import { pathLength, pointAlong } from '../../src/game/route.js';
 import { createState } from '../../src/game/state.js';
 import { beastAt, leavers } from '../../src/render/effects/drawBattle.js';
-import { livingOf, raidersAt } from '../../src/render/effects/raids.js';
+import { livingOf, raidersAt, staggerFalls } from '../../src/render/effects/raids.js';
 import { canFly } from '../../src/render/figures/beast.js';
 import { nestBeast } from '../../src/render/wildlife.js';
 
@@ -216,5 +216,17 @@ describe('Tiere und Wasser', () => {
         for (let now = 0; now < 600000; now += 1500) expect(wetAt(state, world, patrolSpot(state, world, patrol, now))).toBe(0);
       }
     }
+  });
+});
+
+describe('Sterben im Bild', () => {
+  it('wer im selben Augenblick getroffen wird, fällt trotzdem nacheinander, auch kurz vor dem Ziel', () => {
+    for (const at of [2, 9]) {
+      const falls = staggerFalls(Array(6).fill(at), { size: 6, wave: 0 }, 9, 4000);
+      expect(new Set(falls).size).toBe(6);
+      expect(Math.max(...falls)).toBeLessThanOrEqual(9);
+      expect(Math.max(...falls) - Math.min(...falls)).toBeLessThan(1);
+    }
+    expect(staggerFalls([null, 1, 5], { size: 3, wave: 0 }, 9, 4000)).toEqual([null, 1, 5]);
   });
 });
