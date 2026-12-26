@@ -169,9 +169,8 @@ function gunMover(scene, group, fight, n) {
       const shake = hot && spat && beat >= FLIGHT && beat < FLIGHT + 3 ? (beat % 2 ? 1 : -1) * Math.max(1, tile / 16) : 0;
       const foe = worldToScreen(camera, view, world, front.x, front.y);
       const shot = single ?? (frame + n * 7) % attack.cycle;
-      const away = Math.max(1, Math.hypot(foe.x - at.x, foe.y - at.y));
-      const kick = hot ? (recoil(style(scene), kind, shot) * tile) / 16 : 0;
-      const [px, py] = [at.x + shake - ((foe.x - at.x) / away) * kick, at.y - ((foe.y - at.y) / away) * kick];
+      // Der Straßenturm steht fest: Ein Rückstoß, der das ganze Bauwerk schiebt, sieht wie Zittern aus.
+      const [px, py] = [at.x + shake, at.y];
       let muzzle = null;
       if (turret) {
         const kickBack = hot ? recoil(style(scene), kind, shot) : 0;
