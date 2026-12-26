@@ -2,7 +2,7 @@ import { BUILDINGS } from '../../game/buildings.js';
 import { dryReach } from '../lanes.js';
 import { RAID_SECONDS_PER_TILE } from '../../game/balance.js';
 import { isHidden } from '../../game/guns.js';
-import { BEATS } from '../../game/pack.js';
+import { BEATS, packSpot } from '../../game/pack.js';
 import { knownWay, raidOutlook, raidPlan, raidsActive } from '../../game/raiders.js';
 import { outpostsOf } from '../../game/places.js';
 import { tilePoints } from '../../game/roads.js';
@@ -64,17 +64,39 @@ const endOf = ({ holds, fallsAt, falls }, last) => (!holds ? last : falls ? Math
 /** Mitte der Wegkachel n, wo Einzelschläge treffen. Auf der letzten Kachel ist schon ihr Anfang das Ende. */
 const middleOf = ({ holds, fallsAt, falls, shooters }, n) => (n === shooters.length - 1 || (!falls && holds && n === fallsAt) ? n : n + 0.5);
 
+const DEATH_GAP = 350; // ms zwischen zwei, die nacheinander fallen
+const DEATH_SPREAD = 3000; // so viel länger dauert das Sterben eines großen Rudels höchstens etwa
+
+/**
+ * Nur fürs Bild: Treffen Schüsse mehrere im selben Augenblick (ein Spähtrupp unter starken Türmen), fallen sie
+ * trotzdem nacheinander, die Vordersten zuerst. Am Ausgang und an der Abrechnung ändert das nichts. last: letzte
+ * Wegkachel, weiter läuft keiner, dann fallen die Früheren eher.
+ */
+export function staggerFalls(falls, { size, wave }, last, tile) {
+  const gap = Math.min(DEATH_GAP, DEATH_SPREAD / size) / tile;
+  const order = falls.flatMap((at, n) => (at === null || at === undefined ? [] : [n]));
+  order.sort((a, b) => falls[a] - falls[b] || packSpot(a, size, wave)[0] - packSpot(b, size, wave)[0] || a - b);
+  const out = falls.slice(); // Lücken in alten Rückblicken bleiben Lücken
+  let before = -Infinity;
+  for (const n of order) before = out[n] = Math.max(falls[n], before + gap);
+  let after = Infinity;
+  for (const n of [...order].reverse()) after = out[n] = Math.min(out[n], last, after === Infinity ? last : after - gap);
+  return out;
+}
+
 /** Ein Trupp age ms nach dem Aufbruch, wenn er tile ms je Kachel braucht. */
 function groupAt(state, raid, outlook, age, tile) {
   const last = raid.tiles.length - 1;
-  const end = endOf(outlook, last);
+  // Hat die Abwehr gehalten, fällt auch in alten Rückblicken der Erste am Ende um.
+  const known = endOf(outlook, last);
+  const plain = outlook.falls ?? Object.assign(outlook.holds ? [known] : [], ...oldFalls(outlook, known).map((at, k) => ({ [outlook.size - 1 - k]: at })));
+  const falls = staggerFalls(plain, outlook, last, tile);
+  const end = outlook.holds ? Math.max(known, ...falls.filter((at) => at >= 0)) : known;
   const walked = Math.min(end, age / tile);
   const over = age - end * tile;
   const step = Math.min(outlook.holds ? outlook.fallsAt : last, Math.floor(walked));
   const before = step ? outlook.damage[step - 1] : 0;
   const dealt = before + (outlook.damage[step] - before) * (walked === end ? 1 : Math.min(1, walked - step));
-  // Hat die Abwehr gehalten, fällt auch in alten Rückblicken der Erste am Ende um.
-  const falls = outlook.falls ?? Object.assign(outlook.holds ? [end] : [], ...oldFalls(outlook, end).map((at, k) => ({ [outlook.size - 1 - k]: at })));
   const fallen = falls.flatMap((at, n) => (at === null ? [] : [{ n, at, age: walked >= at ? (walked - at) * tile + Math.max(0, over) : -1 }]));
   return {
     raid,

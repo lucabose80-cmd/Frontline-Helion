@@ -3,7 +3,7 @@ import { probeAt, probeHits, shooterAt } from '../game/probes.js';
 import { PROBE_LOOKS } from './probeArt.js';
 import { toWater } from './lanes.js';
 import { wetness } from '../game/dry.js';
-import { bossMovers, nestMovers } from './wildlife.js';
+import { bossMouth, bossMovers, nestMovers } from './wildlife.js';
 import { patrolSpot, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
 import { tilePath } from '../game/paths.js';
@@ -224,7 +224,10 @@ function probes({ state, world, now }) {
             }
             if (shooter) {
               const from = worldToScreen(camera, this.view, world, shooter.x, shooter.y);
-              if (shooter.by === 'boss') paintSpit(ctx, { x: from.x, y: from.y + tile * 0.3 }, at, tile, frame + i * 5, 0.8);
+              if (shooter.by === 'boss') {
+                const mouth = bossMouth(state, world, shooter, now);
+                paintSpit(ctx, { x: from.x + mouth.x * tile, y: from.y + mouth.y * tile }, at, tile, frame + i * 5, 0.8);
+              }
               else if (shooter.by === 'patrol') paintSpit(ctx, from, at, tile, frame + i * 5, 0.4);
               else if (frame % 6 < 3) paintShot(ctx, from, at, frame);
             }

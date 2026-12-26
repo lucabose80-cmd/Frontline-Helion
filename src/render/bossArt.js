@@ -1,6 +1,7 @@
 import { LINE, sculptor } from './sculpt.js';
 
-// Der Boss und sein Bau, 32 Pixel je Kachel wie die Basistürme. Er schaut den Betrachter an und geht
+// Der Boss und sein Bau, 32 Pixel je Kachel wie die Basistürme. Er geht in vier Richtungen (zum Betrachter,
+// weg von ihm, nach links und rechts)
 // auf den Fäusten: Buckel mit Knochenkamm, zwei große Hörner, vier Augen, Reißzähne, Klauen.
 
 export const BOSS_SIZE = 112;
@@ -23,6 +24,25 @@ function cracks(s, points, dim) {
 
 /** Kegel aus Knochen von der Wurzel (dick) zur Spitze. */
 const spike = (s, x, y, r, tx, ty) => s.part(() => s.limb(BONE, [[x, y, r], [(x + tx) / 2 + (ty - y) * 0.06, (y + ty) / 2, r * 0.62], [tx, ty, 0.6]]));
+
+function shadow(s) {
+  for (let y = 80; y < BOSS_SIZE; y++) {
+    for (let x = 0; x < BOSS_SIZE; x++) {
+      const d = ((x - 56) / 52) ** 2 + ((y - 97) / 13) ** 2;
+      if (d <= 1) s.ground(d < 0.6 ? '#05070d99' : '#05070d55', x, y);
+    }
+  }
+}
+
+/** Geifer: ein zäher Faden, der sich unten zum Tropfen sammelt. */
+function drool(s, x, y) {
+  s.dot('#7f9e2f', x, y);
+  s.dot('#c9e86a', x, y + 1);
+  s.rect('#c9e86a', x - 1, y + 3, 3, 2);
+  s.dot('#c9e86a', x, y + 2);
+  s.dot('#c9e86a', x, y + 5);
+  s.dot('#f6ffd0', x - 1, y + 3);
+}
 
 /** Eine Seite: Arm mit Faust und Klauen. side -1 links, 1 rechts; lift: so weit ist die Pranke gehoben. */
 function arm(s, side, lift, sleep) {
@@ -61,13 +81,7 @@ function arm(s, side, lift, sleep) {
 function boss(g, { left = 0, right = 0, sleep = false } = {}) {
   const s = sculptor(BOSS_SIZE);
   const low = sleep ? 11 : 0;
-  // Schatten
-  for (let y = 80; y < BOSS_SIZE; y++) {
-    for (let x = 0; x < BOSS_SIZE; x++) {
-      const d = ((x - 56) / 52) ** 2 + ((y - 97) / 13) ** 2;
-      if (d <= 1) s.ground(d < 0.6 ? '#05070d99' : '#05070d55', x, y);
-    }
-  }
+  shadow(s);
   // Schwanz hinter dem Leib
   s.part(() => s.limb(DARK, sleep ? [[76, 78, 8], [96, 92, 5], [78, 104, 3], [52, 105, 1]] : [[74, 66, 8], [95, 70, 5], [104, 56, 3.4], [100, 45, 1.5]]));
   spike(s, sleep ? 80 : 101, sleep ? 103 : 52, 3, sleep ? 82 : 109, sleep ? 110 : 40);
@@ -169,10 +183,159 @@ function boss(g, { left = 0, right = 0, sleep = false } = {}) {
   }
   s.line(MAW, [[46, hy + 8], [52, hy + 7], [60, hy + 7], [66, hy + 8]]);
   // Geifer und Atem
-  if (!sleep) {
-    s.line('#c9e86a', [[50, hy + 20], [50, hy + 23]]);
-    s.rect('#e6ff9a', 49, hy + 24, 2, 2);
+  if (!sleep) drool(s, 50, hy + 18);
+  s.into(g);
+}
+
+/**
+ * Von der Seite, dir 1: nach rechts. step -1, 0 oder 1: welches Beinpaar vorn ist. Gezeichnet wird je
+ * Richtung neu, damit das Licht immer von links oben kommt.
+ */
+function bossSide(g, dir, step) {
+  const s = sculptor(BOSS_SIZE);
+  const X = (x) => (dir > 0 ? x : BOSS_SIZE - x);
+  const at = (points) => points.map(([x, y, r]) => [X(x), y, r]);
+  const bone = (x, y, r, tx, ty) => spike(s, X(x), y, r, X(tx), ty);
+  const claws = (x, y, ramp = BONE) => {
+    for (const [dx, dy] of [[2, 1], [6, 2], [9, 0]]) s.part(() => s.limb(ramp, [[X(x + dx), y + dy - 2, 2.6], [X(x + dx + 4), y + dy + 2, 1.8], [X(x + dx + 5), y + dy + 6, 0.5]]));
+  };
+  const [near, far] = [step, -step];
+  const up = (p) => (p > 0 ? 7 : 0);
+  shadow(s);
+  // Schwanz nach hinten oben
+  s.part(() => s.limb(DARK, at([[24, 66, 9], [9, 61 + step, 6], [5, 47 + step * 2, 4], [10, 36 + step * 2, 1.6]])));
+  bone(10, 37 + step * 2, 3, 17, 27 + step * 2);
+  // Abgewandte Beine, dunkler
+  const farHind = 40 + far * 9;
+  s.part(() => s.limb(DARK, at([[40, 68, 8], [farHind + 8, 81, 6], [farHind, 94 - up(far), 5]]), { bias: -0.18 }));
+  claws(farHind - 2, 93 - up(far), ['#4a3a34', '#6b5648', '#99836e', '#c4ae95']);
+  const farFist = 86 - near * 10;
+  s.part(() => s.limb(DARK, at([[74, 62, 9], [(74 + farFist) / 2 + 6, 77, 7], [farFist, 91 - up(far), 8]]), { bias: -0.18 }));
+  claws(farFist - 2, 92 - up(far), ['#4a3a34', '#6b5648', '#99836e', '#c4ae95']);
+  // Rückenkamm
+  for (const [x, y, r, tx, ty] of [[25, 49, 4, 13, 33], [35, 38, 5, 27, 17], [48, 34, 5.5, 45, 8], [61, 36, 5, 63, 12], [72, 41, 4, 76, 23]]) bone(x, y, r, tx, ty);
+  // Leib
+  s.part(() => s.blob(DARK, X(50), 57, 33, 23, { angle: -8 * dir, rough: 0.16 }));
+  s.part(() => s.blob(HIDE, X(33), 65, 16, 16, { bias: -0.04 }));
+  s.part(() => {
+    s.blob(HIDE, X(66), 63, 20, 19, { bias: -0.02 });
+    for (const y of [72, 77]) s.line(DARK[1], [[X(46), y], [X(54), y + 3], [X(66), y + 3]]);
+  });
+  for (const [x, y, rx, angle] of [[33, 46, 13, -26], [47, 40, 14, -8], [62, 42, 13, 14]]) {
+    s.part(() => {
+      s.blob(PLATE, X(x), y, rx, 8, { angle: angle * dir });
+      s.line(PLATE[0], [[X(x + 1), y - 5], [X(x - 1), y + 5]]);
+      s.line(PLATE[4], [[X(x - rx + 4), y - 1], [X(x - 2), y - 5]]);
+    });
   }
+  cracks(s, [[X(40), 52], [X(46), 58], [X(43), 63], [X(50), 68]], false);
+  // Nahes Hinterbein
+  const hind = 28 - near * 9;
+  s.part(() => s.limb(HIDE, at([[31, 66, 12], [hind + 13, 79 - up(near) / 2, 7.5]])));
+  s.part(() => s.limb(HIDE, at([[hind + 13, 79 - up(near) / 2, 7], [hind - 1, 92 - up(near), 5.5]])));
+  s.part(() => s.blob(HIDE, X(hind + 2), 95 - up(near), 8.5, 5));
+  claws(hind, 95 - up(near));
+  // Abgewandtes Horn
+  s.part(() => s.limb(BONE, at([[87, 48, 5], [89, 34, 4], [97, 24, 2.6], [108, 22, 0.7]]), { bias: -0.2 }));
+  // Kopf: Unterkiefer, Schlund, Schädel und Schnauze
+  s.part(() => s.blob(HIDE, X(93), 75, 13, 6.5, { angle: 8 * dir, bias: -0.1 }));
+  s.part(() => {
+    s.poly(MAW, [[X(87), 65], [X(108), 68], [X(103), 74], [X(88), 73]]);
+    s.blob(THROAT.slice(0, 2), X(93), 70, 6, 3);
+  });
+  for (const x of [93, 98, 103]) s.part(() => s.poly(BONE[3], [[X(x), 75], [X(x + 1.5), 69], [X(x + 3), 75]]));
+  s.part(() => {
+    s.blob(HIDE, X(85), 57, 15, 13);
+    s.blob(HIDE, X(98), 63, 11, 7.5, { bias: 0.04 });
+  });
+  for (const x of [94, 100, 105]) s.part(() => s.poly(BONE[3], [[X(x), 67], [X(x + 1.5), 72], [X(x + 3), 67]]));
+  s.rect(MAW, Math.min(X(104), X(106)), 60, 2, 2);
+  s.line(PLATE[0], [[X(84), 50], [X(94), 54], [X(100), 58]], 2);
+  s.part(() => s.poly(PLATE[2], [[X(76), 49], [X(85), 45], [X(96), 53], [X(88), 52], [X(78), 55]]));
+  s.part(() => s.poly(MAW, [[X(87), 53], [X(99), 58], [X(96), 62], [X(89), 61]]));
+  s.poly(EMBER[1], [[X(88), 55], [X(97), 58], [X(94), 61], [X(90), 60]]);
+  s.poly('#ffe45c', [[X(89), 56], [X(95), 58], [X(93), 59.5], [X(90), 59]]);
+  s.rect(LINE, Math.floor(X(92.5)), 57, 1, 3);
+  s.rect(EMBER[2], Math.min(X(83), X(85)), 63, 2, 2);
+  s.part(() => s.limb(BONE, at([[99, 77, 3], [106, 72, 2.2], [106, 64, 0.5]])));
+  drool(s, X(101), 76);
+  // Großes Horn
+  s.part(() => {
+    const path = at([[80, 49, 7.5], [70, 33, 5.8], [77, 16, 3.8], [95, 9, 0.8]]);
+    s.limb(BONE, path);
+    for (const [x, y, nx, ny] of [[77, 45, 5, -3], [73, 38, 5, -3], [72, 27, 4, 2], [75, 21, 4, 3]]) s.line(BONE[1], [[X(x - nx), y - ny], [X(x + nx), y + ny]]);
+  });
+  bone(75, 58, 3.6, 63, 54);
+  // Nahes Vorderbein mit Schulterpanzer
+  const fist = 74 + near * 11;
+  const elbow = [59 + near * 5, 75 - up(near) / 2];
+  s.part(() => s.limb(HIDE, at([[65, 58, 11], [...elbow, 8.5]])));
+  s.part(() => {
+    s.limb(HIDE, at([[...elbow, 8], [(elbow[0] + fist) / 2, (elbow[1] + 91 - up(near)) / 2 + 1, 10], [fist, 90 - up(near), 8.5]]));
+    for (const k of [0.3, 0.6]) s.blob(PLATE, X(elbow[0] + (fist - elbow[0]) * k - 2), elbow[1] + (91 - up(near) - elbow[1]) * k - 3, 5, 3, { angle: 40 * dir });
+  });
+  bone(elbow[0] - 3, elbow[1], 3.4, elbow[0] - 13, elbow[1] - 6);
+  s.part(() => s.blob(HIDE, X(fist + 1), 92 - up(near), 10.5, 8));
+  claws(fist + 1, 94 - up(near));
+  bone(61, 49, 4, 47, 36);
+  bone(68, 47, 3.4, 63, 29);
+  s.part(() => {
+    s.blob(PLATE, X(65), 53, 13, 10, { angle: -20 * dir });
+    s.line(PLATE[0], [[X(56), 56], [X(65), 51], [X(75), 55]]);
+    s.line(PLATE[4], [[X(56), 50], [X(63), 46], [X(70), 47]]);
+  });
+  s.into(g);
+}
+
+/** Von hinten, er zieht nach oben weg: Rückenkamm, Hinterbeine und Schwanz, die Hörner ragen über den Buckel. */
+function bossBack(g, step) {
+  const s = sculptor(BOSS_SIZE);
+  shadow(s);
+  for (const side of [-1, 1]) {
+    const X = (x) => 56 + side * x;
+    const lift = side * step > 0 ? 7 : 0;
+    // Hörner vor dem Kopf, der hinter dem Buckel liegt
+    s.part(() => s.limb(BONE, [[X(11), 42, 7.5], [X(30), 33, 5.8], [X(43), 20, 3.8], [X(43), 4, 0.8]]));
+    spike(s, X(24), 40, 3.4, X(36), 39);
+    // Arme weiter vorn (oben), mit Klauen zur Seite
+    const up = lift ? 0 : 6;
+    s.part(() => s.limb(DARK, [[X(26), 52, 11], [X(44), 66 - up, 8.5]]));
+    s.part(() => s.limb(HIDE, [[X(44), 66 - up, 8], [X(42), 82 - up, 9.5]], { bias: -0.1 }));
+    s.part(() => s.blob(HIDE, X(42), 83 - up, 9, 7, { bias: -0.1 }));
+    for (const dx of [-5, 1, 7]) s.part(() => s.limb(BONE, [[X(42 + dx), 85 - up, 2.2], [X(43 + dx), 92 - up, 0.5]], { bias: -0.15 }));
+    spike(s, X(34), 46, 4, X(50), 34);
+    spike(s, X(38), 52, 3.4, X(54), 48);
+    s.part(() => {
+      s.blob(PLATE, X(29), 50, 14, 10, { angle: side * 26 });
+      s.line(PLATE[0], [[X(20), 52], [X(29), 47], [X(39), 53]]);
+      s.line(PLATE[4], [[X(21), 46], [X(28), 43], [X(35), 45]]);
+    });
+  }
+  // Buckel und Hüfte
+  s.part(() => s.blob(DARK, 56, 53, 29, 27, { rough: 0.16 }));
+  s.part(() => s.blob(HIDE, 56, 72, 24, 17, { bias: -0.04 }));
+  for (const side of [-1, 1]) {
+    const X = (x) => 56 + side * x;
+    const lift = side * step > 0 ? 7 : 0;
+    s.part(() => s.limb(HIDE, [[X(17), 70, 13], [X(29), 83 - lift / 2, 9]]));
+    s.part(() => s.limb(HIDE, [[X(29), 83 - lift / 2, 8], [X(23), 96 - lift, 6.5]]));
+    s.part(() => s.blob(DARK, X(23), 98 - lift, 9, 5.5));
+    for (const dx of [-5, 0, 5]) s.part(() => s.limb(BONE, [[X(23 + dx), 100 - lift, 1.8], [X(23 + dx * 1.4), 105 - lift, 0.5]], { bias: -0.1 }));
+    cracks(s, [[X(14), 45], [X(20), 52], [X(17), 58], [X(23), 65]], false);
+  }
+  // Rückenplatten von vorn (oben) nach hinten, jede mit ihrem Dorn
+  for (const [y, w, r, h] of [[34, 13, 4.5, 17], [47, 18, 5.5, 21], [60, 16, 5, 19], [72, 11, 4, 14]]) {
+    s.part(() => {
+      s.blob(PLATE, 56, y, w, 8);
+      s.line(PLATE[4], [[56 - w + 4, y - 2], [52, y - 5]]);
+      s.line(PLATE[0], [[56 - w + 3, y + 3], [56, y + 6], [56 + w - 3, y + 3]]);
+    });
+    spike(s, 56, y + 1, r, 56, y - h);
+  }
+  // Schwanz zum Betrachter hin, pendelt mit den Schritten
+  const sway = step * 6;
+  s.part(() => s.limb(DARK, [[56, 79, 9.5], [56 + sway, 91, 7], [57 + sway * 1.8, 101, 4.5], [64 + sway * 2.4, 107, 1.6]], { bias: 0.08 }));
+  for (const [x, y] of [[56 + sway * 0.4, 84], [56 + sway, 93]]) spike(s, x, y, 2.6, x, y - 8);
   s.into(g);
 }
 
@@ -227,5 +390,15 @@ export const BOSS_ART = {
   'boss-walkA': (g) => boss(g, { left: 7, right: -1 }),
   'boss-walkB': (g) => boss(g, { left: -1, right: 7 }),
   'boss-sleep': (g) => boss(g, { sleep: true }),
+  // l, r: nach links und rechts, up: vom Betrachter weg. A und B sind die beiden Schritte.
+  'boss-l': (g) => bossSide(g, -1, 0),
+  'boss-lA': (g) => bossSide(g, -1, 1),
+  'boss-lB': (g) => bossSide(g, -1, -1),
+  'boss-r': (g) => bossSide(g, 1, 0),
+  'boss-rA': (g) => bossSide(g, 1, 1),
+  'boss-rB': (g) => bossSide(g, 1, -1),
+  'boss-up': (g) => bossBack(g, 0),
+  'boss-upA': (g) => bossBack(g, 1),
+  'boss-upB': (g) => bossBack(g, -1),
   lair,
 };
