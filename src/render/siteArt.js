@@ -683,7 +683,7 @@ const TANKS = {
 };
 ICONS['collector@1'] = grown('collector', {}, TANKS);
 ICONS['collector@2'] = grown('collector', { g: '#ffd34d', p: '#ffb3ec' }, TANKS);
-for (const pose of ['walkA', 'walkB', 'sleep']) ICONS[`boss-${pose}`] = ICONS.boss;
+for (const pose of ['walkA', 'walkB', 'sleep', 'l', 'lA', 'lB', 'r', 'rA', 'rB', 'up', 'upA', 'upB']) ICONS[`boss-${pose}`] = ICONS.boss;
 
 /** Straßentürme: tower-kael-open@2. Jeder hat ein zweites Bild für den Kampf (-open). */
 const TOWER_SITES = {};

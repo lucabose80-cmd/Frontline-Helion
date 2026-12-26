@@ -42,6 +42,15 @@ function eye(p, c, x, y, sleep) {
   p.set('#ff7a1a', x + 1, y + 1);
 }
 
+/** Ein Gifttropfen mit Glanz und dunkler Kante. */
+function drop(p, x, y) {
+  p.set(LINE, x, y - 2);
+  p.rect(LINE, x - 1, y - 1, 3, 1); p.rect(ACID[0], x, y - 1, 1, 1);
+  p.rect(LINE, x - 2, y, 5, 2); p.rect(ACID[1], x - 1, y, 3, 2);
+  p.rect(LINE, x - 1, y + 2, 3, 1);
+  p.set(ACID[2], x - 1, y);
+}
+
 export const BEASTS = {
   // ---- Schwarm: Insekten aus dem Chitin des Nests
   hetzer: {
@@ -91,7 +100,7 @@ export const BEASTS = {
       p.set(ACID[2], 11, 8 + z); p.set(ACID[0], 6, 11 + z);
       p.set(c.h, 16, 11 + b); p.set(c.h, 8, 14 + z);
       eye(p, c, 18, 11 + b, sleep);
-      p.rect(ACID[1], 22, 14 + b, 1, 2); if (!sleep) p.set(ACID[1], 22, 18 + (s ? 1 : 0));
+      if (!sleep) drop(p, 22, 17 + (s ? 1 : 0) + b - z);
     },
   },
   panzer: {
@@ -140,8 +149,8 @@ export const BEASTS = {
       p.outline();
       if (up) { p.line('#ffffff', [[6, 1], [11, 7]]); p.line('#8a6f9e', [[9, 1], [12, 7]]); }
       else { p.line('#ffffff', [[4, 8 + z], [11, 9 + z]]); p.line('#8a6f9e', [[4, 10 + z], [10, 11 + z]]); }
-      const drop = up ? 0 : 1;
-      p.line(ACID[1], [[8, 10 + drop * 3 + z], [8, 15 + z]]); p.line(ACID[1], [[5, 11 + drop * 2 + z], [5, 16 + z]]);
+      // Gift sammelt sich am Stachel
+      if (!sleep) drop(p, 8, up ? 21 : 22);
       eye(p, c, 19, 10 + b, sleep);
       p.line(BONE, [[21, 14 + b], [22, 15 + b]]);
     },

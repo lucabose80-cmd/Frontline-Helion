@@ -86,7 +86,7 @@ it('die Auswahl umfasst das ganze Gebäude, egal welche Kachel angetippt wurde',
 
 const BASE_KINDS = RIVALS.flatMap((look) => ['titanmine', 'collector', 'tower'].map((kind) => `${kind}-${look}`));
 const STAGED = ['titanmine', 'collector', 'tower-aurora', ...BASE_KINDS].flatMap((kind) => [`${kind}@1`, `${kind}@2`]);
-const OUTER = ['lair', 'boss-walkA', 'boss-walkB', 'boss-sleep', ...STAGED, ...BASE_KINDS, 'titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris', 'tower-aurora', 'crater', 'flame', 'wrench'];
+const OUTER = ['lair', ...['l', 'r', 'up'].flatMap((d) => [`boss-${d}`, `boss-${d}A`, `boss-${d}B`]), 'boss-walkA', 'boss-walkB', 'boss-sleep', ...STAGED, ...BASE_KINDS, 'titan', 'helium', ...Object.values(STATION_KINDS).map((k) => k.type), 'probe', 'debris', 'tower-aurora', 'crater', 'flame', 'wrench'];
 
 const NESTS = [0, 1].flatMap((brood) => [nestKind(brood), nestKind(brood, 0)]);
 
