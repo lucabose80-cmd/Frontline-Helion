@@ -22,72 +22,34 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.68',
-    title: 'Neuer Boss und neue Nester',
-    points: [
-      {
-        id: 'boss-art',
-        text: 'Boss: Passt er zu Figuren und Türmen? Sieh ihn schlafend und laufend an, nah und weit herausgezoomt.',
-        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken')],
-      },
-      {
-        id: 'nest-art',
-        text: 'Nester: Wirken Insekten- und Bestiennest aus dem Boden gewachsen und nicht aufgeklebt? Sind sie auch weit herausgezoomt erkennbar?',
-        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Nest')],
-      },
-    ],
-  },
-  {
-    version: '0.6.69',
-    title: 'Neue Turmangriffe',
-    points: [
-      {
-        id: 'shots-base',
-        text: 'Hauptbasis: Ferron, Vanta und Kael nacheinander ansehen. Passt jeder Angriff zum Geschütz und ist er so gut wie Auroras Strahl?',
-        steps: [dev('Türme sofort'), go('plasma', 'Zum Plasmaturm'), dev('Ferron'), dev('Basisangriff ansehen'), dev('Vanta'), dev('Basisangriff ansehen'), dev('Kael'), dev('Horde auf Basis ansehen')],
-      },
-      {
-        id: 'shots-road',
-        text: 'Außenposten und Straßenturm: dasselbe für alle drei. Bei Ferron, Vanta und Kael passend zu Drohnennest, Lauerposten und Wachbunker?',
-        steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), dev('Ferron'), dev('Vanta'), dev('Kael')],
-      },
-      {
-        id: 'shots-smooth',
-        text: 'Läuft es bei einer Horde auf die Basis ohne Ruckeln? Am meisten ist bei Vanta und Ferron los.',
-        steps: [dev('Vanta'), dev('Horde auf Basis ansehen'), dev('Ferron'), dev('Horde auf Basis ansehen')],
-      },
-    ],
-  },
-  {
-    version: '0.6.70',
-    title: 'Große Türme im Außenposten',
-    points: [
-      {
-        id: 'post-towers',
-        text: 'Außenposten je Fraktion: Sehen die großen Türme gut aus, auch beschädigt und ohne Energie? Schießen sie passend im Überfall?',
-        steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), go('turret', 'Zum Turm draußen'), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('Alles beschädigen')],
-      },
-      {
-        id: 'post-towers-old',
-        text: '„Alte Türme laden“ setzt kleine Türme und lädt sie wie einen alten Stand: Wird im Außenposten aus je zwei ein großer, stimmt der Hinweis?',
-        steps: [dev('Außenposten sofort', { risky: true }), dev('Alte Türme laden', { risky: true }), go('turret', 'Zum Turm draußen')],
-        warn: '„Alte Türme laden“ ersetzt deine Türme in Basis und Außenposten.',
-      },
-    ],
-  },
-  {
     version: '0.6.71',
     title: 'Große Straßentürme',
     points: [
       {
-        id: 'road-towers-big',
-        text: 'Straßenturm je Fraktion: Sieht er gut aus, auch beschädigt, und steht er sauber vor Mauern und auf dem Boden?',
-        steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), go('roadTower', 'Zum Straßenturm'), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('Alles beschädigen')],
-      },
-      {
         id: 'road-towers-shots',
         text: 'Im Überfall (Rückblick): Kommen die Schüsse bei allen vier aus der Waffe? Kael feuert jetzt Leuchtspuren aus dem Doppelrohr.',
         steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael')],
+      },
+    ],
+  },
+  {
+    version: '0.6.72',
+    title: 'Boss-Laufrichtungen, Sabber, Sterben',
+    points: [
+      {
+        id: 'boss-walk',
+        text: 'Boss beim Laufen: Schaut er in die Richtung, in die er geht (zu dir, weg, links, rechts)? Passt das Speien zum Maul?',
+        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken'), dev('Sonde zum Boss')],
+      },
+      {
+        id: 'nest-drool',
+        text: 'Am Nest: Sehen Gifttropfen und die angenagten Knochen jetzt gut aus, ohne die grünen Striche?',
+        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Nest')],
+      },
+      {
+        id: 'pack-falls',
+        text: 'Überfall: Fallen auch kleine Gruppen (Rudel, Spähtrupp) einzeln nacheinander statt alle auf einmal?',
+        steps: [dev('Türme sofort'), go('plasma', 'Zum Plasmaturm'), dev('Basisangriff ansehen')],
       },
     ],
   },
