@@ -4,6 +4,7 @@ import { FACTION_SITES } from './factions/sites.js';
 import { BOSS_ART, BOSS_SIZE, LAIR_SIZE } from './bossArt.js';
 import { NEST_ART, NEST_SIZE } from './nestArt.js';
 import { PROBE_ART } from './probeArt.js';
+import { ROAD_H, ROAD_W, roadCells } from './roadTowers.js';
 
 // Ziele auf der Karte als im Code gezeichnete Pixelbilder, im Stil der Gebäude: Licht von oben
 // links, dunkle Kontur. Zwei Größen: groß (32 × 32, 16 Grafik-Pixel je Kachel wie die Gebäude)
@@ -15,7 +16,7 @@ export const SITE_ICON_SIZE = 16;
 const LARGE = { nest: NEST_SIZE, boss: BOSS_SIZE, lair: LAIR_SIZE, titan: 48, helium: 48, titanmine: 48, collector: 48 };
 /** Ohne Fraktion und Stufe: titanmine-kael@1 ist eine titanmine. */
 const baseKind = (kind) => kind.replace(/(-\w+)?(@\d)?$/, '');
-export const artSize = (kind) => LARGE[baseKind(kind)] ?? SITE_ART_SIZE;
+export const artSize = (kind) => (kind.startsWith('tower-') ? ROAD_H : LARGE[baseKind(kind)] ?? SITE_ART_SIZE);
 
 const LINE = '#0a0e17';
 const SHADOW = '#05070d';
@@ -684,10 +685,24 @@ ICONS['collector@1'] = grown('collector', {}, TANKS);
 ICONS['collector@2'] = grown('collector', { g: '#ffd34d', p: '#ffb3ec' }, TANKS);
 for (const pose of ['walkA', 'walkB', 'sleep']) ICONS[`boss-${pose}`] = ICONS.boss;
 
-Object.assign(ART, FACTION_SITES, NEST_ART, BOSS_ART);
+/** Straßentürme: tower-kael-open@2. Jeder hat ein zweites Bild für den Kampf (-open). */
+const TOWER_SITES = {};
+for (const look of ['aurora', 'ferron', 'vanta', 'kael']) {
+  for (const open of [false, true]) {
+    for (const n of [0, 1, 2]) {
+      TOWER_SITES[`tower-${look}${open ? '-open' : ''}${n ? `@${n}` : ''}`] = (g) => {
+        roadCells(look, n, open).forEach((color, i) => {
+          if (color) g.cells[Math.floor(i / ROAD_W) * ROAD_H + (i % ROAD_W) + (ROAD_H - ROAD_W) / 2] = color;
+        });
+      };
+    }
+  }
+}
+
+Object.assign(ART, FACTION_SITES, TOWER_SITES, NEST_ART, BOSS_ART);
 
 /** Schon fein gezeichnet (32 Pixel je Kachel), ohne Veredelung. */
-const isNative = (kind) => kind in NEST_ART || kind in BOSS_ART;
+const isNative = (kind) => kind in TOWER_SITES || kind in NEST_ART || kind in BOSS_ART;
 
 /** Name des Bildes für eine Ausbaustufe (stage ab 0). Ohne eigenes Bild bleibt es beim ersten. */
 export const stagedKind = (kind, stage) => (stage && ART[`${kind}@${stage}`] ? `${kind}@${stage}` : kind);

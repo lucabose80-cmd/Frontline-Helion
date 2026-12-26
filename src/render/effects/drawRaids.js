@@ -18,8 +18,8 @@ import { raiderPoint, raidersAt } from './raids.js';
 
 const LINE = '#04060b';
 /** Breite eines Turmbilds und wie weit es über der Mitte seiner Kachel sitzt, in Kacheln. */
-export const TOWER_WIDTH = 1.5;
-export const TOWER_UP = 0.2;
+export const TOWER_WIDTH = 2;
+export const TOWER_UP = 0.45;
 const FAR = 9; // Kachelgröße, unter der Zeichen fester Größe reichen
 const NEAR = 14;
 
@@ -40,8 +40,8 @@ export function drawTowers(ctx, scene) {
     const at = placeAt(scene, x + 0.5, y + 0.5);
     if (!at) continue;
     drawSite(ctx, towerArt(look, tower), at.x, at.y - camera.tile * TOWER_UP, width, 12, towerLook(state, tower));
-    if (camera.tile >= 12) drawBolt(ctx, at.x - width * 0.45, at.y - width * 0.55, dimOf(towerSupply(state, tower)));
-    if (tower.lvl > 1 && camera.tile >= 12) badge(ctx, at.x + width * 0.45, at.y - width * 0.55, String(tower.lvl), '#4fe3ff');
+    if (camera.tile >= 12) drawBolt(ctx, at.x - camera.tile * 0.65, at.y - camera.tile * 0.85, dimOf(towerSupply(state, tower)));
+    if (tower.lvl > 1 && camera.tile >= 12) badge(ctx, at.x + camera.tile * 0.65, at.y - camera.tile * 0.85, String(tower.lvl), '#4fe3ff');
   }
   for (const work of state.works) {
     if (work.kind !== 'tower') continue;
@@ -53,7 +53,7 @@ export function drawTowers(ctx, scene) {
       drawSite(ctx, towerArt(look), at.x, at.y - camera.tile * TOWER_UP, width, 12);
       ctx.globalAlpha = 1;
     }
-    const half = Math.max(8, width / 2);
+    const half = Math.max(8, camera.tile * 0.75);
     const share = Math.min(1, Math.max(0, (now - work.start) / (work.buildEnd - work.start)));
     ctx.fillStyle = LINE;
     ctx.fillRect(at.x - half, at.y + half, 2 * half, 6);

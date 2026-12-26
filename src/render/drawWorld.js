@@ -393,7 +393,6 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
   drawTrails(ctx, outer);
   drawRoads(ctx, { ...outer, preview: road });
   drawSites(ctx, outer);
-  drawTowers(ctx, outer);
   // Namen liegen über der Dämmerung, deshalb erst am Ende.
   const names = [];
   for (const home of shown) {
@@ -464,6 +463,8 @@ export function drawWorld(ctx, { world, camera, view, ratio, base, homes, select
     }));
     drawGates(ctx, outer, outpost, outpost);
   }
+  // Nach den Mauern: Die hohen Straßentürme stehen davor und verschwinden nicht hinter ihnen.
+  drawTowers(ctx, outer);
   // Beim Bauen und Planen bleibt es hell, damit man Kacheln und Gelände erkennt.
   if (!ghost && !founding && !towerGhost && !plan && !road) {
     const nests = world.sites.filter((s) => s.kind === 'nest').map((s) => ({ x: s.x + 1, y: s.y + 1, brood: broodOf(s.key) }));

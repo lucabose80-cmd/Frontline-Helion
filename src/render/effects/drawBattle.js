@@ -121,7 +121,7 @@ function conditionBar(ctx, x, y, width, condition) {
 }
 
 /** Wie hoch über der Mitte seiner Kachel ein Straßenturm schießt, in Kacheln. */
-const MUZZLE = { aurora: 0.58, ferron: 0.4, vanta: 0.3, kael: 0.85 };
+const MUZZLE = { aurora: 1.04, ferron: 0.42, vanta: 0.51, kael: 1.29 };
 const CYCLE = 16; // Bilder zwischen zwei Speisalven
 const FLIGHT = 7;
 
@@ -180,10 +180,10 @@ function gunMover(scene, group, fight, n) {
         drawSite(ctx, towerArt(faction, tower, hot), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
       }
       const unit = Math.max(1, Math.round(tile / 14));
-      // Rauch und Balken sitzen am Kopf, beim großen Turm also höher und breiter.
+      // Rauch und Balken sitzen am Kopf, beim großen Turm (2 × 2) also höher und breiter als beim Straßenturm.
       const big = Boolean(turret);
-      if (stage > 1) smoke(ctx, at.x, at.y - tile * (big ? 0.9 : 0.3), unit, frame, stage === 3);
-      conditionBar(ctx, at.x, at.y - tile * (big ? 1.6 : 1) - 8, Math.max(20, tile * (big ? 1.5 : 1)), condition);
+      if (stage > 1) smoke(ctx, at.x, at.y - tile * (big ? 0.9 : 0.7), unit, frame, stage === 3);
+      conditionBar(ctx, at.x, at.y - tile * (big ? 1.6 : 1.5) - 8, Math.max(20, tile * (big ? 1.5 : 1)), condition);
       if (!hot) return;
       const from = muzzle ?? { x: px, y: py - tile * MUZZLE[faction] };
       attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat, again, type: turret?.type });

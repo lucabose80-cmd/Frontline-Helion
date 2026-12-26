@@ -55,6 +55,6 @@ export const TOWER = {
   ferron: ferron.tower,
   // Ranken aus den Krallen und ein Dornenkranz. Beim zweiten Mal reißen Krallen von hinten.
   vanta: vanta.tower,
-  // Schwere Granaten, mit jeder Ausbaustufe eine mehr.
+  // Kanonenfeuer aus dem Doppelrohr, wie beim großen Turm.
   kael: kael.tower,
 };
