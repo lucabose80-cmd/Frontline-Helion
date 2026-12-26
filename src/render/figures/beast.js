@@ -1,7 +1,6 @@
 import { BROODS as RULES, broodOf } from '../../game/nests.js';
 import { bigOnes } from '../../game/pack.js';
 import { BEASTS, beastPixels, DEATH } from './beastArt.js';
-import { fine } from '../fine.js';
 
 // Jede Kreatur auf der Karte läuft über diese eine Stelle: am Nest, auf Patrouille und im Kampf.
 
@@ -31,7 +30,7 @@ export const canFly = (brood, n, wave) => Boolean(BEASTS[beastKind(brood, n, wav
 
 const cache = new Map();
 
-/** Einmal vorgezeichnet. pose wie in beastArt.js, left: gespiegelt. */
+/** Einmal vorgezeichnet. pose wie in beastArt.js, left: Blick nach links, gespiegelt und neu beleuchtet. */
 export function beastSprite(kind, pose, left = false) {
   const key = `${kind}/${pose}/${left}`;
   if (!cache.has(key)) {
@@ -39,15 +38,16 @@ export function beastSprite(kind, pose, left = false) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext('2d');
-    beastPixels(kind, pose).forEach((color, i) => {
+    beastPixels(kind, pose, left).forEach((color, i) => {
       if (!color) return;
       ctx.fillStyle = color;
-      ctx.fillRect(left ? size - 1 - (i % size) : i % size, Math.floor(i / size), 1, 1);
+      ctx.fillRect(i % size, Math.floor(i / size), 1, 1);
     });
+    // Schon fein gezeichnet, die Veredelung bleibt weg.
+    canvas.fineArt = true;
     cache.set(key, canvas);
   }
-  // Veredelt wie die Bauten und Nester: Ein Bildpunkt ist dann so groß wie bei den Figuren.
-  return fine(cache.get(key));
+  return cache.get(key);
 }
 
 /** Bild einer Pose im Schritt step. Fressen heißt zubeißen und wieder aufschauen, Flügel schlagen immer. */
@@ -72,8 +72,8 @@ function crownRing(ctx, at, size, unit, frame) {
   }
 }
 
-const GRID = 48; // feine Pixel der gewöhnlichen Tiere
-const WIDTH = 1.4; // Kacheln, etwa doppelt so groß wie eine Figur
+const GRID = 48; // Bildpunkte der gewöhnlichen Tiere, 32 je Kachel wie Boss und Nester
+const WIDTH = 1.5; // Kacheln, etwa doppelt so groß wie eine Figur
 
 /**
  * Kreatur Nummer n ihres Rudels, Mitte bei at. brood: siehe broodOf, wave: Nummer in WAVES, pose: 'walk',
@@ -87,8 +87,7 @@ export function drawBeast(ctx, at, tile, frame, { brood = 0, n = 0, wave, pose =
   const image = beastSprite(kind, dead || (hit ? 'hit' : beastPose(kind, pose, frame + n)), left);
   const ratio = ctx.getTransform().a || 1;
   const unit = (Math.max(1, Math.round((Math.max(14, tile * WIDTH) * ratio) / GRID)) / ratio) * (0.35 + 0.65 * grow);
-  // Feine Pixel, auch wenn die Veredelung im Test-Modus aus ist.
-  const size = BEASTS[kind].size * 2 * unit;
+  const size = BEASTS[kind].size * unit;
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   if (kind === BROODS[brood].leader && !dead) crownRing(ctx, at, size, unit, frame);
