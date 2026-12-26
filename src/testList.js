@@ -23,6 +23,17 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 export const TEST_LIST = [
   {
     version: '0.6.77',
+    title: 'Boss plant beim Bauen um',
+    points: [
+      {
+        id: 'boss-way-2',
+        text: 'Straße quer über den Trampelpfad des Bosses bauen: Führt der Pfad schon beim Bauen außen herum, und bleibt er danach dabei?',
+        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken')],
+      },
+    ],
+  },
+  {
+    version: '0.6.78',
     title: 'Probekolonie Ferron, Nachbesserung',
     points: [
       {

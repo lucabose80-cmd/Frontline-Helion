@@ -1,16 +1,21 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.77';
+export const APP_VERSION = '0.6.78';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
   {
-    version: '0.6.77',
+    version: '0.6.78',
     date: '2026-12-26',
     changes: [
       'Probekolonie Ferron: Knopf, Baumenü und Schwarm sagen, wie viele Neubauten gleichzeitig gehen',
       'Die Regel zu den orangen Feldern steht im Baumenü und beim Platzieren',
       'Der Drohnenstock hat eine Brutkammer: Darin wächst der Kokon, und man sieht jede neue Drohne schlüpfen',
     ],
+  },
+  {
+    version: '0.6.77',
+    date: '2026-12-26',
+    changes: ['Der Boss plant schon um, sobald du eine neue Straße oder einen Außenposten in Auftrag gibst, nicht erst, wenn er fertig ist'],
   },
   {
     version: '0.6.76',
