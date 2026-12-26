@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { COOLING, DEPOT_CAP, HIVE_ROOM, PERCH_RANGE, QUEUE_SLOTS } from '../game/balance.js';
+import { COOLING, DEPOT_CAP, DRONES_PER_JOB, HIVE_ROOM, PERCH_RANGE, QUEUE_SLOTS } from '../game/balance.js';
 import { Slowed } from './Slowed.jsx';
 import {
   buildableIn,
@@ -31,6 +31,7 @@ import { useLook } from './look.js';
 import { guardText, gunText, HOME_GUARDS } from './fightText.js';
 import { HUNGRY_NOTE } from './PeopleSheet.jsx';
 import { PixelIcon } from './PixelIcon.jsx';
+import { isSwarm, siteRoom } from '../game/swarm.js';
 
 const GROUPS = { supply: 'Versorgung', industry: 'Industrie', defense: 'Verteidigung', army: 'Armee' };
 /** Was in einem Reiter steht, solange es dafür noch keine Gebäude gibt. */
@@ -313,6 +314,11 @@ export function BuildMenu({ state, tile, accent, onBuild, onMove }) {
     <div className="build-menu">
       <div className="build-menu__pick">
         {state.people.hungry && <p className="build-menu__note">{HUNGRY_NOTE}</p>}
+        {isSwarm(state) && place === HOME && (
+          <p className="build-menu__rule" data-testid="site-rule">
+            Noch {siteRoom(state).all} Neubauten zugleich (je {DRONES_PER_JOB} Drohnen). Nur direkt an Gebäuden, Bohrer auf jedem Fels.
+          </p>
+        )}
         {groups.length > 1 && (
           <div className="build-menu__groups">
             {groups.map((group) => (

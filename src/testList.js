@@ -22,43 +22,6 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.76',
-    title: 'Probekolonie Ferron',
-    points: [
-      {
-        id: 'swarm-opening',
-        text: 'Die ersten zehn Minuten: Reaktorzelle, Fräsdrohne (auf Fels) und Schmelzwabe bauen. Fühlt sich der Anfang wie ein anderes Spiel an?',
-        steps: [dev('Probekolonie Ferron starten')],
-      },
-      {
-        id: 'swarm-parallel',
-        text: 'Zwei Sachen gleichzeitig bauen: Sieht man, dass Drohnen bauen? Ist klar, warum freie Drohnen gut sind?',
-        steps: [dev('Probekolonie Ferron starten')],
-      },
-      {
-        id: 'swarm-reach',
-        text: 'Angebaut wird nur an den markierten Stellen (Bohrer überall auf Fels). Verständlich? Beim Versetzen genauso?',
-        steps: [dev('Probekolonie Ferron starten')],
-      },
-      {
-        id: 'swarm-sheet',
-        text: 'Unten rechts auf die Drohnenzahl tippen: arbeiten, bauen, frei und „Nächste Drohne“ verständlich? Schlüpfen am Stock sichtbar Drohnen?',
-        steps: [dev('Probekolonie Ferron starten')],
-        tap: ['[title="Schwarm"]'],
-      },
-      {
-        id: 'swarm-short',
-        text: 'Bauen, bis keine Drohne frei ist: Steht vorher da, was langsamer läuft? „+10 Drohnen“ hilft zum Weiterprobieren.',
-        steps: [dev('Probekolonie Ferron starten'), dev('+10 Drohnen')],
-      },
-      {
-        id: 'swarm-own-base',
-        text: 'Zurück zur eigenen Basis: Ist sie unverändert? Danach wieder „Probekolonie Ferron starten“: Geht die Probe dort weiter?',
-        steps: [dev('Zurück zur eigenen Basis'), dev('Probekolonie Ferron starten')],
-      },
-    ],
-  },
-  {
     version: '0.6.77',
     title: 'Boss plant beim Bauen um',
     points: [
@@ -66,6 +29,27 @@ export const TEST_LIST = [
         id: 'boss-way-2',
         text: 'Straße quer über den Trampelpfad des Bosses bauen: Führt der Pfad schon beim Bauen außen herum, und bleibt er danach dabei?',
         steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken')],
+      },
+    ],
+  },
+  {
+    version: '0.6.78',
+    title: 'Probekolonie Ferron, Nachbesserung',
+    points: [
+      {
+        id: 'swarm-more-sites',
+        text: 'Ist jetzt klar, dass mehr Drohnen mehr Neubauten gleichzeitig erlauben? Steht unten am Knopf und im Baumenü. „+10 Drohnen“ zum Vergleichen.',
+        steps: [dev('Probekolonie Ferron starten'), dev('+10 Drohnen')],
+      },
+      {
+        id: 'swarm-reach-2',
+        text: 'Baumenü und beim Platzieren großer Sachen oder beim Versetzen: Ist die Regel zu den orangen Feldern jetzt verständlich?',
+        steps: [dev('Probekolonie Ferron starten')],
+      },
+      {
+        id: 'swarm-hatch',
+        text: 'Am Drohnenstock: Wächst der Kokon im Eingang, und sieht man die neue Drohne schlüpfen? „+10 Drohnen“ zeigt das Schlüpfen sofort.',
+        steps: [dev('Probekolonie Ferron starten'), go('hive', 'Zum Drohnenstock'), dev('+10 Drohnen')],
       },
     ],
   },

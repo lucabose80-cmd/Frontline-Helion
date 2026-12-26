@@ -54,7 +54,8 @@ import { PixelIcon } from './PixelIcon.jsx';
 import { SiteSheet } from './SiteSheet.jsx';
 import { isStalled } from './status.js';
 import { SwarmSheet } from './SwarmSheet.jsx';
-import { isSwarm, freeDrones } from '../game/swarm.js';
+import { economyOf } from '../game/factions.js';
+import { isSwarm, freeDrones, siteRoom } from '../game/swarm.js';
 import { PeopleSheet } from './PeopleSheet.jsx';
 import { StoreSheet } from './StoreSheet.jsx';
 import { SupplySheet } from './Supply.jsx';
@@ -189,8 +190,10 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
   } else if (action.type === 'collect') {
     title = `Einsammeln: ${action.amounts.map(({ id, amount }) => `${formatAmount(amount)} ${NAMES[id]}`).join(', ')}`;
   } else if (swarm) {
+    const room = siteRoom(state).all;
+    const more = room === 0 ? 'keine Drohnen für Neubauten' : `noch ${room} ${room === 1 ? 'Neubau' : 'Neubauten'} zugleich`;
     title = target ? `${target.name}: noch ${left}` : `${freeDrones(state)} Drohnen frei: Kachel antippen`;
-    detail = target ? `${jobs.length} ${jobs.length === 1 ? 'Baustelle' : 'Baustellen'} · ${freeDrones(state)} Drohnen frei` : '';
+    detail = target ? `${jobs.length} ${jobs.length === 1 ? 'Baustelle' : 'Baustellen'} · ${more}` : `${more[0].toUpperCase()}${more.slice(1)}`;
   } else if (jobs.length < slots) {
     title = slots > 1 ? 'Bautrupp frei' : 'Bautrupp frei: Kachel antippen';
     if (slots === 1) detail = '';
@@ -624,7 +627,8 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       ) : mode ? (
         <div className="map__edit">
           <p className="map__hint" role="status">
-            {!layout.valid && layout.alone && 'Hier fehlt der Anschluss: Es muss ein Gebäude berühren. '}
+            {!layout.valid && layout.alone && 'Hier fehlt der Anschluss. '}
+            {isSwarm(state) && layout.ghost && !economyOf(state).touchFree.includes(layout.ghost.type) && 'Nur orange Felder: direkt an einem Gebäude. '}
             {mode.kind === 'place'
               ? `${buildingName(mode.type, figures.faction)}: antippen oder ziehen`
               : movingName
