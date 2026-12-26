@@ -88,6 +88,18 @@ describe('Wandernder Boss', () => {
     }
   });
 
+  it('plant um, sobald eine neue Straße im Bau ist, und bleibt dabei, wenn sie fertig ist', () => {
+    const { state, world } = setup();
+    const boss = bossesOf(world)[0];
+    const before = bossTrail(state, world, boss);
+    const cross = before[Math.floor(before.length / 3)];
+    const tiles = Array.from({ length: 9 }, (_, k) => Math.floor(cross.y) * world.w + Math.floor(cross.x) - 4 + k);
+    const building = { ...state, works: [{ id: 1, kind: 'road', station: 1, tiles }] };
+    const planned = bossTrail(building, world, boss);
+    expect(planned).not.toEqual(before);
+    expect(bossTrail({ ...state, roads: changeRoads(world, {}, tiles) }, world, boss)).toEqual(planned);
+  });
+
   it('taucht durch Bauen nicht anderswo auf: abseits des Gebauten steht er wie vorher', () => {
     const { state, world } = setup();
     const boss = bossesOf(world)[0];
