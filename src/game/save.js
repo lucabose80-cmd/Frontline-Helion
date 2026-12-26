@@ -297,6 +297,8 @@ const MIGRATIONS = {
   17: (save) => ({ ...save, v: 18, clearing: [] }),
   18: greatTowers,
   19: greatGuns,
+  // Probekolonie: Alle bisherigen Stände sind die eigene Basis.
+  20: (save) => ({ ...save, v: 21, trial: false }),
 };
 
 export function serialize(state) {
@@ -315,6 +317,8 @@ function isValid(save) {
     typeof save.people.hungry === 'boolean' &&
     FACTION_IDS.includes(save.faction) &&
     typeof save.towersDark === 'boolean' &&
+    typeof save.trial === 'boolean' &&
+    (!save.trial || (Number.isFinite(save.people.hatch) && typeof save.people.breed === 'boolean')) &&
     Number.isFinite(save.homeSupply?.energy) &&
     Number.isFinite(save.homeSupply.food) &&
     Array.isArray(save.queue) &&

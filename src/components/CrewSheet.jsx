@@ -3,6 +3,7 @@ import { dequeue, queueSlots, secondsLeft, unlockLevel, upgradeCost } from '../g
 import { buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
 import { teamSize } from '../game/people.js';
+import { freeDrones, isSwarm } from '../game/swarm.js';
 import { lodeOf, stationName } from '../game/stations.js';
 import { towerName } from '../game/towers.js';
 import { findBuilding } from '../game/places.js';
@@ -73,8 +74,26 @@ export function CrewSheet({ open, onClose, state, setState, now, onJump }) {
   const slots = crewSlots(state);
   const team = `${teamSize(state)} Leute`;
   return (
-    <Sheet open={open} onClose={onClose} title="Bautrupps">
-      {open && (
+    <Sheet open={open} onClose={onClose} title={isSwarm(state) ? 'Baustellen' : 'Bautrupps'}>
+      {open && isSwarm(state) && (
+        <>
+          <p className="muted">
+            Neubauten brauchen keinen Trupp, nur 2 Drohnen. Ausbauten brauchen dazu einen Trupp. {freeDrones(state)} Drohnen sind frei.
+          </p>
+          <div className="list">
+            {jobs.length === 0 && <p className="muted">Gerade wird nichts gebaut.</p>}
+            {jobs.map((job) => {
+              const target = jobTarget(state, job, now, look);
+              return (
+                <button type="button" key={`${job.kind}${job.id}`} onClick={() => onJump(job)}>
+                  {job.crew === null ? '2 Drohnen' : `Trupp ${job.crew + 1}`}: {target.name}, noch {formatCountdown(target.seconds)}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {open && !isSwarm(state) && (
         <>
           <div className="list">
             {CREW_CORE.map((level, crew) => {

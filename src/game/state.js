@@ -1,9 +1,10 @@
-import { FACTION_IDS } from './factions.js';
+import { nearestAnchor } from './build.js';
+import { economyOf, FACTION_IDS, TRIAL_FACTION } from './factions.js';
 import { PENDING, START_RESOURCES, START_STAFF } from './balance.js';
 import { baseSight, homePlot, reveal, worldFor } from './sight.js';
 import { BASE_HEIGHT, BASE_WIDTH, generateTiles } from './terrain.js';
 
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 export function createPending() {
   return Object.fromEntries(PENDING.map((id) => [id, 0]));
@@ -22,6 +23,8 @@ export function createState(seed, now) {
     seed,
     // Bestimmt die Regeln draußen (factions.js). Bis zur Fraktionswahl Aurora, umschaltbar im Test-Modus.
     faction: FACTION_IDS[0],
+    // Probekolonie mit eigener Wirtschaft (factions.js, economyOf). Nie die eigene Basis.
+    trial: false,
     lastTick: now,
     // Bis hierhin ist die Produktion gerechnet (in Schritten von 10 s).
     simTime: now,
@@ -84,4 +87,23 @@ export function createState(seed, now) {
       nextId: 2,
     },
   };
+}
+
+/** Die erste freie Stelle am Bestand, an der ein Startgebäude auf Boden passt, die nächste zum Kern zuerst. */
+function besideCore(base, type) {
+  const core = base.buildings.find((b) => b.type === 'core');
+  return nearestAnchor(base, type, core.x + 2, core.y, undefined, { touch: true, free: [] });
+}
+
+/** Neue Probekolonie "Von Anfang an": Kern, der eigene Bestand und der Schwarm. */
+export function createTrial(seed, now) {
+  const state = { ...createState(seed, now), trial: true, faction: TRIAL_FACTION };
+  const { start, lacks } = economyOf(state);
+  Object.assign(state.res, { alloy: start.alloy }, Object.fromEntries(lacks.map((id) => [id, 0])));
+  state.people = { staff: start.staff, arrivalMs: 0, hungry: false, hatch: 0, breed: true };
+  for (const type of start.buildings) {
+    const spot = besideCore(state.base, type);
+    state.base.buildings.push({ id: state.base.nextId++, type, ...spot, lvl: 1, buildEnd: null, crew: null });
+  }
+  return state;
 }

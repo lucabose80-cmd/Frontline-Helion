@@ -61,6 +61,9 @@ import { lacking } from '../game/resources.js';
 import { useLook } from './look.js';
 import { Sheet } from './Sheet.jsx';
 import { fullText, statusText } from './status.js';
+import { Slowed } from './Slowed.jsx';
+import { HIVE_ROOM } from '../game/balance.js';
+import { isSwarm } from '../game/swarm.js';
 import { HOME, placeById } from '../game/places.js';
 import { LOW } from '../game/balance.js';
 import { housing, roomsOf, sizeFactor, teamMs } from '../game/people.js';
@@ -277,6 +280,7 @@ function Merge({ state, building, onMerge }) {
           <strong>{name}:</strong> {text}
         </p>
         {mergeBlocker(state, option) === 'crew' && <p className="muted">Alle Bautrupps sind beschäftigt.</p>}
+        {mergeBlocker(state, option) === 'drones' && <p className="muted">Zu wenige Drohnen: Jede Baustelle braucht 2.</p>}
         <button
           type="button"
           className="wide merge__go"
@@ -330,7 +334,12 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
         </p>
       ))}
       {working && <Whereabouts state={state} building={building} status={statusId} />}
-      {building.type === 'core' && <p className="muted">Liefert immer etwas Nahrung, Wasser, Energie und Legierung.</p>}
+      {building.type === 'core' && <p className="muted">Liefert immer etwas {isSwarm(state) ? '' : 'Nahrung, Wasser, '}Energie und Legierung.</p>}
+      {building.type === 'hive' && (
+        <p className="fact">
+          <span>Drohnenplätze</span> <span>+{HIVE_ROOM[building.lvl]}{building.lvl < MAX_LEVEL ? `, nächste Stufe +${HIVE_ROOM[building.lvl + 1]}` : ''}</span>
+        </p>
+      )}
       {building.type === 'command' && <OutpostInfo state={state} now={now} outpost={base} onRoad={onRoad} onWay={onWay} onLeave={onLeave} />}
       {(building.type === 'turret' || building.type === 'plasma') && <p className="muted">{gunText(state, Math.max(1, building.lvl), BUILDINGS[building.type].power)}</p>}
       {squad && building.type !== 'arcology' && <p className="muted">{guardText(state, squad.lvl)} {HOME_GUARDS}</p>}
@@ -375,9 +384,10 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
     busy: queueing
       ? { full: 'Die Warteschlange ist voll.', cost: `Es fehlen ${short(state, cost)}` }[full]
       : 'Alle Bautrupps sind beschäftigt.',
+    drones: 'Zu wenige Drohnen: Jede Baustelle braucht 2.',
     queued: `Wartet auf Platz ${slot + 1} auf einen Bautrupp.`,
     core: home ? 'Erst den Kommandokern ausbauen' : `Erst ausbauen: ${buildingName('command', look)}`,
-    max: building.lvl < MAX_LEVEL && !home ? 'Höher geht es mit dem nächsten Kommandokern.' : 'Höchststufe erreicht',
+    max: building.lvl >= MAX_LEVEL ? 'Höchststufe erreicht' : home ? 'Die Probekolonie geht bis Kern 5.' : 'Höher geht es mit dem nächsten Kommandokern.',
     cost: `Es fehlen ${short(state, cost)}`,
   };
   return (
@@ -393,6 +403,7 @@ function BuildingDetails({ state, setState, place, building, now, accent, onUpgr
       {home && <Merge state={state} building={building} onMerge={onMerge} />}
       {info}
       {notes[blocker] && <p className="muted">{notes[blocker]}</p>}
+      {!blocker && <Slowed state={state} />}
       {queueing && (
         <button type="button" className="wide" disabled={full !== null} onClick={onQueue}>
           Einreihen · {costText(cost)}

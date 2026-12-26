@@ -1,3 +1,4 @@
+import { SAVE_VERSION } from '../../src/game/state.js';
 import { describe, expect, it } from 'vitest';
 import { COST } from '../../src/game/balance.js';
 import { buildingAt, countLimit } from '../../src/game/build.js';
@@ -47,7 +48,7 @@ describe('Übernahme der kleinen Türme (Spielstand 18 auf 19)', () => {
 
   it('ohne Türme ändert sich nichts und es gibt keinen Hinweis', () => {
     const state = load(old(6, []));
-    expect(state.v).toBe(20);
+    expect(state.v).toBe(SAVE_VERSION);
     expect(state.notice).toBeNull();
   });
 

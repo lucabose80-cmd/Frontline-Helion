@@ -41,7 +41,7 @@ import { bigOnes, fightPack } from './pack.js';
 import { rulesOf } from './factions.js';
 import { guardOf, gunOf, isHidden, strikes } from './guns.js';
 import { homeFighters, homeRaid, homeShare, isAway, nearestAtHome } from './homeguard.js';
-import { fits, perches } from './build.js';
+import { fits, perches, siteRules } from './build.js';
 import { everyOf, forceOf, packShare, packSize, spitOf } from './nests.js';
 import { supplyOf } from './outposts.js';
 import { flood } from './paths.js';
@@ -443,7 +443,7 @@ export function bestHomeSpot(state) {
   const spots = [];
   for (let y = 0; y < state.base.h; y++) {
     for (let x = 0; x < state.base.w; x++) {
-      if (!fits(state.base, 'plasma', x, y, undefined, perches(state))) continue;
+      if (!fits(state.base, 'plasma', x, y, undefined, siteRules(state))) continue;
       const defender = { range: range + perchBonus(state, state.base, { type: 'plasma', x, y }), rects: [{ x: plot.x + x, y: plot.y + y, w: BUILDINGS.plasma.w, h: BUILDINGS.plasma.h }] };
       const gain = strikes(kind, 1, raid.tiles.map((i) => covers(world, defender, i))).reduce((a, b) => a + b, 0);
       spots.push({ x, y, gain });

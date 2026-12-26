@@ -81,4 +81,41 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.75',
+    title: 'Probekolonie Ferron',
+    points: [
+      {
+        id: 'swarm-opening',
+        text: 'Die ersten zehn Minuten: Reaktorzelle, Fräsdrohne (auf Fels) und Schmelzwabe bauen. Fühlt sich der Anfang wie ein anderes Spiel an?',
+        steps: [dev('Probekolonie Ferron starten')],
+      },
+      {
+        id: 'swarm-parallel',
+        text: 'Zwei Sachen gleichzeitig bauen: Sieht man, dass Drohnen bauen? Ist klar, warum freie Drohnen gut sind?',
+        steps: [dev('Probekolonie Ferron starten')],
+      },
+      {
+        id: 'swarm-reach',
+        text: 'Angebaut wird nur an den markierten Stellen (Bohrer überall auf Fels). Verständlich? Beim Versetzen genauso?',
+        steps: [dev('Probekolonie Ferron starten')],
+      },
+      {
+        id: 'swarm-sheet',
+        text: 'Unten rechts auf die Drohnenzahl tippen: arbeiten, bauen, frei und „Nächste Drohne“ verständlich? Schlüpfen am Stock sichtbar Drohnen?',
+        steps: [dev('Probekolonie Ferron starten')],
+        tap: ['[title="Schwarm"]'],
+      },
+      {
+        id: 'swarm-short',
+        text: 'Bauen, bis keine Drohne frei ist: Steht vorher da, was langsamer läuft? „+10 Drohnen“ hilft zum Weiterprobieren.',
+        steps: [dev('Probekolonie Ferron starten'), dev('+10 Drohnen')],
+      },
+      {
+        id: 'swarm-own-base',
+        text: 'Zurück zur eigenen Basis: Ist sie unverändert? Danach wieder „Probekolonie Ferron starten“: Geht die Probe dort weiter?',
+        steps: [dev('Zurück zur eigenen Basis'), dev('Probekolonie Ferron starten')],
+      },
+    ],
+  },
 ];

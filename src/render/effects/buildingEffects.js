@@ -3,6 +3,7 @@ import { BUILDINGS, roleOf } from '../../game/buildings.js';
 import { activeCoil, buildingStatuses, coilCapacity, coolingPartners, effectOf, isBoosting, isBursting, streakBonus } from '../../game/economy.js';
 import { homeFighters, isSurging } from '../../game/homeguard.js';
 import { arrivalIn } from '../../game/people.js';
+import { freeDrones, hatchBlocker, isSwarm } from '../../game/swarm.js';
 import { homePlot } from '../../game/sight.js';
 import { paintGuard } from '../figures/guard.js';
 import { figureSprite, paintFigure } from '../figures/sprites.js';
@@ -56,6 +57,25 @@ function rise(ctx, colors, { left, top, w, h }, u, frame, count, size = 1.5) {
 }
 
 /** Laufender Betrieb je Aufgabe, bewusst klein: So sieht man, was steht und was läuft. box: Rahmen am Bildschirm. */
+/**
+ * Brut im Drohnenstock: Am Flugloch pulsiert Glut, kurz vor dem Schlüpfen steigt eine Drohne heraus,
+ * gleich danach schwebt die neue davon.
+ */
+function brood(ctx, { left, top, w, h }, u, frame, share) {
+  const hole = { x: left + w / 2, y: top + h * 0.62 };
+  halo(ctx, '#ff5a3c', hole, (4 + share * 4 + Math.sin(frame * 0.4)) * u, u, 0.25 + share * 0.3);
+  if (share >= 0.7) {
+    const out = (share - 0.7) / 0.3;
+    drone(ctx, hole.x, hole.y - out * h * 0.45 - Math.sin(frame * 0.5) * u, u, frame);
+  } else if (share < 0.1) {
+    // Die eben geschlüpfte zieht seitlich ab.
+    const away = (frame % 30) / 30;
+    ctx.globalAlpha = 1 - away;
+    drone(ctx, hole.x + away * w * 0.8, hole.y - h * 0.45 - away * 10 * u, u, frame);
+    ctx.globalAlpha = 1;
+  }
+}
+
 const RUN = {
   smelter(ctx, area, u, frame, faction, big) {
     for (const share of big ? [0.18, 0.82] : [0.3]) smoke(ctx, SMOKE[faction], area.left + area.w * share, area.top + 2 * u, u, frame + share * 20);
@@ -457,7 +477,8 @@ function facts(state) {
       fighters: isSurging(state) ? new Set(homeFighters(state).map((f) => f.building.id)) : new Set(),
       info: {
         busy: state.base.buildings.some((b) => b.buildEnd !== null) || state.works.length > 0,
-        arriving: arrivalIn(state) !== null,
+        arriving: !isSwarm(state) && arrivalIn(state) !== null,
+        breeding: isSwarm(state) && !hatchBlocker(state) && freeDrones(state) > 0,
         charges: coil ? state.charge / CHARGE_CAP[coil.lvl] : 0,
         boosting: isBoosting(state),
       },
@@ -486,12 +507,13 @@ export function buildingMovers({ state, world, camera, now, faction, replay }) {
     const effect = effectOf(state, b);
     const partners = b.type === 'pump' ? coolingPartners(state.base, 'pump', b.x, b.y).map((id) => state.base.buildings.find((o) => o.id === id)).filter((o) => o.lvl > 0) : [];
     const queued = b.type === 'fabricator' && state.queue.length > 0;
+    const breeding = b.type === 'hive' && info.breeding;
     const middle = middleOf(b);
     // Verstärkt wird erst, wenn die Welle nach dem Zünden angekommen ist.
     const source = coil && middleOf(coil);
     const reached = age === null || !source || (age / 1000) * WAVE >= Math.hypot(middle.x - source.x, middle.y - source.y);
     const boosted = info.boosting && reached && running && BOOSTED.includes(role);
-    if (!(running && RUN[role]) && !effect && !partners.length && !queued && b !== coil && !boosted && !fighters.has(b.id)) return [];
+    if (!(running && RUN[role]) && !effect && !partners.length && !queued && b !== coil && !boosted && !fighters.has(b.id) && !breeding) return [];
     const own = {
       ...info,
       faction,
@@ -532,6 +554,7 @@ export function buildingMovers({ state, world, camera, now, faction, replay }) {
           } else if (charge > 0.02) CHARGE[faction](ctx, area, u, frame, charge);
         }
         if (effect) EFFECTS[effect]?.(ctx, area, u, frame, own);
+        if (breeding) brood(ctx, area, u, beat, state.people.hatch);
       },
     }];
   });

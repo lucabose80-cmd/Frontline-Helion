@@ -473,7 +473,7 @@ function showEffects(state, now) {
 }
 
 /** Test-Modus (?dev=1). Jede neue Funktion bekommt hier einen Schalter. */
-export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo, hint }) {
+export function DevPanel({ world, state, setState, devView, onDevView, showFps, docked, onDock, onFps, onSpot, onRandomSpot, figureSettings, onDemo, hint, colony }) {
   const { figures, toggleFrozen, toggleMany, togglePlainBuildings, togglePlainGround, toggleStillBuildings, toggleLight } = figureSettings;
   // Zum Zuschauen muss das Sheet zu sein.
   const watch = (e) => {
@@ -643,7 +643,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         <button type="button" aria-pressed={docked} onClick={onDock}>
           {docked ? 'Segment abdocken' : 'Segment andocken'}
         </button>
-        <button type="button" onClick={() => setState(newColony())}>
+        <button type="button" disabled={state.trial} onClick={() => setState(newColony())}>
           Neue Kolonie
         </button>
         <button type="button" onClick={() => onSpot('boss')}>
@@ -703,6 +703,22 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
           Kampf vorführen
         </button>
       </div>
+      <h2 className="dev-head">Probekolonie Ferron</h2>
+      <p className="muted">Eigene Kolonie mit Ferrons Regeln, neben deiner Basis. Deine Basis bleibt, wie sie ist.</p>
+      <div className="button-grid">
+        <button type="button" disabled={state.trial} onClick={colony.start}>
+          Probekolonie Ferron starten
+        </button>
+        <button type="button" disabled={!state.trial} onClick={colony.leave}>
+          Zurück zur eigenen Basis
+        </button>
+        <button type="button" onClick={() => window.confirm('Die Probekolonie wirklich löschen?') && colony.drop()}>
+          Probekolonie löschen
+        </button>
+        <button type="button" disabled={!state.trial} onClick={() => setState((s) => ({ ...s, people: { ...s.people, staff: s.people.staff + 10 } }))}>
+          +10 Drohnen
+        </button>
+      </div>
       <h2 className="dev-head">Rezept hinstellen</h2>
       <div className="button-grid">
         <button type="button" onClick={() => setState((s) => showEffects(s, Date.now()))}>
@@ -719,7 +735,7 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
       <h2 className="dev-head">Fraktion: Aussehen und Regeln</h2>
       <div className="button-grid">
         {Object.entries(FACTIONS).map(([id, { name }]) => (
-          <button type="button" key={id} aria-pressed={state.faction === id} onClick={() => setState((s) => ({ ...s, faction: id, raidNews: null }))}>
+          <button type="button" key={id} aria-pressed={state.faction === id} disabled={state.trial} onClick={() => setState((s) => ({ ...s, faction: id, raidNews: null }))}>
             {name}
           </button>
         ))}

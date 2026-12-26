@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { COOLING, DEPOT_CAP, PERCH_RANGE, QUEUE_SLOTS } from '../game/balance.js';
+import { COOLING, DEPOT_CAP, HIVE_ROOM, PERCH_RANGE, QUEUE_SLOTS } from '../game/balance.js';
+import { Slowed } from './Slowed.jsx';
 import {
   buildableIn,
   buildBlocker,
@@ -12,6 +13,7 @@ import {
   isLarge,
   marchTo,
   perches,
+  siteRules,
   terrainsOf,
   unlockLevel,
 } from '../game/build.js';
@@ -61,6 +63,8 @@ function offerOf(state, base, tile, place, id) {
     limit: ['alle gebaut', limitGrows(state, id, base) ? `Mehr davon gibt es mit höherem ${leader}.` : 'Mehr davon gibt es nicht.'],
     terrain: [`auf ${terrainName(id)}`, `Steht nur auf ${terrainName(id)}. Tippe dort eine Kachel an.`],
     space: ['kein Platz', 'Passt hier nicht. Wähle eine freiere Stelle.'],
+    reach: ['kein Anschluss', 'Muss ein Gebäude berühren. Tippe eine leuchtende Stelle an.'],
+    drones: [null, 'Zu wenige Drohnen: Jede Baustelle braucht 2.'],
     busy: [null, 'Alle Bautrupps sind beschäftigt.'],
     cost: [null, `Es fehlen ${formatAmount(Math.ceil(cost - state.res.alloy))} Legierung.`],
   }[blocker] ?? [null, null];
@@ -72,7 +76,7 @@ function offerOf(state, base, tile, place, id) {
     rearrange,
     ready: blocker === null || rearrange,
     // Wo es nach einem Tipp stünde. Große Gebäude setzt man erst danach.
-    anchor: fitsTerrain && !isLarge(id) ? findAnchor(base, id, tile.x, tile.y, perch) : null,
+    anchor: fitsTerrain && !isLarge(id) ? findAnchor(base, id, tile.x, tile.y, siteRules(state, place)) : null,
   };
 }
 
@@ -98,6 +102,7 @@ function Rates({ id, state, base, anchor }) {
     habitat: `+${roomsOf({ type: 'habitat', lvl: 1 })} Wohnplätze`,
     depot: `+${DEPOT_CAP[1]} Lagerplatz`,
     fabricator: `${QUEUE_SLOTS[1]} Platz in der Warteschlange`,
+    hive: `+${HIVE_ROOM[1]} Drohnenplätze`,
   }[id];
   if (extra) return <p>{extra}</p>;
   if (!out && !use.length) return null;
@@ -269,6 +274,7 @@ function About({ id, state, base, place, offer, accent, chosen, onBuild }) {
       {id === 'plasma' && <HomeEffect state={state} anchor={anchor} />}
       <Neighbours id={id} base={base} anchor={anchor} />
       {place === HOME && BUILDINGS[id].group !== 'defense' && <Combine id={id} base={base} anchor={anchor} accent={accent} />}
+      {ready && <Slowed state={state} />}
       <button type="button" className="wide about__go" disabled={!ready} onClick={onBuild}>
         {!ready && reason}
         {rearrange && 'Kein Platz, erst umbauen'}

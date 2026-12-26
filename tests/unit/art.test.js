@@ -17,7 +17,8 @@ import { artSize, SITE_ICON_SIZE, sitePixels, siteIconPixels } from '../../src/r
 
 const RIVALS = ['ferron', 'vanta', 'kael'];
 // Die Türme der Basis haben eigene, feinere Bilder (Test weiter unten).
-const LOOKS = Object.keys(BUILDINGS).filter((type) => !canAim(type)).flatMap((type) => Array.from({ length: stageCount(type) }, (_, stage) => [type, stage]));
+// Was es nur bei einer Fraktion gibt (only), prüft swarm.test.js.
+const LOOKS = Object.keys(BUILDINGS).filter((type) => !canAim(type) && !BUILDINGS[type].only).flatMap((type) => Array.from({ length: stageCount(type) }, (_, stage) => [type, stage]));
 
 it.each(LOOKS)('%s, Bild %i: lässt die Gasse für Figuren frei', (type, stage) => {
   const ops = buildingOps(type, '#4fe3ff', stage);

@@ -20,6 +20,11 @@ export const BUILDINGS = {
     what: 'Hier ziehen neue Leute ein. Mehr Leute bauen schneller, essen aber auch mit.',
     group: 'supply', name: 'Wohnturm', letter: 'W', w: 1, h: 1, terrain: ['ground'], cost: 20, max: 2,
   },
+  // only: Gibt es nur, wo die Wirtschaft es führt (factions.js, economyOf).
+  hive: {
+    what: 'Platz für Drohnen. Freie Drohnen brüten neue aus.',
+    group: 'supply', name: 'Drohnenstock', letter: 'D', w: 2, h: 2, terrain: ['ground'], cost: 20, max: 2, only: true,
+  },
   hydro: {
     what: 'Macht Nahrung aus Wasser und Energie.',
     group: 'supply',
@@ -156,7 +161,7 @@ export function upgradeEnd(state, building, time) {
 
 /** Die Gebäude, die man selbst setzen kann. Der Kommandokern steht von Anfang an. */
 export const BUILDABLE = Object.keys(BUILDINGS).filter(
-  (type) => !BUILDINGS[type].unique && !BUILDINGS[type].of && BUILDINGS[type].where !== 'outpost',
+  (type) => !BUILDINGS[type].unique && !BUILDINGS[type].of && !BUILDINGS[type].only && BUILDINGS[type].where !== 'outpost',
 );
 /** Was man in einem Außenposten setzen kann. */
 export const OUTPOST_BUILDABLE = Object.keys(BUILDINGS).filter(

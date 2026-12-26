@@ -29,7 +29,7 @@ const everything = (world, homes) => ({
 const DEV_MODE = new URLSearchParams(window.location.search).get('dev') === '1';
 
 export function App() {
-  const { state, setState, now } = useGame();
+  const { state, setState, now, trial } = useGame(DEV_MODE);
   const [docked, setDocked] = useState(false);
   const { world, homes, home } = useWorld(state.seed, state.base, docked);
   const [activeTab, setActiveTab] = useState(TABS[0].id);
@@ -78,6 +78,13 @@ export function App() {
     showOnMap({ x, y: wrapY(world, y), tile: 24 });
   }
 
+  /** Basis gewechselt: Karte neu aufbauen und zur eigenen Basis. */
+  const switchTo = (change) => () => {
+    change();
+    showOnMap(null);
+  };
+  const colony = { start: switchTo(() => trial.start()), leave: switchTo(() => trial.leave()), drop: switchTo(() => trial.drop()) };
+
   function selectTab(id) {
     figureSettings.endDemo();
     setActiveTab(id);
@@ -89,6 +96,7 @@ export function App() {
     <LookContext value={figures.faction}>
       <div className="app">
         <header className="top">
+          {state.trial && <p className="trial-banner">Probekolonie</p>}
           <ResourceBar state={state} setState={setState} accent={FACTIONS[figures.faction].accent} />
         </header>
         <main className={full ? 'stage stage--full' : 'stage'}>
@@ -104,6 +112,7 @@ export function App() {
                   showOnMap(null);
                 }}
                 setState={setState}
+                colony={colony}
                 devView={view}
                 onDevView={(key) => setView((v) => ({ ...v, [key]: !v[key] }))}
                 showFps={showFps}
@@ -120,7 +129,7 @@ export function App() {
           )}
           {activeTab === 'map' ? (
             <MapTab
-              key={jumps}
+              key={`${jumps}/${state.trial}`}
               state={state}
               setState={setState}
               now={now}
