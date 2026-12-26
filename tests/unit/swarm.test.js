@@ -6,7 +6,7 @@ import { crewJobs, dronesBound } from '../../src/game/crews.js';
 import { economyOf } from '../../src/game/factions.js';
 import { parseSave, serialize } from '../../src/game/save.js';
 import { createState, createTrial, SAVE_VERSION } from '../../src/game/state.js';
-import { assignment, freeDrones, slowedBy, swarmRoom } from '../../src/game/swarm.js';
+import { assignment, freeDrones, siteRoom, slowedBy, swarmRoom } from '../../src/game/swarm.js';
 import { finishBuild, shiftTime, tick } from '../../src/game/time.js';
 import { factionPixels } from '../../src/render/factionArt.js';
 import { ART_TILE } from '../../src/render/buildingArt.js';
@@ -95,6 +95,12 @@ describe('Probekolonie', () => {
     expect(crewJobs(state).map((j) => j.crew)).toEqual([null, null]);
     expect(dronesBound(state)).toBe(4);
     expect(buildBlocker(state, 'smelter', 5, 5)).toBe('drones');
+  });
+
+  it('sagt, wie viele Neubauten noch gleichzeitig gehen', () => {
+    expect(siteRoom(flat({ staff: 4 }))).toEqual({ all: 2, idle: 2 });
+    expect(siteRoom(flat({ staff: 14 }))).toEqual({ all: 7, idle: 7 });
+    expect(siteRoom(flat({ staff: 1 }))).toEqual({ all: 0, idle: 0 });
   });
 
   it('Bauzeit ist fest das 1,3-Fache, Ausbauten brauchen Trupp und Drohnen', () => {

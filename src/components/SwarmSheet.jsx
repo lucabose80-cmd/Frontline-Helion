@@ -1,6 +1,6 @@
 import { DRONE_COST, DRONES_PER_JOB } from '../game/balance.js';
 import { dronesBound } from '../game/crews.js';
-import { assignment, freeDrones, hatchBlocker, hatchSeconds, operations, swarmRoom, toggleBreeding } from '../game/swarm.js';
+import { assignment, freeDrones, hatchBlocker, hatchSeconds, operations, siteRoom, swarmRoom, toggleBreeding } from '../game/swarm.js';
 import { buildingName } from '../game/buildings.js';
 import { formatCountdown } from './format.js';
 import { useLook } from './look.js';
@@ -19,6 +19,7 @@ export function SwarmSheet({ open, onClose, state, setState, now }) {
   const { working, need } = assignment(state);
   const bound = Math.min(state.people.staff, dronesBound(state));
   const free = freeDrones(state);
+  const room = siteRoom(state);
   const blocker = hatchBlocker(state);
   const wait = hatchSeconds(state);
   const short = operations(state).filter((job) => (assignment(state).shares.get(job.key) ?? 1) < 1);
@@ -42,6 +43,9 @@ export function SwarmSheet({ open, onClose, state, setState, now }) {
         <span className="swarm-legend__free" data-testid="free-drones">
           {free} frei
         </span>
+      </p>
+      <p data-testid="site-room">
+        Noch {room.all} {room.all === 1 ? 'Neubau' : 'Neubauten'} gleichzeitig möglich, davon {room.idle} ohne etwas zu bremsen. Mehr Drohnen, mehr Baustellen.
       </p>
       <p className="muted" data-testid="hatch">
         {next}
