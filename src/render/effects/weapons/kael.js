@@ -104,5 +104,5 @@ const cannon = (mouthAt) => ({
 
 /** Geschütz: Der Kopf dreht sich, die Rohre liegen quer zum Schuss. */
 export const turret = cannon((from, angle, f, barrel) => offset(from, angle, f, 0, barrel));
-/** Straßenturm: Die Rohre stehen fest nebeneinander. */
-export const tower = cannon((from, angle, f, barrel) => ({ x: from.x + barrel * f, y: from.y }));
+/** Straßenturm: eine einzige Kanone. */
+export const tower = cannon((from) => from);

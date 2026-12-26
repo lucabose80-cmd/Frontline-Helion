@@ -5,10 +5,11 @@ import { shade } from './shade.js';
 // Kachel), Licht von oben links, der Fuß unten auf der Straße. siteArt.js setzt sie mittig in ein 64er-Bild.
 const W = 48;
 const H = 64;
+const HEAD = 64;
 const GOLD = '#ffd34d';
 
-function pen() {
-  const g = sheet(W, H);
+function pen(w = W, h = H) {
+  const g = sheet(w, h);
   const mirror = (color, x, y, w = 1, h = 1, right = color) => { g.rect(color, x, y, w, h); g.rect(right, W - x - w, y, w, h); };
   const wings = (light, dark, points) => { g.poly(light, points); g.poly(dark, points.map(([x, y]) => [W - x, y])); };
   return { ...g, mirror, wings };
@@ -108,54 +109,85 @@ function vanta({ rect, oval, poly, outline }, n, open) {
 }
 
 const K = { bright: '#c8d38a', light: '#a3b262', mid: '#7a8947', dark: '#4b5629', steel: '#8f9ba8', iron: '#55606e', deep: '#2a313c', orange: '#ff9a2e', bag: '#b39a63', sand: '#d6bf86' };
-function kaelBody({ rect, oval, poly, outline, mirror, wings }, n) {
-  // Derselbe Aufbau wie beim großen Turm, eine Nummer kleiner: schräge Panzerplatten, Tor, Warnstreifen, Sandsäcke
-  poly(K.dark, [[3, 59], [7, 43], [12, 36], [36, 36], [41, 43], [45, 59], [43, 63], [5, 63]]);
-  poly(K.mid, [[6, 58], [9, 44], [14, 37], [30, 37], [31, 58]]);
-  if (n) wings(K.steel, K.iron, [[3, 60], [4, 46], [9, 41], [11, 60]]);
+// Kael: flacher, breiter Bunker, obendrauf ein Panzerturm mit einer flachen Kanone, die ringsum schwenkt.
+// Sockel und Kopf sind getrennt: Der Kopf (64 × 64, Drehpunkt in der Mitte) sitzt auf KAEL_PIVOT im Sockel.
+function kaelBase({ rect, oval, poly, outline, mirror, wings }, n) {
+  poly(K.dark, [[2, 48], [9, 34], [39, 34], [46, 48], [46, 56], [39, 63], [9, 63], [2, 56]]);
+  poly(K.mid, [[4, 48], [10, 36], [38, 36], [44, 48], [36, 54], [12, 54]]);
+  poly(K.light, [[6, 46], [11, 37], [30, 37], [14, 50]]);
+  if (n) wings(K.steel, K.iron, [[2, 48], [8, 38], [12, 40], [6, 52]]);
   outline();
-  oval(K.dark, 24, 37, 13, 3.6); oval(K.light, 23, 36, 11, 2.4);
-  rect(K.dark, 11, 45, 27, 1); rect(K.light, 11, 46, 19, 1);
-  for (let x = 13; x < 37; x += 6) rect(LINE, x, 43, 1, 1);
-  for (let i = 0; i < 26; i++) rect((i >> 2) % 2 ? '#26220f' : K.orange, 11 + i, 48, 1, 3);
-  rect(LINE, 19, 52, 10, 11); rect(K.iron, 20, 53, 8, 10); rect(K.steel, 20, 53, 8, 1);
-  for (const y of [56, 59]) rect(K.deep, 20, y, 8, 1);
-  rect('#ffe45c', 22, 54, 4, 1);
-  mirror(LINE, 12, 53, 5, 4); mirror(K.orange, 13, 54, 3, 2);
-  for (const x of n ? [7, 14, 34, 41] : [8, 40]) { oval(LINE, x, 60, 4.6, 3.2); oval(K.bag, x, 60, 3.6, 2.3); rect(K.sand, x - 3, 58, 4, 1); }
-  if (n > 1) { rect(GOLD, 13, 40, 22, 1); mirror(GOLD, 5, 50, 4, 1); }
+  // Drehkranz
+  oval(LINE, 24, 40, 15, 9.6); oval(K.deep, 24, 40, 14, 8.6); oval(K.iron, 24, 39, 13, 7.6);
+  for (let i = 0; i < 34; i++) rect((i >> 2) % 2 ? '#26220f' : K.orange, 7 + i, 55, 1, 3);
+  mirror(LINE, 11, 59, 7, 4); mirror(K.orange, 12, 60, 5, 2);
+  for (const x of n ? [6, 24, 42] : [6, 42]) { oval(LINE, x, 60, 5, 3.4); oval(K.bag, x, 60, 4, 2.5); rect(K.sand, x - 3, 58, 4, 1); }
+  if (n > 1) { rect(GOLD, 10, 35, 28, 1); mirror(GOLD, 4, 49, 5, 1); }
 }
-const kaelDome = ({ poly }) => poly(K.dark, [[10, 29], [14, 22], [34, 22], [38, 29], [36, 38], [30, 42], [18, 42], [12, 38]]);
-function kaelFace({ rect, oval, poly, mirror }, open) {
-  poly(K.mid, [[11, 29], [15, 23], [33, 23], [37, 29], [35, 37], [29, 41], [19, 41], [13, 37]]);
-  poly(K.light, [[12, 28], [16, 24], [30, 24], [27, 31], [19, 37], [15, 36]]);
-  rect(LINE, 17, 25, 14, 3); rect(open ? '#ffe45c' : K.orange, 18, 26, 12, 1);
-  oval(LINE, 24, 34, 5.6, 5); oval(K.dark, 24, 34, 4.6, 4); oval(K.mid, 23, 33, 3.4, 2.6); rect(K.bright, 21, 31, 3, 1);
-  mirror(LINE, 14, 30, 1, 1); mirror(LINE, 17, 38, 1, 1);
-}
-/** Wachbunker: Doppelrohr wie beim großen Turm, im Kampf ausgefahren. Das Mündungsfeuer zeichnet die Waffe. */
-function kael(g, n, open) {
-  const { rect, outline, mirror } = g;
-  kaelBody(g, n);
-  const top = open ? 5 : 9;
-  for (const x of [16, 26]) { rect(K.iron, x, top, 6, 30 - top); rect(K.steel, x - 1, top, 8, 5); }
-  kaelDome(g);
-  if (n > 1) mirror(K.iron, 6, 27, 5, 11);
+/** Kopf mit Kanone nach oben. Im Kampf fährt das Rohr aus und die Optik leuchtet. */
+function kaelHead({ rect, oval, poly, outline }, n, open) {
+  const tip = open ? 2 : 5;
+  rect(K.iron, 29, tip + 3, 6, 27 - tip); rect(K.steel, 27, tip, 10, 6);
+  if (n > 1) { rect(K.iron, 23, 20, 3, 10); rect(K.iron, 38, 20, 3, 10); }
+  poly(K.dark, [[22, 28], [27, 22], [37, 22], [42, 28], [43, 40], [37, 45], [27, 45], [21, 40]]);
   outline();
-  for (const x of [16, 26]) {
-    rect(K.steel, x, top + 6, 2, 22 - top); rect(K.deep, x + 4, top + 6, 2, 22 - top);
-    rect(K.orange, x - 1, top + 2, 8, 1); rect(LINE, x + 1, top, 4, 1); rect(LINE, x - 1, top + 5, 8, 1);
-  }
-  kaelFace(g, open);
-  if (n > 1) mirror(K.orange, 8, 30, 2, 5);
+  rect(K.steel, 29, tip + 6, 2, 16 - tip); rect(K.deep, 33, tip + 6, 2, 16 - tip);
+  rect(K.orange, 27, tip + 2, 10, 1); rect(LINE, 30, tip, 4, 1); rect(LINE, 27, tip + 6, 10, 1); rect(LINE, 29, 17, 6, 1);
+  poly(K.mid, [[23, 29], [28, 23], [36, 23], [41, 29], [42, 39], [36, 43], [28, 43], [22, 39]]);
+  poly(K.light, [[24, 29], [28, 24], [34, 24], [28, 33], [23, 37]]);
+  rect(LINE, 27, 23, 10, 5); rect(K.iron, 28, 24, 8, 3); rect(K.steel, 28, 24, 8, 1);
+  oval(LINE, 34, 36, 4.6, 4.2); oval(K.dark, 34, 36, 3.6, 3.2); oval(K.bright, 33, 35, 1.6, 1.2);
+  rect(LINE, 24, 34, 4, 3); rect(open ? '#ffe45c' : K.orange, 25, 35, 2, 1);
+  for (let i = 0; i < 12; i++) rect((i >> 1) % 2 ? '#26220f' : K.orange, 26 + i, 41, 1, 2);
+  if (n > 2) rect(GOLD, 28, 22, 8, 1);
 }
-const DRAW = { aurora, ferron, vanta, kael };
+/** Drehpunkt des Kopfs im Sockelbild (48 × 64). */
+export const KAEL_PIVOT = [24, 38];
+/** Vom Drehpunkt bis zur Mündung in Pixeln. */
+export const KAEL_REACH = 30;
+
+/** Sockel ohne Kopf (ROAD_W × ROAD_H). */
+export function kaelBaseCells(n) {
+  const g = pen();
+  kaelBase(g, n);
+  return shade(g.cells, W);
+}
+
+/** Zellen des Kopfs, um den Drehpunkt in harten Pixeln gedreht (angle: 0 = oben, im Uhrzeigersinn), HEAD × HEAD. */
+export function kaelHeadCells(n, open, angle = 0) {
+  const g = pen(HEAD, HEAD);
+  kaelHead(g, n, open);
+  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  const mid = HEAD / 2;
+  return shade(
+    Array.from({ length: HEAD * HEAD }, (_, i) => {
+      const [dx, dy] = [(i % HEAD) + 0.5 - mid, Math.floor(i / HEAD) + 0.5 - mid];
+      const [x, y] = [Math.floor(mid + dx * cos + dy * sin), Math.floor(mid - dx * sin + dy * cos)];
+      return x >= 0 && y >= 0 && x < HEAD && y < HEAD ? g.cells[y * HEAD + x] : null;
+    }),
+    HEAD,
+  );
+}
+
+/** Sockel und Kopf in Ruhelage zusammen, wie ihn die Karte außerhalb eines Kampfs zeigt. */
+function kaelRest(n, open) {
+  const out = kaelBaseCells(n);
+  const [px, py] = KAEL_PIVOT;
+  kaelHeadCells(n, open).forEach((color, i) => {
+    const [x, y] = [(i % HEAD) - HEAD / 2 + px, Math.floor(i / HEAD) - HEAD / 2 + py];
+    if (color && x >= 0 && y >= 0 && x < W && y < H) out[y * W + x] = color;
+  });
+  return out;
+}
+
+const DRAW = { aurora, ferron, vanta };
 
 export const ROAD_W = W;
 export const ROAD_H = H;
 
 /** Zellen eines Straßenturms (ROAD_W × ROAD_H), n: Ausbaustufe ab 0, open: im Kampf. */
 export function roadCells(look, n, open) {
+  if (look === 'kael') return kaelRest(n, open);
   const g = pen();
   DRAW[look](g, n, open);
   return shade(g.cells, W);

@@ -24,7 +24,7 @@ import { drawGroundTile } from '../ground.js';
 import { roadPainter } from '../drawOuter.js';
 import { roadFumes } from '../roadBreak.js';
 import { dryReach, drySide, onLand } from '../lanes.js';
-import { drawSite } from '../siteArt.js';
+import { drawSite, drawTurning } from '../siteArt.js';
 import { buildingStage, outsideStage } from '../stages.js';
 import { FACTIONS } from '../figures/sprites.js';
 import { stationArt, towerArt } from '../towerArt.js';
@@ -121,7 +121,7 @@ function conditionBar(ctx, x, y, width, condition) {
 }
 
 /** Wie hoch über der Mitte seiner Kachel ein Straßenturm schießt, in Kacheln. */
-const MUZZLE = { aurora: 1.04, ferron: 0.42, vanta: 0.51, kael: 1.29 };
+const MUZZLE = { aurora: 1.04, ferron: 0.42, vanta: 0.51, kael: 0.26 };
 const CYCLE = 16; // Bilder zwischen zwei Speisalven
 const FLIGHT = 7;
 
@@ -176,7 +176,13 @@ function gunMover(scene, group, fight, n) {
         const kickBack = hot ? recoil(style(scene), kind, shot) : 0;
         muzzle = paintAimed(ctx, { x: at.x + shake, y: at.y }, tile, turret, faction, angleTo(world, cx, cy, front), { stage, seed: turret.id }, -kickBack);
       } else if (tower) {
-        drawSite(ctx, towerArt(faction, tower, hot), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, { stage, seed: tower.id });
+        const worn = { stage, seed: tower.id };
+        // Kaels Kanone schwenkt zum Ziel, nur der Kopf federt beim Schuss zurück.
+        if (faction === 'kael') {
+          const kickBack = hot ? (recoil(style(scene), kind, shot) * tile) / 32 : 0;
+          muzzle = drawTurning(ctx, outsideStage(tower.lvl), hot, px, py - tile * TOWER_UP, tile * TOWER_WIDTH, angleTo(world, cx, cy, front), worn, kickBack);
+        }
+        if (!muzzle) drawSite(ctx, towerArt(faction, tower, hot), px, py - tile * TOWER_UP, tile * TOWER_WIDTH, 12, worn);
       }
       const unit = Math.max(1, Math.round(tile / 14));
       // Rauch und Balken sitzen am Kopf, beim großen Turm (2 × 2) also höher und breiter als beim Straßenturm.

@@ -84,10 +84,23 @@ export const TEST_LIST = [
         text: 'Straßenturm je Fraktion: Sieht er gut aus, auch beschädigt, und steht er sauber vor Mauern und auf dem Boden?',
         steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), go('roadTower', 'Zum Straßenturm'), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('Alles beschädigen')],
       },
+    ],
+  },
+  {
+    version: '0.6.72',
+    title: 'Kaels Panzerturm',
+    points: [
       {
-        id: 'road-towers-shots',
-        text: 'Im Überfall (Rückblick): Kommen die Schüsse bei allen vier aus der Waffe? Kael feuert jetzt Leuchtspuren aus dem Doppelrohr.',
-        steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael')],
+        id: 'kael-turning',
+        text: 'Kael, Straßenturm-Überfall abspielen: Schwenkt die Kanone zum Gegner, kommen die Schüsse aus dem Rohr, steht der Turm ruhig?',
+        steps: [dev('Kael'), dev('Straßenturm-Überfall', { risky: true })],
+        tap: REPLAY,
+      },
+      {
+        id: 'road-towers-shots-2',
+        text: 'Dasselbe für Aurora, Ferron und Vanta: Kommen die Schüsse aus der Waffe?',
+        steps: [dev('Aurora'), dev('Straßenturm-Überfall', { risky: true }), dev('Ferron'), dev('Vanta')],
+        tap: REPLAY,
       },
     ],
   },

@@ -4,7 +4,7 @@ import { FACTION_SITES } from './factions/sites.js';
 import { BOSS_ART, BOSS_SIZE, LAIR_SIZE } from './bossArt.js';
 import { NEST_ART, NEST_SIZE } from './nestArt.js';
 import { PROBE_ART } from './probeArt.js';
-import { ROAD_H, ROAD_W, roadCells } from './roadTowers.js';
+import { KAEL_PIVOT, KAEL_REACH, kaelBaseCells, kaelHeadCells, ROAD_H, ROAD_W, roadCells } from './roadTowers.js';
 
 // Ziele auf der Karte als im Code gezeichnete Pixelbilder, im Stil der Gebäude: Licht von oben
 // links, dunkle Kontur. Zwei Größen: groß (32 × 32, 16 Grafik-Pixel je Kachel wie die Gebäude)
@@ -777,4 +777,39 @@ export function drawSite(ctx, kind, x, y, width, min = ICON_MIN, look = undefine
   const snap = (v) => Math.round(v * ratio) / ratio;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, snap(x - (size * step) / 2), snap(y - (size * step) / 2), size * step, size * step);
+}
+
+const TURNS = 16;
+
+/**
+ * Kaels Straßenturm im Kampf: Der Sockel steht, der Kopf schwenkt zum Ziel. Lage und Raster wie drawSite mit
+ * dem ganzen Turm. open: feuert, angle: Richtung (0 = oben, im Uhrzeigersinn), kick: Rückstoß des Kopfs in
+ * CSS-Pixeln. Liefert die Mündung, null wenn so weit herausgezoomt ist, dass nur das kleine Bild passt.
+ */
+export function drawTurning(ctx, n, open, x, y, width, angle, look, kick = 0) {
+  const ratio = ctx.getTransform().a || 1;
+  if (width < BIG_FROM || width * ratio < ROAD_H * 0.75) return null;
+  const turn = ((Math.round((angle / (2 * Math.PI)) * TURNS) % TURNS) + TURNS) % TURNS;
+  const real = (turn / TURNS) * 2 * Math.PI;
+  const part = (key, cells) => {
+    const image = decay(sprite(key, ROAD_H, cells), look);
+    image.fineArt = true;
+    return image;
+  };
+  const base = part(`kael-road/base/${n}`, () => {
+    const out = Array(ROAD_H * ROAD_H).fill(null);
+    kaelBaseCells(n).forEach((color, i) => (out[Math.floor(i / ROAD_W) * ROAD_H + (i % ROAD_W) + (ROAD_H - ROAD_W) / 2] = color));
+    return out;
+  });
+  const head = part(`kael-road/head/${n}/${open}/${turn}`, () => kaelHeadCells(n, open, real));
+  const step = Math.max(1, Math.round((width * ratio) / ROAD_H)) / ratio;
+  const snap = (v) => Math.round(v * ratio) / ratio;
+  const [left, top] = [snap(x - (ROAD_H * step) / 2), snap(y - (ROAD_H * step) / 2)];
+  const size = ROAD_H * step;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(base, left, top, size, size);
+  const [px, py] = [left + (KAEL_PIVOT[0] + (ROAD_H - ROAD_W) / 2) * step, top + KAEL_PIVOT[1] * step];
+  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  ctx.drawImage(head, px - sin * kick - size / 2, py + cos * kick - size / 2, size, size);
+  return { x: px + sin * (KAEL_REACH * step - kick), y: py - cos * (KAEL_REACH * step - kick) };
 }
