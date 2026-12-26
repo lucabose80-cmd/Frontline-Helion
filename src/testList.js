@@ -9,7 +9,8 @@
  * - steps sind die Knöpfe in der Leiste, der nächste leuchtet:
  *   dev(Name) drückt den Knopf aus dem Test-Modus. unless: entfällt, sobald dieses Gebäude fertig steht.
  *   off: nur ausschalten. risky: fragt vorher nach.
- *   go(Ziel, Text) springt auf der Karte dorthin: 'home', 'raider' (Nest für den Gegenschlag) oder ein Gebäudetyp.
+ *   go(Ziel, Text) springt auf der Karte dorthin: 'home', 'raider' (Nest für den Gegenschlag),
+ *   'roadTower' (der erste Straßenturm) oder ein Gebäudetyp.
  * - tap nennt, was danach im Spiel leuchtet: Anfang der Beschriftung oder ein CSS-Selektor mit . oder [.
  */
 export const dev = (name, more) => ({ dev: name, ...more });
@@ -71,6 +72,22 @@ export const TEST_LIST = [
         text: '„Alte Türme laden“ setzt kleine Türme und lädt sie wie einen alten Stand: Wird im Außenposten aus je zwei ein großer, stimmt der Hinweis?',
         steps: [dev('Außenposten sofort', { risky: true }), dev('Alte Türme laden', { risky: true }), go('turret', 'Zum Turm draußen')],
         warn: '„Alte Türme laden“ ersetzt deine Türme in Basis und Außenposten.',
+      },
+    ],
+  },
+  {
+    version: '0.6.71',
+    title: 'Große Straßentürme',
+    points: [
+      {
+        id: 'road-towers-big',
+        text: 'Straßenturm je Fraktion: Sieht er gut aus, auch beschädigt, und steht er sauber vor Mauern und auf dem Boden?',
+        steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), go('roadTower', 'Zum Straßenturm'), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael'), dev('Alles beschädigen')],
+      },
+      {
+        id: 'road-towers-shots',
+        text: 'Im Überfall (Rückblick): Kommen die Schüsse bei allen vier aus der Waffe? Kael feuert jetzt Leuchtspuren aus dem Doppelrohr.',
+        steps: [dev('Außenposten sofort', { risky: true }), dev('Überfall zum Ansehen', { risky: true }), dev('Aurora'), dev('Ferron'), dev('Vanta'), dev('Kael')],
       },
     ],
   },

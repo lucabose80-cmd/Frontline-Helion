@@ -5,6 +5,7 @@ import { siteOf } from '../game/nests.js';
 import { raidPlan } from '../game/raiders.js';
 import { roadsFrom } from '../game/roads.js';
 import { sortieOffer } from '../game/sortie.js';
+import { towerSpot } from '../game/towers.js';
 
 /** Knöpfe des Test-Modus. Sie sind auch bei geschlossenem Sheet da. */
 const devButtons = () => [...document.querySelectorAll('.dev-chips .button-grid button')];
@@ -27,6 +28,12 @@ export function atTarget(state, world, home, target, now) {
   if (target === 'rock' || target === 'water') {
     const i = state.base.tiles.findIndex((t) => t.t === target && t.work === undefined);
     return i < 0 ? null : { x: origin.x + (i % state.base.w) + 0.5, y: origin.y + Math.floor(i / state.base.w) + 0.5 };
+  }
+  if (target === 'roadTower') {
+    const [tower] = state.roadTowers;
+    if (!tower) return null;
+    const { x, y } = towerSpot(state, tower);
+    return { x: x + 0.5, y: y + 0.5 };
   }
   if (target === 'home') return { x: origin.x + state.base.w / 2, y: origin.y + state.base.h / 2 };
   if (target === 'raider') {

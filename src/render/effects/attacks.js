@@ -112,6 +112,5 @@ export const ATTACKS = { tower: TOWER, turret: TURRET, guard: GUARD };
 /** Rückstoß in Grafik-Pixeln, weg vom Ziel. */
 export const recoil = (look, kind, beat) => {
   if (look !== 'kael') return 0;
-  if (kind === 'tower') return [3, 3, 2, 1][beat] ?? 0;
   return [2, 1, 0][beat % 3];
 };

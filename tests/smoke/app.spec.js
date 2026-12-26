@@ -812,7 +812,9 @@ test('Außenposten: ansehen, Turm bauen, Straße ziehen, Ring', async ({ page },
   // Auf einer freien Bodenkachel einen Turm setzen.
   await toPost();
   // Nicht unter den Knöpfen der Karte: Das Gelände ist zufällig, der Bildschirm klein.
-  const free = post.tiles.map((t, i) => ({ ...t, i })).filter(({ t, i }) => t === 'ground' && (i % 8 < 3 || i % 8 > 4));
+  // Der Geschützturm braucht 2 × 2 freie Kacheln.
+  const fits = (i) => i % 8 < 7 && [i, i + 1, i + 8, i + 9].every((k) => post.tiles[k]?.t === 'ground');
+  const free = post.tiles.map((t, i) => ({ ...t, i })).filter(({ i }) => fits(i) && (i % 8 < 2 || i % 8 > 4));
   let tile;
   for (const { i } of free) {
     tile = await screen(i % 8, Math.floor(i / 8));
