@@ -2,7 +2,7 @@ import { CHARGE_CAP } from './balance.js';
 import { buildingAt, coreLevel, partIds, restoreParts, unlockLevel } from './build.js';
 import { BUILDINGS, mergeSeconds, RECIPES } from './buildings.js';
 import { carryWear } from './condition.js';
-import { crewBusy, freeCrew } from './crews.js';
+import { crewBusy, freeCrew, lacksDrones } from './crews.js';
 import { coilOf } from './economy.js';
 import { teamMs } from './people.js';
 
@@ -67,7 +67,7 @@ export function mergeHints(state) {
 
 /** Warum die Möglichkeit gerade nicht startet: ihr eigener Grund, 'crew' (kein Bautrupp frei) oder null. */
 export function mergeBlocker(state, option) {
-  return option.reason ?? (crewBusy(state) ? 'crew' : null);
+  return option.reason ?? (lacksDrones(state) ? 'drones' : crewBusy(state) ? 'crew' : null);
 }
 
 export function mergeBuildings(state, type, ids, now) {

@@ -1227,3 +1227,64 @@ button.pick[aria-pressed='true'] {
   flex-direction: column;
   gap: 8px;
 }
+
+/* Probekolonie (nur Test-Modus) und Schwarm */
+.trial-banner {
+  margin: 0;
+  padding: 2px 8px;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1b1012;
+  background: #ff8a3c;
+}
+
+.swarm-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+
+.swarm-bar span {
+  flex: 0 0 0;
+}
+
+.swarm-bar__work {
+  background: #ff5a3c;
+}
+
+.swarm-bar__build {
+  background: #ffe45c;
+}
+
+.swarm-bar__free {
+  background: #7ddc6f;
+}
+
+.swarm-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.swarm-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+}
+
+.swarm-legend__work::before {
+  background: #ff5a3c;
+}
+
+.swarm-legend__build::before {
+  background: #ffe45c;
+}
+
+.swarm-legend__free::before {
+  background: #7ddc6f;
+}

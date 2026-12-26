@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { isFull } from '../game/economy.js';
+import { economyOf } from '../game/factions.js';
 import { RESOURCES } from '../game/resources.js';
 import { formatAmount } from './format.js';
 import { PixelIcon } from './PixelIcon.jsx';
@@ -11,7 +12,8 @@ export function ResourceBar({ state, setState, accent }) {
   const [open, setOpen] = useState(false);
   // Titan und Helium erst ab der ersten Fundstelle. "Daten" steht bis zur Forschung nur im Lager.
   const found = Object.keys(state.found).length > 0;
-  const list = RESOURCES.filter(({ id }) => id !== 'data' && (found || (id !== 'titan' && id !== 'helium')));
+  const { lacks } = economyOf(state);
+  const list = RESOURCES.filter(({ id }) => id !== 'data' && !lacks.includes(id) && (found || (id !== 'titan' && id !== 'helium')));
   return (
     <>
       <ul className={list.length > 7 ? 'resource-bar resource-bar--many' : 'resource-bar'} aria-label="Ressourcen" style={{ '--count': list.length }}>

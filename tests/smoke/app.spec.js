@@ -1416,3 +1416,20 @@ test('Testliste: springt zu einem Nest, bei dem der Gegenschlag geht', async ({ 
   await page.mouse.click(x, y);
   await expect(page.getByRole('dialog', { name: 'Nest' }).getByRole('button', { name: /^Gegenschlag ·/ })).toHaveAttribute('data-test-glow', '');
 });
+
+test('Probekolonie Ferron: starten, Schwarm ansehen, zurück, die eigene Basis bleibt', async ({ page }) => {
+  await page.goto('/?dev=1');
+  const press = (name) => page.evaluate((n) => [...document.querySelectorAll('.dev-chips .button-grid button')].find((b) => b.textContent.trim() === n).click(), name);
+  const own = () => page.evaluate(() => JSON.parse(localStorage.getItem('frontline-helion-save')).base.buildings);
+  const before = await own();
+  await press('Probekolonie Ferron starten');
+  await expect(page.locator('.trial-banner')).toBeVisible();
+  await expect(page.getByTestId('res-food')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Drohnen: 4' }).click();
+  await expect(page.getByTestId('drones')).toHaveText('4 / 10');
+  await page.reload();
+  await expect(page.locator('.trial-banner')).toBeVisible();
+  await press('Zurück zur eigenen Basis');
+  await expect(page.locator('.trial-banner')).toHaveCount(0);
+  expect(await own()).toEqual(before);
+});

@@ -17,13 +17,14 @@ export function statusText(status, type) {
   if (status === 'energy') return 'Gebremst: Energie fehlt.';
   if (status === 'water') return 'Gebremst: Wasser fehlt.';
   if (status === 'crystal') return 'Gebremst: Kristall fehlt.';
+  if (status === 'drones') return 'Gebremst: Drohnen fehlen.';
   return null;
 }
 
 /** Gebäude, die ein Warnzeichen bekommen. Ein voller Reaktor ist kein Problem. */
 export function isStalled(status, type) {
   if (status === 'full') return roleOf(type) !== 'reactor';
-  return status === 'energy' || status === 'water' || status === 'food' || status === 'crystal';
+  return status === 'energy' || status === 'water' || status === 'food' || status === 'crystal' || status === 'drones';
 }
 
 /** Warum nichts mehr dazukommt, wenn das Lager voll oder übervoll ist, mit Zahlen. */
