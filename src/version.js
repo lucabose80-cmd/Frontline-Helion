@@ -1,14 +1,22 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.75';
+export const APP_VERSION = '0.6.76';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
   {
-    version: '0.6.75',
+    version: '0.6.76',
     date: '2026-12-26',
     changes: [
       'Test-Modus: Probekolonie Ferron, der Schwarmstart. Drohnen statt Leute, kein Essen und Trinken, mehrere Neubauten gleichzeitig, angebaut wird am Bestand',
       'Deine eigene Basis bleibt dabei, wie sie ist',
+    ],
+  },
+  {
+    version: '0.6.75',
+    date: '2026-12-26',
+    changes: [
+      'Der Giftangriff ist neu gezeichnet: ein zäher Batzen mit Tropfen, Spritzern und einer Lache, so fein wie der Boss',
+      'Der Boss läuft nicht mehr über deine Straßen: Er geht außen herum, an Stationen und Außenposten mit Abstand vorbei, und kehrt um, wo es keinen Weg gibt',
     ],
   },
   {

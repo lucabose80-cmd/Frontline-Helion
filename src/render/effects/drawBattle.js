@@ -30,6 +30,7 @@ import { FACTIONS } from '../figures/sprites.js';
 import { stationArt, towerArt } from '../towerArt.js';
 import { smoke, TOWER_UP, TOWER_WIDTH } from './drawRaids.js';
 import { canAim } from '../aimedArt.js';
+import { BEAST_VENOM, paintVenom } from './venom.js';
 import { marching, packOf } from '../wildlife.js';
 import { angleTo, paintAimed } from './aim.js';
 import { ATTACKS, recoil } from './attacks.js';
@@ -193,18 +194,9 @@ function gunMover(scene, group, fight, n) {
       const from = muzzle ?? { x: px, y: py - tile * MUZZLE[faction] };
       attack.draw(ctx, { from, to: foe, u: Math.max(1, tile / 16), beat: shot, power, heat, again, type: turret?.type });
       if (!spat) return;
-      // Grüner Speibatzen im Bogen, dann der Einschlag.
+      // Gift im Bogen, dann der Aufschlag am Turm.
       const aim = { x: at.x, y: at.y - tile * 0.2 };
-      if (beat < FLIGHT) {
-        const share = beat / FLIGHT;
-        const x = foe.x + (aim.x - foe.x) * share;
-        const y = foe.y + (aim.y - foe.y) * share - Math.sin(share * Math.PI) * tile;
-        const size = Math.max(4, Math.round(tile / 5));
-        ctx.fillStyle = LINE;
-        ctx.fillRect(x - size / 2 - 1, y - size / 2 - 1, size + 2, size + 2);
-        ctx.fillStyle = '#a6e34a';
-        ctx.fillRect(x - size / 2, y - size / 2, size, size);
-      } else if (beat < FLIGHT + 4) sparks(ctx, aim, Math.max(2, unit), frame, ['#a6e34a', '#ffffff', '#ff7a1a']);
+      paintVenom(ctx, { from: foe, to: aim, tile, beat, flight: FLIGHT, r: BEAST_VENOM, arc: tile });
     },
   };
 }

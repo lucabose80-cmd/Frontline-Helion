@@ -3,6 +3,7 @@ import { probeAt, probeHits, shooterAt } from '../game/probes.js';
 import { PROBE_LOOKS } from './probeArt.js';
 import { toWater } from './lanes.js';
 import { wetness } from '../game/dry.js';
+import { BEAST_VENOM, BOSS_VENOM, paintVenom } from './effects/venom.js';
 import { bossMouth, bossMovers, nestMovers } from './wildlife.js';
 import { patrolSpot, patrolsNear } from '../game/patrols.js';
 import { homePlot, inSight } from '../game/sight.js';
@@ -120,35 +121,11 @@ function paintShot(ctx, from, at, frame) {
 
 const SPIT = 12; // Bilder von einem Speien bis zum nächsten
 const SPIT_FLIGHT = 7;
-const GIFT = ['#a6e34a', '#dcff8a', '#5b9a1f'];
 
-/** Kreaturen und Bosse speien Gift: ein Batzen im Bogen mit Tropfen dahinter, dann spritzt es. size: Kacheln. */
-function paintSpit(ctx, from, at, tile, frame, size) {
-  const beat = frame % SPIT;
-  const big = Math.max(5, tile * size);
-  const blob = (x, y, r, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x - r), Math.round(y - r / 2), Math.round(r * 2), Math.round(r));
-    ctx.fillRect(Math.round(x - r / 2), Math.round(y - r), Math.round(r), Math.round(r * 2));
-  };
-  if (beat < SPIT_FLIGHT) {
-    const arc = Math.max(12, Math.hypot(at.x - from.x, at.y - from.y) * 0.3);
-    for (const back of [2, 1, 0]) {
-      const share = (beat + 1 - back * 0.8) / SPIT_FLIGHT;
-      if (share <= 0) continue;
-      const [x, y] = [from.x + (at.x - from.x) * share, from.y + (at.y - from.y) * share - Math.sin(share * Math.PI) * arc];
-      const r = (big / 2) * (1 - back * 0.28);
-      if (!back) blob(x, y, r + 2, '#04060b');
-      blob(x, y, r, back ? GIFT[2] : GIFT[0]);
-      if (!back) blob(x - r * 0.3, y - r * 0.3, r * 0.35, GIFT[1]);
-    }
-    return;
-  }
-  const far = (beat - SPIT_FLIGHT + 1) * big * 0.35;
-  for (let i = 0; i < 9; i++) {
-    const [x, y] = [at.x + Math.cos(i * 2.4) * far, at.y + Math.sin(i * 2.4) * far * 0.7 + (beat - SPIT_FLIGHT) * 2];
-    blob(x, y, Math.max(2, big * 0.16), GIFT[i % 3]);
-  }
+/** Kreaturen und Bosse speien Gift im Bogen. r: BOSS_VENOM oder BEAST_VENOM. */
+function paintSpit(ctx, from, at, tile, frame, r) {
+  const arc = Math.max(12, Math.hypot(at.x - from.x, at.y - from.y) * 0.3);
+  paintVenom(ctx, { from, to: at, tile, beat: frame % SPIT, flight: SPIT_FLIGHT, r, arc });
 }
 
 /** Was um die Sonde herum zu sehen ist: Lichtkreis, Schimmer, Schatten am Boden oder Staub. */
@@ -226,9 +203,9 @@ function probes({ state, world, now }) {
               const from = worldToScreen(camera, this.view, world, shooter.x, shooter.y);
               if (shooter.by === 'boss') {
                 const mouth = bossMouth(state, world, shooter, now);
-                paintSpit(ctx, { x: from.x + mouth.x * tile, y: from.y + mouth.y * tile }, at, tile, frame + i * 5, 0.8);
+                paintSpit(ctx, { x: from.x + mouth.x * tile, y: from.y + mouth.y * tile }, at, tile, frame + i * 5, BOSS_VENOM);
               }
-              else if (shooter.by === 'patrol') paintSpit(ctx, from, at, tile, frame + i * 5, 0.4);
+              else if (shooter.by === 'patrol') paintSpit(ctx, from, at, tile, frame + i * 5, BEAST_VENOM);
               else if (frame % 6 < 3) paintShot(ctx, from, at, frame);
             }
             paintAura(ctx, kind, at, tile, { frame, still, fall: falling, landed: now - start });

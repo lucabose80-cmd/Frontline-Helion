@@ -22,67 +22,23 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.72',
-    title: 'Boss-Laufrichtungen, Sabber, Sterben',
+    version: '0.6.75',
+    title: 'Giftangriff und Weg des Bosses',
     points: [
       {
-        id: 'boss-walk',
-        text: 'Boss beim Laufen: Schaut er in die Richtung, in die er geht (zu dir, weg, links, rechts)? Passt das Speien zum Maul?',
+        id: 'boss-venom',
+        text: 'Boss greift die Sonde an: Sieht das Gift jetzt fein aus (Batzen, Spritzer, Lache) und kommt es aus dem Maul?',
         steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken'), dev('Sonde zum Boss')],
       },
       {
-        id: 'nest-drool',
-        text: 'Am Nest: Sehen Gifttropfen und die angenagten Knochen jetzt gut aus, ohne die grünen Striche?',
-        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Nest')],
-      },
-      {
-        id: 'pack-falls',
-        text: 'Überfall: Fallen auch kleine Gruppen (Rudel, Spähtrupp) einzeln nacheinander statt alle auf einmal?',
-        steps: [dev('Türme sofort'), go('plasma', 'Zum Plasmaturm'), dev('Basisangriff ansehen')],
+        id: 'boss-way',
+        text: 'Boss bei deinen Straßen und der Titanmine: Führt sein Trampelpfad außen herum, und läuft er nicht mehr darüber oder dicht vorbei?',
+        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken')],
       },
     ],
   },
   {
-    version: '0.6.73',
-    title: 'Kaels Panzerturm',
-    points: [
-      {
-        id: 'kael-turning',
-        text: 'Kael, Straßenturm-Überfall abspielen: Schwenkt die Kanone zum Gegner, kommen die Schüsse aus dem Rohr, steht der Turm ruhig?',
-        steps: [dev('Kael'), dev('Straßenturm-Überfall', { risky: true })],
-        tap: REPLAY,
-      },
-      {
-        id: 'road-towers-shots-2',
-        text: 'Dasselbe für Aurora, Ferron und Vanta: Kommen die Schüsse aus der Waffe?',
-        steps: [dev('Aurora'), dev('Straßenturm-Überfall', { risky: true }), dev('Ferron'), dev('Vanta')],
-        tap: REPLAY,
-      },
-    ],
-  },
-  {
-    version: '0.6.74',
-    title: 'Gegner neu gezeichnet',
-    points: [
-      {
-        id: 'beasts-fine-insects',
-        text: 'Insekten-Nest: Sehen die Tiere so fein aus wie das Nest? Laufen, Beißen und Schlafen ansehen.',
-        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum Insekten-Nest')],
-      },
-      {
-        id: 'beasts-fine-hides',
-        text: 'Bestien-Nest: Dasselbe. Passen Größe und Stil zu Nest und Boss?',
-        steps: [dev('Zum Bestien-Nest')],
-      },
-      {
-        id: 'beasts-fine-battle',
-        text: 'Überfall: Sind Anführer und große Gegner zu erkennen, blitzen Treffer auf, stirbt jedes Tier einzeln sichtbar? Ruckelt etwas?',
-        steps: [dev('Türme sofort'), go('plasma', 'Zum Plasmaturm'), dev('Basisangriff ansehen')],
-      },
-    ],
-  },
-  {
-    version: '0.6.75',
+    version: '0.6.76',
     title: 'Probekolonie Ferron',
     points: [
       {
