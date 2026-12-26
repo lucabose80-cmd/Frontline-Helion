@@ -4,7 +4,7 @@ import { bossAt, bossesOf, bossSighting, bossTrail } from '../../src/game/boss.j
 import { sectorOf } from '../../src/game/explore.js';
 import { createWorld, TERRAIN_TYPES } from '../../src/game/ring.js';
 import { homeRaid } from '../../src/game/homeguard.js';
-import { tilePoints } from '../../src/game/roads.js';
+import { changeRoads, tilePoints } from '../../src/game/roads.js';
 import { pointAlong } from '../../src/game/route.js';
 import { probeAtBoss } from '../../src/components/devBoss.js';
 import { probeFate, shooterAt } from '../../src/game/probes.js';
@@ -66,6 +66,55 @@ describe('Wandernder Boss', () => {
     const post = { id: 9, x: Math.floor(middle.x) - 4, y: Math.floor(middle.y) - 4, w: 8, h: 8, buildings: [] };
     const built = { ...state, outposts: [post] };
     for (let t = 0; t < boss.period; t += 5000) expect(distance(world, post, bossAt(built, world, boss, t))).toBeGreaterThanOrEqual(3.5);
+  });
+
+  it('betritt in 10 Welten keine Straße und geht an Stationen mit Abstand vorbei', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const { state, world } = setup(seed);
+      const boss = bossesOf(world)[0];
+      const round = bossTrail(state, world, boss);
+      // Quer über seine Runde: eine Straße durch den halben Sektor und eine Titanmine.
+      const cross = round[Math.floor(round.length / 3)];
+      const road = Array.from({ length: 14 }, (_, k) => Math.floor(cross.y) * world.w + Math.floor(cross.x) - 7 + k).filter((i) => Math.abs((i % world.w) - cross.x) <= 8);
+      const spot = round[Math.floor((2 * round.length) / 3)];
+      const mine = { id: 1, x: Math.floor(spot.x) - 1, y: Math.floor(spot.y) - 1, w: 3, h: 3 };
+      const built = { ...state, roads: changeRoads(world, {}, road), stations: [mine] };
+      const trail = bossTrail(built, world, boss);
+      expect(trail.length).toBeGreaterThan(20);
+      for (const p of trail) {
+        for (const i of road) expect(Math.max(Math.abs((i % world.w) + 0.5 - p.x), Math.abs(Math.floor(i / world.w) + 0.5 - p.y))).toBeGreaterThanOrEqual(2.5);
+        expect(distance(world, mine, p)).toBeGreaterThanOrEqual(3.5);
+      }
+    }
+  });
+
+  it('taucht durch Bauen nicht anderswo auf: abseits des Gebauten steht er wie vorher', () => {
+    const { state, world } = setup();
+    const boss = bossesOf(world)[0];
+    const spot = bossAt(state, world, boss, 0);
+    const mine = { id: 1, x: Math.floor(spot.x) - 1, y: Math.floor(spot.y) - 1, w: 3, h: 3 };
+    const built = { ...state, stations: [mine] };
+    let same = 0;
+    let all = 0;
+    for (let t = 0; t < boss.period; t += 5000, all++) {
+      const before = bossAt(state, world, boss, t);
+      if (distance(world, before, bossAt(built, world, boss, t)) < 0.01) same++;
+      else expect(distance(world, mine, before)).toBeLessThan(8);
+    }
+    expect(same / all).toBeGreaterThan(0.6);
+  });
+
+  it('läuft auch um Gebautes herum ohne Sprünge', () => {
+    const { state, world } = setup();
+    const boss = bossesOf(world)[0];
+    const spot = bossTrail(state, world, boss)[Math.floor(boss.length / 2)];
+    const built = { ...state, stations: [{ id: 1, x: Math.floor(spot.x) - 1, y: Math.floor(spot.y) - 1, w: 3, h: 3 }] };
+    let last = bossAt(built, world, boss, 0);
+    for (let t = 500; t <= boss.period; t += 500) {
+      const here = bossAt(built, world, boss, t);
+      expect(distance(world, last, here)).toBeLessThan(0.5);
+      last = here;
+    }
   });
 
   it('schießt auf Sonden dort, wo er gerade ist, und nicht mehr an seinem Bau', () => {
