@@ -648,6 +648,9 @@ export function buildingOps(type, accent, stage = 0) {
   return ops;
 }
 
+/** Gebäude, die es nur bei einer Fraktion gibt, sehen immer so aus. */
+export const ONLY_LOOK = { hive: 'ferron' };
+
 const cache = new Map();
 
 /** Fraktion zur Farbe: Beides gehört fest zusammen, so kennt jede Zeichnung ihre Fraktion. */
@@ -664,7 +667,7 @@ export function buildingSprite(type, accent, stage = 0) {
     canvas.width = w * ART_TILE;
     canvas.height = h * ART_TILE;
     const ctx = canvas.getContext('2d');
-    const cells = factionPixels(lookOf(accent), type, stage, canvas.width, canvas.height);
+    const cells = factionPixels(ONLY_LOOK[type] ?? lookOf(accent), type, stage, canvas.width, canvas.height);
     const ops = cells
       ? cells.flatMap((color, i) => (color ? [[color, i % canvas.width, Math.floor(i / canvas.width), 1, 1]] : []))
       : buildingOps(type, accent, stage);

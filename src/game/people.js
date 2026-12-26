@@ -15,7 +15,7 @@ import {
 } from './balance.js';
 import { BUILDINGS } from './buildings.js';
 import { crewSlots } from './crews.js';
-import { rulesOf } from './factions.js';
+import { economyOf, rulesOf } from './factions.js';
 
 // Die Leute der Basis: state.people = { staff, arrivalMs, hungry }. staff sind die Arbeitskräfte.
 // Sie bauen alle, aufgeteilt auf die Bautrupps. Zuzug, Essen und Trinken sind getrennte Schritte,
@@ -54,6 +54,8 @@ export function sizeFactor(size) {
 
 /** Faktor auf die Bauzeit eines Auftrags, der jetzt beginnt. */
 export function teamTime(state) {
+  const fixed = economyOf(state).buildTime;
+  if (fixed) return fixed;
   return Math.min(TIME_MAX, sizeFactor(teamSize(state)) * (state.people?.hungry ? HUNGRY_TIME : 1)) * (arcologies(state, 'shifts').length ? SHIFT_TIME : 1);
 }
 

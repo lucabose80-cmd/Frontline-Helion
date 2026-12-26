@@ -114,6 +114,35 @@ const RULES = {
   },
 };
 
+/**
+ * Wirtschaft. Gemeinsam für alle, solange man die eigene Basis spielt. In der Probekolonie (state.trial,
+ * nur Test-Modus) hat eine Fraktion ihre eigene, siehe FRAKTIONEN-PLAN.md Abschnitte 9 und 13.
+ * without: Gebäude, die es nicht gibt. own: eigene. limits: Höchstzahl als Vielfaches. energyUse: Verbrauch
+ * der Betriebe als Vielfaches. buildTime: fester Faktor auf alle Bauzeiten (sonst nach Truppgröße).
+ * staff: 'people' oder 'drones' (swarm.js). lacks: Ressourcen, die es nicht gibt. coreMax: höchster Kern.
+ * touch: Neubauten müssen ein Gebäude berühren, außer touchFree. start: Vorrat und Bestand zu Beginn.
+ */
+const SHARED_ECONOMY = { without: [], own: [], limits: {}, energyUse: 1, buildTime: null, staff: 'people', lacks: [], coreMax: null, touch: false, touchFree: [], start: null };
+const TRIAL_ECONOMY = {
+  ferron: {
+    ...SHARED_ECONOMY,
+    without: ['habitat', 'hydro', 'recycler', 'fabricator'],
+    own: ['hive'],
+    limits: { reactor: 2 },
+    energyUse: 2,
+    buildTime: 1.3,
+    staff: 'drones',
+    lacks: ['food', 'water'],
+    coreMax: 5,
+    touch: true,
+    touchFree: ['drill'],
+    start: { alloy: 240, staff: 4, buildings: ['hive'] },
+  },
+};
+/** Die Fraktion, für die es die Probekolonie gibt. */
+export const TRIAL_FACTION = Object.keys(TRIAL_ECONOMY)[0];
+export const economyOf = (state) => (state?.trial && TRIAL_ECONOMY[state.faction]) || SHARED_ECONOMY;
+
 export const FACTION_IDS = Object.keys(RULES);
 
 /** Die Regeln der eigenen Fraktion. */

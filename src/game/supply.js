@@ -1,5 +1,6 @@
 import { HOUR_MS, STEP_MS, SUPPLY_DOWN, SUPPLY_MIN, SUPPLY_UP } from './balance.js';
 import { rulesOf } from './factions.js';
+import { workShare } from './swarm.js';
 import { outpostUse } from './outposts.js';
 import { commandKey, lineOutput } from './repairs.js';
 import { isConnected } from './roads.js';
@@ -69,10 +70,11 @@ function stations(draft, ledger) {
     const { type, resource } = STATION_KINDS[lodeOf(draft, station).kind];
     const room = Math.max(0, cap - draft.res[resource]);
     if (room <= 0) continue;
-    const need = stationUse(draft, station) * HOURS;
+    const staffed = workShare(draft, `station:${station.id}`);
+    const need = stationUse(draft, station) * HOURS * staffed;
     const part = need > draft.res.energy ? draft.res.energy / need : 1;
     draft.res.energy -= need * part;
-    const added = Math.min(room, stationRate(draft, station) * HOURS * part * lineOutput(draft, station, `station:${station.id}`));
+    const added = Math.min(room, stationRate(draft, station) * HOURS * staffed * part * lineOutput(draft, station, `station:${station.id}`));
     draft.res[resource] += added;
     ledger?.push({ id: 'energy', type, amount: -need * part, place: station.id }, { id: resource, type, amount: added, place: station.id });
   }

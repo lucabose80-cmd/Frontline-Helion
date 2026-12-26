@@ -2,6 +2,8 @@ import { BUILDINGS, jobSeconds } from '../../game/buildings.js';
 import { crewJobs } from '../../game/crews.js';
 import { outsideJobs } from '../../game/outposts.js';
 import { residents, teamSize } from '../../game/people.js';
+import { isSwarm } from '../../game/swarm.js';
+import { DRONES_PER_JOB } from '../../game/balance.js';
 import { repairersAway } from '../effects/damage.js';
 import { outpostsOf } from '../../game/places.js';
 import { createRng } from '../../game/rng.js';
@@ -49,7 +51,8 @@ export function buildSites(state, now = state.lastTick) {
     // KI-Basen bringen ihre eigene Auftragsdauer mit.
     const total = building.buildMs ?? jobSeconds(building) * 1000;
     const progress = Math.min(1, Math.max(0, 1 - (building.buildEnd - now) / total));
-    return { building, crew: job.crew, progress };
+    // Baustellen ohne Trupp (Drohnen) brauchen für die Figuren trotzdem eine eigene Nummer.
+    return { building, crew: job.crew ?? -100 - job.id, progress };
   }));
 }
 
@@ -69,7 +72,7 @@ export function figureShares(state, limit = MAX_FIGURES) {
     ...buildSites(state).map(({ building, crew }) => ({ crew, start: building.buildEnd - jobSeconds(building) * 1000 })),
     ...awayJobs(state),
   ].sort((a, b) => a.start - b.start || a.crew - b.crew);
-  const full = figuresPerSite(teamSize(state));
+  const full = isSwarm(state) ? DRONES_PER_JOB : figuresPerSite(teamSize(state));
   const crews = new Map(jobs.map(({ crew }) => [crew, 0]));
   let idle = total - guards;
   for (const upTo of [1, full]) {

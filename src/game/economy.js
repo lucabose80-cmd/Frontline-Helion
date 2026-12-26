@@ -23,7 +23,8 @@ import {
 } from './balance.js';
 import { BUILDINGS, roleOf } from './buildings.js';
 import { outerCap } from './stations.js';
-import { rulesOf } from './factions.js';
+import { economyOf, rulesOf } from './factions.js';
+import { assignment, growSwarm, isSwarm } from './swarm.js';
 import { homeNeed, homeUse } from './homeguard.js';
 import { outputOf } from './condition.js';
 import { supplyStep } from './supply.js';
@@ -117,7 +118,7 @@ export function cooling(base, building) {
 export const effectOf = (state, building) => (building.parts && !building.merging && building.lvl > 0 ? (rulesOf(state).merge[building.type] ?? null) : null);
 
 /** Energie je Stunde bei Faktor 1. Eine angezapfte Leitung nimmt der Großschmelze einen Teil ab. */
-const energyUse = (state, building) => (BUILDINGS[building.type].use.energy ?? 0) * (effectOf(state, building) === 'tapped' ? TAPPED_USE : 1);
+const energyUse = (state, building) => (BUILDINGS[building.type].use.energy ?? 0) * economyOf(state).energyUse * (effectOf(state, building) === 'tapped' ? TAPPED_USE : 1);
 
 /** Läuft der Stoßbetrieb? burstMs zählt vom Tipp an bis zum nächsten möglichen Tipp herunter. */
 export const isBursting = (building) => (building.burstMs ?? 0) > BURST_EVERY_MS - BURST_MS;
@@ -207,7 +208,10 @@ export function produce(draft, report, ledger) {
     // Ist die Ladung voll, wird der Rest zu Kristall.
     if (spare > loaded && effectOf(draft, coil) === 'siphon') book('crystal', coil.type, put(draft, 'crystal', (spare - loaded) * SIPHON, cap), coil.id);
   };
-  for (const [id, perHour] of Object.entries(CORE_SUPPLY)) supply(id, 'core', perHour * HOURS);
+  const eco = economyOf(draft);
+  for (const [id, perHour] of Object.entries(CORE_SUPPLY)) if (!eco.lacks.includes(id)) supply(id, 'core', perHour * HOURS);
+  // Im Schwarm läuft jeder Betrieb nur mit dem Anteil seiner Drohnen.
+  const manned = isSwarm(draft) ? assignment(draft).shares : null;
 
   const working = [];
   let demand = 0;
@@ -217,7 +221,9 @@ export function produce(draft, report, ledger) {
     const full = isFull(draft, def.out);
     report?.set(building.id, full ? 'full' : 'running');
     // Beschädigt leistet und verbraucht es weniger.
-    const share = def.factor[building.lvl] * HOURS * outputOf(draft, `base:${building.id}`);
+    const staffed = manned?.get(building.id) ?? 1;
+    if (staffed < 1 - EPSILON && !full) report?.set(building.id, 'drones');
+    const share = def.factor[building.lvl] * HOURS * outputOf(draft, `base:${building.id}`) * staffed;
     if (roleOf(building.type) === 'reactor') supply('energy', building.type, def.rate * share, building.id);
     else if (full) book(def.out, building.type, 0, building.id);
     else {
@@ -276,9 +282,10 @@ export function produce(draft, report, ledger) {
   // wächst, die Leute essen, die Schmelze läuft, dann der Zuzug.
   run('recycler');
   run('drill');
-  const drunk = drink(draft, ledger);
+  const swarm = isSwarm(draft);
+  const drunk = swarm || drink(draft, ledger);
   run('hydro');
-  const fed = eat(draft, ledger);
+  const fed = swarm || eat(draft, ledger);
   // Erst die Leute, dann die Wachen.
   const rations = Math.min(1, stored(draft, 'food') / (guarding.food * HOURS || 1));
   take(draft, 'food', guarding.food * HOURS * rations);
@@ -290,7 +297,8 @@ export function produce(draft, report, ledger) {
   const supplied = { energy: power * 100, food: guarding.food ? rations * 100 : 100 };
   if (supplied.energy !== draft.homeSupply.energy || supplied.food !== draft.homeSupply.food) draft.homeSupply = supplied;
   run('smelter');
-  arrive(draft, drunk && fed);
+  if (swarm) growSwarm(draft, ledger);
+  else arrive(draft, drunk && fed);
   countEffects(draft, { smooth, glowing, melting });
   // Erst nach dem Schritt, damit er noch einfach zählt.
   if (coil && effectOf(draft, coil) === 'auto') Object.assign(draft, ignite(draft));

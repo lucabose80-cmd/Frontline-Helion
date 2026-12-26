@@ -29,7 +29,7 @@ import { probeName } from './factionText.js';
 import { wrapY } from '../game/ring.js';
 import { FACTIONS } from '../render/figures/sprites.js';
 import { mainAction } from '../game/mainAction.js';
-import { buildingAt, moveBuilding, queueSlots, secondsLeft } from '../game/build.js';
+import { buildingAt, moveBuilding, queueSlots, secondsLeft, reachCells } from '../game/build.js';
 import { BUILDINGS, buildingName } from '../game/buildings.js';
 import { crewJobs, crewSlots } from '../game/crews.js';
 import { mergeHints } from '../game/merge.js';
@@ -53,6 +53,8 @@ import { formatAmount, formatCountdown } from './format.js';
 import { PixelIcon } from './PixelIcon.jsx';
 import { SiteSheet } from './SiteSheet.jsx';
 import { isStalled } from './status.js';
+import { SwarmSheet } from './SwarmSheet.jsx';
+import { isSwarm, freeDrones } from '../game/swarm.js';
 import { PeopleSheet } from './PeopleSheet.jsx';
 import { StoreSheet } from './StoreSheet.jsx';
 import { SupplySheet } from './Supply.jsx';
@@ -161,7 +163,9 @@ function mapExtras(state, tile, ghost) {
     merges = mergeHints({ ...state, base: moveBuilding(state, ghost.id, ghost.x, ghost.y).base });
   }
   const charge = coil ? state.charge / coilCapacity(state, coil) : 0;
-  return { queue: state.queue, charge, cooled, merges };
+  // Im Schwarm sind die Stellen am Bestand immer markiert: Nur dort lässt sich anbauen.
+  const reach = isSwarm(state) ? reachCells(base) : undefined;
+  return { queue: state.queue, charge, cooled, merges, reach };
 }
 
 /** Der zweizeilige Haupt-Knopf: oben die Aktion, unten klein die Trupps. */
@@ -172,7 +176,8 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
   const slots = crewSlots(state);
   const places = queueSlots(state.base);
   // Mit mehreren Trupps oder einer Warteschlange gibt es mehr zu sehen als eine Baustelle.
-  const sheet = slots > 1 || places > 0;
+  const swarm = isSwarm(state);
+  const sheet = swarm || slots > 1 || places > 0;
   const next = jobs[0];
   const target = next && jobTarget(state, next, now, look);
   const left = target && formatCountdown(target.seconds);
@@ -183,6 +188,9 @@ function MainButton({ state, now, onCollect, onIgnite, onCrew }) {
     title = 'Spule zünden';
   } else if (action.type === 'collect') {
     title = `Einsammeln: ${action.amounts.map(({ id, amount }) => `${formatAmount(amount)} ${NAMES[id]}`).join(', ')}`;
+  } else if (swarm) {
+    title = target ? `${target.name}: noch ${left}` : `${freeDrones(state)} Drohnen frei: Kachel antippen`;
+    detail = target ? `${jobs.length} ${jobs.length === 1 ? 'Baustelle' : 'Baustellen'} · ${freeDrones(state)} Drohnen frei` : '';
   } else if (jobs.length < slots) {
     title = slots > 1 ? 'Bautrupp frei' : 'Bautrupp frei: Kachel antippen';
     if (slots === 1) detail = '';
@@ -616,6 +624,7 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       ) : mode ? (
         <div className="map__edit">
           <p className="map__hint" role="status">
+            {!layout.valid && layout.alone && 'Hier fehlt der Anschluss: Es muss ein Gebäude berühren. '}
             {mode.kind === 'place'
               ? `${buildingName(mode.type, figures.faction)}: antippen oder ziehen`
               : movingName
@@ -705,16 +714,23 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
           <button type="button" className={`map__icon${hungryOutside ? ' map__icon--alert' : ''}`} aria-label={hungryOutside ? 'Lager, draußen fehlt Versorgung' : 'Lager'} title="Lager" onClick={() => setPanel('store')}>
             <PixelIcon id="store" size={24} />
           </button>
-          <button
-            type="button"
-            className={`map__icon${state.people.hungry ? ' map__icon--alert' : ''}`}
-            aria-label={`Leute: ${state.people.staff}${state.people.hungry ? ', sie hungern' : ''}`}
-            title="Leute"
-            onClick={() => setPanel('people')}
-          >
-            <PixelIcon id="people" size={24} />
-            <small>{state.people.staff}{state.people.hungry && ' !'}</small>
-          </button>
+          {isSwarm(state) ? (
+            <button type="button" className="map__icon" aria-label={`Drohnen: ${state.people.staff}`} title="Schwarm" onClick={() => setPanel('people')}>
+              <PixelIcon id="people" size={24} />
+              <small>{state.people.staff}</small>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`map__icon${state.people.hungry ? ' map__icon--alert' : ''}`}
+              aria-label={`Leute: ${state.people.staff}${state.people.hungry ? ', sie hungern' : ''}`}
+              title="Leute"
+              onClick={() => setPanel('people')}
+            >
+              <PixelIcon id="people" size={24} />
+              <small>{state.people.staff}{state.people.hungry && ' !'}</small>
+            </button>
+          )}
         </div>
       )}
       <TileSheet
@@ -744,7 +760,11 @@ export function MapTab({ state, setState, now, mapRef, world, homes, home, showF
       <StoreSheet open={panel === 'store'} onClose={leave('store')} state={state} setState={setState} onSupply={() => setPanel('supply')} />
       <SupplySheet open={panel === 'supply'} onClose={leave('supply')} state={state} now={now} onJump={showSupply} />
       <AwaySheet open={panel === 'away'} onClose={() => { leave('away')(); setState((s) => ({ ...s, away: null })); }} state={state} />
-      <PeopleSheet open={panel === 'people'} onClose={() => setPanel(null)} state={state} now={now} />
+      {isSwarm(state) ? (
+        <SwarmSheet open={panel === 'people'} onClose={() => setPanel(null)} state={state} setState={setState} now={now} />
+      ) : (
+        <PeopleSheet open={panel === 'people'} onClose={() => setPanel(null)} state={state} now={now} />
+      )}
       <CrewSheet
         open={panel === 'crew'}
         onClose={() => setPanel(null)}

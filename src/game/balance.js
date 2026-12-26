@@ -56,6 +56,23 @@ export const WATER_HEAD = 2;
 /** Bewohner einer Arkologie essen nur diesen Anteil. */
 export const ARCOLOGY_FOOD = 0.75;
 
+// Probekolonie mit Drohnen (swarm.js).
+
+/** Drohnenplätze ohne Stock und je Stock nach Stufe. */
+export const SWARM_BASE_ROOM = 4;
+export const HIVE_ROOM = [0, 6, 8, 10, 12, 14, 17, 20, 23, 26, 30];
+/** So viele Drohnen bindet jeder laufende Bauauftrag. */
+export const DRONES_PER_JOB = 2;
+/** Bis hierhin brütet jede freie Drohne selbst, darüber zählt die Grundrate. */
+export const SWARM_SMALL = 16;
+/** Neue Drohnen je Stunde: je freier Drohne unter SWARM_SMALL (eine in 2 Minuten). */
+export const HATCH_PER_FREE = 30;
+/** Grundrate je Stunde, dazu je freier Drohne. Darunter fällt die Brut nie, auch ganz ohne freie Drohne. */
+export const HATCH_BASE = 2;
+export const HATCH_PER_FREE_BIG = 0.25;
+/** Legierung je neuer Drohne. */
+export const DRONE_COST = 15;
+
 // Fundstellen, Stationen und Straßen draußen auf der Karte.
 
 /** Titan, das der Kommandokern zusätzlich kostet. Index = jetzige Stufe (Stufe 5 auf 6: 100). */

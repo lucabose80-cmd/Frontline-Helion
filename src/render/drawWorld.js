@@ -149,6 +149,20 @@ function frame(ctx, rect, color) {
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
+/** Kachel am Bestand, an der angebaut werden kann: Ecken in der Farbe des Schwarms. */
+function drawReach(ctx, { x, y }, s) {
+  const [left, top, bit] = [x * s, y * s, Math.max(1, Math.round(s / 8))];
+  ctx.fillStyle = '#ff8a3c1f';
+  ctx.fillRect(left, top, s, s);
+  ctx.fillStyle = '#ffb454';
+  for (const dx of [bit, s - 3 * bit]) {
+    for (const dy of [bit, s - 3 * bit]) {
+      ctx.fillRect(left + dx, top + dy + (dy === bit ? 0 : bit), 2 * bit, bit);
+      ctx.fillRect(left + dx + (dx === bit ? 0 : bit), top + dy, bit, 2 * bit);
+    }
+  }
+}
+
 /** Gibt zurück, was nach dem Licht noch obenauf kommt: das Namensschild. */
 function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, selected = null, stalled, ghost, now, extras, floor = false, emblem, gaps, terrain }) {
   const rect = plotOnScreen(camera, view, world, origin, base);
@@ -198,6 +212,7 @@ function drawPlot(ctx, camera, view, world, base, origin, { color, look, name, s
   if (terrain && tile >= 12) drawAbove(ctx, base, tile, terrain);
   if (ghost) drawGhost(ctx, ghost, tile, color);
   if (tile >= 12) for (const merge of extras?.merges ?? []) drawMergeFrame(ctx, merge, tile);
+  for (const cell of extras?.reach ?? []) drawReach(ctx, cell, tile);
   if (selected) {
     const { x, y, w, h } = selectionRect(base, selected);
     ctx.strokeStyle = '#fff';
