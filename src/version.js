@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.70';
+export const APP_VERSION = '0.6.71';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.71',
+    date: '2026-12-26',
+    changes: [
+      'Die Straßentürme aller Fraktionen sind neu und größer gezeichnet, wie kleine Brüder der großen Türme (eine Kachel, gleiche Werte)',
+      'Kaels Wachbunker hat ein Doppelrohr und feuert Leuchtspuren statt Granaten',
+      'Straßentürme stehen vor den Mauern der Außenposten und verschwinden nicht mehr dahinter',
+    ],
+  },
   {
     version: '0.6.70',
     date: '2026-12-25',
