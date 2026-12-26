@@ -22,22 +22,6 @@ export const PARTS_WARN = '„Teile hinstellen“ hebt wenn nötig den Kern und 
 
 export const TEST_LIST = [
   {
-    version: '0.6.75',
-    title: 'Giftangriff und Weg des Bosses',
-    points: [
-      {
-        id: 'boss-venom',
-        text: 'Boss greift die Sonde an: Sieht das Gift jetzt fein aus (Batzen, Spritzer, Lache) und kommt es aus dem Maul?',
-        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken'), dev('Sonde zum Boss')],
-      },
-      {
-        id: 'boss-way',
-        text: 'Boss bei deinen Straßen und der Titanmine: Führt sein Trampelpfad außen herum, und läuft er nicht mehr darüber oder dicht vorbei?',
-        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken')],
-      },
-    ],
-  },
-  {
     version: '0.6.76',
     title: 'Probekolonie Ferron',
     points: [
@@ -71,6 +55,17 @@ export const TEST_LIST = [
         id: 'swarm-own-base',
         text: 'Zurück zur eigenen Basis: Ist sie unverändert? Danach wieder „Probekolonie Ferron starten“: Geht die Probe dort weiter?',
         steps: [dev('Zurück zur eigenen Basis'), dev('Probekolonie Ferron starten')],
+      },
+    ],
+  },
+  {
+    version: '0.6.77',
+    title: 'Boss plant beim Bauen um',
+    points: [
+      {
+        id: 'boss-way-2',
+        text: 'Straße quer über den Trampelpfad des Bosses bauen: Führt der Pfad schon beim Bauen außen herum, und bleibt er danach dabei?',
+        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum nächsten Boss'), dev('Boss wecken')],
       },
     ],
   },
