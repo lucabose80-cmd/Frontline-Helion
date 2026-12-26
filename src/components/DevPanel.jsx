@@ -20,7 +20,7 @@ import { homeRaid, isAway } from '../game/homeguard.js';
 import { HOME } from '../game/places.js';
 import { broodOf, everyOf } from '../game/nests.js';
 import { bestHomeSpot, bestTowerSpot, raidCore, raidOutlook, raidPlan, strike, walkMs, waveOf } from '../game/raiders.js';
-import { startTower } from '../game/towers.js';
+import { startTower, towerSpots } from '../game/towers.js';
 import { activeCuts, isLinked, roadTiles, roadWay, segmentTile } from '../game/roads.js';
 import { pave, ROAD_MAX_LEVEL, stretchLevel } from '../game/paving.js';
 import { placeRecipe } from './devRecipes.js';
@@ -243,7 +243,7 @@ const waveAt = (state, nest, wave) => WAVE_ORDER.findIndex((_, n) => waveOf({ ..
  * Ein Überfall zum Ansehen: Außenposten mit Straße, Geschütze, Wachstube und Straßenturm dazu,
  * dann ist eben einer vorbei. Vorhandenes bleibt stehen. Mit horde kommt die stärkste Welle.
  */
-function raidShow(state, world, now, horde = false) {
+function raidShow(state, world, now, horde = false, atTower = false) {
   let next = state.outposts.length ? state : foundNow(state, world, now);
   if (!next.outposts.length) return state;
   const { id } = next.outposts[0];
@@ -264,7 +264,18 @@ function raidShow(state, world, now, horde = false) {
   next = { ...next, supply: { ...next.supply, [id]: 100 } };
   const spot = next.roadTowers.length ? null : bestTowerSpot(next);
   if (spot !== null) step((s) => startTower(s, spot, now));
-  const raids = raidPlan(next).filter(({ target }) => target.kind !== 'base');
+  const outer = () => raidPlan(next).filter(({ target }) => target.kind !== 'base');
+  const fires = (raid) => raidOutlook(next, raid).shooters.flat().some((d) => d.kind === 'tower');
+  // Für den Straßenturm: Schießt er auf keinen Weg, kommt er auf den ersten Platz, von dem aus er es tut.
+  if (atTower && !outer().some(fires)) {
+    const before = next;
+    for (const i of towerSpots(before)) {
+      next = { ...before, roadTowers: [] };
+      if (step((s) => startTower(s, i, now)) && outer().some(fires)) break;
+      next = before;
+    }
+  }
+  const raids = atTower ? outer().filter(fires) : outer();
   next = { ...next, raidWaves: { ...next.raidWaves, ...Object.fromEntries(raids.map(({ nest }) => [nest, waveAt(next, nest, horde ? HORDE : PACK)])) } };
   // Der Überfall mit den meisten Arten von Verteidigern, bei einer Horde lieber einer, der durchkommt.
   const rank = (raid) => {
@@ -274,6 +285,11 @@ function raidShow(state, world, now, horde = false) {
   };
   const [raid] = raids.sort((a, b) => rank(b) - rank(a));
   if (!raid) return next;
+  if (atTower) {
+    // Nur dieser Überfall soll zum Abspielen dastehen: Alle anderen Nester warten, alte Rückblicke gelten als angesehen.
+    const later = Object.fromEntries(raidPlan(next).map(({ nest }) => [nest, next.simTime + 24 * 3600000]));
+    next = { ...next, raids: { ...next.raids, ...later }, raidLog: next.raidLog.map((entry) => ({ ...entry, seen: true })), raidNews: null };
+  }
   return shiftTime({ ...next, raidPeace: 0, raids: { ...next.raids, [raid.nest]: next.simTime + 30000 - walkMs(raid) } }, 60000, now);
 }
 
@@ -527,6 +543,9 @@ export function DevPanel({ world, state, setState, devView, onDevView, showFps, 
         </button>
         <button type="button" onClick={() => setState((s) => raidShow(s, world, Date.now(), true))}>
           Horde zum Ansehen
+        </button>
+        <button type="button" onClick={() => setState((s) => raidShow(s, world, Date.now(), false, true))}>
+          Straßenturm-Überfall
         </button>
         <button type="button" onClick={() => setState(homeTowers)}>
           Türme sofort

@@ -1,8 +1,17 @@
 // APP_VERSION muss immer der Version in package.json entsprechen (ein Test prüft das).
-export const APP_VERSION = '0.6.72';
+export const APP_VERSION = '0.6.73';
 
 // Neueste Version zuerst.
 export const CHANGELOG = [
+  {
+    version: '0.6.73',
+    date: '2026-12-26',
+    changes: [
+      'Kaels Straßenturm ist jetzt ein flacher Panzerturm, dessen Kanone zum Gegner schwenkt',
+      'Straßentürme zittern beim Schießen nicht mehr',
+      'Test-Modus: Knopf „Straßenturm-Überfall“ zeigt gezielt einen Angriff, bei dem der Straßenturm schießt',
+    ],
+  },
   {
     version: '0.6.72',
     date: '2026-12-26',
