@@ -60,4 +60,25 @@ export const TEST_LIST = [
       },
     ],
   },
+  {
+    version: '0.6.74',
+    title: 'Gegner neu gezeichnet',
+    points: [
+      {
+        id: 'beasts-fine-insects',
+        text: 'Insekten-Nest: Sehen die Tiere so fein aus wie das Nest? Laufen, Beißen und Schlafen ansehen.',
+        steps: [dev('Alles aufdecken'), dev('Alles in Sicht'), dev('Zum Insekten-Nest')],
+      },
+      {
+        id: 'beasts-fine-hides',
+        text: 'Bestien-Nest: Dasselbe. Passen Größe und Stil zu Nest und Boss?',
+        steps: [dev('Zum Bestien-Nest')],
+      },
+      {
+        id: 'beasts-fine-battle',
+        text: 'Überfall: Sind Anführer und große Gegner zu erkennen, blitzen Treffer auf, stirbt jedes Tier einzeln sichtbar? Ruckelt etwas?',
+        steps: [dev('Türme sofort'), go('plasma', 'Zum Plasmaturm'), dev('Basisangriff ansehen')],
+      },
+    ],
+  },
 ];
