@@ -3,7 +3,7 @@ import { BUILDINGS, roleOf } from '../../game/buildings.js';
 import { activeCoil, buildingStatuses, coilCapacity, coolingPartners, effectOf, isBoosting, isBursting, streakBonus } from '../../game/economy.js';
 import { homeFighters, isSurging } from '../../game/homeguard.js';
 import { arrivalIn } from '../../game/people.js';
-import { freeDrones, hatchBlocker, isSwarm } from '../../game/swarm.js';
+import { hatchBlocker, isSwarm } from '../../game/swarm.js';
 import { homePlot } from '../../game/sight.js';
 import { paintGuard } from '../figures/guard.js';
 import { figureSprite, paintFigure } from '../figures/sprites.js';
@@ -57,22 +57,118 @@ function rise(ctx, colors, { left, top, w, h }, u, frame, count, size = 1.5) {
 }
 
 /** Laufender Betrieb je Aufgabe, bewusst klein: So sieht man, was steht und was läuft. box: Rahmen am Bildschirm. */
+/** So lange (ms) sieht man eine frisch geschlüpfte Drohne. */
+export const BIRTH_MS = 4500;
+
+/** Letzter gesehener Bestand des Schwarms, damit jedes Schlüpfen auffällt. Nur Anzeige. */
+let born = null;
+
+function watchBirth(state) {
+  if (!isSwarm(state)) return;
+  const fresh = born?.seed === state.seed && state.people.staff > born.staff;
+  born = { seed: state.seed, staff: state.people.staff, at: fresh ? Date.now() : born?.seed === state.seed ? born.at : null };
+}
+
+/** Millisekunden seit dem letzten Schlüpfen, null ohne frisches. */
+const birthAge = () => (born?.at && Date.now() - born.at < BIRTH_MS ? Date.now() - born.at : null);
+
+/** "+1" in Pixelschrift, 32 je Kachel. */
+function plusOne(ctx, x, y, v) {
+  const cells = [[0, 2, 5, 1], [2, 0, 1, 5], [8, 0, 2, 5], [7, 1, 1, 1], [7, 5, 4, 1]];
+  for (const [dx, dy, w, h] of cells) {
+    ctx.fillStyle = LINE;
+    ctx.fillRect(x + (dx - 6) * v, y + (dy - 1) * v, (w + 2) * v, (h + 2) * v);
+  }
+  ctx.fillStyle = '#ffe9a0';
+  for (const [dx, dy, w, h] of cells) ctx.fillRect(x + (dx - 5) * v, y + dy * v, w * v, h * v);
+}
+
+/** Torbogen mit der Unterkante bei base, halbe Breite und Höhe in feinen Pixeln. */
+function arch(ctx, color, x, base, rx, height, v) {
+  ctx.fillStyle = color;
+  for (let row = 0; row < height; row++) {
+    const over = Math.max(0, row - (height - rx));
+    const half = Math.round(rx * Math.sqrt(1 - (over / (rx + 0.5)) ** 2));
+    ctx.fillRect(x - half * v, base - (row + 1) * v, (2 * half + 1) * v, v);
+  }
+}
+
+/** Zeile für Zeile gefülltes Ei, rx/ry in feinen Pixeln. */
+function egg(ctx, color, x, y, rx, ry, v) {
+  ctx.fillStyle = color;
+  for (let row = -ry; row <= ry; row++) {
+    const half = Math.round(rx * Math.sqrt(1 - (row / (ry + 0.5)) ** 2) * (row < 0 ? 0.85 + 0.15 * (1 + row / ry) : 1));
+    ctx.fillRect(x - half * v, y + row * v, (2 * half + 1) * v, v);
+  }
+}
+
 /**
- * Brut im Drohnenstock: Am Flugloch pulsiert Glut, kurz vor dem Schlüpfen steigt eine Drohne heraus,
- * gleich danach schwebt die neue davon.
+ * Brut im Drohnenstock, 32 Pixel je Kachel: Am Eingang wächst ein Kokon, kurz vor dem Schlüpfen reißt er.
+ * Dann platzt er, die neue Drohne (dieselbe Figur wie in der Basis) steigt heraus und landet vor dem Stock.
  */
-function brood(ctx, { left, top, w, h }, u, frame, share) {
-  const hole = { x: left + w / 2, y: top + h * 0.62 };
-  halo(ctx, '#ff5a3c', hole, (4 + share * 4 + Math.sin(frame * 0.4)) * u, u, 0.25 + share * 0.3);
-  if (share >= 0.7) {
-    const out = (share - 0.7) / 0.3;
-    drone(ctx, hole.x, hole.y - out * h * 0.45 - Math.sin(frame * 0.5) * u, u, frame);
-  } else if (share < 0.1) {
-    // Die eben geschlüpfte zieht seitlich ab.
-    const away = (frame % 30) / 30;
-    ctx.globalAlpha = 1 - away;
-    drone(ctx, hole.x + away * w * 0.8, hole.y - h * 0.45 - away * 10 * u, u, frame);
+function brood(ctx, { left, top, w, h }, u, frame, share, growing) {
+  const v = u / 2;
+  const x = Math.round(left + w / 2);
+  const base = Math.round(top + h * 0.86);
+  const age = birthAge();
+  // Die Brutkammer: eine Höhle im Stock mit Rand aus Schalenringen, immer offen.
+  arch(ctx, '#3a2f26', x, base + v, 11, 18, v);
+  arch(ctx, '#d0bd9c', x, base, 10, 17, v);
+  arch(ctx, '#6f604c', x + v, base, 9, 16, v);
+  arch(ctx, '#1b1012', x, base, 8, 15, v);
+  if (age !== null) {
+    const t = age / BIRTH_MS;
+    // Schalenstücke fliegen auseinander.
+    if (age < 900) {
+      const out = age / 900;
+      // Die Höhle glüht nach.
+      ctx.globalAlpha = 0.8 * (1 - out);
+      arch(ctx, '#ff5a3c', x, base, 8, 15, v);
+      ctx.globalAlpha = 1 - out * out;
+      for (let i = 0; i < 9; i++) {
+        const a = -Math.PI * (0.05 + (i / 8) * 0.9);
+        const r = (6 + out * (16 + (i % 3) * 5)) * v;
+        const at = { x: x + Math.cos(a) * r, y: base - 8 * v + Math.sin(a) * r + out * out * 20 * v };
+        box(ctx, LINE, at.x, at.y, 4 * v, 4 * v);
+        box(ctx, i % 2 ? '#d9c7a4' : '#b9a58a', at.x, at.y, 2 * v, 2 * v);
+      }
+      ctx.globalAlpha = 1;
+    }
+    // Aufsteigen, schweben, vor dem Stock landen.
+    const rise = t < 0.35 ? t / 0.35 : t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+    const down = t > 0.6 ? (t - 0.6) / 0.4 : 0;
+    const y = base - rise * 26 * v + down * 10 * v + Math.round(Math.sin(frame * 0.6)) * v;
+    ctx.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : 1;
+    paintFigure(ctx, figureSprite('ferron', `walk${frame % 4}`, false, 'resident'), x + down * 14 * v, y, u);
     ctx.globalAlpha = 1;
+    if (age < 2200) plusOne(ctx, x + 20 * v, base - (24 + (age / 2200) * 14) * v, v);
+  }
+  if (!growing || (age !== null && age < 1200)) return;
+  const rx = Math.round(2 + share * 3);
+  const ry = Math.round(3 + share * 4);
+  const beat = Math.sin(frame * (0.25 + share * 0.5));
+  const cy = base - (ry + 1) * v;
+  // Wackelt kurz vor dem Schlüpfen.
+  const cx = x + (share > 0.85 ? Math.round(Math.sin(frame * 2.1)) * v : 0);
+  // Der Schein bleibt in der Höhle.
+  ctx.globalAlpha = 0.25 + share * 0.3 + beat * 0.05;
+  arch(ctx, '#ff5a3c', x, base, 7, 14, v);
+  ctx.globalAlpha = 1;
+  egg(ctx, LINE, cx, cy, rx + 1, ry + 1, v);
+  egg(ctx, '#6f604c', cx, cy, rx, ry, v);
+  egg(ctx, '#a8957a', cx - v, cy - v, rx - 1, ry - 1, v);
+  egg(ctx, beat > 0 ? '#ff5a3c' : '#c4383f', cx, cy + v, Math.round(rx * 0.5), Math.round(ry * 0.5), v);
+  if (share > 0.8) {
+    // Risse in der Schale.
+    ctx.fillStyle = '#ffe9a0';
+    for (const [dx, dy] of [[0, -ry], [1, -ry + 1], [0, -ry + 2], [1, -ry + 3], [-rx + 1, 0], [-rx + 2, 1]]) ctx.fillRect(cx + dx * v, cy + dy * v, v, v);
+  }
+  // Waben-Streben vor dem Kokon halten ihn in der Höhle.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? '#6f604c' : '#8d7c62';
+      ctx.fillRect(x + side * (8 - i) * v, base - (2 + i) * v, v, 2 * v);
+    }
   }
 }
 
@@ -478,7 +574,7 @@ function facts(state) {
       info: {
         busy: state.base.buildings.some((b) => b.buildEnd !== null) || state.works.length > 0,
         arriving: !isSwarm(state) && arrivalIn(state) !== null,
-        breeding: isSwarm(state) && !hatchBlocker(state) && freeDrones(state) > 0,
+        breeding: isSwarm(state) && !hatchBlocker(state),
         charges: coil ? state.charge / CHARGE_CAP[coil.lvl] : 0,
         boosting: isBoosting(state),
       },
@@ -495,6 +591,7 @@ const middleOf = (b) => ({ x: b.x + BUILDINGS[b.type].w / 2, y: b.y + BUILDINGS[
 export function buildingMovers({ state, world, camera, now, faction, replay }) {
   if (camera.tile < NEAR || replay || still) return [];
   const { statuses, coil, charge, fighters, info } = facts(state);
+  watchBirth(state);
   const plot = homePlot(state, world);
   const age = ignitionAge(state, now);
   const colors = POWER[faction];
@@ -507,13 +604,15 @@ export function buildingMovers({ state, world, camera, now, faction, replay }) {
     const effect = effectOf(state, b);
     const partners = b.type === 'pump' ? coolingPartners(state.base, 'pump', b.x, b.y).map((id) => state.base.buildings.find((o) => o.id === id)).filter((o) => o.lvl > 0) : [];
     const queued = b.type === 'fabricator' && state.queue.length > 0;
-    const breeding = b.type === 'hive' && info.breeding;
+    // Nur ein Stock brütet sichtbar: der erste.
+    const brooding = isSwarm(state) && b.type === 'hive' && b === state.base.buildings.find((o) => o.type === 'hive' && o.lvl > 0);
+    const breeding = brooding && info.breeding;
     const middle = middleOf(b);
     // Verstärkt wird erst, wenn die Welle nach dem Zünden angekommen ist.
     const source = coil && middleOf(coil);
     const reached = age === null || !source || (age / 1000) * WAVE >= Math.hypot(middle.x - source.x, middle.y - source.y);
     const boosted = info.boosting && reached && running && BOOSTED.includes(role);
-    if (!(running && RUN[role]) && !effect && !partners.length && !queued && b !== coil && !boosted && !fighters.has(b.id) && !breeding) return [];
+    if (!(running && RUN[role]) && !effect && !partners.length && !queued && b !== coil && !boosted && !fighters.has(b.id) && !brooding) return [];
     const own = {
       ...info,
       faction,
@@ -554,7 +653,7 @@ export function buildingMovers({ state, world, camera, now, faction, replay }) {
           } else if (charge > 0.02) CHARGE[faction](ctx, area, u, frame, charge);
         }
         if (effect) EFFECTS[effect]?.(ctx, area, u, frame, own);
-        if (breeding) brood(ctx, area, u, beat, state.people.hatch);
+        if (brooding) brood(ctx, area, u, beat, state.people.hatch, breeding);
       },
     }];
   });

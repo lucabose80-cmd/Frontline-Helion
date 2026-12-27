@@ -49,6 +49,15 @@ export const workShare = (state, key) => (isSwarm(state) ? (assignment(state).sh
 
 export const freeDrones = (state) => Math.max(0, state.people.staff - dronesBound(state) - assignment(state).working);
 
+/**
+ * So viele Neubauten lassen sich jetzt noch gleichzeitig anfangen: { all, idle }.
+ * idle: nur mit freien Drohnen, also ohne dass ein Betrieb langsamer läuft. Ausbauten brauchen dazu einen Trupp.
+ */
+export const siteRoom = (state) => ({
+  all: Math.max(0, Math.floor((state.people.staff - dronesBound(state)) / DRONES_PER_JOB)),
+  idle: Math.floor(freeDrones(state) / DRONES_PER_JOB),
+});
+
 /** Welche Betriebe langsamer laufen, wenn count Drohnen mehr gebunden sind: [{ type, id }]. */
 export function slowedBy(state, count = DRONES_PER_JOB) {
   if (!isSwarm(state)) return [];

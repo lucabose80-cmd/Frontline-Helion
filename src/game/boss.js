@@ -95,11 +95,14 @@ function builtOver(state, world, area) {
     }
   };
   const near = (rect) => distance(world, area, { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }) <= BUILT_GAP + 2;
-  for (const i of roadTiles(world, state.roads ?? {})) {
+  // Auch was gerade erst gebaut wird: Er plant um, sobald der Auftrag läuft.
+  const works = state.works ?? [];
+  const planned = works.filter((w) => w.kind === 'road').flatMap((w) => w.tiles);
+  for (const i of [...roadTiles(world, state.roads ?? {}), ...planned]) {
     const rect = { x: i % world.w, y: Math.floor(i / world.w), w: 1, h: 1 };
     if (near(rect)) block(rect, ROAD_GAP);
   }
-  for (const place of [...(state.outposts ?? []), ...(state.stations ?? [])]) {
+  for (const place of [...(state.outposts ?? []), ...(state.stations ?? []), ...works.filter((w) => w.kind === 'found')]) {
     const rect = stationRect(place);
     if (near(rect)) block(rect, BUILT_GAP);
   }
@@ -161,10 +164,10 @@ function detoursFor(state, world, boss) {
 
 /** Die Stelle nach d Kacheln seiner Runde, wie die Welt gerade bebaut ist. */
 export function bossSpot(state, world, boss, d) {
-  const { roads, outposts, stations } = state;
+  const { roads, outposts, stations, works } = state;
   let known = routes.get(boss);
-  if (!known || known.roads !== roads || known.outposts !== outposts || known.stations !== stations) {
-    routes.set(boss, (known = { roads, outposts, stations, list: detoursFor(state, world, boss) }));
+  if (!known || known.roads !== roads || known.outposts !== outposts || known.stations !== stations || known.works !== works) {
+    routes.set(boss, (known = { roads, outposts, stations, works, list: detoursFor(state, world, boss) }));
   }
   for (const { from, to, path, length } of known.list) {
     const s = d < from ? d + boss.length : d;
@@ -216,8 +219,8 @@ const looks = new WeakMap();
 function seenByBuildings(state, world, boss, now) {
   const step = Math.floor(now / LOOK_BACK_MS);
   const known = looks.get(boss);
-  const { roads, roadTowers, outposts, stations } = state;
-  if (known && known.step === step && known.roads === roads && known.roadTowers === roadTowers && known.outposts === outposts && known.stations === stations) return known.at;
+  const { roads, roadTowers, outposts, stations, works } = state;
+  if (known && known.step === step && known.roads === roads && known.roadTowers === roadTowers && known.outposts === outposts && known.stations === stations && known.works === works) return known.at;
   const near = sightSources({ ...state, probes: [], works: [] }, world, now).filter((s) => distance(world, boss.area, s) <= s.r + s.w + s.h);
   let at = null;
   for (let k = 0; near.length && k * LOOK_BACK_MS < boss.period; k++) {
@@ -227,7 +230,7 @@ function seenByBuildings(state, world, boss, now) {
     at = time;
     break;
   }
-  looks.set(boss, { step, roads, roadTowers, outposts, stations, at });
+  looks.set(boss, { step, roads, roadTowers, outposts, stations, works, at });
   return at;
 }
 
